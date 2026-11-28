@@ -91,8 +91,8 @@ own hands and, where it makes sense, stands inside the shape.
 | 8 | P2 6 Algebra Play | w8_think_number | |
 | 8 | P2 7 Area | w8_trapezium_field | |
 | 9 | 1 Orienting Yourself: The Use of Coordinates | w9_field_coords | |
-| 9 | 2 Introduction to Linear Polynomials | w9_linear_tank | |
-| 9 | 3 The World of Numbers | w9_root_spiral | |
+| 9 | 2 Introduction to Linear Polynomials | w9_linear_tank, m9_cup_stack | |
+| 9 | 3 The World of Numbers | w9_root_spiral, m9_fold_root2 | |
 | 9 | 4 Exploring Algebraic Identities | m9_difference_squares, w9_identity_cube | |
 | 9 | 5 I'm Up and Down, and Round and Round | w9_circle_angles, m9_chord_bisector | |
 | 9 | 6 Measuring Space: Perimeter and Area | w9_lean_field, m9_parallelogram_area | |
