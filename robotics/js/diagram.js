@@ -44,9 +44,8 @@ const nm = (o) => tx(o).split(' (')[0];
 
 // ------------------------------------------------------------ the finished bench
 const CACHE = new Map();
-export function model(id) {
-  const M0 = model0(id); BOARDWORD = M0 && !/^(uno|nano|mega)$/.test(M0.lab.def.id) ? SHORT[M0.lab.def.id] || nm(M0.lab.def.name) : null; return M0;
-}
+export function model(id) { const M0 = model0(id); if (M0) wordsFor(M0.lab.def); return M0; }
+function wordsFor(def) { BOARDWORD = def && !/^(uno|nano|mega)$/.test(def.id) ? SHORT[def.id] || nm(def.name) : null; } // (set again by each call that writes words)
 function model0(id) {
   if (CACHE.has(id)) return CACHE.get(id);
   const L = BY_ID[id]; if (!L) return null;
@@ -77,7 +76,7 @@ let BOARDWORD = null; // the board the words are for: "Arduino" in a part's pin 
 function boardify(s) { return BOARDWORD && typeof s === 'string' ? s.replace(/Arduino(?! (Uno|Nano|Mega))/g, BOARDWORD) : s; }
 function pinLabel(def, pid) { const pin = def && def.pins.find((q) => q.id === pid); return pin ? boardify(tx(pin.name).split(':')[0]) : pid; }
 export function epName(M, ep) { // a lab endpoint in words: "Arduino Uno pin 9", "breadboard 50j", "top + rail", "HC-SR04 · Trig"
-  const lab = M.lab, def = lab.def, bn = SHORT[def.id] || nm(def.name);
+  const lab = M.lab, def = lab.def, bn = SHORT[def.id] || nm(def.name); wordsFor(def);
   if (ep.startsWith('B:')) { const pin = def.pins.find((p) => p.id === ep.slice(2)); return tx(DW.pinOf, { b: bn, p: pin ? pin.label || pin.id : ep.slice(2) }); }
   if (ep.startsWith('H:')) {
     const h = holeAt(ep.slice(2)); if (!h) return ep;
@@ -105,7 +104,7 @@ function holeOwner(M, hid) { // a part's leg in this very hole
 }
 
 function shortName(M, ep) { // on the drawing: "pin 9", "5V", "+ rail", "HC-SR04 VCC", "50f"
-  const lab = M.lab, def = lab.def;
+  const lab = M.lab, def = lab.def; wordsFor(def);
   if (ep.startsWith('B:')) { const pin = def.pins.find((p) => p.id === ep.slice(2)); const l = pin ? pin.label || pin.id : ep.slice(2); return /^\d+$/.test(l) ? 'pin ' + l : l; }
   if (ep.startsWith('H:')) { const h = holeAt(ep.slice(2)); if (!h) return ep; if (h.rail) return (h.rail.endsWith('p') ? '+' : '−') + ' rail';
     const bp = boardPinInStrip(M, h); if (bp) return (SHORT_TAG[def.id] || def.short || '') + ' ' + bp + ' (' + h.col + h.row + ')';
@@ -120,6 +119,8 @@ function ownerPart(M, ep) { // the part whose leg is at (or in the same strip as
   if (ep.startsWith('H:')) { const h = holeAt(ep.slice(2)); if (!h || h.rail) return null; for (const p of lab.parts) for (const hid of Object.values(p.holes || {})) { const o = holeAt(hid); if (o && o.strip === h.strip) return p; } }
   return null;
 }
+// the two ends a wire step asks for on the student's own bench (the holes it would take there), in words
+export function liveEnds(lab, eps) { const M = { lab }; return (eps || []).map((e, k) => ({ k: k ? 'B' : 'A', name: shortName(M, e), long: epName(M, e) })); }
 // the two ends of the step's wire, for the line under the drawing: [{ k: 'A', name }, { k: 'B', name }]
 export function nowEnds(id, step) { const M = model(id); if (!M) return []; const x = M.wires.find((w) => w.step === step); return x ? [{ k: 'A', name: shortName(M, x.w.a), long: epName(M, x.w.a) }, { k: 'B', name: shortName(M, x.w.b), long: epName(M, x.w.b) }] : []; }
 function shortPart(p) { const n = partLabel(p); const m = /\b([A-Z]{2,}[\w-]*\d[\w-]*)\b/.exec(n); return m ? m[1] : n.split(' ').slice(0, 2).join(' '); }
@@ -134,7 +135,7 @@ export function rows(id, step) {
 }
 export function pinMap(id) { // { part, pins: [{ pin, to }] } for every part: what each pin is joined to (board pins first)
   const M = model(id); if (!M) return [];
-  const lab = M.lab, uf = lab.uf, def = lab.def, bn = SHORT[def.id] || nm(def.name); const out = [];
+  const lab = M.lab, uf = lab.uf, def = lab.def, bn = SHORT[def.id] || nm(def.name); const out = []; wordsFor(def);
   const boardOn = (key) => { const r = uf.find(key); const got = []; const seen = new Set();
     for (const p of def.pins) { if (uf.find('B:' + p.id) !== r || /^(IOREF|NC)$/.test(p.id)) continue; const lbl = /^GND/.test(p.id) || p.net === 'GND' ? 'GND' : p.label || p.id; if (!seen.has(lbl)) { seen.add(lbl); got.push(lbl); } }
     return got; };

@@ -277,7 +277,7 @@ export class XRUI {
     if (r.complete && r.i === Ls.steps.length - 1) { this.button(30, y + 10, 360, 60, '☰ ' + tx(XW.allLessons), () => { this.tab = 'lessons'; this.lgrp = null; }, false, 'alllessons'); y += 72; }
     if ((s.k === 'wire' || s.k === 'place') && !done) { // where it goes: this spot of the finished project, the wire glowing from A to B
       const ih = Math.max(140, Math.min(280, 600 - y - 58)), iw = W - 60, iy = y + 12;
-      this.drawPic('step|' + Ls.id + '|' + r.i + '|' + L.lang, Ls.id, { step: r.i, crop: true, aspect: iw / ih }, 30, iy, iw, ih);
+      this.drawPic('step|' + Ls.id + '|' + r.i + '|' + ih + '|' + L.lang, Ls.id, { step: r.i, crop: true, aspect: iw / ih }, 30, iy, iw, ih);
       this.items.push({ x: 30, y: iy, w: iw, h: ih, id: 'pic', act: () => { this.tab = 'map'; this.mapCrop = false; } });
       const e = D.nowEnds(Ls.id, r.i); y = iy + ih + 6;
       y = this.wrap(e.length ? tx(G.ends, { a: e[0].name, b: e[1].name }) : tx(G.place), 30, y, W - 60, 24, C.acc, 700, 1);
@@ -325,12 +325,12 @@ export class XRUI {
       e = { cv: null }; P.set(key, e); if (P.size > 6) P.delete(P.keys().next().value);
       const done = () => { this.picN = (this.picN || 0) + 1; this.sig = ''; };
       photo(this.app, id).then((ph) => {
-        const svg = D.svg(id, Object.assign({}, opt, ph ? { photo: ph } : {})); const m = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg); if (!m) return;
+        const svg = D.svg(id, Object.assign({}, opt, ph ? { photo: ph } : {})); const m = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg); if (!m) { e.bad = true; done(); return; }
         const k = Math.min(w / +m[3], h / +m[4]), pw = Math.max(1, Math.round(+m[3] * k)), ph2 = Math.max(1, Math.round(+m[4] * k));
         const im = new Image(); const u = URL.createObjectURL(new Blob([svg.replace('width="100%"', `width="${pw}" height="${ph2}"`)], { type: 'image/svg+xml' }));
         im.onload = () => { URL.revokeObjectURL(u); try { const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph2; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, pw, ph2); cx.getImageData(0, 0, 1, 1); e.cv = cv; } catch (err) { e.bad = true; } done(); };
         im.onerror = () => { URL.revokeObjectURL(u); e.bad = true; done(); }; im.src = u;
-      }).catch(() => { e.bad = true; });
+      }).catch(() => { e.bad = true; done(); });
     }
     if (e.cv) { c.save(); this.round(x, y, w, h, 14); c.clip(); c.drawImage(e.cv, x + (w - e.cv.width) / 2, y + (h - e.cv.height) / 2); c.restore(); }
     else this.text(e.bad ? '—' : tx(G.photoWait), x + w / 2, y + h / 2, 24, '#6b6458', 600, false, 'center');
@@ -343,7 +343,7 @@ export class XRUI {
     if (!this.ab) this.ab = [0, 1].map(() => { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 112; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, toneMapped: false })); sp.center.set(0.5, 0); sp.renderOrder = 26; sp.visible = false; sp.raycast = () => {}; return { cv, tex, sp }; });
     for (const a of this.ab) { a.sp.visible = false; if (a.sp.parent !== this.stage.root) this.stage.root.add(a.sp); }
     if (!want) return;
-    const g = r.ghostWire(s.wire); if (!g) return; const names = D.nowEnds(r.lesson.id, r.i);
+    const g = r.ghostWire(s.wire); if (!g) return; const names = D.liveEnds(app.lab, g); // (named as they are on this bench)
     g.forEach((ep, k) => {
       const a = this.ab[k], p = app.lab.epPos(ep); if (!p) return; const cx = a.cv.getContext('2d'); const label = names[k] ? names[k].name : '';
       cx.clearRect(0, 0, 640, 112); cx.font = `700 52px ${TX.FONT}`; const tw = Math.min(640 - 120, cx.measureText(label).width); const bw = 112 + tw + 28;

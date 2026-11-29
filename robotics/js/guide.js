@@ -75,12 +75,21 @@ function doStep(app, s) {
 export const canDo = (s) => !!s && ['place', 'wire', 'edit', 'run', 'check', 'tap'].includes(s.k) && !(s.k === 'edit' && !s.set) && !(s.k === 'tap' && !s.region);
 async function waitDone(app, ms) { const r = app.rt; const t0 = performance.now(); while (performance.now() - t0 < ms) { if (r.doneSteps.has(r.i) || r.stepDone(r.step)) return true; await sleep(120); } return false; }
 async function buildAll(app) {
-  const r = app.rt; if (!r.lesson || app._building) return; app._building = true; const Ls = r.lesson;
+  const r = app.rt; if (!r.lesson || app._building) return; app._building = true; const Ls = r.lesson; app.renderCard();
+  const still = (i) => app.mode === 'lesson' && r.lesson === Ls && r.i >= i; // (the student left the lesson, went back or reset it: stop)
   try {
-    for (let guard = 0; guard < 120 && r.lesson === Ls; guard++) {
-      const s = r.step; if (!s) break;
-      if (s.k === 'act' || s.k === 'watch') { if (!r.stepDone(s)) { app.toast(tx(G.yourTurn, { s: tx(s.do) }), 'good', 7000); break; } }
-      if (!(r.doneSteps.has(r.i) || r.stepDone(s))) { if (!canDo(s)) break; if (!doStep(app, s)) break; if (!(await waitDone(app, s.k === 'run' || s.k === 'edit' ? 4000 : 1500))) break; await sleep(260); }
+    for (let guard = 0; guard < 120 && still(r.i); guard++) {
+      const s = r.step, i = r.i; if (!s) break;
+      if (s.k === 'watch' && !r.stepDone(s)) { // something to watch: the sketch running shows it by itself (a few seconds)
+        if (app.lab.mcu && app.lab.mcu.state !== 'running' && app.run) app.run();
+        const ok = await waitDone(app, 10000); if (!still(i)) break; if (!ok) { app.toast(tx(G.yourTurn, { s: tx(s.do) }), 'good', 7000); break; }
+      }
+      if (s.k === 'act' && !r.stepDone(s)) { app.toast(tx(G.yourTurn, { s: tx(s.do) }), 'good', 7000); break; }
+      if (!(r.doneSteps.has(r.i) || r.stepDone(s))) {
+        if (!canDo(s)) { if (s.do) app.toast(tx(G.yourTurn, { s: tx(s.do) }), 'good', 7000); break; }
+        if (!doStep(app, s)) break; if (!(await waitDone(app, s.k === 'run' || s.k === 'edit' ? 4000 : 1500))) break; await sleep(260);
+      }
+      if (!still(i)) break; if (r.i > i) continue; // (it went on to the next step by itself)
       if (r.i >= Ls.steps.length - 1) { app.toast(tx(G.allDone), 'good', 5000); break; }
       clearTimeout(app._adv); app.next(); await sleep(220);
     }
@@ -147,9 +156,9 @@ export function installGuide(app) {
     const r = app.rt, s = r.step; const show = app.mode === 'lesson' && s && s.k === 'wire' && !(app.xr && app.xr.session) && !(r.doneSteps.has(r.i) || r.stepDone(s));
     if (!show) { if (ends) { ends = null; endsKey = ''; for (const t of tags) t.style.display = 'none'; } return; }
     const key = r.lesson.id + '|' + r.i + '|' + app.lab.version;
-    if (key !== endsKey) { endsKey = key; const g = r.ghostWire(s.wire); const names = D.nowEnds(r.lesson.id, r.i); ends = g ? g.map((e, k) => ({ e, name: names[k] ? names[k].name : '' })) : null; if (ends) ends.forEach((x, k) => { tags[k].querySelector('span').textContent = x.name; }); }
+    if (key !== endsKey) { endsKey = key; const g = r.ghostWire(s.wire); const names = g ? D.liveEnds(app.lab, g) : []; ends = g ? g.map((e, k) => ({ e, name: names[k] ? names[k].name : '' })) : null; if (ends) ends.forEach((x, k) => { tags[k].querySelector('span').textContent = x.name; }); }
     if (!ends) { for (const t of tags) t.style.display = 'none'; return; }
-    ends.forEach((x, k) => { const p = app.stage.toScreen(app.lab.epPos(x.e)); const t = tags[k]; if (p.z > 1) { t.style.display = 'none'; return; } t.style.display = 'block'; t.style.left = p.x + 'px'; t.style.top = p.y + 'px'; });
+    ends.forEach((x, k) => { const t = tags[k], pos = app.lab.epPos(x.e); if (!pos) { t.style.display = 'none'; return; } const p = app.stage.toScreen(pos); if (p.z > 1) { t.style.display = 'none'; return; } t.style.display = 'block'; t.style.left = p.x + 'px'; t.style.top = p.y + 'px'; });
   });
   app.showMe = () => { const s = app.rt.step; return canDo(s) ? doStep(app, s) : false; };
   app.buildAll = () => buildAll(app);
