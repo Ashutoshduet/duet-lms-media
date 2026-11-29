@@ -91,7 +91,7 @@ async function buildAll(app) {
       }
       if (!still(i)) break; if (r.i > i) continue; // (it went on to the next step by itself)
       if (r.i >= Ls.steps.length - 1) { app.toast(tx(G.allDone), 'good', 5000); break; }
-      clearTimeout(app._adv); app.next(); await sleep(220);
+      clearTimeout(app._adv); app.next(); await sleep(220); if (!still(i + 1)) break; // (Back or Reset meanwhile: stop)
     }
   } finally { app._building = false; app.renderCard(); }
 }
