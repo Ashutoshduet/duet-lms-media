@@ -24,7 +24,7 @@ export const LW = {
   log: t3('Just now', 'अभी-अभी', 'Abhi-abhi'),
   nolog: t3('Nothing has changed yet.', 'अभी तक कुछ नहीं बदला।', 'Abhi tak kuch nahi badla.'),
   out: t3('the board sends', 'बोर्ड भेजता है', 'board bhejta hai'), inn: t3('the board reads', 'बोर्ड पढ़ता है', 'board padhta hai'),
-  pulses: t3('pulses {n}/s', 'पल्स {n}/s', 'pulse {n}/s'), pulseIn: t3('pulse {ms} ms', 'पल्स {ms} ms', 'pulse {ms} ms'),
+  pulses: t3('pulses {n}/s', 'पल्स {n}/s', 'pulse {n}/s'), pulseIn: t3('pulse {ms} ms', 'पल्स {ms} ms', 'pulse {ms} ms'), floating: t3('floating (not set)', 'फ़्लोटिंग (तय नहीं)', 'floating (tay nahi)'),
   glow: t3('Light running along a wire: it has a voltage on it now, and the current goes that way. A wire with no light is at 0 V.', 'जिस तार पर रोशनी दौड़ रही है उसमें अभी वोल्टेज है, और करंट उसी तरफ़ जा रहा है। बिना रोशनी वाला तार 0 V पर है।', 'Jis wire par roshni daud rahi hai usmein abhi voltage hai, aur current usi taraf ja raha hai. Bina roshni wala wire 0 V par hai.'),
   on: t3('on', 'चालू', 'on'), off: t3('off', 'बंद', 'band'),
   turned: t3('{p} turned to {a}', '{p} {a} पर घूमा', '{p} {a} par ghooma'),
@@ -32,6 +32,7 @@ export const LW = {
   pinTo: t3('Pin {p} ({w}) → {s}', 'पिन {p} ({w}) → {s}', 'Pin {p} ({w}) → {s}'),
   ago: t3('{n} s ago', '{n} s पहले', '{n} s pehle'), now: t3('now', 'अभी', 'abhi'),
   close: t3('Close', 'बंद करें', 'Band karein'),
+  ledL: t3('LED "L" on the board', 'बोर्ड पर लगी एलईडी "L"', 'Board par lagi LED "L"'),
   ser: t3('Serial Monitor: the last line', 'सीरियल मॉनिटर: आख़िरी लाइन', 'Serial Monitor: aakhri line'),
   tab: t3('👁 Live', '👁 लाइव', '👁 Live'),
 };
@@ -84,16 +85,19 @@ export function installLive(app) {
       if (!who) continue; seen.add(p.gpio);
       out.push({ id: p.id, gpio: p.gpio, label: p.label || p.id, who: nm(who.part) + ' ' + pinNm(who.part, who.pin), hist: new Float32Array(90), hi: 0, edges: [], lvl: null, word: '' });
     }
+    if (def.led !== undefined && !seen.has(def.led) && app.mode === 'lesson') { const lp = def.pins.find((q) => q.gpio === def.led); const mp = lab.mcu.pins && lab.mcu.pins[def.led]; if (lp && mp && mp.mode === 1) out.unshift({ id: lp.id, gpio: def.led, label: lp.label || lp.id, who: tx(LW.ledL), hist: new Float32Array(90), edges: [], lvl: null, word: '' }); }
     return out.slice(0, 10);
   }
   // ---------------------------------------------------------------- the state of a pin now
   // (a pin's short pulses, a microsecond trigger say, are too quick for the bench's picture: the board's own writes and
   // pulse readings are counted as they happen)
-  const W8 = {}; // gpio -> { lv, ups: [times of rising writes], spike, pulse: { us, at } }
-  const wOf = (g) => W8[g] || (W8[g] = { lv: 0, ups: [], spike: false, pulse: null });
+  const W8 = {}; // gpio -> { lv, sec (when this second began), cur, prev (rising writes this second, the second before), spike, pulse: { us, at } }
+  const wOf = (g) => W8[g] || (W8[g] = { lv: 0, sec: 0, cur: 0, prev: 0, spike: false, pulse: null });
+  const roll = (x, n) => { if (n - x.sec >= 1000) { x.prev = n - x.sec < 2000 ? x.cur : 0; x.cur = 0; x.sec = n; } };
+  const clearW8 = () => { for (const k of Object.keys(W8)) delete W8[k]; };
   function hook() {
     const lab = app.lab; if (!lab || lab._liveHooked) return; lab._liveHooked = true;
-    const ow = lab.onWrite.bind(lab); lab.onWrite = (pin, lv, t) => { const x = wOf(pin); if (lv && !x.lv) { const n = performance.now(); x.ups.push(n); if (x.ups.length > 400) x.ups.splice(0, 200); x.spike = true; } x.lv = lv ? 1 : 0; return ow(pin, lv, t); };
+    const ow = lab.onWrite.bind(lab); lab.onWrite = (pin, lv, t) => { const x = wOf(pin); if (lv && !x.lv) { roll(x, performance.now()); x.cur++; x.spike = true; } x.lv = lv ? 1 : 0; return ow(pin, lv, t); };
     const op = lab.pulse.bind(lab); lab.pulse = (pin, lv, t, timeout) => { const r = op(pin, lv, t, timeout); if (r && r.end > r.start) wOf(pin).pulse = { us: r.end - r.start, at: performance.now() }; return r; };
   }
   function sample(P, now) {
@@ -102,9 +106,10 @@ export function installLive(app) {
     P.servo = mp.servo && mp.servo.pin === P.gpio ? mp.servo : null;
     if (P.servo) { v = Math.max(0, Math.min(1, P.servo.angle() / 180)); dir = 'out'; }
     else if (mp.mode === 1) { const s = lab.pinStateFrame(P.gpio); v = s && s.out ? s.duty : 0; dir = 'out'; }
-    else { const u = lab.voltageAt('B:' + P.id); v = u === null ? 0 : Math.max(0, Math.min(1, u / vcc())); }
+    else { const u = lab.voltageAt('B:' + P.id); P.floating = u === null; v = P.floating ? 0 : Math.max(0, Math.min(1, u / vcc())); }
+    if (dir === 'out') P.floating = false;
     P.dir = dir; P.v = v; P.hist.copyWithin(0, 1); P.hist[P.hist.length - 1] = x.spike && !P.servo ? 1 : v; x.spike = false;
-    while (x.ups.length && now - x.ups[0] > 1000) x.ups.shift(); P.ups = x.ups.length;
+    roll(x, now); P.ups = Math.max(x.cur, x.prev); if (v >= 0.5) P.sawHi = now; // (a pin that went HIGH and was seen HIGH: not a too-short pulse)
     const d = v > 0.5 ? 1 : 0; if (P.lvl !== null && d !== P.lvl) { P.edges.push(now); } P.lvl = d;
     while (P.edges.length && now - P.edges[0] > 1000) P.edges.shift();
     P.pulse = x.pulse && now - x.pulse.at < 1500 ? x.pulse.us : null;
@@ -112,8 +117,9 @@ export function installLive(app) {
   function wordOf(P) {
     if (P.servo) return { s: 'SERVO ' + Math.round(P.servo.angle()) + '°', c: 'hi' };
     const n = Math.max(P.ups || 0, Math.round(P.edges.length / 2));
-    if (P.dir === 'out') { if (n >= 6 || (n >= 1 && P.v < 0.04)) return { s: tx(LW.pulses, { n: Math.max(1, n) }), c: 'hi' }; if (P.v > 0.04 && P.v < 0.96) return { s: 'PWM ' + Math.round(P.v * 100) + '%', c: 'hi' }; return P.v >= 0.5 ? { s: 'HIGH', c: 'hi' } : { s: 'LOW', c: 'lo' }; }
+    if (P.dir === 'out') { if (n >= 6 || (n >= 1 && P.v < 0.04 && !(performance.now() - (P.sawHi || 0) < 3500))) return { s: tx(LW.pulses, { n: Math.max(1, n) }), c: 'hi' }; if (P.v > 0.04 && P.v < 0.96) return { s: 'PWM ' + Math.round(P.v * 100) + '%', c: 'hi' }; return P.v >= 0.5 ? { s: 'HIGH', c: 'hi' } : { s: 'LOW', c: 'lo' }; }
     if (P.pulse) return { s: tx(LW.pulseIn, { ms: (P.pulse / 1000).toFixed(1) }), c: 'in' };
+    if (P.floating) return { s: tx(LW.floating), c: 'lo' };
     const u = P.v * vcc(); if (P.edges.length >= 6) return { s: tx(LW.pulses, { n: Math.round(P.edges.length / 2) }), c: 'in' }; return { s: (u >= vcc() * 0.6 ? 'HIGH ' : u <= vcc() * 0.3 ? 'LOW ' : '') + u.toFixed(1) + ' V', c: 'in' };
   }
   // ---------------------------------------------------------------- what changed, in words
@@ -172,7 +178,7 @@ export function installLive(app) {
     for (const w of lab.wires) {
       const o = view.wires.get(w.uid); if (!o) continue; const u = lab.voltageAt(w.a); const lv = run && u !== null ? Math.max(0, Math.min(1, u / vcc())) : 0;
       let f = flows.get(w.uid); if (f && f.o !== o) { dropFlow(w.uid); f = null; } // (the wire was laid again: its object is new)
-      if (lv < 0.03) { if (f) dropFlow(w.uid); continue; }
+      if (lv < 0.03) { if (f) { f.ov.visible = false; alive.add(w.uid); } continue; } // (a blinking LED's wire: the dashes wait, hidden)
       if (!f) {
         let tube = null; o.traverse((mesh) => { if (!tube && isTube(mesh, w)) tube = mesh; }); if (!tube) continue;
         const pa = lab.epPos(w.a), pb = lab.epPos(w.b); const len = pa && pb ? Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]) * 1.35 + 20 : 80;
@@ -181,23 +187,27 @@ export function installLive(app) {
         const ov = new THREE.Group(); const dm = new THREE.Mesh(tube.geometry, m); dm.renderOrder = 5; dm.raycast = () => {}; ov.add(dm); o.add(ov); // (beside the wire's own meshes, which stay hidden: the view draws all wires as one batch; a group, so the batch leaves it alone)
         const fromB = w.b.startsWith('B:') && !w.a.startsWith('B:'); f = { o, ov, m, dir: fromB ? 1 : -1 }; flows.set(w.uid, f); // (u runs from end a to end b: the dashes move away from the board's end)
       }
-      alive.add(w.uid);
+      alive.add(w.uid); f.ov.visible = true;
       f.m.opacity = 0.35 + 0.65 * lv; f.m.map.offset.x = (f.m.map.offset.x + f.dir * (0.012 + 0.03 * lv)) % 1;
     }
     for (const uid of [...flows.keys()]) if (!alive.has(uid)) dropFlow(uid);
-    if (flows.size && app.stage.kick) app.stage.kick(); // (draw again: the dashes moved)
+    if (app.stage.kick && [...flows.values()].some((f) => f.ov.visible)) app.stage.kick(); // (draw again: the dashes moved)
   }
   // ---------------------------------------------------------------- the pins' tags on the bench
+  const hide = (t) => { if (t.style.display !== 'none') t.style.display = 'none'; };
   function placeTags() {
     const run = app.lab.mcu.state === 'running';
-    while (tags.length < pins.length) { const d = document.createElement('div'); d.className = 'lv-tag'; document.body.appendChild(d); tags.push(d); }
+    if (!run) { for (const t of tags) hide(t); return; }
+    while (tags.length < pins.length) { const d = document.createElement('div'); d.className = 'lv-tag'; d.style.display = 'none'; document.body.appendChild(d); tags.push(d); }
     const placed = [];
     tags.forEach((t, k) => {
-      const P = pins[k]; if (!P || !run || (app.xr && app.xr.session)) { t.style.display = 'none'; return; }
-      const pos = app.lab.epPos('B:' + P.id); if (!pos) { t.style.display = 'none'; return; } const p = app.stage.toScreen(pos);
-      if (p.z > 1 || p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) { t.style.display = 'none'; return; }
-      const w = wordOf(P); const txt = P.label + ' · ' + w.s; if (t.textContent !== txt) t.textContent = txt; t.className = 'lv-tag ' + w.c; t.style.display = 'block';
-      const tw = t.offsetWidth || 60, th = t.offsetHeight || 18; let y = p.y; // (neighbouring pins: their tags stack up, never on top of each other)
+      const P = pins[k]; if (!P) { hide(t); return; }
+      const pos = app.lab.epPos('B:' + P.id); if (!pos) { hide(t); return; } const p = app.stage.toScreen(pos);
+      if (p.z > 1 || p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) { hide(t); return; }
+      const w = wordOf(P); const txt = P.label + ' · ' + w.s, cls = 'lv-tag ' + w.c; let dirty = false;
+      if (t.textContent !== txt) { t.textContent = txt; dirty = true; } if (t.className !== cls) t.className = cls; if (t.style.display !== 'block') { t.style.display = 'block'; dirty = true; }
+      if (dirty || !t._tw) { t._tw = t.offsetWidth || 60; t._th = t.offsetHeight || 18; } // (measured only when its words change)
+      const tw = t._tw, th = t._th; let y = p.y; // (neighbouring pins: their tags stack up, never on top of each other)
       for (let k2 = 0; k2 < 8 && placed.some((r) => Math.abs(r.x - p.x) < (r.w + tw) / 2 + 4 && Math.abs(r.y - y) < th + 2); k2++) y -= th + 3;
       placed.push({ x: p.x, y, w: tw }); t.style.left = p.x + 'px'; t.style.top = y + 'px';
     });
@@ -241,13 +251,14 @@ export function installLive(app) {
     o(dt);
     const now = performance.now(), lab = app.lab;
     if (app.xr && app.xr.session) { // in a headset: the light running along the wires only (it is part of the 3D bench), always while the sketch runs
-      for (const t of tags) t.style.display = 'none';
+      for (const t of tags) hide(t);
       if (now - tGlow > 33) { tGlow = now; if (lab.mcu.state === 'running') { if (!glowOn) glow(true); glowLevels(now); } else if (glowOn) glow(false); }
       return;
     }
     if (!on) { if (glowOn) glow(false); return; }
     hook();
-    const pk = lab.def.id + '|' + lab.parts.map((q) => q.uid).join() + '|' + lab.wires.map((w) => w.uid + w.a + w.b).join(); // (not lab.version: a pressed button rebuilds too)
+    const lp = lab.mcu.pins && lab.def.led !== undefined ? lab.mcu.pins[lab.def.led] : null;
+    const pk = lab.def.id + '|' + lab.parts.map((q) => q.uid).join() + '|' + lab.wires.map((w) => w.uid + w.a + w.b).join() + '|' + (lp ? lp.mode : ''); // (not lab.version: a pressed button rebuilds too)
     if (pk !== pinsKey) { pinsKey = pk; pins = findPins(); last = {}; built = ''; }
     if (now - tSample > 33) { tSample = now; for (const P of pins) sample(P, now); watchChanges(now); }
     if (now - tGlow > 33) { tGlow = now; if (lab.mcu.state === 'running') { if (!glowOn) glow(true); glowLevels(now); } else if (glowOn) glow(false); }
@@ -256,9 +267,9 @@ export function installLive(app) {
   };
   // the first Run opens it (unless the student closed it before); a new lesson starts a new "Just now"
   const r0 = app.run.bind(app);
-  app.run = (...a) => { const res = r0(...a); log = []; last = {}; if (!on && store.get() !== '0' && !app.isPhoneish()) show(true, false); return res; };
+  app.run = (...a) => { const res = r0(...a); log = []; last = {}; clearW8(); if (!on && store.get() !== '0' && !app.isPhoneish()) show(true, false); return res; };
   const ol = app.openLesson && app.openLesson.bind(app);
-  if (ol) app.openLesson = (...a) => { log = []; last = {}; if (glowOn) glow(false); return ol(...a); };
+  if (ol) app.openLesson = (...a) => { log = []; last = {}; clearW8(); if (glowOn) glow(false); return ol(...a); };
   const lang = () => { if (btn) btn.innerHTML = esc(tx(LW.btn)); if (tab) tab.textContent = tx(LW.tab); built = ''; };
   lang(); const sl = app.setLang && app.setLang.bind(app); if (sl) app.setLang = (...a) => { const r = sl(...a); lang(); if (on) render(true); return r; };
   app.live = { show, info: () => ({ on, pins: pins.map((P) => ({ pin: P.label, who: P.who, dir: P.dir, v: P.v, word: wordOf(P).s })), log: log.map((x) => x.s), glow: glowOn }) };
