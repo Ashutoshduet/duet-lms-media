@@ -4,7 +4,8 @@
 //
 //   sync.php            the progress page: copies everything that is new or changed, in steps of ~20 s, until done
 //   sync.php?check=1    quick (the app asks on load, at most every 10 minutes): one step only when the website is newer
-//   php sync.php        from a cron job: the whole copy at once
+//   php sync.php        from a cron job (on duetpower.in every 10 minutes, so a new version arrives even when nobody
+//                       opens the app): the whole copy; says one line (see private/robotics-sync-last.txt)
 //
 // The app's list of files and their hashes is <app>/offline.json on the website. Changed files are fetched and checked
 // against their hash; offline.json and sw.js are written last, so the app's offline copy (its service worker) sees a
@@ -17,7 +18,7 @@ const APP = 'robotics';
 const STEP_SECONDS = 20;
 const CHECK_EVERY = 600;
 
-@set_time_limit(120);
+@set_time_limit(PHP_SAPI === 'cli' ? 900 : 120);
 ignore_user_abort(true);
 $dir = __DIR__;
 $up = dirname($dir);
@@ -61,7 +62,7 @@ function safe_rel($rel) {
   if (!is_string($rel) || $rel === '' || strlen($rel) > 200) return false;
   if (!preg_match('~^[A-Za-z0-9._/-]+$~', $rel)) return false;
   if (strpos($rel, '..') !== false || $rel[0] === '/' || $rel[0] === '.') return false;
-  if (preg_match('~(^|/)\.|\.(php\d?|phtml|phar|htaccess|htpasswd|cgi|pl|sh)$~i', $rel)) return false;
+  if (preg_match('~(^|/)\.|\.(php\d?|pht|phps|phtml|phar|shtml|htaccess|htpasswd|cgi|pl|sh)$~i', $rel)) return false;
   return true;
 }
 function put_file($path, $body) {
@@ -100,20 +101,33 @@ function step($budget) {
     save_state($state_f, $s);
   }
   $left = count($todo);
+  $ver = (string) ($man['v'] ?? '');
+  if ($left === 0 && (($s['v'] ?? '') !== $ver || !is_file($dir . '/sw.js') || !is_file($dir . '/offline.json'))) {
+    // the last files: the worker and the list (the app's offline copy moves on only now). The worker must be the one for
+    // this list; if it cannot be fetched, the version is not marked done and the next run tries again.
+    $sw = http_get(ORIGIN . APP . '/sw.js?v=' . rawurlencode($ver));
+    if ($sw !== null && strpos($sw, "const VERSION = '" . $ver . "';") !== false && put_file($dir . '/sw.js', $sw) && put_file($dir . '/offline.json', $raw)) {
+      $s['v'] = $ver; $s['t'] = $man['t'] ?? 0;
+    } else { $left = 1; $failed++; }
+  }
   if ($left === 0) {
-    // the last files: the worker and the list (the app's offline copy moves on only now), and the files one folder up
-    $sw = http_get(ORIGIN . APP . '/sw.js?v=' . rawurlencode($man['v'] ?? ''));
-    if ($sw !== null) put_file($dir . '/sw.js', $sw);
-    put_file($dir . '/offline.json', $raw);
-    foreach (['licences.json', 'support.html'] as $f) { $b = http_get(ORIGIN . $f . '?t=' . time()); if ($b !== null && ($f !== 'licences.json' || json_decode($b) !== null)) put_file($up . '/' . $f, $b); }
-    $s['v'] = $man['v'] ?? ''; $s['t'] = $man['t'] ?? 0;
+    // the files one folder up (the school codes, the help page) change without a new app version: written when different
+    foreach (['licences.json', 'support.html'] as $f) {
+      $b = http_get(ORIGIN . $f . '?t=' . time());
+      if ($b !== null && ($f !== 'licences.json' || is_array(json_decode($b, true))) && @file_get_contents($up . '/' . $f) !== $b) put_file($up . '/' . $f, $b);
+    }
   }
   save_state($state_f, $s);
   flock($lock, LOCK_UN);
   return [$left === 0, $left, $total, $failed ? "$failed files could not be fetched this time (they are tried again)." : ''];
 }
 
-if ($cli) { do { [$ok, $left] = step(300); echo $ok ? "up to date\n" : "left: $left\n"; } while (!$ok && $left > 0); exit; }
+if ($cli) { // the cron job: at most 3 rounds; a file that keeps failing waits for the next run instead of a loop here
+  for ($n = 0; $n < 3; $n++) { [$ok, $left, , $msg] = step(300); if ($ok || $left < 0) break; }
+  $s = load_state($state_f);
+  echo gmdate('Y-m-d H:i') . ' UTC  ' . ($ok ? 'up to date: ' . $s['v'] : ($left < 0 ? $msg : "$left files left, the next run goes on. $msg")) . "\n";
+  exit($ok ? 0 : 1);
+}
 
 if ($check) { // the app's quick look (at most every 10 minutes); copies for one step when the website is newer
   header('Content-Type: application/json'); header('Cache-Control: no-store');
