@@ -61,32 +61,33 @@ function http_many($urls, $timeout = 60) {
 function safe_rel($rel) {
   if (!is_string($rel) || $rel === '' || strlen($rel) > 200) return false;
   if (!preg_match('~^[A-Za-z0-9._/-]+$~', $rel)) return false;
-  if (strpos($rel, '..') !== false || $rel[0] === '/' || $rel[0] === '.') return false;
-  if (preg_match('~(^|/)\.|\.(php\d?|pht|phps|phtml|phar|shtml|htaccess|htpasswd|cgi|pl|sh)$~i', $rel)) return false;
+  if (strpos($rel, '..') !== false || strpos($rel, '//') !== false || $rel[0] === '/' || $rel[0] === '.' || substr($rel, -1) === '/') return false;
+  if (preg_match('~(^|/)\.|\.(php\d?|pht|phps|phtml|phar|shtml|htaccess|htpasswd|cgi|pl|py|rb|sh|inc)(\.|$)~i', $rel)) return false;
+  if ($rel === 'sw.js' || $rel === 'offline.json') return false; // these two go last, in step()
   return true;
 }
 function put_file($path, $body) {
   $d = dirname($path); if (!is_dir($d) && !@mkdir($d, 0755, true)) return false;
   $tmp = $path . '.part-' . getmypid();
-  if (@file_put_contents($tmp, $body) === false) return false;
-  return @rename($tmp, $path);
+  if (@file_put_contents($tmp, $body) !== strlen($body) || !@rename($tmp, $path)) { @unlink($tmp); return false; }
+  return true;
 }
 function load_state($f) { $s = @json_decode(@file_get_contents($f), true); return is_array($s) ? $s : ['v' => '', 't' => 0, 'have' => [], 'checked' => 0]; }
-function save_state($f, $s) { @file_put_contents($f, json_encode($s)); }
+function save_state($f, $s) { put_file($f, json_encode($s)); } // through a rename: a reader never sees half a file
 
 // one step: up to $budget seconds of copying. -> [done, todo, total, message]
 function step($budget) {
   global $dir, $up, $state_f;
   $lock = fopen($dir . '/.sync-lock', 'c');
-  if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) return [false, -1, -1, 'busy'];
+  if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) { if ($lock) fclose($lock); return [false, -1, -1, 'busy']; }
   $s = load_state($state_f);
   $raw = http_get(ORIGIN . APP . '/offline.json?t=' . time());
   $man = $raw ? json_decode($raw, true) : null;
-  if (!$man || !isset($man['files']) || !is_array($man['files'])) { flock($lock, LOCK_UN); return [false, -1, -1, 'The website could not be reached.']; }
+  if (!$man || !isset($man['files']) || !is_array($man['files'])) { flock($lock, LOCK_UN); fclose($lock); return [false, -1, -1, 'The website could not be reached.']; }
   $s['checked'] = time();
   $todo = [];
   foreach ($man['files'] as $rel => $e) {
-    if (!safe_rel($rel) || !is_array($e)) continue;
+    if (!safe_rel($rel) || !is_array($e) || !isset($e[0]) || !is_string($e[0]) || $e[0] === '') continue;
     if (($s['have'][$rel] ?? '') !== $e[0] || !is_file($dir . '/' . $rel)) $todo[$rel] = $e;
   }
   $total = count($man['files']); $t0 = microtime(true); $failed = 0;
@@ -102,11 +103,13 @@ function step($budget) {
   }
   $left = count($todo);
   $ver = (string) ($man['v'] ?? '');
+  if ($left === 0 && $ver === '') { $left = 1; $failed++; } // a list without a version: never marked done
   if ($left === 0 && (($s['v'] ?? '') !== $ver || !is_file($dir . '/sw.js') || !is_file($dir . '/offline.json'))) {
     // the last files: the worker and the list (the app's offline copy moves on only now). The worker must be the one for
     // this list; if it cannot be fetched, the version is not marked done and the next run tries again.
     $sw = http_get(ORIGIN . APP . '/sw.js?v=' . rawurlencode($ver));
-    if ($sw !== null && strpos($sw, "const VERSION = '" . $ver . "';") !== false && put_file($dir . '/sw.js', $sw) && put_file($dir . '/offline.json', $raw)) {
+    if ($sw !== null && preg_match('~\bVERSION\s*=\s*([\'"])' . preg_quote($ver, '~') . '\1~', $sw)
+        && put_file($dir . '/offline.json', $raw) && put_file($dir . '/sw.js', $sw)) {
       $s['v'] = $ver; $s['t'] = $man['t'] ?? 0;
     } else { $left = 1; $failed++; }
   }
@@ -114,16 +117,17 @@ function step($budget) {
     // the files one folder up (the school codes, the help page) change without a new app version: written when different
     foreach (['licences.json', 'support.html'] as $f) {
       $b = http_get(ORIGIN . $f . '?t=' . time());
-      if ($b !== null && ($f !== 'licences.json' || is_array(json_decode($b, true))) && @file_get_contents($up . '/' . $f) !== $b) put_file($up . '/' . $f, $b);
+      if ($b !== null && $b !== '' && ($f !== 'licences.json' || is_array(json_decode($b, true))) && @file_get_contents($up . '/' . $f) !== $b) put_file($up . '/' . $f, $b);
     }
   }
   save_state($state_f, $s);
-  flock($lock, LOCK_UN);
+  flock($lock, LOCK_UN); fclose($lock);
   return [$left === 0, $left, $total, $failed ? "$failed files could not be fetched this time (they are tried again)." : ''];
 }
 
 if ($cli) { // the cron job: at most 3 rounds; a file that keeps failing waits for the next run instead of a loop here
-  for ($n = 0; $n < 3; $n++) { [$ok, $left, , $msg] = step(300); if ($ok || $left < 0) break; }
+  $t0 = microtime(true); $ok = false; $left = -1; $msg = '';
+  for ($n = 0; $n < 3 && microtime(true) - $t0 < 400; $n++) { [$ok, $left, , $msg] = step(min(240, max(30, (int) (400 - (microtime(true) - $t0))))); if ($ok || $left < 0) break; }
   $s = load_state($state_f);
   echo gmdate('Y-m-d H:i') . ' UTC  ' . ($ok ? 'up to date: ' . $s['v'] : ($left < 0 ? $msg : "$left files left, the next run goes on. $msg")) . "\n";
   exit($ok ? 0 : 1);
@@ -131,9 +135,12 @@ if ($cli) { // the cron job: at most 3 rounds; a file that keeps failing waits f
 
 if ($check) { // the app's quick look (at most every 10 minutes); copies for one step when the website is newer
   header('Content-Type: application/json'); header('Cache-Control: no-store');
+  $lock = @fopen($dir . '/.sync-lock', 'c');
+  if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) { if ($lock) fclose($lock); $s = load_state($state_f); echo json_encode(['ok' => true, 'v' => $s['v'], 'skip' => 1]); exit; } // a copy is running
   $s = load_state($state_f);
-  if (time() - ($s['checked'] ?? 0) < CHECK_EVERY) { echo json_encode(['ok' => true, 'v' => $s['v'], 'skip' => 1]); exit; }
+  if (time() - ($s['checked'] ?? 0) < CHECK_EVERY) { flock($lock, LOCK_UN); fclose($lock); echo json_encode(['ok' => true, 'v' => $s['v'], 'skip' => 1]); exit; }
   $s['checked'] = time(); save_state($state_f, $s);
+  flock($lock, LOCK_UN); fclose($lock);
   if (function_exists('fastcgi_finish_request')) { echo json_encode(['ok' => true, 'v' => $s['v']]); fastcgi_finish_request(); step(STEP_SECONDS); exit; }
   [$ok, $left] = step(STEP_SECONDS); echo json_encode(['ok' => $ok, 'left' => $left]); exit;
 }
@@ -143,7 +150,7 @@ $s = load_state($state_f);
 $done = $total > 0 ? $total - max(0, $left) : 0; $pct = $total > 0 ? floor($done * 100 / $total) : 0;
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DUET STEM · update</title><?php if (!$ok && $left !== -1) echo '<meta http-equiv="refresh" content="1">'; ?>
+<title>DUET STEM · update</title><?php if (!$ok && $left !== -1) echo '<meta http-equiv="refresh" content="' . ($msg ? 5 : 1) . '">'; ?>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0e13;color:#f2ede4;font:16px/1.5 system-ui,sans-serif}
 .b{width:min(460px,90vw);padding:24px;border-radius:16px;background:#141a24;border:1px solid #2a3140}.bar{height:8px;border-radius:4px;background:#2a3140;overflow:hidden;margin:14px 0}
 .bar i{display:block;height:100%;background:#f0a65a}a{color:#7fd1ff}small{color:#a39c90}</style></head><body><div class="b">
