@@ -30,6 +30,7 @@ import { install31 } from './app31.js'; // batch 31: the SIM800L's live line
 import { installSchool } from './schoolui.js'; // the school layer: students, scores and stars, classes, certificates, the parents' portfolio
 import { installCard } from './projectcard.js'; // the project card: what you need, how to connect, the code explained, what you learn (and a quiz)
 import { installGuide } from './guide.js'; // where each part and wire goes: a picture of the finished project, Show me, Build it all
+import { installLive } from './live.js'; // 👁 What's happening: the wires light up with voltage, every pin's level, what just changed
 import { installHelper } from './helper.js'; // 🛟 Help: what is wrong on the bench, and three hints for the step
 import { install6 } from './app6.js'; // batch 6: Raspberry Pi Pico and Pi 4: Python editor, Shell / Terminal, the Pi's screen (app6.js)
 
@@ -92,7 +93,7 @@ class App {
     install31(this); // batch 31
     installSchool(this); // the school layer (schoolui.js)
     installCard(this); // the project card (projectcard.js)
-    installGuide(this); // the guide on the step card (guide.js)
+    installGuide(this); installLive(this); // the guide on the step card (guide.js)
     installHelper(this); // the helper (helper.js)
     this.boot();
   }
