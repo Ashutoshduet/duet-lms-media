@@ -9,6 +9,8 @@ import { PARTS, fmtOhm } from './parts.js';
 import { BOARDS } from './boards.js';
 import { BY_ID } from './lessons.js';
 import { sheet, esc, t3 } from './schoolkit.js';
+import { connHTML, realHTML, bindReal } from './guide.js'; // the picture of the finished project; Build it for real
+import { RB } from './realbuild.js';
 
 const S = {
   btn: t3('📋 Project card', '📋 प्रोजेक्ट कार्ड', '📋 Project card'),
@@ -166,21 +168,22 @@ export function ideasOf(L) { const c = finalCode(L); return IDEAS.filter((i) => 
 // ------------------------------------------------------------ the sheet
 export function openCard(app, tab = 'need') {
   const L = app.rt.lesson; if (!L) return;
-  const tabs = ['need', 'conn', 'code', 'learn'];
+  const tabs = ['need', 'conn', 'code', 'real', 'learn'];
   const body = () => {
     if (tab === 'need') { const B = bom(L); return `<p class="mute"><b>${esc(tx(S.goal))}:</b> ${esc(tx(L.goal))}</p><table><tr><th>${esc(tx(S.item))}</th><th>${esc(tx(S.qty))}</th><th>${esc(tx(S.why))}</th></tr>${B.map((b) => `<tr><td>${b.img && app.thumbs && app.thumbs[b.img === 'led' ? 'led_red' : b.img] ? `<img src="${app.thumbs[b.img === 'led' ? 'led_red' : b.img]}" style="width:46px;height:34px;object-fit:contain;vertical-align:middle;margin-right:6px">` : ''}<b>${esc(b.name)}</b></td><td style="font-size:17px;font-weight:700;text-align:center">${b.n}</td><td class="mute">${esc(b.why)}</td></tr>`).join('')}</table><p class="mute">⚠ ${esc(tx(S.safety))}</p>`; }
-    if (tab === 'conn') { const C = connections(L); return `<table>${C.map((c, i) => `<tr><td style="width:34px;color:#7fd1ff;font-weight:700">${i + 1}</td><td>${esc(c.text)}${c.tip ? `<div class="mute">${esc(c.tip)}</div>` : ''}</td><td class="${c.done ? 'ok' : ''}" style="white-space:nowrap;font-size:12px">${esc(tx(c.done ? S.ready : S.you))}</td></tr>`).join('')}</table>`; }
+    if (tab === 'real') return realHTML(app, L, L.group === 'circuits' ? '' : finalCode(L), bom(L));
+    if (tab === 'conn') { const C = connections(L); return connHTML(app, L) + `<table>${C.map((c, i) => `<tr><td style="width:34px;color:#7fd1ff;font-weight:700">${i + 1}</td><td>${esc(c.text)}${c.tip ? `<div class="mute">${esc(c.tip)}</div>` : ''}</td><td class="${c.done ? 'ok' : ''}" style="white-space:nowrap;font-size:12px">${esc(tx(c.done ? S.ready : S.you))}</td></tr>`).join('')}</table>`; }
     if (tab === 'code') { const code = finalCode(L); if (!code.trim() || L.group === 'circuits') return `<p class="mute">${esc(tx(S.noCode))}</p>`;
       return `<table style="font-size:13px">${code.split('\n').map((ln, i) => { const e = explain(ln); const com = /^\s*(\/\/|#(?!include))/.test(ln); return ln.trim() ? `<tr><td class="mute" style="width:30px;text-align:right;font-family:var(--mono,monospace)">${i + 1}</td><td style="font-family:var(--mono,monospace);white-space:pre-wrap;color:${com ? '#6f7a8c' : '#d8dee8'}">${esc(ln)}</td><td style="color:#9fd17a">${esc(e)}</td></tr>` : ''; }).join('')}</table>`; }
     const I = ideasOf(L); const qs = I.filter((i) => i.q).slice(0, 3);
     return `<p class="mute"><b>${esc(tx(S.goal))}:</b> ${esc(tx(L.goal))}</p>${I.map((i) => `<div class="card"><b>💡 ${esc(tx(i.n))}</b><p style="margin:4px 0 0">${esc(tx(i.d))}</p></div>`).join('')}
       ${qs.length ? `<h3>${esc(tx(S.quiz))}</h3>${qs.map((i, k) => `<div class="card" data-q="${k}"><b>${k + 1}. ${esc(tx(i.q[0]))}</b><div class="row">${shuffle(i.q[1].map((o, j) => [o, j]), k + L.n).map(([o, j]) => `<button class="btn sm" data-a="${j}">${esc(tx(o))}</button>`).join('')}</div><div class="mute" data-r></div></div>`).join('')}<p id="pc-sc" class="stars"></p>` : ''}`;
   };
-  const html = () => `<h2>📋 ${esc(tx(L.title))}</h2><div class="row">${tabs.map((k) => `<button class="btn${k === tab ? ' pri' : ''}" data-tab="${k}">${esc(tx(S[k]))}</button>`).join('')}</div><div id="pc-b">${body()}</div>`;
+  const html = () => `<h2>📋 ${esc(tx(L.title))}</h2><div class="row">${tabs.map((k) => `<button class="btn${k === tab ? ' pri' : ''}" data-tab="${k}">${esc(tx(k === 'real' ? RB.tab : S[k]))}</button>`).join('')}</div><div id="pc-b">${body()}</div>`;
   const box = sheet(html(), { wide: true });
   const bind = () => {
-    for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; box.querySelector('#pc-b').innerHTML = body(); for (const x of box.querySelectorAll('[data-tab]')) x.className = 'btn' + (x.dataset.tab === tab ? ' pri' : ''); bindQ(); };
-    bindQ();
+    for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; box.querySelector('#pc-b').innerHTML = body(); for (const x of box.querySelectorAll('[data-tab]')) x.className = 'btn' + (x.dataset.tab === tab ? ' pri' : ''); bindQ(); bindReal(box, finalCode(L)); };
+    bindQ(); bindReal(box, finalCode(L));
   };
   const bindQ = () => { let right = 0, answered = 0; const qs = ideasOf(L).filter((i) => i.q).slice(0, 3);
     for (const c of box.querySelectorAll('[data-q]')) { const q = qs[+c.dataset.q]; for (const b of c.querySelectorAll('[data-a]')) b.onclick = () => { if (c.dataset.done) return; c.dataset.done = 1; answered++; const good = +b.dataset.a === q.q[2]; if (good) right++; b.classList.add(good ? 'go' : 'pri'); c.querySelector('[data-r]').textContent = good ? tx(S.right) : tx(S.wrong) + tx(q.d); const sc = box.querySelector('#pc-sc'); if (answered === qs.length && sc) { sc.textContent = tx(S.all, { n: right, m: qs.length }) + ' ' + '★'.repeat(right); if (app.school && app.school.quiz) app.school.quiz(L.id, right, qs.length); } }; } };

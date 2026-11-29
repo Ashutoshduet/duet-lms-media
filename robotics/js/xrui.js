@@ -18,6 +18,9 @@ import * as TX from './tex.js';
 import * as MD from './models.js';
 import { REGIONS } from './i18n.js';
 import { DRAWER } from './parts.js';
+import * as D from './diagram.js'; // the wiring diagram on the panel: the finished project from above, this step's wire glowing
+import { photo } from './photo.js';
+import { G, canDo } from './guide.js';
 
 const W = 1024, H = 1152, PW = 0.5; // canvas px, panel width in metres
 const C = { bg: '#0e131b', panel: '#161d28', line: '#2a3342', ink: '#f2ede4', mute: '#a39c90', acc: '#f0a65a', blue: '#7fd1ff', green: '#9fd17a', red: '#ff8a7a', btn: '#232c3a', on: '#f2ede4' };
@@ -27,6 +30,8 @@ const XW = {
   step: t3('Step', 'क़दम', 'Step'), parts: t3('Parts', 'पुर्ज़े', 'Parts'), code: t3('Code', 'कोड', 'Code'), robot: t3('Robot', 'रोबोट', 'Robot'),
   bench: t3('Bench', 'बेंच', 'Bench'), take: t3('Pull the trigger on the bench to put it down · B / Y to drop it', 'बेंच पर ट्रिगर दबाकर रखिए · B / Y से छोड़िए', 'Bench par trigger daba kar rakhiye · B / Y se chhodiye'),
   apply: t3('Make the step\'s change', 'क़दम का बदलाव कीजिए', 'Step ka badlaav kijiye'), pickNum: t3('Point at a number in the code, then − / +', 'कोड में किसी संख्या पर पॉइंट कीजिए, फिर − / +', 'Code mein kisi number par point kijiye, phir − / +'),
+  map: t3('Diagram', 'डायग्राम', 'Diagram'), close: t3('🔍 Close up', '🔍 पास से', '🔍 Paas se'), whole: t3('⌂ Whole bench', '⌂ पूरी बेंच', '⌂ Poori bench'),
+  thisStep: t3('This step', 'यह क़दम', 'Yeh step'), wholeP: t3('Whole project', 'पूरा प्रोजेक्ट', 'Poora project'), tapMap: t3('Tap the picture for the whole diagram', 'पूरे डायग्राम के लिए तस्वीर पर क्लिक कीजिए', 'Poore diagram ke liye tasveer par click kijiye'),
   sel: t3('Selected', 'चुना गया', 'Selected'), none: t3('Point at a part and click it to see it here.', 'किसी पुर्ज़े पर पॉइंट करके क्लिक कीजिए, वह यहाँ दिखेगा।', 'Kisi part par point karke click kijiye, woh yahan dikhega.'),
   prev: t3('‹ Lesson', '‹ पाठ', '‹ Lesson'), next: t3('Lesson ›', 'पाठ ›', 'Lesson ›'), lessons: t3('Lessons', 'पाठ', 'Lessons'), allLessons: t3('All lessons', 'सारे पाठ', 'Saare lessons'), exit: t3('Exit', 'बाहर', 'Exit'), hint: t3('Trigger or pinch: click / drag · Thumbstick: turn, size · Grip: turn the bench', 'ट्रिगर या चुटकी: क्लिक / खींचना · थंबस्टिक: घुमाना, आकार · ग्रिप: बेंच घुमाना', 'Trigger ya pinch: click / drag · Thumbstick: ghumana, size · Grip: bench ghumana'),
 };
@@ -45,7 +50,7 @@ export class XRUI {
     this.ray = new THREE.Raycaster();
   }
   // ------------------------------------------------------------ session
-  show(on) { this.panel.visible = on; for (const c of this.cursors) c.visible = false; if (on) { this.sig = ''; this.place(); } }
+  show(on) { this.panel.visible = on; for (const c of this.cursors) c.visible = false; if (this.ab) for (const a of this.ab) a.sp.visible = false; this.abKey = null; if (on) { this.sig = ''; this.place(); } }
   place() { // the panel stands to the left of the bench, turned towards you
     const xr = this.xr; const yaw = xr.yaw || 0; const base = new THREE.Vector3(-0.52, 1.2, -0.22);
     this.panel.position.copy(base.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw * 0.25)); this.panel.rotation.set(-0.18, 0.62, 0.11);
@@ -56,6 +61,7 @@ export class XRUI {
     if (!this.panel.visible) return;
     if (this.toastT > 0) this.toastT -= dt;
     for (let i = 0; i < 2; i++) this.point(i);
+    this.abTags();
     this.drawT -= dt; if (this.drawT <= 0) { this.drawT = 0.12; this.draw(); }
   }
   rayOf(i) { // the world-space ray of controller (or hand) i, or null
@@ -198,7 +204,7 @@ export class XRUI {
     const app = this.app, r = app.rt, s = r.step, w = app.world, m = app.lab.mcu;
     const hv = this.hover.map((h) => (h ? h.id : '')).join();
     const sel = app.sel ? (app.sel.part ? app.sel.part.uid + JSON.stringify(app.sel.part.props) : app.sel.wire ? app.sel.wire.uid : app.sel.region) : '';
-    return [this.tab, this.lgrp, this.lpage, app.licensed, !!(w && w.ready), L.lang, app.lessonId, app.mode, r.i, r.doneSteps.size, r.complete, s && r.stepDone(s), app.checkMsg && app.checkMsg.text, hv, sel, m.state, this.codeTop, this.num && this.num.i, app.code().length, app.code().slice(0, 200), app.tool, this.inHand && this.inHand.ad.type, this.toastT > 0 ? this.toastText : '', this.pressed ? this.pressed.it.id : '', app.stage.viewName, app.ranSrc === app.code()].join('|');
+    return [this.tab, this.lgrp, this.lpage, app.licensed, !!(w && w.ready), L.lang, app.lessonId, app.mode, r.i, r.doneSteps.size, r.complete, s && r.stepDone(s), app.checkMsg && app.checkMsg.text, hv, sel, m.state, this.codeTop, this.num && this.num.i, app.code().length, app.code().slice(0, 200), app.tool, this.inHand && this.inHand.ad.type, this.toastT > 0 ? this.toastText : '', this.pressed ? this.pressed.it.id : '', app.stage.viewName, app.ranSrc === app.code(), this.picN || 0, this.xr.focus, !!app._building, this.mapCrop, app.lab.version].join('|');
   }
   // what only changes because something runs (a part's live value, the robot's numbers, the running line): drawn again at
   // most twice a second, so a running sketch does not send the 1024 × 1152 panel to the GPU eight times a second (Quest)
@@ -214,11 +220,11 @@ export class XRUI {
     c.fillStyle = C.bg; this.round(0, 0, W, H, 28); c.fill();
     c.textBaseline = 'middle';
     // tabs
-    const tabs = [['step', XW.step], ['parts', XW.parts], ['code', XW.code]]; if (app.world) tabs.push(['robot', XW.robot]);
-    let x = 18; for (const [id, lab] of tabs) { const w = 150; this.button(x, 16, w, 62, tx(lab), () => { this.tab = id; }, this.tab === id, 'tab:' + id); x += w + 10; }
+    const tabs = [['step', XW.step], ['parts', XW.parts], ['code', XW.code]]; if (app.mode === 'lesson') tabs.push(['map', XW.map]); if (app.world) tabs.push(['robot', XW.robot]);
+    let x = 18; const tw = tabs.length > 4 ? 130 : 150; for (const [id, lab] of tabs) { this.button(x, 16, tw, 62, tx(lab), () => { this.tab = id; }, this.tab === id, 'tab:' + id); x += tw + 8; }
     LANGS.forEach((lg, k) => this.button(W - 18 - (3 - k) * 92, 16, 86, 62, { en: 'EN', hi: 'हिं', hg: 'Hg' }[lg], () => app.setLang(lg), L.lang === lg, 'lang:' + lg));
     c.fillStyle = C.line; c.fillRect(18, 92, W - 36, 2);
-    if (this.tab === 'lessons') this.drawLessons(); else if (this.tab === 'step') this.drawStep(); else if (this.tab === 'parts') this.drawParts(); else if (this.tab === 'code') this.drawCode(); else this.drawRobot();
+    if (this.tab === 'map' && app.mode !== 'lesson') this.tab = 'step'; if (this.tab === 'lessons') this.drawLessons(); else if (this.tab === 'step') this.drawStep(); else if (this.tab === 'parts') this.drawParts(); else if (this.tab === 'code') this.drawCode(); else if (this.tab === 'map') this.drawMap(); else this.drawRobot();
     // the bottom bar: run, tools, view, lessons
     const y = H - 150; c.fillStyle = C.line; c.fillRect(18, y - 14, W - 36, 2);
     const m = app.lab.mcu; const run = m.state === 'running' && app.lab.powered;
@@ -269,12 +275,85 @@ export class XRUI {
     if (app.checkMsg) y = this.wrap(app.checkMsg.text, 30, y + 8, W - 60, 25, app.checkMsg.ok ? C.green : C.red, 600, 3);
     if (r.complete && r.i === Ls.steps.length - 1) y = this.wrap('🎉 ' + t('lessonDone'), 30, y + 8, W - 60, 26, C.green, 700, 2);
     if (r.complete && r.i === Ls.steps.length - 1) { this.button(30, y + 10, 360, 60, '☰ ' + tx(XW.allLessons), () => { this.tab = 'lessons'; this.lgrp = null; }, false, 'alllessons'); y += 72; }
-    const by = Math.max(y + 18, 560); const last = r.i === Ls.steps.length - 1;
+    if ((s.k === 'wire' || s.k === 'place') && !done) { // where it goes: this spot of the finished project, the wire glowing from A to B
+      const ih = Math.max(140, Math.min(280, 600 - y - 58)), iw = W - 60, iy = y + 12;
+      this.drawPic('step|' + Ls.id + '|' + r.i + '|' + L.lang, Ls.id, { step: r.i, crop: true, aspect: iw / ih }, 30, iy, iw, ih);
+      this.items.push({ x: 30, y: iy, w: iw, h: ih, id: 'pic', act: () => { this.tab = 'map'; this.mapCrop = false; } });
+      const e = D.nowEnds(Ls.id, r.i); y = iy + ih + 6;
+      y = this.wrap(e.length ? tx(G.ends, { a: e[0].name, b: e[1].name }) : tx(G.place), 30, y, W - 60, 24, C.acc, 700, 1);
+    }
+    const by = Math.max(y + 16, 470); const last = r.i === Ls.steps.length - 1;
     this.button(30, by, 200, 70, t('back'), () => app.back(), false, 'back', null, null, r.i === 0);
     if (Ls.check) this.button(240, by, 330, 70, t('check'), () => app.check(), false, 'check');
     const canNext = last ? r.complete && !!LESSONS[LESSONS.indexOf(Ls) + 1] : done;
     this.button(W - 30 - 260, by, 260, 70, last && r.complete ? t('nextLesson') : t('next'), () => app.next(), false, 'next', C.acc, '#14100a', !canNext);
-    this.drawSelected(by + 92);
+    const b2 = by + 80, near = this.xr.focus === 'step';
+    this.button(30, b2, 300, 62, tx(G.show), () => { if (app.showMe) app.showMe(); }, false, 'showme', '#2b5d3a', null, !app.showMe || !canDo(s) || done || !!app._building);
+    this.button(340, b2, 300, 62, tx(G.all), () => { if (app.buildAll) app.buildAll(); }, false, 'buildall', null, null, !app.buildAll || r.complete || !!app._building);
+    this.button(650, b2, W - 30 - 650, 62, tx(near ? XW.whole : XW.close), () => this.xr.setFocus(near ? 'bench' : 'step'), near, 'closeup');
+    this.drawSelected(b2 + 80);
+  }
+  drawMap() { // the whole wiring diagram: the finished project from above (or this step's spot), and the wires in order
+    const c = this.cx, app = this.app, r = app.rt, Ls = r.lesson, s = r.step; let y = 112; if (!Ls) return;
+    const can = s && (s.k === 'wire' || s.k === 'place'); const crop = can && this.mapCrop !== false;
+    this.text(tx(D.DW.title), 30, y + 26, 30, C.ink, 700);
+    this.button(W - 30 - 2 * 210 - 10, y, 210, 56, tx(XW.thisStep), () => { this.mapCrop = true; }, crop, 'map:step', null, null, !can);
+    this.button(W - 30 - 210, y, 210, 56, tx(XW.wholeP), () => { this.mapCrop = false; }, !crop, 'map:all');
+    y += 70; const ih = 540, iw = W - 60;
+    this.drawPic('map|' + Ls.id + '|' + r.i + '|' + crop + '|' + L.lang, Ls.id, crop ? { step: r.i, crop: true, aspect: iw / ih } : { step: r.i }, 30, y, iw, ih);
+    if (can) this.items.push({ x: 30, y, w: iw, h: ih, id: 'map:pic', act: () => { this.mapCrop = !crop; } });
+    y += ih + 8;
+    const e = s && s.k === 'wire' ? D.nowEnds(Ls.id, r.i) : []; if (e.length) { this.fit(tx(G.ends, { a: e[0].long || e[0].name, b: e[1].long || e[1].name }), 30, y + 16, W - 60, 24, C.acc, 700); y += 38; }
+    const rows = D.rows(Ls.id, r.i), room = Math.max(1, Math.floor((H - 150 - 22 - y) / 32)); let k0 = Math.max(0, rows.findIndex((q) => q.state === 'now') - 2); k0 = Math.max(0, Math.min(k0, rows.length - room));
+    for (const q of rows.slice(k0, k0 + room)) {
+      const col = q.state === 'now' ? C.acc : q.state === 'todo' ? C.ink : C.mute; const mark = q.state === 'now' ? '▶ ' : q.state === 'todo' ? '' : '✓ ';
+      c.fillStyle = q.hex || '#888'; this.round(30, y + 6, 22, 22, 5); c.fill();
+      this.fit(`${mark}${q.n}. ${q.from}  →  ${q.to}`, 62, y + 17, W - 92, 22, col, q.state === 'now' ? 700 : 500); y += 32;
+    }
+  }
+  fit(s, x, y, w, px, col, wt) { // one line: smaller, then shortened, so it fits
+    const c = this.cx; let str = String(s); c.font = `${wt} ${px}px ${TX.FONT}`; while (px > 16 && c.measureText(str).width > w) { px -= 1; c.font = `${wt} ${px}px ${TX.FONT}`; }
+    if (c.measureText(str).width > w) { while (str.length > 2 && c.measureText(str + '…').width > w) str = str.slice(0, -1); str += '…'; }
+    c.fillStyle = col; c.textAlign = 'left'; c.fillText(str, x, y);
+  }
+  // a drawing of diagram.js (an SVG on the photo of the finished project) on the panel; drawn into a canvas of its own
+  // first, so the panel never takes a picture it may not use (the panel goes to the GPU as a texture)
+  drawPic(key, id, opt, x, y, w, h) {
+    const c = this.cx; c.fillStyle = '#ffffff'; this.round(x, y, w, h, 14); c.fill();
+    const P = this.pics || (this.pics = new Map()); let e = P.get(key);
+    if (!e) {
+      e = { cv: null }; P.set(key, e); if (P.size > 6) P.delete(P.keys().next().value);
+      const done = () => { this.picN = (this.picN || 0) + 1; this.sig = ''; };
+      photo(this.app, id).then((ph) => {
+        const svg = D.svg(id, Object.assign({}, opt, ph ? { photo: ph } : {})); const m = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg); if (!m) return;
+        const k = Math.min(w / +m[3], h / +m[4]), pw = Math.max(1, Math.round(+m[3] * k)), ph2 = Math.max(1, Math.round(+m[4] * k));
+        const im = new Image(); const u = URL.createObjectURL(new Blob([svg.replace('width="100%"', `width="${pw}" height="${ph2}"`)], { type: 'image/svg+xml' }));
+        im.onload = () => { URL.revokeObjectURL(u); try { const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph2; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, pw, ph2); cx.getImageData(0, 0, 1, 1); e.cv = cv; } catch (err) { e.bad = true; } done(); };
+        im.onerror = () => { URL.revokeObjectURL(u); e.bad = true; done(); }; im.src = u;
+      }).catch(() => { e.bad = true; });
+    }
+    if (e.cv) { c.save(); this.round(x, y, w, h, 14); c.clip(); c.drawImage(e.cv, x + (w - e.cv.width) / 2, y + (h - e.cv.height) / 2); c.restore(); }
+    else this.text(e.bad ? '—' : tx(G.photoWait), x + w / 2, y + h / 2, 24, '#6b6458', 600, false, 'center');
+  }
+  abTags() { // A and B over the two ends of the wire this step asks for, on the bench itself
+    const app = this.app, r = app.rt, s = r.step;
+    const want = app.mode === 'lesson' && r.lesson && s && s.k === 'wire' && !(r.doneSteps.has(r.i) || r.stepDone(s));
+    const key = want ? r.lesson.id + '|' + r.i + '|' + app.lab.version + '|' + L.lang : '';
+    if (key === this.abKey) return; this.abKey = key;
+    if (!this.ab) this.ab = [0, 1].map(() => { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 112; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, toneMapped: false })); sp.center.set(0.5, 0); sp.renderOrder = 26; sp.visible = false; sp.raycast = () => {}; return { cv, tex, sp }; });
+    for (const a of this.ab) { a.sp.visible = false; if (a.sp.parent !== this.stage.root) this.stage.root.add(a.sp); }
+    if (!want) return;
+    const g = r.ghostWire(s.wire); if (!g) return; const names = D.nowEnds(r.lesson.id, r.i);
+    g.forEach((ep, k) => {
+      const a = this.ab[k], p = app.lab.epPos(ep); if (!p) return; const cx = a.cv.getContext('2d'); const label = names[k] ? names[k].name : '';
+      cx.clearRect(0, 0, 640, 112); cx.font = `700 52px ${TX.FONT}`; const tw = Math.min(640 - 120, cx.measureText(label).width); const bw = 112 + tw + 28;
+      cx.fillStyle = '#ff8a00'; cx.beginPath(); cx.roundRect((640 - bw) / 2, 8, bw, 96, 48); cx.fill();
+      cx.fillStyle = '#ffffff'; cx.beginPath(); cx.arc((640 - bw) / 2 + 56, 56, 36, 0, Math.PI * 2); cx.fill();
+      cx.fillStyle = '#ff8a00'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(k ? 'B' : 'A', (640 - bw) / 2 + 56, 58);
+      cx.fillStyle = '#ffffff'; cx.textAlign = 'left'; cx.fillText(label, (640 - bw) / 2 + 104, 58, tw);
+      a.tex.needsUpdate = true; a.sp.scale.set(64, 11.2, 1); a.sp.position.set(p[0], p[1] + 5, p[2]); a.sp.visible = true;
+    });
+    this.stage.kick && this.stage.kick();
   }
   drawSelected(y) { // the part (or wire) clicked last, with its controls
     const c = this.cx, app = this.app, s = app.sel; c.fillStyle = C.line; c.fillRect(30, y, W - 60, 2); y += 14;

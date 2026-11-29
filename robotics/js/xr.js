@@ -65,7 +65,12 @@ export class XR {
   setFocus(f) { this.focus = f; this.place(); this.ui.sig = ''; }
   centre() {
     const Ls = this.app.mode === 'lesson' && this.app.rt.lesson; const w = Ls && Ls.world;
-    if (w && w.centre) return w.centre(this.focus); // batch 5: a world on its own desk (the micro:bit)
+    if (w && w.centre) return w.centre(this.focus === 'step' ? 'bench' : this.focus); // batch 5: a world on its own desk (the micro:bit)
+    if (this.focus === 'step') { // 🔍 Close up: this step's spot (the part's place, the wire's two ends) in the middle, bigger
+      const app = this.app, r = app.rt; const key = (r.lesson && r.lesson.id) + '|' + r.i + '|' + app.lab.version;
+      if (this.stepKey !== key) { this.stepKey = key; const pts = app.mode === 'lesson' && app.stepPoints ? app.stepPoints(r.step) : null; if (this.stepL !== (r.lesson && r.lesson.id)) { this.stepL = r.lesson && r.lesson.id; this.stepC = null; } if (pts && pts.length) this.stepC = [pts.reduce((q, p) => q + p[0], 0) / pts.length, 0, pts.reduce((q, p) => q + p[2], 0) / pts.length]; }
+      return this.stepC ? { c: this.stepC, k: 1.8 } : { c: [0, 0, 0], k: 1.5 };
+    }
     if (this.focus !== 'robot' || !w) return { c: [0, 0, 0], k: 1 };
     if (w.kind === 'car') return { c: [ARENA_POS[0], 0, ARENA_POS[2] + 60], k: 0.24 };
     const p = w.kind === 'arm' ? ARM_POS : w.kind === 'bin' ? BIN_POS : HYD_POS; return { c: [p[0] - 60, 0, p[2] + 40], k: 1 };
