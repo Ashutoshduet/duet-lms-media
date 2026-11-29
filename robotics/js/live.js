@@ -117,7 +117,7 @@ export function installLive(app) {
   function wordOf(P) {
     if (P.servo) return { s: 'SERVO ' + Math.round(P.servo.angle()) + '°', c: 'hi' };
     const n = Math.max(P.ups || 0, Math.round(P.edges.length / 2));
-    if (P.dir === 'out') { if (n >= 6 || (n >= 1 && P.v < 0.04 && !(performance.now() - (P.sawHi || 0) < 3500))) return { s: tx(LW.pulses, { n: Math.max(1, n) }), c: 'hi' }; if (P.v > 0.04 && P.v < 0.96) return { s: 'PWM ' + Math.round(P.v * 100) + '%', c: 'hi' }; return P.v >= 0.5 ? { s: 'HIGH', c: 'hi' } : { s: 'LOW', c: 'lo' }; }
+    if (P.dir === 'out') { if (n >= 6 || (n >= 1 && P.v < 0.04 && !(P.sawHi && performance.now() - P.sawHi < 3500))) return { s: tx(LW.pulses, { n: Math.max(1, n) }), c: 'hi' }; if (P.v > 0.04 && P.v < 0.96) return { s: 'PWM ' + Math.round(P.v * 100) + '%', c: 'hi' }; return P.v >= 0.5 ? { s: 'HIGH', c: 'hi' } : { s: 'LOW', c: 'lo' }; }
     if (P.pulse) return { s: tx(LW.pulseIn, { ms: (P.pulse / 1000).toFixed(1) }), c: 'in' };
     if (P.floating) return { s: tx(LW.floating), c: 'lo' };
     const u = P.v * vcc(); if (P.edges.length >= 6) return { s: tx(LW.pulses, { n: Math.round(P.edges.length / 2) }), c: 'in' }; return { s: (u >= vcc() * 0.6 ? 'HIGH ' : u <= vcc() * 0.3 ? 'LOW ' : '') + u.toFixed(1) + ' V', c: 'in' };
@@ -270,7 +270,7 @@ export function installLive(app) {
   app.run = (...a) => { const res = r0(...a); log = []; last = {}; clearW8(); if (!on && store.get() !== '0' && !app.isPhoneish()) show(true, false); return res; };
   const ol = app.openLesson && app.openLesson.bind(app);
   if (ol) app.openLesson = (...a) => { log = []; last = {}; clearW8(); if (glowOn) glow(false); return ol(...a); };
-  const lang = () => { if (btn) btn.innerHTML = esc(tx(LW.btn)); if (tab) tab.textContent = tx(LW.tab); built = ''; };
+  const lang = () => { if (btn) btn.innerHTML = esc(tx(LW.btn)); if (tab) tab.textContent = tx(LW.tab); pinsKey = ''; built = ''; }; // (the pins' names again, in the new language)
   lang(); const sl = app.setLang && app.setLang.bind(app); if (sl) app.setLang = (...a) => { const r = sl(...a); lang(); if (on) render(true); return r; };
   app.live = { show, info: () => ({ on, pins: pins.map((P) => ({ pin: P.label, who: P.who, dir: P.dir, v: P.v, word: wordOf(P).s })), log: log.map((x) => x.s), glow: glowOn }) };
 }
