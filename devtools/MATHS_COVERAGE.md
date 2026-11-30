@@ -1,7 +1,7 @@
 # Maths Lab 360: NCERT chapters and the activities that cover them
 
-Books: Classes 3–5 *Maths Mela* (2024–25), Classes 6–8 *Ganita Prakash* (Class 7 and 8 in two parts), Class 9 *Ganita Manjari* Part 1 (2026–27; Part 2 not
-published yet), Class 10 the rationalised NCERT book. `w…` activities are hands-on, at real size or in a real place
+Books: Classes 3–5 *Maths Mela* (2024–25), Classes 6–8 *Ganita Prakash* (Class 7 and 8 in two parts), Class 9 *Ganita Manjari* Parts 1 and 2
+(2026–27; Part 2 continues the numbering with Chapters 9–14), Class 10 the rationalised NCERT book. `w…` activities are hands-on, at real size or in a real place
 (`experiments_w*.js`, apparatus in `mathworld*.js`); `m…` activities are table-top
 (`experiments_m*.js`). The goal is at least one hands-on 3D activity per chapter, where the student does it with their
 own hands and, where it makes sense, stands inside the shape.
@@ -98,6 +98,12 @@ own hands and, where it makes sense, stands inside the shape.
 | 9 | 6 Measuring Space: Perimeter and Area | w9_lean_field, m9_parallelogram_area | |
 | 9 | 7 The Mathematics of Maybe | w9_spinner, m9_coin_probability | |
 | 9 | 8 Predicting What Comes Next | w9_grow_patterns, m9_tower_of_hanoi | |
+| 9 | 9 Propositions and their Converses | | |
+| 9 | 10 How Quantities Combine: Understanding Data | | |
+| 9 | 11 The World of Algorithms | | |
+| 9 | 12 Quadrilaterals | m9_midpoint_quad | |
+| 9 | 13 Two Variables, One Line | | |
+| 9 | 14 Math of Space: Surface Area and Volume | m9_orange_peel | |
 | 10 | 1 Real Numbers | w10_hcf_tiles | |
 | 10 | 2 Polynomials | w10_poly_graph | |
 | 10 | 3 Pair of Linear Equations | w10_two_lines | |
