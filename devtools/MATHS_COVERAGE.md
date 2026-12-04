@@ -87,7 +87,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 8 | P2 2 The Baudhayana-Pythagoras Theorem | m8_pythagoras, w8_pythagoras_water | |
 | 8 | P2 3 Proportional Reasoning-2 | w8_harvest_workers | |
 | 8 | P2 4 Exploring Some Geometric Themes | w8_sierpinski | |
-| 8 | P2 5 Tales by Dots and Lines | w8_level_stacks | |
+| 8 | P2 5 Tales by Dots and Lines | w8_level_stacks, m8_balance_mean | |
 | 8 | P2 6 Algebra Play | w8_think_number | |
 | 8 | P2 7 Area | w8_trapezium_field | |
 | 9 | 1 Orienting Yourself: The Use of Coordinates | w9_field_coords | |
@@ -107,7 +107,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 10 | 1 Real Numbers | w10_hcf_tiles | |
 | 10 | 2 Polynomials | w10_poly_graph | |
 | 10 | 3 Pair of Linear Equations | w10_two_lines | |
-| 10 | 4 Quadratic Equations | w10_ball_throw | |
+| 10 | 4 Quadratic Equations | w10_ball_throw, m10_quadratic_tiles | |
 | 10 | 5 Arithmetic Progressions | w10_ap_logs | |
 | 10 | 6 Triangles | w10_bpt | |
 | 10 | 7 Coordinate Geometry | w10_distance | |
