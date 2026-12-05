@@ -142,7 +142,7 @@ export class XRUI {
     const occ = a.ep ? lab.occupant(a.ep) : null; const partOnTop = part && !(occ && occ.part && occ.part.uid === part.uid && app.tool === 'wire');
     if (a.ep && (app.tool === 'wire' || !partOnTop) && lab.endpointFree(a.ep)) {
       if (this.pending && this.pending !== a.ep && app.tool === 'wire' && this.pendingIn === app.lessonId + '|' + app.mode) { app.makeWire(this.pending, a.ep); this.pending = null; app.view.showHover(null); return; }
-      this.drag[i] = { kind: 'wire', from: a.ep, lo0: a.lo.clone(), moved: false, region: hit && hit.kind === 'region' ? hit.id : null }; return;
+      this.drag[i] = { kind: 'wire', from: a.ep, lo0: a.lo.clone(), moved: false, region: hit && hit.kind === 'region' ? hit.id : null, wireTap: !(this.pending && this.pendingIn === app.lessonId + '|' + app.mode) && app.wireTap(hit) }; return;
     }
     if (a.ep && occ && occ.wire && !partOnTop) { app.select({ wire: occ.wire }); this.tab = 'step'; return; }
     if (part) { this.drag[i] = { kind: 'maybe', part, lo0: a.lo.clone() }; return; }
@@ -162,6 +162,9 @@ export class XRUI {
       if (!d.moved) { // a click, as with the mouse. Select tool: what it is (a header pin also counts as a tap on that part of the
         // board). Wire tool: the first end of a wire (the next click on an end point finishes it)
         if (app.tool !== 'wire') { if (d.region) app.tapRegion(d.region); this.pending = null; app.view.showHover(d.from); return; }
+        // (Wire tool: a click on a wire over a free hole picks the wire, so 🗑 on the panel takes it off; a pull from there, or a
+        // second click on the picked wire, still uses the hole under it)
+        if (d.wireTap) { const w = app.lab.wires.find((q) => q.uid === d.wireTap); if (w) { app.select({ wire: w }); this.tab = 'step'; app.view.showHover(null); return; } }
         if (d.region) { app.rt.taps.add(d.region); app.renderCard(); }
         this.pending = d.from; this.pendingIn = app.lessonId + '|' + app.mode; app.view.showHover(d.from, 0xffc040); return;
       }

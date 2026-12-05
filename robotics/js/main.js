@@ -549,7 +549,7 @@ class App {
       const more = this.tool === 'wire' && occ && occ.wire && this.lab.endpointFree(ep); // a screw terminal takes a second wire
       if (!occ || (occ.wire && this.tool !== 'wire') || more) {
         if (occ && occ.wire && !more) this.drag = { kind: 'wireEnd', wire: occ.wire, end: occ.wire.a === ep ? 'a' : 'b', from: occ.wire.a === ep ? occ.wire.b : occ.wire.a, x, y, moved: false };
-        else this.drag = { kind: 'wire', from: ep, x, y, moved: false, region: hit && hit.kind === 'region' ? hit.id : null };
+        else this.drag = { kind: 'wire', from: ep, x, y, moved: false, region: hit && hit.kind === 'region' ? hit.id : null, wireTap: this.wireTap(hit) };
         this.block(e); return;
       }
     }
@@ -633,6 +633,9 @@ class App {
       // a tap. Move tool: what it is (a header pin also counts as a tap on that part of the board).
       // Wire tool: the first end of a wire, or the second end of the one already started
       if (this.tool !== 'wire') { if (d.region) this.tapRegion(d.region); this.hoverEp = d.from; this.view.showHover(d.from); this.showTip({ x, y }); return; }
+      // Wire tool: a tap on a wire that lies over a free hole picks the wire (its card has 🗑 to take it off and connect it again);
+      // a drag from there, a tap while a wire is half made, or a second tap on the picked wire still uses the hole under it
+      if (d.wireTap) { const w = this.lab.wires.find((q) => q.uid === d.wireTap); if (w) { this.select({ wire: w }); this.view.showHover(null); return; } }
       if (d.region) { this.rt.taps.add(d.region); this.renderCard(); }
       if (this.pendingWire && this.pendingWire !== d.from) { this.makeWire(this.pendingWire, d.from); this.pendingWire = null; this.view.showHover(null); return; }
       this.pendingWire = d.from; this.view.showHover(d.from, 0xffc040); this.hoverEp = d.from; this.showTip({ x, y });
@@ -920,6 +923,7 @@ class App {
   // the joystick's stick, pushed by dx, dy (−1 .. 1 from the middle)
   stickTo(p, dx, dy) { p.state.x = Math.max(0, Math.min(1, 0.5 + dx / 2)); p.state.y = Math.max(0, Math.min(1, 0.5 + dy / 2)); this.lab.stateV++; this.lab.instKey = null; this.stage.kick(); }
   onBT(r) { if (r !== 'ok' && WORLD_BT[r]) this.toast(tx(WORLD_BT[r]), 'bad', 4000); }
+  wireTap(hit) { return this.tool === 'wire' && hit && hit.kind === 'wire' && !this.pendingWire && !(this.sel && this.sel.wire && this.sel.wire.uid === hit.uid) ? hit.uid : null; }
   removeSel() { const s = this.sel; if (!s) return; if (s.part) this.lab.removePart(s.part); if (s.wire) this.lab.removeWire(s.wire); this.closeCallout(); }
   // ------------------------------------------------------------ multimeter
   setProbe(ep) {
