@@ -13,7 +13,8 @@ const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: no I, L, 
 export function normCode(s) {
   let t = String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
   if (t.startsWith('DUET')) t = t.slice(4);
-  return [...t].filter((c) => ALPHA.includes(c)).join('');
+  t = [...t].filter((c) => ALPHA.includes(c)).join('');
+  return t.length === 15 && t.startsWith('DET') ? t.slice(3) : t; // "DUET" typed again in front of the code (a keypad without U gives DET)
 }
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha = async (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -30,9 +31,10 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'
 const save = (v) => { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} };
 // never wait more than 10 s for the list: on a slow school network the screen says so instead of hanging
 let CLAIM = ''; // the DUET STEM register's address, from the list
+const SAVED = Symbol('saved'); // list[SAVED]: the list is this device's saved copy (no internet). It may be older than a code, so it never withdraws one
 async function fetchList(live) { // live: a code being typed in now needs the newest list (the Android app otherwise answers at once from its saved copy)
   const ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ac && setTimeout(() => ac.abort(), 10000);
-  try { const r = await fetch(LIST.href + '?t=' + Date.now() + (live ? '&live=1' : ''), { cache: 'no-store', signal: ac ? ac.signal : undefined }); if (!r.ok) throw new Error('list ' + r.status); const j = await r.json(); CLAIM = j.claim || ''; return j.codes || {}; }
+  try { const r = await fetch(LIST.href + '?t=' + Date.now() + (live ? '&live=1' : ''), { cache: 'no-store', signal: ac ? ac.signal : undefined }); if (!r.ok) throw new Error('list ' + r.status); const j = await r.json(); CLAIM = j.claim || ''; const codes = j.codes || {}; if (r.headers.get('X-Duet-Saved')) codes[SAVED] = true; return codes; }
   finally { if (tm) clearTimeout(tm); }
 }
 // this device, the same every time inside this app (Android: from the system, so a reinstall keeps it)
@@ -99,7 +101,7 @@ export async function checkCode(app, code, dev) { // dev: the pen drive's comput
   if (normCode(code).length < 8) return { ok: false, key: 'bad' };
   let list; try { list = await fetchList(true); } catch (err) { return { ok: false, key: 'net' }; }
   const h = await codeHash(code); const e = list[h];
-  if (!e || e.r) return { ok: false, key: 'bad' };
+  if (!e || e.r) return { ok: false, key: !e && list[SAVED] ? 'net' : 'bad' }; // a saved list may be older than the code
   if (!covers(e.a, app)) return { ok: false, key: 'app' };
   if (e.u < today()) return { ok: false, key: 'exp', d: e.u };
   const name = e.e ? await openName(code, e.e) : '';
@@ -113,6 +115,7 @@ export function licenceExpired(app) { const v = load(); return v && covers(v.a, 
 export function recheckLicence(app) {
   const have = load(); if (!have) return;
   fetchList().then(async (list) => {
+    if (list[SAVED]) return; // offline: the licence stays as it is until the newest list can be read
     const e = list[have.h]; if (!e || e.r) { save(null); location.reload(); return; }
     if (e.u !== have.u || JSON.stringify(e.a) !== JSON.stringify(have.a)) { save({ ...have, u: e.u, a: e.a, t: Date.now() }); if (e.u < today() || !covers(e.a, app)) { location.reload(); return; } }
     // a code for a number of devices: this device must still hold one of its places (a code passed on stops here;

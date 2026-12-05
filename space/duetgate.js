@@ -24,7 +24,9 @@
   const HELP = new URL('../support.html', SRC).href;
   const KEY = 'duet.lic.v1';
   const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: no I, L, O, U
-  const norm = (s) => { let t = String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1'); if (t.startsWith('DUET')) t = t.slice(4); return [...t].filter((c) => ALPHA.includes(c)).join(''); };
+  // "DUET" typed again in front of a 12-letter code: on the headset keypad (no U) it comes out as DET + the code
+  const norm = (s) => { let t = String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1'); if (t.startsWith('DUET')) t = t.slice(4); t = [...t].filter((c) => ALPHA.includes(c)).join(''); return t.length === 15 && t.startsWith('DET') ? t.slice(3) : t; };
+  const vrTyped = (c) => (c.length > 12 && c.startsWith('DET') ? c.slice(3) : c); // headset keypad: DET + more than 12 keys is "DUET" typed again
   const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
   const sha = (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
   const codeHash = async (c) => hex(await sha('duet-lic|' + norm(c)));
@@ -40,9 +42,10 @@
   const put = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) {} };
   // never wait more than 10 s for the list: on a slow school network the screen says so instead of hanging
   let CLAIM = ''; // the DUET STEM register's address, from the list
+  const SAVED = Symbol('saved'); // list[SAVED]: the list is this device's saved copy (no internet). It may be older than a code, so it never withdraws one
   async function fetchList(live) { // live: a code being typed in now needs the newest list (the Android app otherwise answers at once from its saved copy)
     const ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ac && setTimeout(() => ac.abort(), 10000);
-    try { const r = await fetch(LIST + '?t=' + Date.now() + (live ? '&live=1' : ''), { cache: 'no-store', signal: ac ? ac.signal : undefined }); if (!r.ok) throw new Error('list ' + r.status); const j = await r.json(); CLAIM = j.claim || ''; return j.codes || {}; }
+    try { const r = await fetch(LIST + '?t=' + Date.now() + (live ? '&live=1' : ''), { cache: 'no-store', signal: ac ? ac.signal : undefined }); if (!r.ok) throw new Error('list ' + r.status); const j = await r.json(); CLAIM = j.claim || ''; const codes = j.codes || {}; if (r.headers.get('X-Duet-Saved')) codes[SAVED] = true; return codes; }
     finally { if (tm) clearTimeout(tm); }
   }
   // this device, the same every time inside this app (Android: from the system, so a reinstall keeps it)
@@ -120,6 +123,7 @@
     recheck() {
       const have = get(KEY); if (!have) return;
       fetchList().then(async (list) => {
+        if (list[SAVED]) return; // offline: the code stays as it is until the newest list can be read
         const e = list[have.h];
         if (!e || e.r) { put(KEY, null); location.reload(); return; }
         if (e.u !== have.u || JSON.stringify(e.a) !== JSON.stringify(have.a)) { put(KEY, { ...have, u: e.u, a: e.a, t: Date.now() }); if (e.u < today() || !covers(e.a, this.app)) { location.reload(); return; } }
@@ -132,7 +136,7 @@
       if (norm(code).length < 12) return { ok: false, key: 'short' };
       let list; try { list = await fetchList(true); } catch (err) { return { ok: false, key: 'net' }; }
       const h = await codeHash(code); const e = list[h];
-      if (!e || e.r) return { ok: false, key: 'bad' };
+      if (!e || e.r) return { ok: false, key: !e && list[SAVED] ? 'net' : 'bad' }; // a saved list may be older than the code
       if (!covers(e.a, this.app)) return { ok: false, key: 'app' };
       if (e.u < today()) return { ok: false, key: 'exp', d: e.u };
       const name = e.e ? await openName(code, e.e) : '';
@@ -291,13 +295,13 @@
       else if (id === 'clr') V.code = '';
       else if (id === 'demo') { this.startDemo(); return; }
       else if (id === 'go') {
-        if (V.code.length < 12) { V.msg = this.t('short'); V.cls = 'e'; V.dirty = true; return; }
+        if (vrTyped(V.code).length < 12) { V.msg = this.t('short'); V.cls = 'e'; V.dirty = true; return; }
         V.busy = true; V.msg = this.t('wait'); V.cls = ''; V.dirty = true;
-        const r = await this.check(V.code); V.busy = false;
+        const r = await this.check(vrTyped(V.code)); V.busy = false;
         V.msg = this.msgFor(r); V.cls = r.ok ? 'k' : 'e'; V.dirty = true;
         if (r.ok) this.done(r);
         return;
-      } else if (id.startsWith('k_') && V.code.length < 12) V.code += id.slice(2);
+      } else if (id.startsWith('k_') && V.code.length < (V.code.startsWith('DET') ? 15 : 12)) V.code += id.slice(2); // DET…: "DUET" typed again, 3 more keys
       V.msg = ''; V.dirty = true;
     },
     vrDraw() {
@@ -315,7 +319,7 @@
       lines.slice(0, 2).forEach((l, i) => x.fillText(l, W / 2, 170 + i * 30));
       // the code typed so far
       x.fillStyle = '#0b0f17'; x.beginPath(); x.roundRect(130, 222, W - 260, 82, 18); x.fill(); x.strokeStyle = '#f0a65a'; x.lineWidth = 3; x.stroke();
-      const g = (V.code + '____________').slice(0, 12); const shown = 'DUET-' + g.slice(0, 4) + '-' + g.slice(4, 8) + '-' + g.slice(8, 12);
+      const g = (vrTyped(V.code) + '____________').slice(0, 12); const shown = 'DUET-' + g.slice(0, 4) + '-' + g.slice(4, 8) + '-' + g.slice(8, 12);
       x.font = F(700, 44); const total = x.measureText(shown).width; let px = W / 2 - total / 2; x.textAlign = 'left';
       for (let i = 0; i < shown.length; i++) { const ch = shown[i]; const typed = i < 5 || (ch !== '_' && ch !== '-'); x.fillStyle = ch === '_' ? 'rgba(255,255,255,0.25)' : typed ? '#ffffff' : 'rgba(255,255,255,0.45)'; x.fillText(ch, px, 264); px += x.measureText(ch).width; }
       x.textAlign = 'center';

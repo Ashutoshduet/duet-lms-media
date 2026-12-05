@@ -88,8 +88,9 @@ def subject_extra(repo, app):
             if not os.path.isdir(d): continue
             for p, v in files_of(d).items():
                 if sub == 'tex' or re.sub(r'(_1k)?\.(jpg|hdr)$', '', p) in imgs: out['../maths/' + sub + '/' + p] = v
-    lic = os.path.join(repo, 'licences.json')
-    if os.path.exists(lic): d = open(lic, 'rb').read(); out['../licences.json'] = [hashlib.sha1(d).hexdigest()[:12], len(d)]
+    # ../licences.json is NOT listed: the code list changes whenever codes are issued, with no new app version, so a
+    # listed copy would never match its hash again (the offline copy would never finish) and could answer a new code
+    # with an old list. The worker fetches it fresh every time and keeps the last copy only for use without internet.
     return out
 
 def maths_extra(repo): return subject_extra(repo, 'maths')

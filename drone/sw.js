@@ -4,8 +4,8 @@
 // changed: unchanged files (narration, models) are copied across from the saved copy, never downloaded twice.
 // Until a new version is completely saved, the older complete copy keeps serving the app offline.
 const APP = 'dsim';
-const VERSION = 'dsim-ace61d36a6';
-const FILES = {"duetboard.js":["b2a7c18c3125",41022],"duetgate.js":["3848640d5c58",32680],"duetoffline.js":["d9402d499d6a",3630],"duetperf.js":["31927f904b63",6991],"index.html":["6da01c3daf83",369266],"manifest.webmanifest":["a490670e9f2b",729],"privacy.html":["e872132afb95",5905],"brand/duet-stem-logo-light.png":["e54d4ac0b5a9",50308],"fonts/chakra-petch-latin-600-normal.woff2":["78a5eac04cfe",9156],"fonts/chakra-petch-latin-700-normal.woff2":["b3fbc64d485f",8992],"fonts/ibm-plex-mono-latin-500-normal.woff2":["8604c8c81fec",14988],"fonts/ibm-plex-mono-latin-700-normal.woff2":["d2cee55b56ea",14956],"fonts/ibm-plex-sans-latin-400-normal.woff2":["b947749baab5",19156],"fonts/ibm-plex-sans-latin-500-normal.woff2":["386db54484cf",20064],"fonts/ibm-plex-sans-latin-600-normal.woff2":["4cfc3c246e97",20356],"icons/apple-touch-icon.png":["33fb3aea90d5",57077],"icons/icon-192.png":["dd305f39180f",64713],"icons/icon-512.png":["4c679def6a9a",427288],"icons/maskable-512.png":["8197eda279d0",405802],"lib/three.module.js":["2992ecd75d9d",670681],"lib/addons/controls/OrbitControls.js":["790917328111",29868],"lib/addons/objects/Sky.js":["44e356e5971c",6819],"lib/addons/utils/BufferGeometryUtils.js":["75fd8f4da96a",31906]}; // path: [sha1-12, bytes]
+const VERSION = 'dsim-35c46fed67';
+const FILES = {"duetboard.js":["b2a7c18c3125",41022],"duetgate.js":["cba736c095f3",33513],"duetoffline.js":["d9402d499d6a",3630],"duetperf.js":["31927f904b63",6991],"index.html":["6da01c3daf83",369266],"manifest.webmanifest":["a490670e9f2b",729],"privacy.html":["e872132afb95",5905],"brand/duet-stem-logo-light.png":["e54d4ac0b5a9",50308],"fonts/chakra-petch-latin-600-normal.woff2":["78a5eac04cfe",9156],"fonts/chakra-petch-latin-700-normal.woff2":["b3fbc64d485f",8992],"fonts/ibm-plex-mono-latin-500-normal.woff2":["8604c8c81fec",14988],"fonts/ibm-plex-mono-latin-700-normal.woff2":["d2cee55b56ea",14956],"fonts/ibm-plex-sans-latin-400-normal.woff2":["b947749baab5",19156],"fonts/ibm-plex-sans-latin-500-normal.woff2":["386db54484cf",20064],"fonts/ibm-plex-sans-latin-600-normal.woff2":["4cfc3c246e97",20356],"icons/apple-touch-icon.png":["33fb3aea90d5",57077],"icons/icon-192.png":["dd305f39180f",64713],"icons/icon-512.png":["4c679def6a9a",427288],"icons/maskable-512.png":["8197eda279d0",405802],"lib/three.module.js":["2992ecd75d9d",670681],"lib/addons/controls/OrbitControls.js":["790917328111",29868],"lib/addons/objects/Sky.js":["44e356e5971c",6819],"lib/addons/utils/BufferGeometryUtils.js":["75fd8f4da96a",31906]}; // path: [sha1-12, bytes]
 const NET_FIRST = /\.(js|mjs|json|html|webmanifest)$/; // code and text: newest from the network when it answers fast
 const SCOPE = self.registration.scope;
 const PATHS = Object.keys(FILES);
@@ -105,12 +105,31 @@ async function ranged(r, p) {
   const s = h[1] ? +h[1] : 0, e = Math.min(h[2] ? +h[2] : b.size - 1, b.size - 1);
   return new Response(b.slice(s, e + 1), { status: 206, headers: { 'Content-Type': m.headers.get('Content-Type') || 'application/octet-stream', 'Content-Range': `bytes ${s}-${e}/${b.size}`, 'Content-Length': String(e - s + 1), 'Accept-Ranges': 'bytes' } });
 }
+// The school code list (../licences.json) changes whenever DUET STEM issues codes, with no new app version. A code typed in
+// just now must be checked against the newest list, so it always comes from the internet; the last list seen is kept
+// (one copy for every DUET app on this website) only for when there is no internet.
+const LIST_CACHE = 'duet-code-list', LIST_KEY = new URL('../licences.json', SCOPE).href;
+async function codeList(e, r) {
+  try {
+    const res = await fetch(r.url, { cache: 'no-store', credentials: 'same-origin' });
+    // only a real code list: a Wi-Fi login page (200, HTML) is no answer and must not replace the saved list
+    const txt = res.ok ? await res.text() : ''; let j = null; try { j = JSON.parse(txt); } catch (err) { /* not the list */ }
+    if (j && j.codes && typeof j.codes === 'object' && !Array.isArray(j.codes)) {
+      e.waitUntil(caches.open(LIST_CACHE).then((c) => c.put(LIST_KEY, new Response(txt, { headers: { 'Content-Type': 'application/json' } }))).catch(() => {}));
+      return new Response(txt, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
+  } catch (err) { /* no internet: the saved list below */ }
+  // marked as the saved copy: the app never withdraws a code because of it (it may be older than the code)
+  try { const m = await (await caches.open(LIST_CACHE)).match(LIST_KEY); if (m) return new Response(await m.blob(), { headers: { 'Content-Type': 'application/json', 'X-Duet-Saved': '1' } }); } catch (err) { /* none saved */ }
+  return new Response('', { status: 504, statusText: 'offline' });
+}
 self.addEventListener('fetch', (e) => {
   const r = e.request; if (r.method !== 'GET') return;
   let p;
   if (r.url.startsWith(SCOPE)) p = decodeURI(new URL(r.url).pathname.slice(new URL(SCOPE).pathname.length));
   else if (r.url.startsWith(ROOT)) p = '../' + decodeURI(new URL(r.url).pathname.slice(new URL(ROOT).pathname.length));
   else return;
+  if (p === '../licences.json') { e.respondWith(codeList(e, r)); return; }
   if (p === '' || p.endsWith('/')) p += 'index.html';
   if (!(p in FILES)) return; // not part of the app: the browser handles it as usual
   if (r.headers.has('range')) { e.respondWith(ranged(r, p)); return; }
