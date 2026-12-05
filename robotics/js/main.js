@@ -31,6 +31,7 @@ import { installSchool } from './schoolui.js'; // the school layer: students, sc
 import { installCard } from './projectcard.js'; // the project card: what you need, how to connect, the code explained, what you learn (and a quiz)
 import { installGuide } from './guide.js'; // where each part and wire goes: a picture of the finished project, Show me, Build it all
 import { installLive } from './live.js'; // 👁 What's happening: the wires light up with voltage, every pin's level, what just changed
+import { installHome, HW, CLASSES, fitsClass } from './home.js'; // 🏠 the lesson library: class → course or projects by topic, board, output
 import { installHelper } from './helper.js'; // 🛟 Help: what is wrong on the bench, and three hints for the step
 import { install6 } from './app6.js'; // batch 6: Raspberry Pi Pico and Pi 4: Python editor, Shell / Terminal, the Pi's screen (app6.js)
 
@@ -93,7 +94,7 @@ class App {
     install31(this); // batch 31
     installSchool(this); // the school layer (schoolui.js)
     installCard(this); // the project card (projectcard.js)
-    installGuide(this); installLive(this); // the guide on the step card (guide.js)
+    installGuide(this); installLive(this); installHome(this); // the guide on the step card (guide.js), What's happening (live.js), the library (home.js)
     installHelper(this); // the helper (helper.js)
     this.boot();
   }
@@ -103,7 +104,9 @@ class App {
     try { await Promise.all([this.stage.loadEnv('env/workshop_1k.hdr'), document.fonts ? document.fonts.ready : null]); } catch (e) { console.warn('env', e); }
     if (bar) { bar.style.animation = 'none'; bar.style.width = '100%'; bar.style.transform = 'none'; }
     const first = Q.get('lesson') || (Q.has('free') ? null : store.get('lesson')) || 'meet';
+    const fresh = !Q.get('lesson') && !Q.has('free') && !store.get('lesson'); // the very first visit: the library opens, to pick the class
     if (Q.has('free')) this.openFree(); else this.openLesson(BY_ID[first] ? first : 'meet', true);
+    if (fresh && !TEST && !Q.has('nohome') && this.home) setTimeout(() => { if (!(this.xr && this.xr.session)) this.home.open(); }, 400);
     this.layout();
     nextFrame().then(nextFrame).then(() => { document.body.classList.add('ready'); if (TEST) document.title = 'READY'; }); // (stage.js: also when the installed app is already in VR)
     setTimeout(() => this.makeThumbs(this.drawerList()), TEST ? 50 : 600);
@@ -288,7 +291,7 @@ class App {
     $('#m-lessons').onclick = () => this.openLesson(this.lessonId || store.get('lesson') || 'meet');
     $('#m-free').onclick = () => this.openFree();
     $('#b-sound').onclick = () => { this.sound.on = !this.sound.on; store.set('sound', this.sound.on ? '1' : '0'); this.sound.unlock(); if (!this.sound.on) this.sound.silence(); this.renderTop(); };
-    $('#b-menu').onclick = () => document.body.classList.toggle('menu-open');
+    $('#b-menu').onclick = () => this.home.open(); $('#b-home').onclick = () => this.home.open();
     $('#b-code').onclick = () => { document.body.classList.toggle('code-open'); };
     $('#w-min').onclick = () => $('#world').classList.toggle('min');
     $('#b-side').onclick = () => { if (innerWidth <= 980) document.body.classList.remove('code-open'); else { document.body.classList.toggle('side-off'); this.layout(); } };
@@ -306,6 +309,11 @@ class App {
     $('#b-repair').onclick = () => { this.lab.repair(); this.toast('✓'); };
     $('#b-next').onclick = () => this.next(); $('#b-back').onclick = () => this.back();
     $('#b-check').onclick = () => this.check();
+    { // ▾ folds the step card to one line (more bench to see on a small screen); remembered on this device
+      const cm = document.createElement('button'); cm.id = 'c-min'; cm.setAttribute('aria-label', 'Fold'); const card = $('#card');
+      const setMin = (v) => { card.classList.toggle('cmin', v); cm.textContent = v ? '▴' : '▾'; cm.title = v ? 'Open' : 'Fold'; store.set('cmin', v ? '1' : ''); this.layout(); };
+      cm.onclick = () => setMin(!card.classList.contains('cmin')); card.appendChild(cm); setMin(store.get('cmin') === '1');
+    }
     addEventListener('resize', () => this.layout());
     this.sideTab(innerWidth <= 980 ? 'code' : 'both');
   }
@@ -326,33 +334,39 @@ class App {
     $('#b-sound').textContent = this.sound.on ? '🔊' : '🔇';
   }
   renderStrip() {
-    const s = $('#strip'); s.innerHTML = ''; let g0 = null;
+    const s = $('#strip'); s.innerHTML = '';
+    // 🏠 the library: every lesson, by class, then the class's course or its projects by topic, board and output (home.js)
+    const lead = document.createElement('span'); lead.className = 'stl'; s.appendChild(lead); // (these two stay at the left while the strip scrolls)
+    const hb = document.createElement('button'); hb.className = 'homec'; hb.textContent = tx(HW.allLessons); hb.onclick = () => this.home.open(); lead.appendChild(hb);
     // the class filter: one class's lessons from the curriculum, in its session order (?cls=7 opens it so)
     if (this.clsF === undefined) this.clsF = Q.get('cls') || store.get('cls') || '';
     const sel = document.createElement('select'); sel.className = 'clsf'; sel.setAttribute('aria-label', tx(T.clsAll));
-    sel.innerHTML = `<option value="">${esc(tx(T.clsAll))}</option>` + Object.keys(CURRICULUM).filter((k) => CURRICULUM[k].length || LESSONS.some((l) => { const m = /(\d+)(?:\s*[–-]\s*(\d+))?/.exec(String(l.cls || '')); return !!m && +k >= +m[1] && +k <= +(m[2] || m[1]); })).map((k) => `<option value="${k}">${esc(tx(T.clsN, { n: k }))}</option>`).join('');
+    sel.innerHTML = `<option value="">${esc(tx(T.clsAll))}</option>` + CLASSES.map((k) => `<option value="${k}">${esc(tx(T.clsN, { n: k }))}</option>`).join('');
+    const k = CURRICULUM[this.clsF] && CURRICULUM[this.clsF].length ? this.clsF : '';
     sel.value = CURRICULUM[this.clsF] ? this.clsF : ''; sel.onchange = () => { this.clsF = sel.value; store.set('cls', this.clsF); this.renderStrip(); };
-    s.appendChild(sel);
-    // search: a word from the title (any language), e.g. "soil", "पंप", "ESP32"
-    const q = document.createElement('input'); q.type = 'search'; q.className = 'clsq'; q.placeholder = '🔍'; q.value = this.qF || ''; q.setAttribute('aria-label', 'Search');
-    q.oninput = () => { this.qF = q.value; clearTimeout(this._qT); this._qT = setTimeout(() => { this.renderStrip(); const q2 = $('#strip .clsq'); if (q2) { q2.focus(); q2.setSelectionRange(q2.value.length, q2.value.length); } }, 250); };
-    s.appendChild(q);
-    const qq = (this.qF || '').trim().toLowerCase();
-    let list = CURRICULUM[this.clsF] ? CURRICULUM[this.clsF].map((x) => BY_ID[x.id] ? Object.assign(Object.create(BY_ID[x.id]), { n: x.n, group: null }) : null).filter(Boolean) : LESSONS;
-    if (CURRICULUM[this.clsF]) { // after the class's sessions, the other live projects made for that class (the project bank): "More projects for Class N"
-      const k = +this.clsF, inCur = new Set(list.map((l) => l.id));
-      const fits = (c) => { const m = /(\d+)(?:\s*[–-]\s*(\d+))?/.exec(String(c || '')); return !!m && k >= +m[1] && k <= +(m[2] || m[1]); };
-      list = list.concat(LESSONS.filter((l) => !inCur.has(l.id) && fits(l.cls)).map((l) => Object.assign(Object.create(l), { n: '+', group: 'more' })));
+    lead.appendChild(sel);
+    // the strip stays short: a class's course (at most a few dozen sessions); with no class, the lessons around the one open
+    // now in its own section. Everything else is one tap away in the library ("+ N more").
+    let list, head = null;
+    if (k) list = CURRICULUM[k].map((x) => BY_ID[x.id] ? Object.assign(Object.create(BY_ID[x.id]), { n: x.n }) : null).filter(Boolean);
+    else {
+      const cur = BY_ID[this.lessonId]; const g = (cur && cur.group) || 'basics'; head = g;
+      const sec = LESSONS.filter((l) => l.group === g); const i = Math.max(0, sec.findIndex((l) => l.id === this.lessonId)); const a = Math.max(0, Math.min(i - 12, sec.length - 30));
+      list = sec.slice(a, a + 30);
     }
-    if (qq) list = list.filter((l) => ['en', 'hi', 'hg'].some((k) => String(l.title[k] || '').toLowerCase().includes(qq)));
+    if (this.mode === 'lesson' && BY_ID[this.lessonId] && !list.some((l) => l.id === this.lessonId)) list.unshift(Object.assign(Object.create(BY_ID[this.lessonId]), { n: '▶' }));
+    if (head) { const h = document.createElement('span'); h.className = 'sg'; h.textContent = t('grp_' + head); s.appendChild(h); }
     for (const l of list) {
-      if (l.group && l.group !== g0) { g0 = l.group; const h = document.createElement('span'); h.className = 'sg'; h.textContent = t('grp_' + l.group); s.appendChild(h); } // a section: basics, robots, boards, modules, micro:bit
       const b = document.createElement('button'); const locked = !l.free && !this.licensed;
       b.className = 'chip' + (l.id === this.lessonId && this.mode === 'lesson' ? ' on' : '') + (this.progress[l.id] ? ' ok' : '') + (locked ? ' lock' : '');
       b.innerHTML = `<i>${this.progress[l.id] ? '✓' : l.n}</i>${esc(tx(l.title))}`; b.dataset.lesson = l.id;
       b.onclick = () => this.openLesson(l.id); s.appendChild(b);
     }
-    const cur = s.querySelector('.chip.on'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const shown = new Set(list.map((l) => l.id));
+    const more = k ? LESSONS.filter((l) => fitsClass(l, k) && !shown.has(l.id)).length : LESSONS.length - shown.size;
+    if (more > 0) { const m = document.createElement('button'); m.className = 'homec morec'; m.textContent = tx(HW.moreN, { k: more }); m.onclick = () => this.home.open({ cls: k || null, tab: 'proj' }); s.appendChild(m); }
+    // the open lesson in the middle of the strip (the strip scrolls, never the page: scrollIntoView could shift the whole lab)
+    const cur = s.querySelector('.chip.on'); if (cur) s.scrollLeft = Math.max(0, cur.offsetLeft - lead.offsetWidth - (s.clientWidth - lead.offsetWidth - cur.offsetWidth) / 2);
   }
   drawerList() { const Ls = this.mode === 'lesson' ? this.rt.lesson : null; return Ls ? Ls.drawer : DRAWER; }
   renderDrawer() {
@@ -421,6 +435,8 @@ class App {
     const wp = vis('#world'); const dr = $('#drawer'); const narrow = W <= 980;
     if (dr) dr.style.bottom = wp && !narrow ? (H - wp.top + 10) + 'px' : '';
     const left = d ? d.right : 0, right = Math.max(s ? W - s.left : 0, wp && narrow ? W - wp.left : 0), bottom = c ? H - c.top : 0, top = Math.max(br ? br.bottom : 0, st ? st.bottom : 0, tp ? tp.bottom : 0);
+    // the multimeter sits just under the tool bar (the bar wraps to two or three rows on a smaller screen; a fixed place covered it)
+    const mt = $('#meter'); if (mt) { if (br) { mt.style.top = Math.round(br.bottom + 8) + 'px'; mt.style.left = Math.round(br.left) + 'px'; } else { mt.style.top = ''; mt.style.left = ''; } }
     const cam = this.stage.camera; if (this.stage.renderer.xr.isPresenting) return;
     this.stage.resize();
     cam.setViewOffset(W, H, (right - left) / 2, (bottom - top) / 2, W, H); cam.updateProjectionMatrix();
@@ -511,8 +527,10 @@ class App {
     const x = e.clientX, y = e.clientY; this.lastXY = { x, y };
     const ndc = this.ndc(x, y); const hit = this.view.pickObject(ndc); const ep = this.view.nearestEndpoint(x, y, this.tol());
     if (this.tool === 'probe') {
+      // on a part: a tap measures (the hole or leg under the finger, else the part), a drag still moves the part
+      const part = hit && hit.kind === 'part' ? this.lab.parts.find((p) => p.uid === hit.uid) : null;
+      if (part) { this.drag = { kind: 'maybe', part, x, y, probe: ep || null }; this.block(e); return; }
       if (ep) { this.setProbe(ep); this.block(e); return; }
-      if (hit && hit.kind === 'part') { this.select({ part: this.lab.parts.find((p) => p.uid === hit.uid) }); this.probePart = hit.uid; this.liveMeter(); this.block(e); return; }
       return;
     }
     if (hit && hit.kind === 'part' && !(this.tool === 'wire' && ep && this.lab.endpointFree(ep))) {
@@ -584,15 +602,18 @@ class App {
     if (d.kind === 'stick') { this.stickTo(d.part, 0, 0); return; } // it springs back to the middle
     if (d.kind === 'wdrag') return;
     if (d.kind === 'region') { if (Math.hypot(x - d.x, y - d.y) < 6) this.tapRegion(d.id); return; }
-    if (d.kind === 'maybe') { this.select({ part: d.part }); return; }
+    if (d.kind === 'maybe') {
+      if (this.tool === 'probe') { if (d.probe) { this.setProbe(d.probe); return; } this.select({ part: d.part }); this.probePart = d.part.uid; this.liveMeter(); return; }
+      this.select({ part: d.part }); return;
+    }
     if (d.kind === 'move' || d.kind === 'new') {
       this.view.hideGhost(); const tgt = cancel ? null : d.target;
       if (d.part) this.view.setHidden(d.part.uid, false);
       if (d.kind === 'new') {
         if (tgt && tgt.ok && this.overCanvas(x, y)) { const p = this.lab.addPart(d.type, d.props, tgt.at, d.rot); if (p) { p.tag = this.mode === 'lesson' ? this.rt.tagFor(p) : null; this.lab.emit('parts', p); this.sound.click(); this.select({ part: p }); } }
         else if (!cancel && this.overCanvas(x, y)) this.toast(t('noFit'), 'bad');
-      } else if (tgt && tgt.ok) { if (!this.lab.movePart(d.part, tgt.at, d.rot)) this.toast(t('noFit'), 'bad'); else this.sound.click(); }
-      else this.view.sync();
+      } else if (tgt && tgt.ok && this.overCanvas(x, y)) { if (!this.lab.movePart(d.part, tgt.at, d.rot)) this.toast(t('noFit'), 'bad'); else this.sound.click(); }
+      else { this.view.sync(); if (!cancel && this.overCanvas(x, y)) this.toast(t('noFit'), 'bad'); }
       this.updateGhosts(); return;
     }
     if (d.kind === 'wire' || d.kind === 'wireEnd') {
@@ -612,7 +633,13 @@ class App {
       this.pendingWire = d.from; this.view.showHover(d.from, 0xffc040); this.hoverEp = d.from; this.showTip({ x, y });
     }
   }
-  overCanvas(x, y) { const el = document.elementFromPoint(x, y); return el === this.stage.renderer.domElement; }
+  // a drop counts when it is over the 3D bench: the canvas itself, or a label, a tag, the multimeter or a tip drawn over it.
+  // Over a panel (the parts list, the step card, the code, the tool bar...) it does not (dragged back = never mind).
+  overCanvas(x, y) {
+    const el = document.elementFromPoint(x, y); if (!el) return false;
+    if (el === this.stage.renderer.domElement) return true;
+    return !el.closest('#drawer,#side,#card,#bar,#strip,#top,#callout,#world,#home,#loader,.sk,dialog');
+  }
   makeWire(a, b) {
     const w = this.lab.addWire(a, b);
     if (!w) { this.toast(t('epBusy'), 'bad'); return; }
@@ -638,10 +665,16 @@ class App {
     if (def.mount === 'bb') {
       const p = pp(BB.top); if (!p) return;
       const lx = p.x - this.lab.bb.x - cx, lz = p.z - this.lab.bb.z - cz;
-      let best = null, bd = 9;
-      for (const h of BB.holes.values()) { const dd = (h.x - lx) ** 2 + (h.z - lz) ** 2; if (dd < bd) { bd = dd; best = h; } }
+      // the holes near the pointer, nearest first; the part goes in the nearest place where all its legs fit (a long part
+      // such as a resistor no longer has to be aimed hole-exact: a little off still finds the place next to it)
+      const near = [];
+      for (const h of BB.holes.values()) { const dd = (h.x - lx) ** 2 + (h.z - lz) ** 2; if (dd < 81) near.push([dd, h]); }
+      near.sort((a, b) => a[0] - b[0]);
+      let best = near.length && near[0][0] < 9 ? near[0][1] : null, ok = false;
       if (want && want.at.hole && d.rot === want.rot) { const g = holeAt(want.at.hole); if ((g.x - lx) ** 2 + (g.z - lz) ** 2 < 7.6 ** 2) best = g; } // close to the lesson's ghost: snap to it
-      if (best) { const f = this.lab.fit(Object.assign({}, fake), best.id, d.part); target = { ok: f.ok, at: { hole: best.id } }; }
+      if (best) ok = this.lab.fit(Object.assign({}, fake), best.id, d.part).ok;
+      if (!ok) for (const [, h] of near.slice(0, 24)) if (this.lab.fit(Object.assign({}, fake), h.id, d.part).ok) { best = h; ok = true; break; }
+      if (best) target = { ok, at: { hole: best.id } };
     } else {
       const p = pp(0); if (!p) return;
       let at = { x: Math.round(p.x - cx), z: Math.round(p.z - cz + lead) };

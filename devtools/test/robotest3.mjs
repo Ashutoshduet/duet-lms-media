@@ -140,8 +140,8 @@ const results = [];
 for (let li = 0, tries = 0; li < ids.length; li++) {
   const id = ids[li]; const t0 = Date.now(); let ok = false, why = ''; const notes = [];
   try {
-    if (PHONE) { await sideOpen(false); await ev(() => document.querySelector('#b-menu').click()); await sleep(200); }
-    await ev((i) => document.querySelector(`#strip [data-lesson="${i}"]`).click(), id); await sleep(900);
+    if (PHONE) { await sideOpen(false); }
+    await ev((i) => window.app.openLesson(i), id); await sleep(900);
     const s0 = await st(); if (s0.lesson !== id) throw new Error('lesson did not open');
     const L = await ev(() => ({ blocks: !!window.app.rt.lesson.blocks, mode: window.app.blocks3.mode }));
     if (L.mode !== (L.blocks ? 'blocks' : 'cpp')) throw new Error(`opened in ${L.mode}, the lesson says ${L.blocks ? 'blocks' : 'C++'}`);

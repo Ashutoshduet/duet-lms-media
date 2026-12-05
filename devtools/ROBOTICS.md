@@ -1371,3 +1371,18 @@ portfolio, the principal, offline QR hand-in).
 - 30 Nov 2026: a Hestia cron job runs `php …/robotics/lab/sync.php` every 10 minutes, so duetpower.in/robotics/lab follows every push within ~10 minutes without anyone opening it (before, it only updated when someone opened it; it had stayed on 25 Nov). Result line: `private/robotics-sync-last.txt`.
 - The lab's Me sheet links to DUETBlox (duetpower.in/duetblox/), and DUETBlox 0.8.0 links back (home banner, traffic-light lesson → `?lesson=traffic`).
 - DUETBlox 0.8.0 (repo Ashutoshduet/duetblox-platform, commit ce90d59): 13 guided lessons in English, Hindi and Hinglish; Scratch work saved 2 s after each change and when the tab is hidden; the editor's always-on "Leave site?" prompt replaced by one that asks only while an edit is unsaved. Deployed by uploading only the changed shell files (index.html, 6 assets, offline-manifest.json, sw.js) through the Hestia file manager; the manifest was patched from the live one and sw.js rebuilt from src/offline/worker.js (the rebuild of the old live worker was byte-identical, so the method is exact). A new service worker takes over once every DUETBlox tab has been closed (by design: never during unsaved work).
+
+## Home, lesson library and drag-and-drop fixes (5 Dec 2026)
+
+- 🏠 at the top (always there; ☰ on a phone): the lesson library (`js/home.js`). Class 1–12 → the class's course (its
+  sessions in order) or its projects, narrowed by topic (what the project senses: light, motion, temperature… or robots,
+  battery circuits…), board and what it drives; a search box. It opens by itself on the very first visit (not with
+  `?lesson=`, `?test` or `?nohome`). The lesson strip shows one class's course only, plus "＋ N more projects"; with no
+  class, the lessons around the open one in its own section. The strip scrolls itself, never the page.
+- Drag and drop: a dragged part goes in the nearest place within ~9 mm where all its legs fit (a resistor no longer has to
+  be aimed hole-exact); in the Multimeter a drag on a part moves it (a tap still measures); a drop over a label, a tag or
+  the multimeter on the bench counts (the meter lets taps through); a part moved to a place where it does not fit says so.
+- The page never zooms (a trackpad or panel pinch had pushed the top bar and the code panel off the screen); a pinch over
+  the bench zooms the 3D view. Short laptop screens (≤ 780 px high): a smaller step card and tool bar; ▾ folds the card
+  to one line (remembered). The multimeter sits under the tool bar, whatever its rows.
+- Tests open lessons with `app.openLesson` (the strip no longer lists every lesson).

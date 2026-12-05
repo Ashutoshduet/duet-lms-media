@@ -125,7 +125,7 @@ for (const id of ids) {
   const t0 = Date.now(); let ok = false, why = '';
   try {
     if (XR) { await ev((i) => window.app.openLesson(i), id); await sleep(600); }
-    else { await ev((i) => document.querySelector(`#strip [data-lesson="${i}"]`).click(), id); await sleep(900); }
+    else { await ev((i) => window.app.openLesson(i), id); await sleep(900); }
     const s0 = await st(); if (s0.lesson !== id) throw new Error('lesson did not open');
     await waitFor(() => ev(() => !window.app.world || window.app.world.ready), 90000, 'world');
     if (XR) await ev(() => { window.app.speed = 2; }); else await ev(() => { const s = document.querySelector('#s-speed'); s.value = '2'; s.dispatchEvent(new Event('change')); });

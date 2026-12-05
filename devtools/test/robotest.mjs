@@ -174,14 +174,13 @@ const ACT = {
 };
 
 const results = [];
-const lessons = await ev(() => (window.app ? [...document.querySelectorAll('#strip .chip')].map((c) => c.dataset.lesson) : []));
+const lessons = await ev(async () => (window.app ? (await import('/robotics/js/lessons.js')).LESSONS.map((l) => l.id) : []));
 for (const id of ids || lessons) {
   if (!ids && /^mb/.test(id)) { console.log('--   ' + id + ': a micro:bit lesson, played by robotest5.mjs'); continue; } // batch 5
   if (!ids && /^pi(co)?_/.test(id)) { console.log('--   ' + id + ': a Raspberry Pi lesson, played by robotest6.mjs'); continue; } // batch 6
   const t0 = Date.now(); let ok = false, why = '';
   try {
-    if (PHONE) { await page.click('#b-menu'); await sleep(200); }
-    await page.click(`#strip [data-lesson="${id}"]`); await sleep(900);
+    await ev((i) => window.app.openLesson(i), id); // (the strip shows one class at a time now; the library has them all) await sleep(900);
     const s0 = await st(); if (s0.lesson !== id) throw new Error('lesson did not open (locked?)');
     await page.selectOption('#s-speed', '2'); // the test runs the sketch at 2×
     let acts = 0;

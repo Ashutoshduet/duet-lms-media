@@ -92,8 +92,7 @@ const results = [];
 for (const id of ids) {
   const t0 = Date.now(); let ok = false, why = '';
   try {
-    if (PHONE) { await ev(() => document.querySelector('#b-menu').click()); await sleep(200); }
-    await ev((i) => document.querySelector(`#strip [data-lesson="${i}"]`).click(), id); await sleep(900);
+    await ev((i) => window.app.openLesson(i), id); await sleep(900);
     const s0 = await st(); if (s0.lesson !== id) throw new Error('lesson did not open');
     await ev(() => { const s = document.querySelector('#s-speed'); s.value = '2'; s.dispatchEvent(new Event('change')); });
     let acts = 0;

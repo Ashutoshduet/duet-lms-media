@@ -22,7 +22,7 @@ await page.waitForFunction(() => document.title === 'READY', null, { timeout: 30
 const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
 await page.waitForTimeout(2000);
 const ev = (f, a) => page.evaluate(f, a);
-if (ids[0] === 'all') ids = await ev(() => [...document.querySelectorAll('#strip .chip')].map((c) => c.dataset.lesson)); // every lesson in the strip
+if (ids[0] === 'all') ids = await ev(async () => (await import('/robotics/js/lessons.js')).LESSONS.map((l) => l.id)); // every lesson in the strip
 const rows = [];
 for (const id of ids) {
   await ev(() => { window.__lt = []; if (window.__po) window.__po.disconnect(); window.__po = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }); window.__po.observe({ entryTypes: ['longtask'] }); });

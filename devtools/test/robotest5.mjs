@@ -142,7 +142,7 @@ for (const id of ids) {
   const t0 = Date.now(); let ok = false, why = '';
   try {
     if (XR) await ev((i) => window.app.openLesson(i), id);
-    else { if (PHONE) { await page.click('#b-menu'); await sleep(250); } await page.click(`#strip [data-lesson="${id}"]`); }
+    else await ev((i) => window.app.openLesson(i), id); // (the strip shows one class at a time now; the library has them all)
     await sleep(800);
     await waitFor(() => ev(() => !!(window.app.world && window.app.world.ready && window.mb5)), 240000, 'the desk');
     if ((await st()).lesson !== id) throw new Error('lesson did not open');
