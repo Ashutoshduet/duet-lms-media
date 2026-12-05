@@ -106,7 +106,10 @@ class App {
     const first = Q.get('lesson') || (Q.has('free') ? null : store.get('lesson')) || 'meet';
     const fresh = !Q.get('lesson') && !Q.has('free') && !store.get('lesson'); // the very first visit: the library opens, to pick the class
     if (Q.has('free')) this.openFree(); else this.openLesson(BY_ID[first] ? first : 'meet', true);
-    if (fresh && !TEST && !Q.has('nohome') && this.home) setTimeout(() => { if (!(this.xr && this.xr.session)) this.home.open(); }, 400);
+    if (fresh && !TEST && !Q.has('nohome') && this.home) { // after the code screen or any start-up dialog has gone
+      let tries = 0; const go = () => { if (this.xr && this.xr.session) return; const busy = (window.DuetGate && window.DuetGate.active) || document.querySelector('.sk, dialog[open], #age-gate:not([hidden])'); if (busy && ++tries < 120) { setTimeout(go, 1000); return; } if (!busy) this.home.open(); };
+      setTimeout(go, 400);
+    }
     this.layout();
     nextFrame().then(nextFrame).then(() => { document.body.classList.add('ready'); if (TEST) document.title = 'READY'; }); // (stage.js: also when the installed app is already in VR)
     setTimeout(() => this.makeThumbs(this.drawerList()), TEST ? 50 : 600);
@@ -311,7 +314,7 @@ class App {
     $('#b-check').onclick = () => this.check();
     { // ▾ folds the step card to one line (more bench to see on a small screen); remembered on this device
       const cm = document.createElement('button'); cm.id = 'c-min'; cm.setAttribute('aria-label', 'Fold'); const card = $('#card');
-      const setMin = (v) => { card.classList.toggle('cmin', v); cm.textContent = v ? '▴' : '▾'; cm.title = v ? 'Open' : 'Fold'; store.set('cmin', v ? '1' : ''); this.layout(); };
+      const setMin = (v) => { card.classList.toggle('cmin', v); cm.textContent = v ? '▴' : '▾'; cm.title = tx(v ? HW.unfold : HW.fold); cm.setAttribute('aria-label', cm.title); cm.setAttribute('aria-expanded', String(!v)); store.set('cmin', v ? '1' : ''); this.layout(); };
       cm.onclick = () => setMin(!card.classList.contains('cmin')); card.appendChild(cm); setMin(store.get('cmin') === '1');
     }
     addEventListener('resize', () => this.layout());
@@ -342,13 +345,14 @@ class App {
     if (this.clsF === undefined) this.clsF = Q.get('cls') || store.get('cls') || '';
     const sel = document.createElement('select'); sel.className = 'clsf'; sel.setAttribute('aria-label', tx(T.clsAll));
     sel.innerHTML = `<option value="">${esc(tx(T.clsAll))}</option>` + CLASSES.map((k) => `<option value="${k}">${esc(tx(T.clsN, { n: k }))}</option>`).join('');
-    const k = CURRICULUM[this.clsF] && CURRICULUM[this.clsF].length ? this.clsF : '';
-    sel.value = CURRICULUM[this.clsF] ? this.clsF : ''; sel.onchange = () => { this.clsF = sel.value; store.set('cls', this.clsF); this.renderStrip(); };
+    const k = CLASSES.includes(String(this.clsF)) ? String(this.clsF) : '';
+    sel.value = k; sel.onchange = () => { this.clsF = sel.value; store.set('cls', this.clsF); this.renderStrip(); };
     lead.appendChild(sel);
     // the strip stays short: a class's course (at most a few dozen sessions); with no class, the lessons around the one open
     // now in its own section. Everything else is one tap away in the library ("+ N more").
     let list, head = null;
-    if (k) list = CURRICULUM[k].map((x) => BY_ID[x.id] ? Object.assign(Object.create(BY_ID[x.id]), { n: x.n }) : null).filter(Boolean);
+    if (k && (CURRICULUM[k] || []).length) list = CURRICULUM[k].map((x) => BY_ID[x.id] ? Object.assign(Object.create(BY_ID[x.id]), { n: x.n }) : null).filter(Boolean);
+    else if (k) list = LESSONS.filter((l) => fitsClass(l, k)).slice(0, 30); // a class with projects only
     else {
       const cur = BY_ID[this.lessonId]; const g = (cur && cur.group) || 'basics'; head = g;
       const sec = LESSONS.filter((l) => l.group === g); const i = Math.max(0, sec.findIndex((l) => l.id === this.lessonId)); const a = Math.max(0, Math.min(i - 12, sec.length - 30));
@@ -529,7 +533,7 @@ class App {
     if (this.tool === 'probe') {
       // on a part: a tap measures (the hole or leg under the finger, else the part), a drag still moves the part
       const part = hit && hit.kind === 'part' ? this.lab.parts.find((p) => p.uid === hit.uid) : null;
-      if (part) { this.drag = { kind: 'maybe', part, x, y, probe: ep || null }; this.block(e); return; }
+      if (part) { this.drag = { kind: 'maybe', part, x, y, probe: ep || null, far: ep ? (e.pointerType === 'mouse' ? 12 : 22) : 0 }; this.block(e); return; } // over a pin: a bigger drag before it moves (a shaky finger still measures)
       if (ep) { this.setProbe(ep); this.block(e); return; }
       return;
     }
@@ -576,7 +580,7 @@ class App {
     if (d.kind === 'stick') { this.stickTo(d.part, (x - d.x) / 90, -(y - d.y) / 90); return; }
     if (d.kind === 'wdrag') { this.world.drag(-(x - d.lx) / 260); d.lx = x; return; }
     if (d.kind === 'knob') { const dv = ((x - d.x) - (y - d.y)) / 220; d.part.state.pos = Math.max(0, Math.min(1, d.pos + dv)); this.lab.stateV++; this.lab.instKey = null; this.stage.kick(); return; }
-    if (d.kind === 'maybe' && dist > 6) { d.kind = 'move'; d.rot = d.part.rot; document.body.classList.add('dragging'); this.view.setHidden(d.part.uid, true); this.closeCallout(); }
+    if (d.kind === 'maybe' && dist > (d.far || 6)) { d.kind = 'move'; d.rot = d.part.rot; document.body.classList.add('dragging'); this.view.setHidden(d.part.uid, true); this.closeCallout(); }
     if (d.kind === 'move' || d.kind === 'new') { this.dragPart(x, y); return; }
     if (d.kind === 'wire' || d.kind === 'wireEnd') {
       if (dist > 5) d.moved = true;
@@ -603,6 +607,7 @@ class App {
     if (d.kind === 'wdrag') return;
     if (d.kind === 'region') { if (Math.hypot(x - d.x, y - d.y) < 6) this.tapRegion(d.id); return; }
     if (d.kind === 'maybe') {
+      if (cancel) return;
       if (this.tool === 'probe') { if (d.probe) { this.setProbe(d.probe); return; } this.select({ part: d.part }); this.probePart = d.part.uid; this.liveMeter(); return; }
       this.select({ part: d.part }); return;
     }
@@ -638,7 +643,7 @@ class App {
   overCanvas(x, y) {
     const el = document.elementFromPoint(x, y); if (!el) return false;
     if (el === this.stage.renderer.domElement) return true;
-    return !el.closest('#drawer,#side,#card,#bar,#strip,#top,#callout,#world,#home,#loader,.sk,dialog');
+    return !el.closest('#drawer,#side,#card,#bar,#strip,#top,#callout,#world,#home,#loader,#foot,#b-vr,.sk,dialog');
   }
   makeWire(a, b) {
     const w = this.lab.addWire(a, b);

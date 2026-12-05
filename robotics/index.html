@@ -256,12 +256,14 @@ html.duet-phone{--panel:rgba(14,18,25,.94)} /* phones: solid panels instead of t
 .hm-fs{display:flex;flex-direction:column;gap:6px;max-height:34%;overflow:auto;flex:none}
 .hm-n{font-size:12.5px;color:var(--mute);min-height:15px}
 .hm-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:max-content;gap:8px;align-content:start;padding:2px;-webkit-overflow-scrolling:touch}
-.hm-card{cursor:pointer;display:flex;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:var(--txt);min-height:66px}
+.hm-card{cursor:pointer;width:100%;font:inherit;display:flex;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:var(--txt);min-height:66px}
 .hm-card:hover{background:rgba(127,209,255,.10)}
 .hm-tx{display:flex;flex-direction:column;gap:2px;min-width:0}.hm-i{flex:none;width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font-size:17px;font-weight:800;background:rgba(127,209,255,.14);color:var(--blue)}
 .hm-tt{font-size:14.5px;font-weight:700;line-height:1.3}.hm-m{font-size:12px;color:var(--mute)}
 .hm-card.ok .hm-i{background:rgba(120,200,120,.22);color:var(--green)}.hm-card.cur{box-shadow:inset 0 0 0 2px rgba(240,166,90,.85)}.hm-card.lock .hm-tt{color:var(--mute)}
-.hm-none{padding:30px;text-align:center;color:var(--mute);grid-column:1/-1}.hm-more{align-self:center;flex:none}.hm-more[hidden]{display:none}
+.hm-none{padding:30px;text-align:center;color:var(--mute);grid-column:1/-1}.hm-more{align-self:center;flex:none}#home button:focus-visible,#home input:focus-visible,#c-min:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+/* a phone, or a short screen: the whole library scrolls (the filters must never squeeze the lessons out of sight) */
+@media (max-width:640px),(max-height:620px){.hm-box{overflow:auto}.hm-grid{flex:none;overflow:visible;min-height:0}.hm-fs{max-height:none;overflow:visible}}.hm-more[hidden]{display:none}
 #strip .homec{flex:none;height:32px;padding:0 10px;border-radius:9px;border:1px solid rgba(240,166,90,.5);background:rgba(240,166,90,.14);color:var(--txt);font-size:13px;font-weight:700;white-space:nowrap}
 #strip .morec{color:var(--blue)}#strip .stl{position:sticky;left:-5px;z-index:2;display:flex;gap:4px;flex:none;padding:0 6px 0 5px;margin-left:-5px;background:#141a23;border-radius:10px;align-self:stretch;align-items:center}
 body.in-vr #home{display:none}
@@ -276,11 +278,11 @@ body.in-vr #home{display:none}
 }
 /* the step card folds to one line (▾), to see more of the bench; the step's instruction stays on that line */
 #c-min{position:absolute;top:7px;right:8px;width:30px;height:24px;border-radius:7px;font-size:13px;color:var(--mute);background:rgba(255,255,255,.07);display:grid;place-items:center}
-#c-k{padding-right:36px}
+#c-k{padding-right:36px}@media (pointer:coarse){#c-min{width:42px;height:34px;font-size:16px}#c-k{padding-right:50px}}
 #card.cmin #c-x .goal,#card.cmin #c-x .g-inset,#card.cmin #c-x .see,#card.cmin #c-x .msg,#card.cmin #c-x .fin,#card.cmin #c-d{display:none}
 #card.cmin #c-x{max-height:1.6em;overflow:hidden}#card.cmin #c-x p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#card.cmin #c-t{font-size:15px;margin:0 0 2px}
 </style>
-<script>/* the lab never zooms as a page: a pinch on a trackpad or a panel would push the top bar and the code panel off the screen (a pinch over the bench still zooms the 3D view) */ (function () { addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false }); ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (k) { addEventListener(k, function (e) { e.preventDefault(); }, { passive: false }); }); addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1 && !(e.target && e.target.closest && e.target.closest('#stage'))) e.preventDefault(); }, { passive: false }); })();</script>
+<script>/* the lab never zooms as a page: a pinch on a trackpad or a panel would push the top bar and the code panel off the screen (a pinch over the bench still zooms the 3D view) */ (function () { addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false }); ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (k) { addEventListener(k, function (e) { e.preventDefault(); }, { passive: false }); }); })();</script>
 <script src="./duetgate.js"></script>
 <script src="./duetperf.js"></script>
 <script src="./duetboard.js"></script>
