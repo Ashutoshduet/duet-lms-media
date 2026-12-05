@@ -89,7 +89,7 @@ export const CLASSES = Object.keys(CURRICULUM).filter((k) => CURRICULUM[k].lengt
 const TOPIC_OPTS = TOPICS.concat([['other', '✳️', t3('Other', 'अन्य', 'Aur')]]).concat(Object.entries(GROUPS).map(([g, [ic, name]]) => ['g:' + g, ic, name]));
 const BOARD_OPTS = BOARDS.map(([v, n]) => [v, '', n]);
 // a board typed by name in the search box ("arduino", "raspberry", "battery"…)
-const boardWord = (w) => { for (const [v, n] of BOARDS) if (v === w || ['en', 'hi', 'hg'].some((g) => n[g].toLowerCase().includes(w))) return v; return null; };
+const boardWords = (w) => new Set(BOARDS.filter(([v, n]) => v === w || (w.length >= 3 && ['en', 'hi', 'hg'].some((g) => n[g].toLowerCase().includes(w)))).map(([v]) => v));
 
 export function installHome(app) {
   const $ = (s, r = document) => r.querySelector(s);
@@ -131,7 +131,7 @@ export function installHome(app) {
     if (k && st.tab === 'course' && !st.q) return (CURRICULUM[k] || []).map((x) => BY_ID[x.id] ? { l: BY_ID[x.id], n: x.n } : null).filter(Boolean);
     const inCourse = (k && COURSE[k]) || new Set();
     let list = LESSONS.filter((l) => !k || (st.q ? inCls(l, k) || inCourse.has(l.id) : inCls(l, k) && !inCourse.has(l.id)));
-    if (st.q) { const w = st.q.toLowerCase(); const bw = boardWord(w); list = list.filter((l) => META.get(l).words.includes(w) || (bw && META.get(l).board === bw)); }
+    if (st.q) { const w = st.q.toLowerCase(); const bws = boardWords(w); list = list.filter((l) => META.get(l).words.includes(w) || bws.has(META.get(l).board)); }
     return list.map((l) => ({ l, n: null }));
   }
   const pass = (m, skip) => (skip === 'topic' || !st.topic || m.topic === st.topic) && (skip === 'board' || !st.board || m.board === st.board) && (skip === 'out' || !st.out || m.out === st.out);
@@ -177,7 +177,7 @@ export function installHome(app) {
     if (opt.focus) { const f = el.querySelector(opt.focus); if (f) f.focus({ preventScroll: true }); } // the key that was pressed keeps the keyboard
   }
   function open(opts = {}) {
-    clearTimeout(st._qt); st.back = document.activeElement;
+    clearTimeout(st._qt); if (!st.open) st.back = document.activeElement;
     st.open = true; el.hidden = false; document.body.classList.add('home-open');
     st.cls = opts.cls !== undefined ? opts.cls : curCls() || null; st.tab = opts.tab || (st.cls ? 'course' : 'proj');
     st.topic = st.board = st.out = ''; st.q = ''; q.value = ''; st.shown = 60;

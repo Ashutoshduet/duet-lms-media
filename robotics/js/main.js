@@ -352,7 +352,7 @@ class App {
     // now in its own section. Everything else is one tap away in the library ("+ N more").
     let list, head = null;
     if (k && (CURRICULUM[k] || []).length) list = CURRICULUM[k].map((x) => BY_ID[x.id] ? Object.assign(Object.create(BY_ID[x.id]), { n: x.n }) : null).filter(Boolean);
-    else if (k) list = LESSONS.filter((l) => fitsClass(l, k)).slice(0, 30); // a class with projects only
+    else if (k) list = LESSONS.filter((l) => fitsClass(l, k)).slice(0, 30).map((l) => Object.assign(Object.create(l), { n: l.n ?? '+' })); // a class with projects only
     else {
       const cur = BY_ID[this.lessonId]; const g = (cur && cur.group) || 'basics'; head = g;
       const sec = LESSONS.filter((l) => l.group === g); const i = Math.max(0, sec.findIndex((l) => l.id === this.lessonId)); const a = Math.max(0, Math.min(i - 12, sec.length - 30));
@@ -363,7 +363,7 @@ class App {
     for (const l of list) {
       const b = document.createElement('button'); const locked = !l.free && !this.licensed;
       b.className = 'chip' + (l.id === this.lessonId && this.mode === 'lesson' ? ' on' : '') + (this.progress[l.id] ? ' ok' : '') + (locked ? ' lock' : '');
-      b.innerHTML = `<i>${this.progress[l.id] ? '✓' : l.n}</i>${esc(tx(l.title))}`; b.dataset.lesson = l.id;
+      b.innerHTML = `<i>${this.progress[l.id] ? '✓' : esc(String(l.n ?? '+'))}</i>${esc(tx(l.title))}`; b.dataset.lesson = l.id;
       b.onclick = () => this.openLesson(l.id); s.appendChild(b);
     }
     const shown = new Set(list.map((l) => l.id));
