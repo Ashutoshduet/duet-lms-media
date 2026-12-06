@@ -1400,3 +1400,17 @@ portfolio, the principal, offline QR hand-in).
   classnet.js asks before every relay request, and a relay link is left the moment a VR session starts (sessionstart).
 - duetpower.in/robotics/lab/ follows GitHub Pages by itself (sync.php, every 10 minutes).
 
+
+## DUET STEM Challenge (Build 9, 6 Dec 2026)
+
+- `robotics/js/dctasks.js` – 18 challenge tasks (6 per band: Junior Class 3–5, Middle 6–8, Senior 9–12; one practice task
+  per band), each with story, goal, hints and tests in English, Hindi and Hinglish. No solutions here (they are in the
+  private LMS repository with the tests).
+- `robotics/js/dccheck.js` – the checker: builds a fresh bench from the submission (circuit as data + sketch) with the
+  lab's own engine and runs wiring probes and behaviour runs on simulated time (the same result on every device; a
+  seed for tests that vary). `checkLab(task, sub, seed)` → `{score, tests: [{id, ok, pts, max, label, why}], cv}`.
+- `robotics/js/dcui.js` – challenge mode, loaded only with `?dc=practice`, `?dc=<task>[&dr=<round>]` or
+  `?dcview=<submission>` (main.js): the task card on the bench, Check my work, Submit (rounds run on duetpower.in with the
+  LMS sign-in: `/lms/api/challenge.php`), an offline queue (`localStorage "duet.dc.q"`, shared with DUETBlox and the
+  challenge page), and replay for teachers. On GitHub Pages and in the apps: practice only (offline too). Home → 🏆
+  Challenge practice opens the practice set. The card is hidden in VR.
