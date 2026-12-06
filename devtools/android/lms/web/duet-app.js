@@ -807,12 +807,21 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     } finally { decoBusy = false; }
   }
   function refreshBadges(light) { if (light) { if (!decoT) decoT = setTimeout(() => { decoT = 0; decorate(); }, 400); } else { clearTimeout(decoT); decoT = setTimeout(() => { decoT = 0; decorate(); }, 60); } }
+  // the element that holds the lesson's title (the deepest one whose text starts with it) – not the lesson number before it
+  function titleEl(a, t) {
+    const k = String(t || '').slice(0, 12); let best = null;
+    if (k) for (const e of a.querySelectorAll('h2,h3,h4,h5,strong,b,p,span,div')) {
+      if (e.closest('.duet-ok')) continue;
+      if ((e.textContent || '').trim().startsWith(k) && (!best || best.contains(e))) best = e;
+    }
+    return best || a;
+  }
   async function badges(I) {
     for (const a of document.querySelectorAll('main a[href^="#/lesson/"]')) {
       if (a.classList.contains('btn') || a.closest('header,nav')) continue;
       const id = decodeURIComponent(a.getAttribute('href').slice(9).split(/[/?#]/)[0]); const L = I.lessons[id]; if (!L || !a.textContent.includes(L.t.slice(0, 12))) continue;
       const s = lessonState(L); const has = a.querySelector('.duet-ok');
-      if (s.ready && s.all && !has) { const c = el('span', { class: 'duet-ok', title: T('ready') }, '✓ ' + esc(T('offlineChip'))); (a.querySelector('h3,h4,b,strong,.font-bold,.font-semibold') || a).appendChild(c); }
+      if (s.ready && s.all && !has) { const c = el('span', { class: 'duet-ok', title: T('ready') }, '✓ ' + esc(T('offlineChip'))); titleEl(a, L.t).appendChild(c); }
       else if ((!s.ready || !s.all) && has) has.remove();
     }
   }

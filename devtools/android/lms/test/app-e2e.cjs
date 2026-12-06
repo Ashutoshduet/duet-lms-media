@@ -88,6 +88,8 @@ const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
     ok('a5 every media file of the course is on the device', uniq.every((u) => stored.includes(u)), `${uniq.filter((u) => stored.includes(u)).length}/${uniq.length}`);
     await p.waitForTimeout(800);
     ok('a6 each lesson row is marked "✓ Offline"', (await p.locator('main a[href^="#/lesson/act-"] .duet-ok').count()) >= 4, await p.locator('.duet-ok').count());
+    const okPlace = await p.evaluate(() => [...document.querySelectorAll('main a[href^="#/lesson/act-"] .duet-ok')].map((b) => (b.parentElement.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40)));
+    ok('a6b [phone] the "✓ Offline" mark sits with the lesson title, not inside the lesson number', okPlace.length >= 4 && okPlace.every((t) => !/^\d+\s*✓/.test(t) && t.length > 12), JSON.stringify(okPlace.slice(0, 3)));
     await p.screenshot({ path: path.join(SHOTS, 'a-course-ready.png') });
     ok('a7 no page errors', !p.errs.length, p.errs.join(' / '));
     state.uniq = uniq; keep();

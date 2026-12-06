@@ -93,7 +93,7 @@ final class LmsCore {
     static long retryAfterMs(String h, int attempt) {
         long dflt = Math.min(30000L, 5000L << Math.max(0, Math.min(attempt, 3)));
         if (h == null) return dflt;
-        try { long sec = Long.parseLong(h.trim()); return sec < 0 ? dflt : Math.min(60000L, sec * 1000L); } catch (NumberFormatException e) { return dflt; }
+        try { long sec = Long.parseLong(h.trim()); return sec < 0 ? dflt : sec >= 60 ? 60000L : sec * 1000L; } catch (NumberFormatException e) { return dflt; }
     }
 
     /** the players the LMS shows in a frame (video, 3D models, simulations) – not the rest of those sites: a tap inside

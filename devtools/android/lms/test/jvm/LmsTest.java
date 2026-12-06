@@ -73,7 +73,7 @@ public class LmsTest {
         ok("c23 [phone] downloads name the app, its site and a contact (Wikimedia User-Agent policy); the wait after 429/503 follows Retry-After (max 60 s), else 5/10/20/30 s",
             "DuetStemLmsApp/1.0.0 (https://duetpower.in/lms/; info@duetpower.in)".equals(LmsCore.storeAgent("1.0.0"))
             && LmsCore.retryAfterMs("2", 0) == 2000 && LmsCore.retryAfterMs("900", 0) == 60000 && LmsCore.retryAfterMs(null, 0) == 5000 && LmsCore.retryAfterMs(null, 1) == 10000
-            && LmsCore.retryAfterMs("Wed, 21 Oct 2026 07:28:00 GMT", 2) == 20000 && LmsCore.retryAfterMs(null, 7) == 30000 && LmsCore.retryAfterMs("-3", 0) == 5000);
+            && LmsCore.retryAfterMs("Wed, 21 Oct 2026 07:28:00 GMT", 2) == 20000 && LmsCore.retryAfterMs(null, 7) == 30000 && LmsCore.retryAfterMs("-3", 0) == 5000 && LmsCore.retryAfterMs("9223372036854775807", 0) == 60000);
         ok("c3 3D and 360° viewer libraries: the list the build made from the front end (only CDN viewer addresses, only files in shell/lib)", libs.size() == 2 && "shell/lib/0a1b-three.min.js".equals(libs.get("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js")) && libs.get("https://cdnjs.cloudflare.com/ajax/libs/three.js/r150/three.min.js") == null, libs);
         long[] r1 = LmsCore.range("bytes=100-199", 1000), r2 = LmsCore.range("bytes=900-", 1000), r3 = LmsCore.range("bytes=-50", 1000), r4 = LmsCore.range("bytes=0-5000", 1000);
         ok("c4 video byte ranges", Arrays.equals(r1, new long[]{100, 199}) && Arrays.equals(r2, new long[]{900, 999}) && Arrays.equals(r3, new long[]{950, 999}) && Arrays.equals(r4, new long[]{0, 999})
