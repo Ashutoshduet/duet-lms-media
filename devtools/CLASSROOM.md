@@ -93,7 +93,10 @@ networks that block WebRTC, Hinglish and large text on the teacher's page, and "
   the ones the app could not answer are marked, to answer in class). Direct link only.
 
 ## Tests
-On the owner's computer (Playwright 1.63 + headless Chromium, PHP 8.3 through WebAssembly; see Build 7 report):
+On the owner's computer (Playwright 1.63 + headless Chromium, PHP 8.3 through WebAssembly in `$HOME/b5env`):
+`devtools/test/questclass-run.sh <part> [port]` runs one piece (under 3 minutes) with its own PHP server and a temporary
+site of links to this repo (`relay`, then `teacher p2p p2pb relayui relayc relayb panels panels2 sci sci2 xr`;
+screenshots in `/tmp/duet-questclass/shots`; `xr` needs `devtools/node_modules/iwer`, from `./devtools/setup.sh`).
 - `node devtools/test/relaytest.mjs <docroot> <port>` with `node phpserve.mjs <docroot> <port>`: the relay through a real
   PHP server (CORS, input checks, names / typed text / pictures dropped, nothing with a name or an address stored,
   replaced device, lock, full class, rate limits, every time limit, End class, the sweep). 63 checks.
