@@ -50,7 +50,8 @@ async function hold(p, ms) {
   await page.mouse.move(p.x, p.y); await page.mouse.down(); await sleep(ms); await page.mouse.up();
 }
 async function waitFor(fn, ms, what) { ms *= SLOW; const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(250); } throw new Error('timed out: ' + what); }
-async function stepDone(ms = 20000, what) { await waitFor(async () => (await st()).done, ms, what); }
+let CUR = -1; // the step being played: the app may already have gone on to the next one (run/check/place… go on by themselves after 0.9 s)
+async function stepDone(ms = 20000, what) { await waitFor(async () => { const s = await st(); return s.done || (CUR >= 0 && s.step > CUR); }, ms, what); }
 async function nextIfNeeded(i) { // place/wire/… go on by themselves; the others need Next (never on the last step)
   const t0 = Date.now();
   while (Date.now() - t0 < 12000) {
@@ -185,7 +186,7 @@ for (const id of ids || lessons) {
     await page.selectOption('#s-speed', '2'); // the test runs the sketch at 2×
     let acts = 0;
     for (let guard = 0; guard < 40; guard++) {
-      const s = await st(); const step = await ev(() => { const s = window.robo.step(); return s && { k: s.k, region: s.region, place: s.place, wire: s.wire, set: s.set && s.set.map(([re, v]) => [re.source, re.flags, v]) }; });
+      const s = await st(); CUR = s.step; const step = await ev(() => { const s = window.robo.step(); return s && { k: s.k, region: s.region, place: s.place, wire: s.wire, set: s.set && s.set.map(([re, v]) => [re.source, re.flags, v]) }; });
       await snap(`${id}-${s.step}-${step.k}`);
       if (step.k === 'info') { await nextIfNeeded(s.step); }
       else if (step.k === 'tap') { await settle(); await tap(await ev((r) => window.robo.regionScreen(r), step.region)); await stepDone(5000, 'tap ' + step.region); await nextIfNeeded(s.step); }

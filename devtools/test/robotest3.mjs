@@ -52,7 +52,8 @@ async function holdMoved(p, dx, dy, until, ms) {
   return okk;
 }
 async function waitFor(fn, ms, what) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(250); } throw new Error('timed out: ' + what); }
-async function stepDone(ms = 20000, what) { await waitFor(async () => (await st()).done, ms * 3, what); }
+let CUR = -1; // the step being played: the app may already have gone on to the next one (run/check/place… go on by themselves after 0.9 s)
+async function stepDone(ms = 20000, what) { await waitFor(async () => { const s = await st(); return s.done || (CUR >= 0 && s.step > CUR); }, ms * 3, what); }
 async function nextIfNeeded(i) {
   const t0 = Date.now();
   while (Date.now() - t0 < 12000) {
@@ -155,7 +156,7 @@ for (let li = 0, tries = 0; li < ids.length; li++) {
     await ev(() => { const s = document.querySelector('#s-speed'); if (s) { s.value = '2'; s.dispatchEvent(new Event('change')); } });
     let acts = 0;
     for (let guard = 0; guard < 50; guard++) {
-      const s = await st(); const step = await ev(() => { const s = window.robo.step(); return s && { k: s.k, place: s.place, wire: s.wire, set: s.set && s.set.map(([re, v]) => [re.source, re.flags, v]) }; });
+      const s = await st(); CUR = s.step; const step = await ev(() => { const s = window.robo.step(); return s && { k: s.k, place: s.place, wire: s.wire, set: s.set && s.set.map(([re, v]) => [re.source, re.flags, v]) }; });
       await snap(`${id}-${s.step}-${step.k}`); if (process.env.DEBUG) console.log('     step', s.step, step.k, JSON.stringify(step.place || step.wire || ''));
       if (step.k === 'info') await nextIfNeeded(s.step);
       else if (process.env.FAST && (step.k === 'place' || step.k === 'wire')) { // (debugging the later steps only: the bench built by the lab's API)
