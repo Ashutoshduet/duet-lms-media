@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DUET STEM LMS (Build 8). Permissions: the internet and the network state only. No camera, storage, location,
+     contacts, microphone or advertising id: a photo for "hand in your work" is taken by the phone's own camera app,
+     files are picked with the system picker, reports go to Downloads through the system. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- classroom panels and TV boxes: no touch screen needed (a remote or a mouse works), a TV launcher entry with a banner -->
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <uses-feature android:name="android.software.leanback" android:required="false" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <!-- the other DUET apps (links open in them when installed), a browser, the camera app and the file picker -->
+  <queries>
+    <package android:name="in.duetpower.stem.roboticslab" />
+    <package android:name="in.duetpower.stem.sciencelab" />
+    <package android:name="in.duetpower.stem.humanbody" />
+    <package android:name="in.duetpower.stem.solarsystem" />
+    <package android:name="in.duetpower.stem.dronesim" />
+    <package android:name="in.duetpower.stem.mathslab" />
+    <package android:name="in.duetpower.stem.physicslab" />
+    <package android:name="in.duetpower.stem.chemistrylab" />
+    <package android:name="in.duetpower.stem.biologylab" />
+    <intent><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" /></intent>
+    <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+    <intent><action android:name="android.intent.action.GET_CONTENT" /><data android:mimeType="*/*" /></intent>
+  </queries>
+  <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:banner="@drawable/tv_banner"
+      android:allowBackup="false" android:fullBackupContent="@xml/lms_backup" android:dataExtractionRules="@xml/lms_data_rules"
+      android:theme="@style/DuetTheme" android:hardwareAccelerated="true" android:largeHeap="true" android:usesCleartextTraffic="false"
+      android:supportsRtl="true">
+    <activity android:name=".LmsActivity" android:exported="true" android:screenOrientation="${orientation}"
+        android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|smallestScreenSize|uiMode|density|navigation"
+        android:launchMode="singleTask" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/lms_files" />
+    </provider>
+  </application>
+</manifest>

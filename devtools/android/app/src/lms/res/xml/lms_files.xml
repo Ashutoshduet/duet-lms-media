@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the one folder the phone's camera app may write a "hand in" photo into -->
+<paths><cache-path name="camera" path="camera/" /></paths>

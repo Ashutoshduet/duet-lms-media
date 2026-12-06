@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="lms_back_again">DUET STEM LMS बंद करने के लिए फिर से back दबाएँ</string>
+  <string name="lms_choose">फ़ोटो या फ़ाइल जमा करें</string>
+  <string name="lms_no_browser">लिंक खोलने के लिए इस डिवाइस में कोई ब्राउज़र नहीं है</string>
+  <string name="lms_no_app">यह फ़ाइल खोलने वाला कोई ऐप इस डिवाइस में नहीं है</string>
+</resources>

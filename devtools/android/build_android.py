@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Build the Play Store bundle (.aab) and a test APK for one DUET STEM app, with the whole web app inside.
-Usage: build_android.py <app> [versionCode] [versionName]"""
+Usage: build_android.py <app> [versionCode] [versionName]
+The DUET STEM LMS app ('lms') carries the LMS front end only (no lesson media): LMS_SRC = the deployed LMS front end
+(default /tmp/claude-0/kits/out/lms); files only on the live site come from https://duetpower.in/lms/ (lms_mirror.py).
+DUET_OUT: where the .aab / .apk go (default /root/work/android-out)."""
 import json, os, shutil, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 REPO = os.environ.get('DUET_REPO', '/home/claude/duet-lms-media');  # DUET_REPO: build from a clean copy of the published site
-R = os.path.dirname(os.path.abspath(__file__)); OUT = '/root/work/android-out'
+R = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('DUET_OUT', '/root/work/android-out')
 APPS = {
   'science': dict(id='in.duetpower.stem.sciencelab', name='Science Lab 360', icon=(('/root/work/sci_art/DUET-ScienceLab360-icon.png') if os.path.exists('/root/work/sci_art/DUET-ScienceLab360-icon.png') else REPO + '/science/icons/icon-512.png'), fit=0.70, bg='#0d1118'),
   'body':    dict(id='in.duetpower.stem.humanbody', name='Human Body 360', icon=REPO + '/body/icons/icon-512.png', fit=1.0, bg='#0b0f17'),
@@ -19,7 +22,62 @@ APPS = {
   'physics':   dict(id='in.duetpower.stem.physicslab', name='Physics Lab 360', icon=REPO + '/physics/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
   'chemistry': dict(id='in.duetpower.stem.chemistrylab', name='Chemistry Lab 360', icon=REPO + '/chemistry/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
   'biology':   dict(id='in.duetpower.stem.biologylab', name='Biology Lab 360', icon=REPO + '/biology/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
+  # the DUET STEM LMS: the live LMS (duetpower.in/lms) with offline lessons; portrait on phones, landscape on panels
+  'lms':     dict(id='in.duetpower.stem.lms', name='DUET STEM LMS', icon=None, fit=1.0, bg='#1B2A41', lms=True),
 }
+LIBS = {  # the 3D / 360° viewer libraries the LMS loads from CDNs: inside the app (MIT licences, kept with them)
+  'three.min.js': 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+  'OrbitControls.js': 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js',
+  'GLTFLoader.js': 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
+  'pannellum.js': 'https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.js',
+  'pannellum.css': 'https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.css',
+}
+
+def lms_icon(path):
+    # the LMS icon: an open book with the DUET STEM spark, white on DUET orange (drawn here, nothing copied)
+    n = 1024; im = Image.new('RGBA', (n, n), '#e2601b'); d = ImageDraw.Draw(im)
+    cx, top, bot = n // 2, 330, 760
+    d.polygon([(cx, top + 40), (cx - 330, top), (cx - 330, bot - 40), (cx, bot)], fill='#ffffff')
+    d.polygon([(cx, top + 40), (cx + 330, top), (cx + 330, bot - 40), (cx, bot)], fill='#fde7da')
+    d.line([(cx, top + 40), (cx, bot)], fill='#e2601b', width=14)
+    for i in range(4):
+        y = top + 120 + i * 85
+        d.line([(cx - 270, y - 18), (cx - 60, y)], fill='#f2b28f', width=16); d.line([(cx + 60, y), (cx + 270, y - 18)], fill='#f2b28f', width=16)
+    sx, sy, r = cx, 215, 62   # the spark
+    d.ellipse((sx - r, sy - r, sx + r, sy + r), fill='#ffffff')
+    for k in range(8):
+        import math
+        a = k * math.pi / 4; d.line([(sx + math.cos(a) * (r + 22), sy + math.sin(a) * (r + 22)), (sx + math.cos(a) * (r + 62), sy + math.sin(a) * (r + 62))], fill='#ffffff', width=22)
+    d.ellipse((sx - 26, sy - 26, sx + 26, sy + 26), fill='#e2601b')
+    os.makedirs(os.path.dirname(path), exist_ok=True); im.convert('RGB').save(path)
+    return path
+
+def content_lms(dst):
+    """the LMS front end (lms_mirror.py), the app's page layer and the viewer libraries"""
+    sys.path.insert(0, R); import lms_mirror
+    src = os.environ.get('LMS_SRC', '/tmp/claude-0/kits/out/lms'); cache = os.environ.get('LMS_CACHE', os.path.join(OUT, 'lms', 'live-cache'))
+    man = lms_mirror.mirror(src, dst + '/app', cache)
+    # text files are kept gzip-packed inside the install (an install keeps assets as they are: 34 MB → about 12 MB);
+    # LmsServer unpacks them while serving
+    import gzip
+    for root, _, names in os.walk(dst + '/app'):
+        for n in names:
+            f = os.path.join(root, n)
+            if n != 'offline.json' and n != 'index.html' and n.rsplit('.', 1)[-1] in ('json', 'js', 'css', 'svg', 'txt', 'ttf') and os.path.getsize(f) > 16384:
+                with open(f, 'rb') as i, gzip.GzipFile(f + '.gz', 'wb', 9, mtime=0) as o: shutil.copyfileobj(i, o)
+                os.remove(f)
+    os.makedirs(dst + '/shell/lib', exist_ok=True)
+    shutil.copy2(os.path.join(R, 'lms/web/duet-app.js'), dst + '/shell/duet-app.js')
+    import urllib.request
+    for n, u in LIBS.items():
+        c = os.path.join(cache, 'lib', n)
+        if not os.path.exists(c):
+            os.makedirs(os.path.dirname(c), exist_ok=True)
+            with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'DUET-STEM-LMS-app-build'}), timeout=60) as r: open(c, 'wb').write(r.read())
+        shutil.copy2(c, dst + '/shell/lib/' + n)
+    # the file list for the server (public_html/lms/offline.json): the installed apps update their copy from it
+    os.makedirs(os.path.join(OUT, 'lms', 'server'), exist_ok=True); shutil.copy2(dst + '/app/offline.json', os.path.join(OUT, 'lms', 'server', 'offline.json'))
+    return man
 DENS = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 
 def icons(c):
@@ -57,6 +115,7 @@ def banner(c):
 
 def content(app):
     dst = os.path.join(R, 'webcontent/src/main/assets'); shutil.rmtree(dst, ignore_errors=True); os.makedirs(dst + '/app')
+    if APPS[app].get('lms'): shutil.rmtree(dst + '/app'); return content_lms(dst)
     if app in ('maths', 'physics', 'chemistry', 'biology'): return content_maths(dst, app)
     man = json.load(open(f'{REPO}/{app}/offline.json'))
     for p in man['files']:
@@ -83,9 +142,11 @@ def content_maths(dst, sub='maths'):
 
 def main():
     app = sys.argv[1]; vc = sys.argv[2] if len(sys.argv) > 2 else '1'; vn = sys.argv[3] if len(sys.argv) > 3 else '1.0.0'; c = APPS[app]
-    subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
+    if c.get('lms'): c['icon'] = lms_icon(os.path.join(OUT, 'lms', 'icon-1024.png'))
+    else: subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
     man = content(app); icons(c); banner(c)
-    open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation=sensorLandscape\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
+    extra = 'lms=true\nremoteBase=https://duetpower.in/\n' if c.get('lms') else ''
+    open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation={'fullUser' if c.get('lms') else 'sensorLandscape'}\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + extra + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
     subprocess.run(['/opt/gradle/bin/gradle', '-q', '--no-daemon', ':app:bundleRelease'], cwd=R, check=True)
     od = f'{OUT}/{app}'; os.makedirs(od, exist_ok=True)
     aab = f'{od}/{c["id"]}-{vn}-{vc}.aab'; shutil.copy2(os.path.join(R, 'app/build/outputs/bundle/release/app-release.aab'), aab)
