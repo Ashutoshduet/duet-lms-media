@@ -130,3 +130,12 @@ Google AI Studio (Gemini 4 Hydrogen, Thinking High), three rounds before going l
 input checks, relay sweep locking and rejoin, big-class relay queues, the Robotics headset rule in desktop view / VR, paused
 joins, code clashes, accessibility) – all fixed with tests; review 2 confirmed all 13 and gave 3 minor items, fixed as
 suggested; review 3: "safe to publish". Final code: every test piece above re-run on the owner's computer, 384 checks, 0 failed.
+
+## Live (6 Dec 2026)
+GitHub Pages (main) live; the relay uploaded to duetpower.in/classrelay/ (relay.php + .htaccess; its data goes to
+private/classrelay, outside public_html, made by the relay itself). Checked on the owner's computer against the live sites:
+`devtools/test/relay-live.sh` (26/26: ping, other sites refused, CORS for GitHub Pages and duetpower.in, code takeover
+refused, names / markup / typed text dropped, stars clamped, replaced device, too-big request, wrong key, End class deletes
+the class, class files / test config / data never served) and `devtools/test/relay-live-web.mjs` (14/14: the teacher's page
+and Science Lab on GitHub Pages with the PeerJS server blocked, as on a school network without WebRTC – join, activity,
+eyes on me, quiz score with ack, End class, relay class deleted; no page errors).
