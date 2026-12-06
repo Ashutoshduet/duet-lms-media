@@ -124,3 +124,9 @@ screenshots in `/tmp/duet-questclass/shots`; `xr` needs `devtools/node_modules/i
   the teacher's page directly and over a real link, raised hands first, app filter, remove, delete old classes, labels,
   the catalogue loaded again, the drone / space paused against headset input, Robotics with an emulated Quest = no relay.
 - The older `devtools/test/classtest.mjs` (puppeteer, Science / Maths / Human Body over PeerJS) still applies.
+
+## Review (6 Dec 2026)
+Google AI Studio (Gemini 4 Hydrogen, Thinking High), three rounds before going live: review 1 found 13 items (teacher-page
+input checks, relay sweep locking and rejoin, big-class relay queues, the Robotics headset rule in desktop view / VR, paused
+joins, code clashes, accessibility) – all fixed with tests; review 2 confirmed all 13 and gave 3 minor items, fixed as
+suggested; review 3: "safe to publish". Final code: every test piece above re-run on the owner's computer, 384 checks, 0 failed.
