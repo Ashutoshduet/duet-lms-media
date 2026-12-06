@@ -18,6 +18,7 @@ export const HW = {
   cls: t3('Class', 'कक्षा', 'Class'), clsN: t3('Class {n}', 'कक्षा {n}', 'Class {n}'), all: t3('All', 'सभी', 'Sab'),
   course: t3('📘 Class {n} course · {k} sessions', '📘 कक्षा {n} का कोर्स · {k} सत्र', '📘 Class {n} ka course · {k} session'),
   projects: t3('🧩 Projects · {k}', '🧩 प्रोजेक्ट · {k}', '🧩 Projects · {k}'),
+  dc: t3('🏆 Challenge practice', '🏆 चैलेंज अभ्यास', '🏆 Challenge practice'), // the DUET STEM Challenge's practice tasks (dcui.js; offline too)
   topic: t3('Topic', 'विषय', 'Topic'), board: t3('Board', 'बोर्ड', 'Board'), out: t3('Makes', 'क्या चलाता है', 'Kya chalata hai'),
   allT: t3('All', 'सभी', 'Sab'),
   more: t3('Show more ({k} more)', 'और दिखाइए ({k} और)', 'Aur dikhaiye ({k} aur)'),
@@ -96,7 +97,7 @@ export function installHome(app) {
   const st = { open: false, cls: null, tab: 'course', topic: '', board: '', out: '', q: '', shown: 60, list: [], back: null };
   const el = document.createElement('div'); el.id = 'home'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'hm-title');
   el.innerHTML = '<div class="hm-box" data-dbz><div class="hm-head"><img src="brand/duet-stem-logo-light.png" alt="DUET STEM"><b class="hm-t" id="hm-title"></b><span class="hm-sp"></span>'
-    + '<input type="search" class="hm-q" autocomplete="off" enterkeyhint="search"><button type="button" class="hm-x btn"></button></div>'
+    + '<input type="search" class="hm-q" autocomplete="off" enterkeyhint="search"><button type="button" class="hm-dc btn"></button><button type="button" class="hm-x btn"></button></div>'
     + '<div class="hm-cls"></div><div class="hm-tabs"></div><div class="hm-fs"></div><div class="hm-n" aria-live="polite"></div><div class="hm-grid"></div><button type="button" class="hm-more btn"></button></div>';
   document.body.appendChild(el);
   const q = $('.hm-q', el), grid = $('.hm-grid', el);
@@ -106,6 +107,7 @@ export function installHome(app) {
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !el.contains(b)) return;
     if (b.classList.contains('hm-x')) return close();
+    if (b.classList.contains('hm-dc')) { location.href = '?dc=practice&lang=' + encodeURIComponent(app.lang); return; }
     if (b.classList.contains('hm-more')) { st.shown += 60; return cards(true); }
     if (b.classList.contains('hm-card')) { close(); return app.openLesson(b.dataset.id); }
     if (b.classList.contains('hm-k')) { st.cls = b.dataset.k || null; st.tab = st.cls ? 'course' : 'proj'; st.topic = st.board = st.out = ''; st.shown = 60; app.clsF = st.cls || ''; try { localStorage.setItem('rl360.cls', app.clsF); } catch (x) { /* private */ } app.renderStrip(); return render({ focus: '.hm-k[data-k="' + (st.cls || '') + '"]' }); }
@@ -160,7 +162,7 @@ export function installHome(app) {
   }
   function render(opt = {}) {
     if (!st.open) return;
-    $('.hm-t', el).textContent = tx(HW.title); q.placeholder = tx(HW.search); q.setAttribute('aria-label', tx(HW.search)); $('.hm-x', el).textContent = '✕ ' + tx(HW.back);
+    $('.hm-t', el).textContent = tx(HW.title); q.placeholder = tx(HW.search); q.setAttribute('aria-label', tx(HW.search)); $('.hm-x', el).textContent = '✕ ' + tx(HW.back); $('.hm-dc', el).textContent = tx(HW.dc);
     $('.hm-cls', el).innerHTML = `<span class="hm-l">${esc(tx(HW.cls))}</span>` + CLASSES.map((k) => `<button type="button" class="hm-k${st.cls === k ? ' on' : ''}" data-k="${k}" aria-pressed="${st.cls === k}" aria-label="${esc(tx(HW.clsN, { n: k }))}">${k}</button>`).join('')
       + `<button type="button" class="hm-k all${!st.cls ? ' on' : ''}" data-k="" aria-pressed="${!st.cls}">${esc(tx(HW.all))}</button>`;
     const k = st.cls; const nCourse = k ? (CURRICULUM[k] || []).length : 0; if (st.tab === 'course' && !nCourse) st.tab = 'proj';

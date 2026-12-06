@@ -36,9 +36,16 @@ const clean = (s, n) => String(s == null ? '' : s).slice(0, n);
 /** A fresh bench from the data (anything unknown or too big is left out; a part that does not fit is left out too). */
 export function buildLab(circuit) {
   const c = circuit && typeof circuit === 'object' ? circuit : {};
-  const board = BOARDS[c.board] && !BOARDS[c.board].compile ? c.board : 'uno'; // (Python boards have no C++ challenge tasks)
-  const lab = new Lab(board);
+  const lab = new Lab(boardOf(c));
   lab.mcu.budget = 1e9; // the simulated time is the same on every device
+  loadInto(lab, c);
+  return lab;
+}
+/** the board a circuit asks for: a C++ board of the lab, else the Uno (Python boards have no challenge tasks) */
+export const boardOf = (c) => (c && BOARDS[c.board] && !BOARDS[c.board].compile ? c.board : 'uno');
+/** puts the circuit's parts and wires on a bench that is empty (the checker's own, or the lab's for a replay) */
+export function loadInto(lab, circuit) {
+  const c = circuit && typeof circuit === 'object' ? circuit : {};
   const map = [];
   const parts = Array.isArray(c.parts) ? c.parts.slice(0, MAX_PARTS) : [];
   parts.forEach((p, i) => {
@@ -52,7 +59,6 @@ export function buildLab(circuit) {
   const wires = Array.isArray(c.wires) ? c.wires.slice(0, MAX_WIRES) : [];
   for (const w of wires) { if (!w) continue; const a = fix(w.a), b = fix(w.b); if (a && b && /^[BHT]:/.test(a) && /^[BHT]:/.test(b)) lab.addWire(a, b); }
   lab.partOf = (i) => (map[i] ? lab.parts.find((p) => p.uid === map[i]) || null : null);
-  return lab;
 }
 
 /* ---------------------------------------------------------------- a seeded random number (tests that vary) */
@@ -80,7 +86,7 @@ export class Ctx {
     if (!r.ok) {
       const e = r.errors[0] || {}; const keep = LANG.lang; const why = {};
       for (const l of ['en', 'hi', 'hg']) { LANG.lang = l; try { why[l] = msg(e); } catch (x) { why[l] = String(e.code || 'error'); } }
-      LANG.lang = keep; if (!why.en) Object.assign(why, NO_CODE); r.why = why;
+      LANG.lang = keep; if (!why.en || !why.en.trim() || !r.errors.length) Object.assign(why, NO_CODE); r.why = why;
     }
     this.cache.set('cc', r); return r;
   }

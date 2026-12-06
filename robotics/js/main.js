@@ -106,8 +106,10 @@ class App {
     try { await Promise.all([this.stage.loadEnv('env/workshop_1k.hdr'), document.fonts ? document.fonts.ready : null]); } catch (e) { console.warn('env', e); }
     if (bar) { bar.style.animation = 'none'; bar.style.width = '100%'; bar.style.transform = 'none'; }
     const first = Q.get('lesson') || (Q.has('free') ? null : store.get('lesson')) || 'meet';
-    const fresh = !Q.get('lesson') && !Q.has('free') && !store.get('lesson'); // the very first visit: the library opens, to pick the class
-    if (Q.has('free')) this.openFree(); else this.openLesson(BY_ID[first] ? first : 'meet', true);
+    const dc = Q.has('dc') || Q.has('dcview'); // the DUET STEM Challenge (dcui.js, loaded only then)
+    const fresh = !dc && !Q.get('lesson') && !Q.has('free') && !store.get('lesson'); // the very first visit: the library opens, to pick the class
+    if (dc) await import('./dcui.js').then((m) => m.installDC(this)).catch((e) => { console.warn('challenge', e); this.openFree(); });
+    else if (Q.has('free')) this.openFree(); else this.openLesson(BY_ID[first] ? first : 'meet', true);
     if (fresh && !TEST && !Q.has('nohome') && this.home) { // after the code screen or any start-up dialog has gone
       let tries = 0; const go = () => { if (this.xr && this.xr.session) return; const busy = (window.DuetGate && window.DuetGate.active) || document.querySelector('.sk, dialog[open], #age-gate:not([hidden])'); if (busy && ++tries < 120) { setTimeout(go, 1000); return; } if (!busy) this.home.open(); };
       setTimeout(go, 400);
