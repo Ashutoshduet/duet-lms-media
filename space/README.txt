@@ -28,6 +28,11 @@ ROUTE A - Meta Quest + the live site  (easiest, no computer needed)
      Mixed reality · Your room  your real room, planets floating in it
 6. From now on it works even without internet: Browser > Bookmarks > Solar System 360.
 
+LIVE CLASS (optional): "Class" in the top bar (in VR: the "Class" row of the left-hand
+menu, or the Class button in the lobby) joins the teacher's DUET class page with the
+class code and a roll number. The teacher sees which VR place each student is in and can
+open a place on every headset, pause the class and send messages. Wi-Fi only while in use.
+
 
 ROUTE B - Your own website
 ---------------------------

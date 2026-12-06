@@ -1386,3 +1386,15 @@ portfolio, the principal, offline QR hand-in).
   the bench zooms the 3D view. Short laptop screens (≤ 780 px high): a smaller step card and tool bar; ▾ folds the card
   to one line (remembered). The multimeter sits under the tool bar, whatever its rows.
 - Tests open lessons with `app.openLesson` (the strip no longer lists every lesson).
+
+## The teacher's live class (Build 7, 6 Dec 2026)
+
+- 👥 Class in the top bar (headset: the 👥 tab of the panel beside the bench): the same live class as the other DUET apps
+  (class/ page, 4-digit code, roll number only; see devtools/CLASSROOM.md). `js/classlive.js` adapts the shared
+  `js/classlite.js` / `js/classnet.js` (copies from science/js, made by the pre-commit hook): status = the lesson and its
+  step (or Free build), "open" = `openLesson` (the school code still decides), a finished lesson goes to the teacher with
+  the school layer's stars, score and active time. The roll number of the profile in use is offered; its name is never sent.
+- In a headset the class runs over the direct link only (no relay), as the headset rule (commit e34beae8) asks; the
+  6-letter class register and the portfolio link stay off there.
+- duetpower.in/robotics/lab/ follows GitHub Pages by itself (sync.php, every 10 minutes).
+

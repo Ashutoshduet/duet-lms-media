@@ -129,6 +129,7 @@ export class XRUI {
   down(i) {
     this.lastHand = i; const a = this.aim(i); this.aimCache = this.aimCache || [null, null]; this.aimCache[i] = a; const app = this.app; app.sound.unlock(); // (where it points now)
     if (!a) return;
+    if (app.cls && app.cls.link.frozen) return; // "eyes on your teacher": nothing on the bench or the panel until the teacher goes on
     if (a.kind === 'panel') { const it = this.itemAt(a.x, a.y); if (it) { this.pressed = { i, it }; if (it.down) it.down(); else if (it.act) it.act(); this.sig = ''; } return; }
     if (window.DuetGate && DuetGate.active) return;
     if (this.inHand) { this.place1(); return; }
@@ -207,7 +208,7 @@ export class XRUI {
     const app = this.app, r = app.rt, s = r.step, w = app.world, m = app.lab.mcu;
     const hv = this.hover.map((h) => (h ? h.id : '')).join();
     const sel = app.sel ? (app.sel.part ? app.sel.part.uid + JSON.stringify(app.sel.part.props) : app.sel.wire ? app.sel.wire.uid : app.sel.region) : '';
-    return [this.tab, this.lgrp, this.lpage, app.licensed, !!(w && w.ready), L.lang, app.lessonId, app.mode, r.i, r.doneSteps.size, r.complete, s && r.stepDone(s), app.checkMsg && app.checkMsg.text, hv, sel, m.state, this.codeTop, this.num && this.num.i, app.code().length, app.code().slice(0, 200), app.tool, this.inHand && this.inHand.ad.type, this.toastT > 0 ? this.toastText : '', this.pressed ? this.pressed.it.id : '', app.stage.viewName, app.ranSrc === app.code(), this.picN || 0, this.xr.focus, !!app._building, this.mapCrop, app.lab.version].join('|');
+    return [this.tab, app.cls ? app.cls.vrSig() : '', this.lgrp, this.lpage, app.licensed, !!(w && w.ready), L.lang, app.lessonId, app.mode, r.i, r.doneSteps.size, r.complete, s && r.stepDone(s), app.checkMsg && app.checkMsg.text, hv, sel, m.state, this.codeTop, this.num && this.num.i, app.code().length, app.code().slice(0, 200), app.tool, this.inHand && this.inHand.ad.type, this.toastT > 0 ? this.toastText : '', this.pressed ? this.pressed.it.id : '', app.stage.viewName, app.ranSrc === app.code(), this.picN || 0, this.xr.focus, !!app._building, this.mapCrop, app.lab.version].join('|');
   }
   // what only changes because something runs (a part's live value, the robot's numbers, the running line): drawn again at
   // most twice a second, so a running sketch does not send the 1024 × 1152 panel to the GPU eight times a second (Quest)
@@ -224,10 +225,12 @@ export class XRUI {
     c.textBaseline = 'middle';
     // tabs
     const tabs = [['step', XW.step], ['parts', XW.parts], ['code', XW.code]]; if (app.mode === 'lesson') tabs.push(['map', XW.map]); if (app.world) tabs.push(['robot', XW.robot]);
-    let x = 18; const tw = tabs.length > 4 ? 130 : 150; for (const [id, lab] of tabs) { this.button(x, 16, tw, 62, tx(lab), () => { this.tab = id; }, this.tab === id, 'tab:' + id); x += tw + 8; }
+    const cl = app.cls, cw = cl ? 104 : 0; if (this.tab === 'class' && !(cl && cl.vrOn)) this.tab = 'step';
+    let x = 18; const tw = Math.min(150, Math.floor((W - 18 - 3 * 92 - 8 - 18 - (cl ? cw + 8 : 0)) / tabs.length) - 8); for (const [id, lab] of tabs) { this.button(x, 16, tw, 62, tx(lab), () => { this.tab = id; if (cl) cl.vrClose(); }, this.tab === id, 'tab:' + id); x += tw + 8; }
+    if (cl) { const k = cl.link; this.button(x, 16, cw, 62, k.inClass ? `${k.help ? '✋' : k.state === 'on' ? '●' : '○'} ${k.code}` : '👥 ' + tx({ en: 'Class', hi: 'क्लास', hg: 'Class' }), () => { this.tab = 'class'; cl.vrOpen(); }, this.tab === 'class', 'tab:class', k.inClass ? null : '#2d3b52'); }
     LANGS.forEach((lg, k) => this.button(W - 18 - (3 - k) * 92, 16, 86, 62, { en: 'EN', hi: 'हिं', hg: 'Hg' }[lg], () => app.setLang(lg), L.lang === lg, 'lang:' + lg));
     c.fillStyle = C.line; c.fillRect(18, 92, W - 36, 2);
-    if (this.tab === 'map' && app.mode !== 'lesson') this.tab = 'step'; if (this.tab === 'lessons') this.drawLessons(); else if (this.tab === 'step') this.drawStep(); else if (this.tab === 'parts') this.drawParts(); else if (this.tab === 'code') this.drawCode(); else if (this.tab === 'map') this.drawMap(); else this.drawRobot();
+    if (this.tab === 'map' && app.mode !== 'lesson') this.tab = 'step'; if (this.tab === 'class') this.drawClass(); else if (this.tab === 'lessons') this.drawLessons(); else if (this.tab === 'step') this.drawStep(); else if (this.tab === 'parts') this.drawParts(); else if (this.tab === 'code') this.drawCode(); else if (this.tab === 'map') this.drawMap(); else this.drawRobot();
     // the bottom bar: run, tools, view, lessons
     const y = H - 150; c.fillStyle = C.line; c.fillRect(18, y - 14, W - 36, 2);
     const m = app.lab.mcu; const run = m.state === 'running' && app.lab.powered;
@@ -246,6 +249,11 @@ export class XRUI {
     this.button(W - 18 - 176, y + 76, 176, 58, tx(XW.next), () => this.lesson(1), false, 'lnext');
     if (this.toastT > 0) { c.fillStyle = 'rgba(240,166,90,0.95)'; this.round(18, y - 82, W - 36, 56, 14); c.fill(); c.fillStyle = '#14100a'; let px = 26, str = this.toastText; c.font = `700 ${px}px ${TX.FONT}`; while (px > 17 && c.measureText(str).width > W - 70) { px -= 1; c.font = `700 ${px}px ${TX.FONT}`; } while (str.length > 2 && c.measureText(str + '…').width > W - 70) str = str.slice(0, -1); if (str !== this.toastText) str += '…'; c.textAlign = 'center'; c.fillText(str, W / 2, y - 54); }
     this.tex.needsUpdate = true;
+  }
+  drawClass() { // the teacher's live class (classlite.js draws it; its buttons act through vrPress)
+    const cl = this.app.cls, hv = this.hover.find((h) => h && String(h.id).startsWith('cl:'));
+    for (const b of cl.drawVR(this.cx, 18, 104, W - 36, H - 150 - 14 - 104 - 10, { hover: hv ? hv.id.slice(3) : '', bg: C.panel, accent: C.blue })) this.items.push({ ...b, act: () => { cl.vrPress(b.id); if (!cl.vrOn) this.tab = 'step'; this.sig = ''; } });
+    this.cx.textBaseline = 'middle';
   }
   drawLessons() { // every lesson by section, and Free build: open one in the headset
     const app = this.app; const G = ['basics', 'robots', 'boards', 'modules', 'microbit', 'pi', 'projects']; // (batch 6: Raspberry Pi; four sections a row; batch 7: Arduino projects)

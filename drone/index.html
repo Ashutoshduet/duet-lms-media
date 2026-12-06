@@ -527,6 +527,9 @@ const MODE_HINTS = {
 const GPS_MODES = { cine: { v: 3, up: 1.5, dn: 1.5, yaw: 0.6, tilt: 15, k: 1.2, oa: true }, normal: { v: 12, up: 5, dn: 3.5, yaw: 1.6, tilt: 30, k: 2.2, oa: true }, sport: { v: 19, up: 7, dn: 5, yaw: 3.2, tilt: 40, k: 3, oa: false } };
 const isGPS = m => !!GPS_MODES[m];
 const isManual = m => m === 'acro' || m === 'angle' || m === 'horizon';
+// the live class (js/classlite.js, loaded at the end): the teacher's page sees the map, the mission and its step
+const CL = { lite: null, frozen: false };
+const classDone = (r) => { try { if (CL.lite) CL.lite.done(r); } catch (e) { } };
 const MISSIONS = {
   free: ['Free flight', 'Fly anywhere. Try flying far away using only the camera screen.'],
   race: ['Race', '8 gates around the field. The timer starts at gate 1. Race your best lap ghost.'],
@@ -3211,6 +3214,7 @@ const mission = {
     if (!best || tt < best) { S.best[key] = tt; save(); }
     toast(`${label} complete in ${fmtT(tt)}` + (!best || tt < best ? ' · new best' : ''), 'ok'); sound.beep(1500, 0.4);
     net.submitScore(key, tt); renderTasks();
+    const n = this.insp ? TARGETS.length + 1 : 3; classDone({ id: `${S.map}:${this.type}`, title: MISSIONS[this.type][0], steps: n, done: n, ok: true, secs: Math.round(tt) });
   },
   update(dt) {
     const p = drone.pos;
@@ -3225,7 +3229,7 @@ const mission = {
           if (R.next === 0) {
             if (R.lapStart !== null) {
               const lt = sim.time - R.lapStart; R.last = lt; R.lap++;
-              if (!R.best || lt < R.best) { R.best = lt; S.best[boardKey('race')] = lt; save(); ghost.saveLap(R.lapStart, sim.time, lt); net.submitScore(boardKey('race'), lt); toast('New best lap ' + fmtT(lt), 'ok'); }
+              if (!R.best || lt < R.best) { R.best = lt; S.best[boardKey('race')] = lt; save(); ghost.saveLap(R.lapStart, sim.time, lt); net.submitScore(boardKey('race'), lt); toast('New best lap ' + fmtT(lt), 'ok'); classDone({ id: `${S.map}:race`, title: 'Race: best lap', steps: R.lap, done: R.lap, ok: true, secs: Math.round(lt) }); }
               else toast('Lap ' + fmtT(lt));
             } else toast('Go!', 'ok');
             R.lapStart = sim.time; ghost.startLap();
@@ -3262,7 +3266,7 @@ const mission = {
       if (ok) {
         L.i++; L.hold = 0; sound.beep(1100);
         if (L.i === 3) { L.yawAcc = 0; }
-        if (L.i >= LESSON.length) { L.done = true; const tt = sim.time - L.t0, key = boardKey('lesson'), b = S.best[key]; if (!b || tt < b) { S.best[key] = tt; save(); } net.submitScore(key, tt); toast('Lesson complete in ' + fmtT(tt), 'ok'); }
+        if (L.i >= LESSON.length) { L.done = true; const tt = sim.time - L.t0, key = boardKey('lesson'), b = S.best[key]; if (!b || tt < b) { S.best[key] = tt; save(); } net.submitScore(key, tt); toast('Lesson complete in ' + fmtT(tt), 'ok'); classDone({ id: `${S.map}:lesson`, title: MISSIONS.lesson[0], steps: LESSON.length, done: LESSON.length, ok: true, secs: Math.round(tt) }); }
         else toast(LESSON[L.i - 1][0] + ' done', 'ok');
         renderTasks();
       }
@@ -4563,7 +4567,7 @@ function updateXRMenu(dt) {
   if (hov !== XRM.hover) { XRM.hover = hov; if (hov >= 0) XRM.focus = -1; drawXRMenu(); }
 }
 /* PS5 / Xbox controller in the headset: D-pad moves between the buttons, ✕ / A chooses */
-function xrPadFocus() { const i = XRM.buttons.findIndex(b => b.id === 'fly'); XRM.focus = i; drawXRMenu(); }
+function xrPadFocus() { const i = XRM.buttons.findIndex(b => b.id === 'fly'); XRM.focus = i >= 0 ? i : XRM.buttons.length ? 0 : -1; drawXRMenu(); }
 function xrPadNav(dir) {
   const B = XRM.buttons, cur = B[XRM.focus]; if (!cur) { xrPadFocus(); return; }
   const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2; let best = -1, bd = 1e9;
@@ -4583,6 +4587,8 @@ function onXRSelect(c) {
   xrAction(XRM.buttons[h.i].id); return true;
 }
 function xrAction(id) {
+  if (id === 'class') { if (CL.lite) CL.lite.vrOpen(); XRM.hover = -1; XRM.focus = -1; drawXRMenu(); return; }
+  if (id.startsWith('cl:')) { if (CL.lite) CL.lite.vrPress(id); XRM.hover = -1; drawXRMenu(); return; }
   const [k, v] = id.split(':');
   if (k === 'where') { if (v !== XRM.mode) switchXR(v); return; }
   if (k === 'map') { if (XRM.mode !== 'ar' && v !== S.map) { loadMap(v); renderMenu(); } drawXRMenu(); return; }
@@ -4608,7 +4614,12 @@ function drawXRMenu() {
   c.fillText('Point and pull the trigger to choose', W - 40, 56);
   c.fillStyle = '#5cc8ff'; c.font = `600 24px ${SANS}`;
   c.fillText(ar ? 'Mixed reality · your room' : 'VR · ' + MAP.name, W - 40, 102);
+  const hovId = ((XRM.buttons || [])[XRM.hover >= 0 ? XRM.hover : XRM.focus] || {}).id || '';
   const B = XRM.buttons = [];
+  if (CL.lite && CL.lite.vrOn) { // the class page (join, raise hand, results) in place of the menu
+    for (const b of CL.lite.drawVR(c, 40, 126, W - 80, H - 146, { hover: hovId.startsWith('cl:') ? hovId.slice(3) : '', accent: '#5cc8ff' })) B.push({ ...b, off: false });
+    xrMenuTex.needsUpdate = true; return;
+  }
   const button = (id, label, x, y, w, h, { on = false, off = false, tone = '', size = 28 } = {}) => {
     const i = B.length; B.push({ id, x, y, w, h, off });
     const hov = (XRM.hover === i || XRM.focus === i) && !off;
@@ -4643,8 +4654,9 @@ function drawXRMenu() {
     ['sound', S.volume > 0 ? 'Sound: On' : 'Sound: Off', { on: S.volume > 0 }],
     ['reset', 'Reset drone']]);
   const y = 752, h = 100, gap = 18;
-  button('fly', '▶  Fly', 40, y, 600, h, { tone: 'go', size: 36 });
-  button('exit', IS_APP ? 'Exit app' : 'Exit VR', 40 + 600 + gap, y, W - 80 - 600 - gap, h, { tone: 'bad', size: 30 });
+  button('fly', '▶  Fly', 40, y, 440, h, { tone: 'go', size: 36 });
+  if (CL.lite) button('class', CL.lite.vrChip(), 40 + 440 + gap, y, 250, h, { on: CL.lite.link.inClass, size: 28 });
+  button('exit', IS_APP ? 'Exit app' : 'Exit VR', 40 + 440 + gap + (CL.lite ? 250 + gap : 0), y, W - 80 - 440 - gap - (CL.lite ? 250 + gap : 0), h, { tone: 'bad', size: 30 });
   c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,0.72)'; c.font = `500 23px ${SANS}`;
   const m1 = S.stickMode === 1;
   c.fillText(m1 ? 'Left stick: pitch + yaw    Right stick: throttle + roll' : 'Left stick: throttle + yaw (middle = hold height)    Right stick: pitch + roll', 40, 898);
@@ -4693,7 +4705,7 @@ renderer.setAnimationLoop(() => {
   const now = performance.now(); let dt = (now - last) / 1000; last = now; if (dt > 0.1) dt = 0.1;
   if (renderer.xr.isPresenting) pollXR();
   const input = readInputs(dt);
-  const paused = sim.menu || sim.userPause || !!(window.DuetGate && DuetGate.active) || !$('#help').hidden || !$('#settings').hidden || !$('#gallery').hidden || replay.on;
+  const paused = sim.menu || sim.userPause || !!(window.DuetGate && DuetGate.active) || !$('#help').hidden || !$('#settings').hidden || !$('#gallery').hidden || replay.on || CL.frozen;
   sim.paused = paused;
   updateWind(dt);
   if (!paused) {
@@ -4722,8 +4734,35 @@ renderer.setAnimationLoop(() => {
   if (capture.pending) { capture.pending = false; doPhotoCapture(); sky.position.copy(cp); renderer.render(scene, camera); renderPiP(); sky.position.copy(cp); }
   if (renderer.xr.isPresenting) { updateVRHud(dt); updateXRMenu(dt); } else { vrHud.visible = false; drawOSD(dt); }
   drawMinimap(); updateRemote(); if (!$('#touch').hidden) renderTouchButtons();
+  if (CL.lite) { try { CL.lite.frame(dt); } catch (e) { } }
 });
 window.DUET_SIM = { drone, S, sim, inp, mission, terrainH, GATES, PRESETS_REF: PRESETS, renderer, camera, controls, loadMap, LINK, recorder, replay, ghost, net, TARGETS, capture, MAPS, world, startFlight, takePhoto, VAL, toggleReplay, updateSensing, updateLink, smartRth, selectDrone, DJIRC, connectDjiRc, readInputs, XRM, startXR, switchXR, exitXR, xrAction, openXRMenu, closeXRMenu, drawXRMenu, ARF, IS_APP, rig, xrMenu, scene };
+/* ---------- the live class: 👥 Class (top bar; in the headset on the menu). The teacher's page sees the map, mission and
+   step, VR or screen, battery and a raised hand; it can open a mission here, pause ("eyes on me") and send messages.
+   Finished missions (inspection, rescue, training lesson, a best race lap) are kept on the device and sent to it. ---------- */
+function classStatus() {
+  const m = mission, st = { act: `${S.map}:${m.type}`, mode: (PRESETS[S.drone] || {}).short || '' };
+  if (m.lesson) { st.step = m.lesson.i; st.of = LESSON.length; if (m.lesson.done) st.state = 'finished'; }
+  else if (m.insp) { st.step = m.insp.n + (m.insp.done ? 1 : 0); st.of = TARGETS.length + 1; if (m.insp.done) st.state = 'finished'; }
+  else if (m.resc) { st.step = m.resc.stage; st.of = 3; if (m.resc.done) st.state = 'finished'; }
+  else if (m.race) st.mode = 'Lap ' + (m.race.lap || 0);
+  if (sim.menu || XRM.menuOpen) st.mode = 'Menu';
+  return st;
+}
+function classOpen(id) {
+  const [mp, ms] = String(id).split(':'); if (!MAPS[mp] || !MISSIONS[ms] || !MAPS[mp].missions.includes(ms)) return false;
+  if (window.DuetGate && !DuetGate.allow(mp === 'village' && ms === 'free')) return false; // the school code decides, as for a tap
+  if (S.map !== mp) loadMap(mp); if (S.map !== mp) return false;
+  S.mission = ms; save(); mission.start(ms); if (mission.type !== ms) return false;
+  drone.reset(); drone.mode = PD().mode; prevPos.copy(drone.pos); recorder.clear(); renderMenu(); uiChips();
+  if (XRM.menuOpen) drawXRMenu(); toast(MAP.short + ' · ' + MISSIONS[ms][0], 'ok'); return true;
+}
+import('./js/classlite.js').then(({ ClassLite }) => {
+  CL.lite = new ClassLite({ app: 'drone', THREE, renderer, scene, camera, mount: document.querySelector('#bar .tools'),
+    status: classStatus, open: classOpen, titleOf: (id) => { const [mp, ms] = String(id).split(':'); return MISSIONS[ms] && MAPS[mp] ? `${MISSIONS[ms][0]} · ${MAPS[mp].short}` : id; },
+    freeze: (on) => { CL.frozen = !!on; }, dirty: () => { if (XRM.menuOpen) drawXRMenu(); } });
+  window.DUET_SIM.cls = CL.lite; if (XRM.menuOpen) drawXRMenu();
+}).catch(() => { });
 </script>
 
 <script src="./duetoffline.js" defer></script>

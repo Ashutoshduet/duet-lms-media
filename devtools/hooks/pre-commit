@@ -2,9 +2,17 @@
 # keep each app's offline file list (sw.js, offline.json) in step with its files
 top="$(git rev-parse --show-toplevel)"
 # the classroom code is shared: science/js is the master copy, Human Body 360 gets a copy
-for f in js/classroom.js js/classui.js js/tutor.js js/xlang.js js/phonexr.js lib/peerjs.min.js; do
+for f in js/classroom.js js/classnet.js js/classui.js js/tutor.js js/xlang.js js/phonexr.js lib/peerjs.min.js; do
   if ! cmp -s "$top/science/$f" "$top/body/$f"; then cp "$top/science/$f" "$top/body/$f"; fi
   git add "body/$f"
+done
+# the live class in Space Lab, Drone Simulator and Robotics Lab 360: the link and the student's class page (same master)
+for a in space drone robotics; do
+  mkdir -p "$top/$a/js" "$top/$a/lib"
+  for f in js/classnet.js js/classlite.js lib/peerjs.min.js; do
+    if ! cmp -s "$top/science/$f" "$top/$a/$f"; then cp "$top/science/$f" "$top/$a/$f"; fi
+    git add "$a/$f"
+  done
 done
 # the teacher's class page: the list of activities it can send students to
 node "$top/devtools/class/catalog.mjs" "$top" >/dev/null || exit 1

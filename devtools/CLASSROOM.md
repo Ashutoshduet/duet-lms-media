@@ -1,42 +1,83 @@
-# Classroom: teacher's page, quizzes and results
+# Classroom: the teacher's class page for all six apps
 
-One teacher, a class of students in headsets (or on screens), all three apps: Science Lab 360, Maths Lab 360 and
-Human Body 360.
+One teacher, a class of students in headsets (or on screens), any of the six DUET apps: Science Lab 360 (also its
+Physics, Chemistry and Biology entry points), Maths Lab 360, Human Body 360, Space Lab, Drone Simulator and
+Robotics Lab 360. Build 7 (Dec 2026) brought Space Lab, Drone Simulator and Robotics Lab 360 in, added the relay for
+networks that block WebRTC, Hinglish and large text on the teacher's page, and "the same activity on every headset".
 
 ## How a class runs
-1. The teacher opens `class/` (https://ashutoshduet.github.io/duet-lms-media/class/) on a laptop or the board's
-   computer, names the class and gets a 4-digit class code.
-2. Each student opens an app → **👥 Class** (top bar on a screen; in the headset: the button at the top right of the
-   step panel in Science/Maths, beside "Walk around" on the menu in Human Body) → types the code and the roll number.
-3. The teacher's page shows every student live: a small picture of what they see (every 5 s; "Watch" gives a bigger one
-   every 1.5 s), the activity and step, VR or screen, battery, a raised hand (with a beep), quiz progress.
-4. The teacher can: **Eyes on me** (every screen goes dark with "Eyes on your teacher" and an optional line),
-   **Send to activity** (everyone or one student; any activity, guided journey, organ lab or organ split),
-   **Start quiz** (on what each student is doing, on a chosen activity or on a whole chapter), **Message**,
-   **Language** (switches every app), **Live screens** on/off, **Lock joining**, **End class**.
-5. Results: every quiz and every finished activity is kept on the student's device and sent to the teacher's page,
-   again and again until the page confirms it (so a Wi-Fi drop loses nothing). The Results tab shows a student ×
-   quiz/activity table with class averages, the questions most often missed, each student's answers, CSV export and a
-   printable report. The Attendance tab shows who joined, when, for how long, on which app and device; the teacher can
-   type names for roll numbers there.
+1. The teacher opens `class/` (https://ashutoshduet.github.io/duet-lms-media/class/) on a laptop, the board's computer or
+   a headset's browser (large text comes on by itself there; **A+** switches it), names the class and gets a 4-digit code.
+2. Each student opens an app → **👥 Class** → types the code and the roll number. No name: the teacher types names on the
+   Attendance tab, and they stay in the teacher's browser. A roll number is 1–8 letters, digits or "-", with a digit and
+   at most 2 letters ("12", "8B-12"), so a name typed there is refused. Where the button is:
+   - Science / Maths: top bar; headset: top right of the step panel. Human Body: top bar; headset: beside "Walk around".
+   - Space Lab: top bar; headset: the left-hand menu (**👥 Class** row) and the lobby's sound row; the class page then
+     stands in front of the student. Drone Simulator: top bar; headset: the grip menu, beside ▶ Fly. Robotics Lab 360:
+     top bar; headset: the **👥 Class** tab of the panel beside the bench.
+   - In a headset the code and roll number are typed on a keypad (digits).
+3. The teacher's page shows every student live: app, activity / lesson / VR place / mission and its step, VR or screen,
+   battery, a raised hand (with a beep), quiz progress, the link (direct or relay) and a small picture of what they see
+   (every 5 s; **Watch** gives a bigger one every 1.5 s; direct link only).
+4. The teacher can: **Send to activity** (pick an app, then any of its activities: everyone in that app goes there; students
+   in another app get "Your teacher has opened Drone Simulator … open the Drone Simulator app" — on a screen with a link to
+   it, in a headset with "press the Meta button, open it from your Library and join with the same code". The choice stays
+   as the **class activity**: a student who joins that app later is sent there too, unless already there),
+   **Eyes on me** (every screen and headset goes dark with "Eyes on your teacher" and an optional line), **Start quiz**
+   (Science, Maths, Human Body), **Message** (10 ready messages, shown in each student's own language, or typed text on the
+   direct link), **Language** (switches every app: English, Hindi, Hinglish …), **Live screens**, **Lock joining**,
+   **End class**. Cross-app launching on a Quest from a web page is not possible, so the other app is never opened by force.
+5. Results: every quiz, finished activity, Robotics lesson (with its stars, score and time), Drone mission (inspection,
+   rescue, training lesson, a best race lap) and Space game (planet puzzle, build a rocket) is kept on the student's
+   device and sent to the teacher's page, again and again until the page confirms it. The Results tab: a student ×
+   activity table with averages, the questions most often missed, each answer, CSV export, a printable report. The
+   Attendance tab: who joined, when, for how long, on which app and device, direct or relay; the teacher types names here.
 6. A student's app joins the class again by itself when it is reopened within 3 hours.
 
 ## How it works
-- WebRTC data channels through PeerJS (MIT, `science/lib/peerjs.min.js`, loaded only when a class is joined). The free
-  public PeerJS server (0.peerjs.com) only introduces the teacher's page and the apps; the data goes directly between
-  them, so in a school it stays on the school's Wi-Fi. The class's peer id is `duetstem-class-v1-<code>`.
-- Code: `science/js/classroom.js` (the link, quiz runner, the picture of the view), `science/js/classui.js` (join,
-  raised hand, freeze screen, messages, quiz and results pages on the screen and on the headset panel). These two and
-  `lib/peerjs.min.js` are copied to `body/` by the pre-commit hook; edit the science copies only.
-- Quizzes: `science/js/quizgen.js` builds them from each activity's own viva questions (wrong choices from the answers
-  to the most similar questions of other activities, or the right answer with a nearby wrong number), its "what do you
-  see" steps and its conclusion; a chapter quiz mixes all activities of a chapter. `body/js/quizgen.js`: "what is the
-  glowing part called?" (the part glows on the body, the view turns to it) and "what does the … do?", by body system,
-  organ (split) or organ lab. English, Hindi and Hinglish.
-- `class/catalog.json` (written by `devtools/class/catalog.mjs` in the pre-commit hook) lists what the teacher's page
-  can send students to.
+- `science/js/classnet.js` (all six apps, no imports): the link. WebRTC data channels through PeerJS (MIT,
+  `lib/peerjs.min.js`, loaded only when a class is joined). The free public PeerJS server (0.peerjs.com) only introduces
+  the teacher's page and the apps; the data goes directly between them, so in a school it stays on the school's Wi-Fi.
+  The class's peer id is `duetstem-class-v1-<code>`. Status on a timer, results until confirmed, rejoin within 3 hours.
+  PeerJS 1.5 drops a JSON message of 16 300 bytes or more, so the live pictures are kept under 16 000 characters.
+- The relay (when the direct link does not open in 9 s, or the PeerJS server cannot be reached): `relayUp()` and
+  `relayDown()` cut every message down to fixed words, activity ids and numbers; then it goes through
+  `https://duetpower.in/classrelay/relay.php` (short HTTP requests: a student every 2.5 s, 1.2 s just after a command;
+  the teacher's page every 1.5 s, 4 s while nobody uses the relay). Through the relay: no names, no typed messages (the
+  10 ready messages go as a number), no pictures, no tutor questions, no quiz question texts (only scores). The apps ask
+  `relay.php?ping=1` first; before the relay is uploaded the answer is no (one CORS line in the console) and everything
+  stays direct. Robotics Lab 360 in a headset never uses the relay (its headset rule: no live class through a server).
+- `science/js/classroom.js` + `classui.js` (Science, Maths, Human Body): quizzes, the picture of the view, the tutor, the
+  class pages. `science/js/classlite.js` (Space, Drone, Robotics): the class pages on the screen and on the app's own
+  headset panel (`drawVR` / `vrPress`), "eyes on your teacher" and messages in front of the eyes (with the app's THREE),
+  the picture of the view, results (`done()`). Each app adapts it in a few lines: `space/index.html` (LIVE CLASS),
+  `drone/index.html` (classStatus / classOpen), `robotics/js/classlive.js`.
+- Copies: science/js is the master; the pre-commit hook copies classroom / classnet / classui / tutor … to `body/`, and
+  classnet / classlite / peerjs to `space/`, `drone/`, `robotics/` (js/ and lib/). Edit the science copies only.
+- `class/catalog.json` (written by `devtools/class/catalog.mjs` in the pre-commit hook) lists what the teacher's page can
+  send students to: Science and Maths activities, Human Body journeys / labs / systems / splits, the Space Lab hub's
+  places (`SOLAR` / `ROCKET` in space/index.html), the Drone maps × missions (`map:mission`), every Robotics lesson (with
+  its class course from `curriculum.js`; the project bank only by search).
 - The teacher's page keeps everything in its browser (localStorage `duet.teacher.v1`): classes, names, attendance,
-  results. Nothing goes to any server of ours.
+  results, a random key per class for the relay. Nothing of it goes to any server of ours.
+
+## The relay (`devtools/classrelay/`)
+- `relay.php` (PHP 7.4+, no database): one JSON file per class, under a file lock. It stores the class code, a hash of
+  the teacher page's key, roll numbers with their app and a random device id, and messages checked field by field
+  (the same rules as classnet.js). Limits: 16 KB a request, 20 messages a request, 80 students a class, 400 messages
+  waiting, 3 000 classes, requests a minute per student (60), per teacher page (150) and per address (1 800: a whole
+  school can share one address). Forgets: a message after 10 min, a student who stops asking after 2 min, a class 30 min
+  after the teacher's page stops asking and 4 h after it was opened; **End class** deletes it at once.
+- No IP log: an address is only counted for a minute, as an HMAC with a key that changes every day; the counter file is
+  deleted after 2 minutes. The script writes no log. (The web server's own access log on Hestia is not under the
+  script's control: see "Upload" below.)
+- CORS: only `https://ashutoshduet.github.io` and `https://duetpower.in`. A POST without one of them is refused.
+- Upload (by a person, not done yet): `relay.php` and `.htaccess` to `duetpower.in/classrelay/`. It keeps its data in
+  `../../private/classrelay` (outside the web folder; Hestia has `private/` next to `public_html/`) and only if that
+  folder is missing in `classrelay/data/` (closed by the .htaccess it writes there). Then `https://duetpower.in/classrelay/relay.php?ping=1`
+  must answer `{"ok":1,"relay":1,"v":1}`; the apps and the class page use it from then on, with no new app version.
+  Optional: switch off the access log for `/classrelay/` in the Hestia web template (nginx `access_log off;` in a
+  `location /classrelay/` block), so no address is kept anywhere.
 
 ## The tutor (🤖 Ask)
 - Students type a question, speak it (where the browser can listen) or tap one of the suggested questions for what
@@ -49,11 +90,18 @@ Human Body 360.
   passages the offline search found. To switch it on: deploy the Worker with the secret `ANTHROPIC_API_KEY`, then add
   `tutor.json` at the site root: `{ "url": "https://<worker>.workers.dev" }`. Without it, everything stays offline.
 - In a class, every question goes to the teacher's page too (Results tab: "Questions students asked the tutor";
-  the ones the app could not answer are marked, to answer in class).
+  the ones the app could not answer are marked, to answer in class). Direct link only.
 
-## Test
-`python3 -m http.server 8790` at the repo root, then `cd devtools && node test/classtest.mjs /tmp/ct science maths body`
-(a teacher's page and three students over the real public PeerJS server; screenshots in the out folder).
-
-## Not yet
-- If a school network blocks WebRTC between devices (client isolation), a relay fallback (TURN or a message broker).
+## Tests
+On the owner's computer (Playwright 1.63 + headless Chromium, PHP 8.3 through WebAssembly; see Build 7 report):
+- `node devtools/test/relaytest.mjs <docroot> <port>` with `node phpserve.mjs <docroot> <port>`: the relay through a real
+  PHP server (CORS, input checks, names / typed text / pictures dropped, nothing with a name or an address stored,
+  replaced device, lock, full class, rate limits, every time limit, End class, the sweep). 63 checks.
+- `PART=<part> BASE=http://127.0.0.1:<port> node devtools/test/questclass.mjs <shots>` with the site and `classrelay/relay.php`
+  (and a `relay-test-config.php` allowing that origin) served by the same PHP server. Parts (each under 3 minutes):
+  `teacher` (the page alone, six apps, Hindi / Hinglish / large text / a phone), `p2p` and `p2pb` (a teacher with
+  Drone, Robotics and Space students over the real public PeerJS server), `relay`, `relayc`, `relayb` (the same through
+  the relay), `panels` / `panels2` (the class pages on the headset panels), `xr` (WebXR on an emulated Quest 3, IWER:
+  menu / tab / panel, "eyes on your teacher" in front of the eyes, the teacher's "open" in VR), `sci` (Science through
+  the relay, a quiz), `sci2` (Science and Human Body over the direct link: quiz with answers, watch).
+- The older `devtools/test/classtest.mjs` (puppeteer, Science / Maths / Human Body over PeerJS) still applies.

@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DUET STEM Class</title>
-<meta name="description" content="The teacher's class page for DUET STEM Science Lab 360, Maths Lab 360 and Human Body 360: see every student's headset live, pause the class, send everyone to an activity, run quizzes and keep the results.">
+<link rel="modulepreload" href="../science/js/classnet.js">
+<meta name="description" content="The teacher's class page for all six DUET STEM apps (Science Lab, Maths Lab, Human Body, Space Lab, Drone Simulator, Robotics Lab): see where every headset is, open the same activity on every headset, pause the class, run quizzes and keep the results.">
 <link rel="icon" href="../science/icons/icon-192.png">
 <style>
 :root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d2129;--mute:#6b7280;--line:#e3ddd0;--accent:#c96f12;--accent2:#0f6fa8;--ok:#2e8b3e;--bad:#c2412d;--warn:#d98a1c;--chip:#efe9dc;--shadow:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(60,40,10,.06)}
@@ -104,8 +105,38 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
 .toast.show{opacity:1}
 .ql{list-style:none;padding:0;margin:0}.ql li{padding:8px 0;border-bottom:1px solid var(--line)}.ql .ok{color:var(--ok);font-weight:700}.ql .no{color:var(--bad);font-weight:700}
 .print-only{display:none}
+/* the six apps, the relay, the class activity */
+.stat{display:flex;flex-direction:column;gap:3px;min-width:170px}
+.net.small{font-size:12px}
+.apps{display:flex;flex-wrap:wrap;gap:8px;font-weight:700;font-size:14px}
+.appline{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-weight:600}
+.ci .ap{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+.thumb .b.rl{top:auto;bottom:6px;left:6px;background:rgba(15,111,168,.85)}
+.target{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px dashed var(--accent);border-radius:12px;padding:8px 12px;margin:0 0 12px}
+.target span{flex:1;min-width:200px}.target small{color:var(--mute)}
+.warnline{color:var(--warn);font-weight:600;margin:6px 0}.mute{color:var(--mute)}.center{text-align:center}.btn.wide{width:100%;justify-content:center;margin-bottom:6px}
+.chips.apps button{font-size:14px;padding:6px 12px}.chips.apps b{background:var(--accent);color:#fff;border-radius:999px;padding:0 6px;font-size:11px;margin-left:2px}
+.chips.pre button{text-align:left}
+.nmin{border:1px solid var(--line);border-radius:7px;padding:4px 7px;background:var(--bg);width:100%;min-width:120px}
+#b-big.on{background:var(--ink);color:var(--card)}
+/* large text: the teacher's page read in a headset's browser (or across a room) */
+body.bigtext{font-size:20px}
+body.bigtext header{padding:14px 20px}body.bigtext header .brand{font-size:20px}
+body.bigtext .btn{min-height:54px;font-size:19px;padding:10px 16px}body.bigtext .btn.sm{min-height:44px;font-size:17px}
+body.bigtext .seg button{font-size:17px;padding:9px 13px}
+body.bigtext .code b{font-size:58px}body.bigtext .code small{font-size:14px}
+body.bigtext .net,body.bigtext .count{font-size:17px}body.bigtext .apps{font-size:18px}
+body.bigtext .tabs button{font-size:20px;padding:12px 18px}
+body.bigtext .grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+body.bigtext .ci .act{font-size:20px}body.bigtext .ci .st,body.bigtext .ci .qz{font-size:17px}body.bigtext .ci .ap{font-size:14px}
+body.bigtext .thumb .b{font-size:14px}body.bigtext .thumb .hand{font-size:18px}
+body.bigtext th,body.bigtext td{font-size:17px}body.bigtext th{font-size:14px}
+body.bigtext .chips button{font-size:17px;padding:8px 14px}body.bigtext .it{padding:10px 0}body.bigtext .chh{font-size:16px}
+body.bigtext dialog{width:min(980px,calc(100vw - 24px))}body.bigtext .dh h3{font-size:22px}
+body.bigtext .db input[type=search],body.bigtext .db textarea{font-size:19px;padding:12px}
+body.bigtext .toast{font-size:20px;padding:14px 20px}
 @media print{header,.controls,.tabs,.codebar,.ca,.noprint,#live,#att{display:none!important}#res{display:block!important}body{background:#fff;color:#000}main{padding:0}.print-only{display:block}table{border:1px solid #999}th,td{border-bottom:1px solid #bbb}.sc{border:1px solid #999;background:none!important;color:#000!important}}
-@media (max-width:640px){header{padding:10px 12px;flex-wrap:wrap}main{padding:12px}.code b{font-size:34px}.grid{grid-template-columns:1fr 1fr}.ci{min-height:0}}
+@media (max-width:640px){header{padding:10px 12px;flex-wrap:wrap;gap:8px}header .cname{order:9;flex-basis:100%}main{padding:12px 16px}.code b{font-size:34px}.grid{grid-template-columns:1fr 1fr}.ci{min-height:0}.codebar{padding:12px;gap:12px}.controls .btn{flex:1 1 auto;justify-content:center}body.bigtext .grid{grid-template-columns:1fr}}
 @media (max-width:420px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -114,7 +145,8 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
   <div class="brand"><img src="../science/icons/icon-192.png" alt="" width="28" height="28" style="border-radius:7px"><span>DUET STEM</span> Class</div>
   <div class="cname" id="cname"></div>
   <div class="sp"></div>
-  <div class="seg" id="langs"><button data-l="en">EN</button><button data-l="hi">हिं</button></div>
+  <div class="seg" id="langs" role="group" aria-label="Language"><button data-l="en">EN</button><button data-l="hi">हिंदी</button><button data-l="hg">Hinglish</button></div>
+  <button class="btn sm" id="b-big" aria-pressed="false">A+</button>
   <button class="btn sm" id="b-classes"></button>
 </header>
 <main id="app"></main>

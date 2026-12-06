@@ -21,6 +21,10 @@ WHAT IS INSIDE
   Replays         Replay any flight (V) with scrubbing and slow motion.
   Views           Camera / FPV, chase, line of sight (standing next to the pilot), free orbit.
   Multiplayer and shared leaderboards work in the claude.ai version only.
+  Live class      "Class" (top bar; in the headset the grip menu, beside Fly): join the
+                  teacher's DUET class page with the class code and a roll number. The teacher
+                  sees the map, mission and step; can open a mission on every headset, pause
+                  ("eyes on your teacher") and send messages. Finished missions go to the teacher.
 
 PUT IT ON THE QUEST
   The app: "DUET Drone Simulator" in the Meta Store, private Alpha channel (package

@@ -23,7 +23,7 @@ import { licenceGate, licenceInfo, licenceExpired, checkCode, licText } from './
 import { demoIds } from './topics.js';
 import { LIQ_TIME } from './mats.js';
 import { LITE, HEADSET, liteMerge } from './lite.js';
-import { MATHS, ONLY } from './mode.js';
+import { MATHS, ONLY, APP } from './mode.js';
 import { Places } from './places.js';
 import { ClassUI } from './classui.js';
 import { quizFor } from './quizgen.js';
@@ -72,7 +72,7 @@ export class App {
     this.ui = new UI(this); this.ui.layoutVR();
     if (isX(this.lang)) loadLang(this.lang).then(() => { this.ui.renderAll(); this.boardFor(this.runner.exp); this.ui.dirty = true; }); // a language from the menu: its texts load now
     // classroom: join the teacher's class, quizzes, results (classui.js)
-    this.cls = new ClassUI({ app: MATHS ? 'maths' : 'science', lang: () => this.lang, setLang: (l) => this.setLang(l), renderer: this.renderer, scene: this.scene, camera: this.camera,
+    this.cls = new ClassUI({ app: MATHS ? 'maths' : 'science', sub: APP, lang: () => this.lang, setLang: (l) => this.setLang(l), renderer: this.renderer, scene: this.scene, camera: this.camera,
       mount: document.getElementById('tools'), dirty: () => { this.ui.dirtyStory = true; this.ui.dirty = this.ui.dirty || false; },
       status: () => { const r = this.runner, e = r.exp; return e ? { act: e.id, title: (e.title && e.title.en) || e.id, step: r.i, of: e.steps.length, state: r.state, mode: r.auto ? 'auto' : '' } : { mode: '' }; },
       current: () => this.runner.exp && this.runner.exp.id, open: (id) => { if (BY_ID[id]) this.openExp(id); }, quiz: (id) => quizFor(id),

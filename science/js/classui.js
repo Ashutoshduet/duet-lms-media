@@ -2,7 +2,7 @@
 // a copy kept in step by the pre-commit hook): joining a class, the raised hand, the teacher's "eyes on me", messages,
 // quizzes (on the screen and on the headset's panel) and the student's own results.
 import * as THREE from 'three';
-import { ClassLink, QuizRun, snapView, cstore } from './classroom.js';
+import { ClassLink, QuizRun, snapView, cstore, cleanRoll, cleanCode, APP_NAMES } from './classroom.js';
 import { TutorIndex, pick } from './tutor.js';
 
 const FONT = '"Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif';
@@ -12,14 +12,21 @@ const W = {
   joinSub: { en: 'Your teacher opens the class page and tells you the class code.', hi: 'आपके टीचर क्लास पेज खोलकर आपको क्लास कोड बताएँगे।', hg: 'Aapke teacher class page kholkar aapko class code batayenge.' },
   code: { en: 'Class code', hi: 'क्लास कोड', hg: 'Class code' },
   roll: { en: 'Roll number', hi: 'रोल नंबर', hg: 'Roll number' },
-  name: { en: 'Your name (optional)', hi: 'आपका नाम (चाहें तो)', hg: 'Aapka naam (optional)' },
+  rollHow: { en: 'Only your roll number is sent: your teacher sees your name on their own screen.', hi: 'सिर्फ़ आपका रोल नंबर जाता है: आपका नाम टीचर अपनी स्क्रीन पर देखते हैं।', hg: 'Sirf aapka roll number jaata hai: aapka naam teacher apni screen par dekhte hain.' },
   joinBtn: { en: 'Join', hi: 'जुड़िए', hg: 'Join karo' },
   cancel: { en: 'Cancel', hi: 'रद्द करें', hg: 'Cancel' },
   close: { en: 'Close', hi: 'बंद करें', hg: 'Band karo' },
   back: { en: 'Back', hi: 'पीछे', hg: 'Back' },
   del: { en: 'Delete', hi: 'मिटाएँ', hg: 'Delete' },
   next: { en: 'Next', hi: 'आगे', hg: 'Aage' },
-  privacy: { en: 'The app talks to your teacher’s screen over the school Wi-Fi. Your results are also kept on this device.', hi: 'ऐप स्कूल के Wi-Fi से आपके टीचर की स्क्रीन से बात करता है। आपके नतीजे इस डिवाइस पर भी रखे जाते हैं।', hg: 'App school ke Wi-Fi se aapke teacher ki screen se baat karta hai. Aapke results is device par bhi rakhe jaate hain.' },
+  privacy: { en: 'The app talks to your teacher’s screen over the school Wi-Fi (if the network blocks that, through the DUET STEM relay: only the roll number and what you are doing). Your results are also kept on this device.', hi: 'ऐप स्कूल के Wi-Fi से आपके टीचर की स्क्रीन से बात करता है (नेटवर्क रोके तो DUET STEM रिले से: सिर्फ़ रोल नंबर और आप क्या कर रहे हैं)। आपके नतीजे इस डिवाइस पर भी रखे जाते हैं।', hg: 'App school ke Wi-Fi se aapke teacher ki screen se baat karta hai (network roke to DUET STEM relay se: sirf roll number aur aap kya kar rahe ho). Aapke results is device par bhi rakhe jaate hain.' },
+  badroll: { en: 'Type your roll number (digits, like 12 or 8B-12).', hi: 'अपना रोल नंबर लिखिए (अंक, जैसे 12 या 8B-12)।', hg: 'Apna roll number likhiye (digits, jaise 12 ya 8B-12).' },
+  badcode: { en: 'The class code has 4 digits.', hi: 'क्लास कोड 4 अंकों का होता है।', hg: 'Class code 4 digits ka hota hai.' },
+  locked: { en: 'Your teacher has closed joining for now.', hi: 'टीचर ने अभी जुड़ना बंद किया है।', hg: 'Teacher ne abhi judna band kiya hai.' },
+  replaced: { en: 'Another device joined with your roll number, so this one left the class.', hi: 'आपके रोल नंबर से दूसरा डिवाइस जुड़ गया, इसलिए यह क्लास से हट गया।', hg: 'Aapke roll number se doosra device jud gaya, isliye ye class se hat gaya.' },
+  relay: { en: 'through the DUET STEM relay', hi: 'DUET STEM रिले से', hg: 'DUET STEM relay se' },
+  goapp: { en: 'Your teacher has opened {a}: {t}. Open the {a} app to join in.', hi: 'टीचर ने {a} खोला है: {t}। साथ आने के लिए {a} ऐप खोलिए।', hg: 'Teacher ne {a} khola hai: {t}. Saath aane ke liye {a} app kholiye.' },
+  goapp0: { en: 'Your teacher has opened {a}. Open the {a} app to join in.', hi: 'टीचर ने {a} खोला है। साथ आने के लिए {a} ऐप खोलिए।', hg: 'Teacher ne {a} khola hai. Saath aane ke liye {a} app kholiye.' },
   on: { en: 'Connected to your teacher', hi: 'टीचर से जुड़े हैं', hg: 'Teacher se connected' },
   connecting: { en: 'Connecting…', hi: 'जुड़ रहे हैं…', hg: 'Connect ho raha hai…' },
   lost: { en: 'Not connected. Trying again…', hi: 'जुड़े नहीं हैं। फिर कोशिश कर रहे हैं…', hg: 'Connected nahi. Phir try kar rahe hain…' },
@@ -115,7 +122,7 @@ export class ClassUI {
   // ad: { app, lang(), setLang(l), renderer, scene, camera, status(), open(id), quiz(id|null), current(), dirty(), mount, freeze(on), onQuizShow(q), onQuizEnd(), toast(msg), rightPanel }
   constructor(ad) {
     this.ad = ad; this.page = null; this.vrPage = null; this.quiz = null; this.keypad = null; this.chat = []; this.say1 = cstore.get('say', false);
-    this.link = new ClassLink({ app: ad.app, status: () => this.status(), command: (m) => this.onCommand(m),
+    this.link = new ClassLink({ app: ad.app, sub: ad.sub, lang: () => this.L(), status: () => this.status(), command: (m) => this.onCommand(m),
       snap: (w, h) => (ad.renderer ? snapView(ad.renderer, ad.scene, ad.camera, w, h) : null), changed: () => this.refresh() });
     if (typeof document !== 'undefined') {
       const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -141,7 +148,7 @@ export class ClassUI {
     this.chip.title = k.inClass ? this.statusText() : this.t('join');
     if (this.askChip) { this.askChip.textContent = '🤖 ' + this.t('ask'); this.askChip.title = this.t('askT'); }
   }
-  statusText() { const k = this.link; if (k.state === 'on') return this.t('on') + (k.className ? ` · ${k.className}` : ''); if (k.state === 'connecting') return this.t('connecting'); return k.err && W[k.err] ? this.t(k.err) : this.t('lost'); }
+  statusText() { const k = this.link; if (k.state === 'on') return this.t('on') + (k.via === 'relay' ? ` (${this.t('relay')})` : '') + (k.className ? ` · ${k.className}` : ''); if (k.state === 'connecting') return this.t('connecting'); return k.err && W[k.err] ? this.t(k.err) : this.t('lost'); }
   // ------------------------------------------------------------ teacher's commands
   onCommand(m) {
     const L = this.L();
@@ -151,6 +158,7 @@ export class ClassUI {
     else if (m.do === 'quiz') { const ok = this.startQuiz(m.id || null, 'teacher'); this.say(ok ? (this.xr ? this.t('qStart') : this.t('qStart').split(':')[0]) : this.t('qNoAct'), ok ? '📝' : '⚠'); }
     else if (m.do === 'lang' && m.l) this.ad.setLang && this.ad.setLang(m.l);
     else if (m.do === 'msg') this.say(this.link.msg ? this.link.msg.text : '', '💬', true);
+    else if (m.do === 'goapp' && m.app) { const an = tx(APP_NAMES[m.app], L); this.say(this.t(m.title ? 'goapp' : 'goapp0').split('{a}').join(an).replace('{t}', String(m.title || '').slice(0, 80)), '📲', true); }
     else if (m.do === 'ended') { this.say(this.t('ended'), '👋'); this.ad.freeze && this.ad.freeze(false); if (this.page === 'class') this.closePage(); }
     void L; this.refresh();
   }
@@ -207,14 +215,14 @@ export class ClassUI {
     if (this.page === 'join') {
       h = `<h2>👥 ${esc(this.t('join'))}</h2><p class="sub">${esc(this.t('joinSub'))}</p>
         <label>${esc(this.t('code'))}<input class="code" id="dc-code" inputmode="numeric" autocomplete="off" maxlength="6" value="${esc(k.code)}"></label>
-        <label>${esc(this.t('roll'))}<input id="dc-roll" autocomplete="off" maxlength="12" value="${esc(k.roll)}"></label>
-        <label>${esc(this.t('name'))}<input id="dc-name" autocomplete="off" maxlength="40" value="${esc(k.name)}"></label>
-        <div class="dc-err">${k.inClass && k.state !== 'on' && k.err ? esc(this.statusText()) : ''}</div>
+        <label>${esc(this.t('roll'))}<input id="dc-roll" autocomplete="off" inputmode="numeric" maxlength="8" value="${esc(k.roll)}"></label>
+        <p class="dc-small">${esc(this.t('rollHow'))}</p>
+        <div class="dc-err">${k.err && (k.inClass ? k.state !== 'on' : W[k.err]) ? esc(this.statusText()) : ''}</div>
         <div class="dc-row"><button class="pri" data-a="join">${esc(this.t('joinBtn'))}</button><button data-a="close">${esc(this.t('cancel'))}</button></div>
         <p class="dc-small">${esc(this.t('privacy'))}</p>`;
     } else if (this.page === 'class') {
       h = `<h2>👥 ${esc(this.t('cls'))} ${esc(k.code)}${k.className ? ` · ${esc(k.className)}` : ''}</h2>
-        <p class="dc-st ${k.state}"><i></i>${esc(this.statusText())}</p><p class="sub">${esc(this.t('roll'))}: ${esc(k.roll)}${k.name ? ` · ${esc(k.name)}` : ''}</p>
+        <p class="dc-st ${k.state}"><i></i>${esc(this.statusText())}</p><p class="sub">${esc(this.t('roll'))}: ${esc(k.roll)}${k.via === 'relay' ? ` · ${esc(this.t('relay'))}` : ''}</p>
         ${k.help ? `<p style="color:#f0a65a;font-weight:700">✋ ${esc(this.t('handUp'))}</p>` : ''}
         <div class="dc-row"><button class="${k.help ? 'warn' : 'pri'}" data-a="hand">✋ ${esc(k.help ? this.t('handDown') : this.t('hand'))}</button><button data-a="quiz">📝 ${esc(this.t('quizThis'))}</button></div>
         <div class="dc-row"><button data-a="results">📊 ${esc(this.t('results'))}</button><button data-a="leave">${esc(this.t('leave'))}</button><button data-a="close">${esc(this.t('close'))}</button></div>`;
@@ -248,9 +256,9 @@ export class ClassUI {
   act(a, b) {
     const k = this.link;
     if (a === 'close') this.closePage();
-    else if (a === 'join') { const c = document.querySelector('#dc-code').value.replace(/\D/g, ''), r = document.querySelector('#dc-roll').value.trim(), n = document.querySelector('#dc-name').value.trim();
-      const er = document.querySelector('.dc-err'); if (c.length < 4) { er.textContent = this.t('code') + ' ?'; return; } if (!r) { er.textContent = this.t('roll') + ' ?'; return; }
-      k.join(c, r, n); this.page = 'class'; this.renderPage(); }
+    else if (a === 'join') { const c = cleanCode(document.querySelector('#dc-code').value), r = cleanRoll(document.querySelector('#dc-roll').value);
+      const er = document.querySelector('.dc-err'); if (c.length < 4) { er.textContent = this.t('badcode'); return; } if (!r) { er.textContent = this.t('badroll'); return; }
+      k.join(c, r); this.page = 'class'; this.renderPage(); }
     else if (a === 'hand') k.raiseHand();
     else if (a === 'quiz') { this.closePage(); this.startQuiz(null, 'self'); }
     else if (a === 'results') { this.page = 'results'; this.renderPage(); }
@@ -415,7 +423,7 @@ export class ClassUI {
     else if (a.startsWith('f_')) this.keypad.f = a.slice(2);
     else if (a.startsWith('k_')) { const kp = this.keypad, d = a.slice(2); if (!kp) return true;
       if (d === 'del') kp[kp.f] = kp[kp.f].slice(0, -1);
-      else if (d === 'go') { if (kp.f === 'code') { if (kp.code.length >= 4) kp.f = 'roll'; } else if (kp.roll && kp.code.length >= 4) { k.join(kp.code, kp.roll, k.name); this.vrPage = 'class'; } }
+      else if (d === 'go') { if (kp.f === 'code') { if (kp.code.length >= 4) kp.f = 'roll'; } else if (kp.roll && kp.code.length >= 4) { k.join(kp.code, kp.roll); this.vrPage = 'class'; } }
       else if (kp[kp.f].length < (kp.f === 'code' ? 6 : 8)) kp[kp.f] += d; }
     else if (a === 'hand') k.raiseHand();
     else if (a === 'quiz') { this.vrPage = null; this.startQuiz(null, 'self'); }

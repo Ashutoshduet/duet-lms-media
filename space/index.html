@@ -3547,10 +3547,11 @@ function VRHub(o){
     let y=110;const row=(id,label,st)=>{p.btn(g,id,30,y,580,84,label,Object.assign({align:"left",fs:35},st||{}));y+=93};
     row("lobby","⌂  Lobby");row("narr","Narration",{val:H.narrLabel(),on:NAR.mode!=="off"});
     row("amb","Space sound",{val:SND.amb_on?"ON":"OFF",on:SND.amb_on});row("snd","Effects",{val:SND.on?"ON":"OFF",on:SND.on});
+    if(window.DUETCL)row("cls",DUETCL.vrChip(),{on:DUETCL.link.inClass});
     const sc=H.scene;if(sc&&sc.menu)sc.menu().forEach(m=>row(m.id,m.label,{val:m.val,on:m.on,disabled:m.disabled}));
     if(H.gazeMode&&o.onRecenter&&y<MENU_H-190)row("recenter","↻  Re-centre view");
     if(H.gazeMode&&y<MENU_H-100)row("exitbox","⏻  Exit VR box");
-  },{order:2,onPress:(id)=>{if(id==="exitbox"){H.exitVR();return}if(id==="recenter"){o.onRecenter();menuYaw=null;return}if(id==="lobby")go("lobby");else if(id==="narr")H.cycleNarr();else if(id==="snd")H.setSound(!SND.on);else if(id==="amb")H.setSpace(!SND.amb_on);else if(id==="psnd")H.setPlanetSnd(!SND.pl_on);else if(H.scene&&H.scene.menuPress)H.scene.menuPress(id);menu.redraw()}});
+  },{order:2,onPress:(id)=>{if(id==="cls"){H.classOpen();return}if(id==="exitbox"){H.exitVR();return}if(id==="recenter"){o.onRecenter();menuYaw=null;return}if(id==="lobby")go("lobby");else if(id==="narr")H.cycleNarr();else if(id==="snd")H.setSound(!SND.on);else if(id==="amb")H.setSpace(!SND.amb_on);else if(id==="psnd")H.setPlanetSnd(!SND.pl_on);else if(H.scene&&H.scene.menuPress)H.scene.menuPress(id);menu.redraw()}});
   S.add(menu.mesh);let menuOn=true;H.menu=menu;
   let menuYaw=null;
   function placeMenu(){cam.getWorldPosition(v3);
@@ -3760,6 +3761,17 @@ function VRHub(o){
   try{if(navigator.serviceWorker){navigator.serviceWorker.addEventListener("message",e=>offlineText(e.data));H.askOffline=()=>{try{const c=navigator.serviceWorker.controller;if(c)c.postMessage("status")}catch(e){}}}}catch(e){}
   if(!H.askOffline)H.askOffline=()=>{};
 
+  /* ---------- the live class (js/classlite.js): its page on a panel in front of you, opened from the hand menu or the lobby ---------- */
+  let clsP=null,clsSig="";
+  H.classOpen=()=>{const L=window.DUETCL;if(!L)return;L.vrOpen();
+    if(!clsP){clsP=H.panel(.68,.77,1024,1160,(g,p)=>{const L2=window.DUETCL;if(!L2)return;for(const b of L2.drawVR(g,0,0,1024,1160,{accent:"#ffb347",bg:"rgba(8,10,20,.95)"}))p.buttons.push(b)},
+      {order:4,onPress:id=>{const L2=window.DUETCL;if(!L2)return;L2.vrPress(id);clsSig="";if(!L2.vrOn)clsP.mesh.visible=false}});rig.add(clsP.mesh)} // (in the rig, as the head is: H.front places it from the head's own position)
+    H.classPanel=clsP;clsSig="";clsP.mesh.visible=true;H.front(clsP.mesh,1.0,-.12,0,-.08);menu.redraw()};
+  H.classFrame=dt=>{const L=window.DUETCL;if(!L)return;
+    if(clsP){const on=L.vrOn&&(R.xr.isPresenting||H.gazeMode);if(clsP.mesh.visible!==on)clsP.mesh.visible=on;if(on){const sg=L.vrSig();if(sg!==clsSig){clsSig=sg;clsP.redraw()}}}
+    const ch=L.vrChip();if(ch!==H._clsChip){H._clsChip=ch;menu.redraw();if(H.scene&&H.scene.id==="lobby"&&H.scene.refresh)H.scene.refresh()}
+    try{L.frame(dt)}catch(e){}};
+
   /* ---------- lobby ---------- */
   H.scenes.lobby=LobbyScene(H);
   if(typeof SolarScenes==="function")SolarScenes(H);
@@ -3788,7 +3800,8 @@ function VRHub(o){
       menu.mesh.visible=menuOn&&!(H.scene&&H.scene.noMenu)&&placeMenu();
       if(card.mesh.visible&&cardAnchor)placeCard();
       if(board.mesh.visible&&performance.now()>boardUntil)board.mesh.visible=false;
-      if(H.gazeMode)updGaze(dt);else updPointers()},
+      if(H.gazeMode)updGaze(dt);else updPointers();
+      if(H.classFrame)H.classFrame(dt)},
     active:()=>!!H.scene||frames<3,
     select(c){if(c.userData.justGrabbed){c.userData.justGrabbed=false;return}
       if(SND.blocked){SND.blocked=false;if(SND.ambWant)H.ambient(SND.ambWant,true)}
@@ -3843,12 +3856,14 @@ function LobbyScene(H){
       g.fillStyle="#a4a7ba";g.font="600 30px "+F.mono;g.fillText("NARRATION · आवाज़ · LANGUAGE",40,60);const m=H.narrMode();
       [["en","English"],["hi","हिंदी"],["hg","Hinglish"],["off","Off"]].forEach(([id,l],i)=>p.btn(g,id,40+i*360,82,340,120,l,{on:m===id,fs:48,font:id==="hi"?"600 $px "+F.hi:"600 $px "+F.sans}));
       g.fillStyle="#a4a7ba";g.font="600 30px "+F.mono;g.fillText("SOUNDS · ध्वनि",40,262);
-      p.btn(g,"amb",40,284,500,110,"🌌 Space sound",{on:H.spaceOn(),fs:36,val:H.spaceOn()?"ON":"OFF"});
-      p.btn(g,"snd",560,284,520,110,"🚀 Rocket & effects",{on:H.soundOn(),fs:36,val:H.soundOn()?"ON":"OFF"});
-      p.btn(g,"exit",1120,284,340,110,"⏻  EXIT",{fs:44});
+      const cw=window.DUETCL?250:0,ew=cw?220:340,gw=(1420-ew-cw-(cw?60:40))/2;
+      p.btn(g,"amb",40,284,gw,110,"🌌 Space sound",{on:H.spaceOn(),fs:34,val:H.spaceOn()?"ON":"OFF"});
+      p.btn(g,"snd",60+gw,284,gw,110,cw?"🚀 Effects":"🚀 Rocket & effects",{on:H.soundOn(),fs:34,val:H.soundOn()?"ON":"OFF"});
+      if(cw)p.btn(g,"cls",80+2*gw,284,cw,110,DUETCL.vrChip(),{on:DUETCL.link.inClass,fs:34});
+      p.btn(g,"exit",1460-ew,284,ew,110,"⏻  EXIT",{fs:cw?38:44});
       if(H.offline.text){g.fillStyle="#ffd08a";g.font="500 24px "+F.sans;g.fillText(H.offline.text,40,432)}
       g.fillStyle="#8a8ea6";g.font="400 24px "+F.sans;g.fillText("Tip: hold the trigger on a planet, spacecraft or rocket to turn it · a planet's own sound: the button on its card.",40,470)},
-      {onPress:id=>{if(id==="snd")H.setSound(!H.soundOn());else if(id==="amb")H.setSpace(!H.spaceOn());else if(id==="psnd")H.setPlanetSnd(!H.planetSndOn());else if(id==="exit")H.exitVR();else H.setNarr(id);narr.redraw()}});
+      {onPress:id=>{if(id==="cls"){H.classOpen();return}if(id==="snd")H.setSound(!H.soundOn());else if(id==="amb")H.setSpace(!H.spaceOn());else if(id==="psnd")H.setPlanetSnd(!H.planetSndOn());else if(id==="exit")H.exitVR();else H.setNarr(id);narr.redraw()}});
     narr.mesh.position.set(0,.62,-1.5);narr.mesh.rotation.x=-.6;root.add(narr.mesh);panels.push(narr);
   }
   return {id:"lobby",title:"Lobby",sky:"milky",noFly:true,noMenu:true,btnB(){},
@@ -4379,12 +4394,13 @@ function SolarScenes(H){
     function nearRing(p){const dx=p.x-C.x,dz=p.z-C.z,d=Math.hypot(dx,dz);let k=-1,best=.075;IDS.forEach((_,i)=>{const e=Math.abs(d-RAD(i));if(e<best){best=e;k=i}});return Math.abs(p.y-C.y)<.4?k:-1}
     function drop(P,p){const k=nearRing(p);hl(-1);if(k<0){P.back=P.g.position.clone();return}moves++;
       if(k===P.i){P.placed=true;P.ang=Math.atan2(-(p.z-C.z),p.x-C.x);rings[k].material.color.set((BYD[P.id]||{}).c||"#ffb347");rings[k].material.opacity=.85;placed++;H.sfx("good",.7);
-        if(placed===8){won=true;tEnd=performance.now();H.sfx("win",.9);H.say("ui-win-solar");H.confetti(root,C.clone().setY(C.y+.3),320)}else H.say("ui-good")}
+        if(placed===8){won=true;tEnd=performance.now();H.sfx("win",.9);H.say("ui-win-solar");H.confetti(root,C.clone().setY(C.y+.3),320);
+          if(window.DUETCL)DUETCL.done({id:"sgame",title:"Planet puzzle",steps:8,done:8,ok:true,secs:Math.round((tEnd-t0)/1000),stars:moves<=9?3:moves<=14?2:1})}else H.say("ui-good")}
       else{H.sfx("bad",.6);H.say("ui-try");P.back=P.g.position.clone()}
       panel.redraw()}
     function hl(k){if(k===hlRing)return;if(hlRing>=0&&!pl.find(P=>P.placed&&P.i===hlRing))rings[hlRing].material.opacity=.35;hlRing=k;if(k>=0&&!pl.find(P=>P.placed&&P.i===k))rings[k].material.opacity=.75}
     let lastSec=-1;
-    return {id:"sgame",title:"Planet puzzle",sky:"milky",noFly:true,
+    return {id:"sgame",title:"Planet puzzle",sky:"milky",noFly:true,prog:()=>[placed,8,won],
       enter(){if(!built)build();root.visible=true;H.placeHead(new T.Vector3(0,1.6,0),new T.Vector3(0,1.6,-1));reset();H.say("ui-game-solar")},
       exit(){root.visible=false},
       frame(dt){H.tickFx(dt);const g=H.grabbing();
@@ -7072,10 +7088,11 @@ function RocketScenes(H){
     function drop(P,wp){const r=ROCK[rid],next=r.order[step];const near=Math.hypot(wp.x-P.home.x,wp.z-P.home.z)<.28&&Math.abs(wp.y-P.home.y)<.4;
       if(!near){P.back=P.w.position.clone();return}
       if(P.pid===next){P.placed=true;P.back=null;P.snap=P.w.position.clone();P.lab.visible=false;step++;H.sfx("good",.7);
-        if(step===r.order.length){won=true;if(ghost){set.remove(ghost);ghost=null}H.sfx("win",.9);H.say("ui-win-rocket");H.confetti(root,PAD.clone().setY(PAD.y+TALL+.2),320)}else{H.say("ui-good");showGhost()}}
+        if(step===r.order.length){won=true;if(ghost){set.remove(ghost);ghost=null}H.sfx("win",.9);H.say("ui-win-rocket");H.confetti(root,PAD.clone().setY(PAD.y+TALL+.2),320);
+          if(window.DUETCL)DUETCL.done({id:"rgame",title:"Build a rocket",steps:step,done:step,ok:true,stars:mistakes===0?3:mistakes<=2?2:1})}else{H.say("ui-good");showGhost()}}
       else{mistakes++;H.sfx("bad",.6);const np=r.parts.find(q=>q.id===next);H.hint("Not yet!",[["That is",P.p.name.split(" — ")[0]],["First we need",np?np.name.split(" — ")[0]:""],["Tip","rockets are built from the bottom up"]],4);H.say("ui-try");P.back=P.w.position.clone()}
       panel.redraw()}
-    return {id:"rgame",title:"Build a rocket",sky:"milky",ambient:null,noFly:true,
+    return {id:"rgame",title:"Build a rocket",sky:"milky",ambient:null,noFly:true,prog:()=>[step,(ROCK[rid]||{order:[]}).order.length,won],
       enter(){if(!built)build();root.visible=true;outdoor(true,200,1400);H.placeHead(new T.Vector3(0,1.6,0),new T.Vector3(0,1.6,-1));setup();H.say("ui-game-rocket")},
       exit(){root.visible=false;outdoor(false)},
       frame(dt){H.tickFx(dt);followSky();const g=H.grabbing();
@@ -8593,6 +8610,7 @@ function loop(t){
   if(view==="craft"&&CRAFTV.on&&isVisible($("#craftStage")))CRAFTV.frame(dt);
   if(view==="land"&&PANO.on&&isVisible($("#panoStage")))PANO.frame(dt);
   if(view!=="land"&&CH3.on)ch3Destroy();
+  if(window.DUETCL&&!(window.duetHub&&duetHub.R.xr.isPresenting)){try{DUETCL.frame(dt)}catch(e){}}
   requestAnimationFrame(loop);
 }
 function isVisible(el){const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}
@@ -8611,6 +8629,37 @@ if(APPXR==="box"){const bs=$("#boxStart");bs.hidden=false;
     for(const g of ps){const on=[0,1,9].some(i=>g.buttons[i]&&g.buttons[i].pressed);if(on&&was.get(g.index)===false&&!bs.hidden)go();was.set(g.index,on)}},90)}
 else if(APPXR==="ar"){setTimeout(()=>{const b=document.querySelector('#xrModes [data-mode="ar"]');if(b){b.scrollIntoView({block:"center"});b.classList.add("xr-pulse")}const n=$("#xrNote");if(n)n.textContent="Tap “AR · Place on your floor”, then point the phone at the floor: the Solar System appears in your room."},1200)}
 else if(APPXR&&XR&&XR.enter){XR.enter(APPXR);setTimeout(()=>{if(!XR.presenting())XR.enter(APPXR)},2500)}
+
+/* ================= LIVE CLASS =================
+   👥 Class (top bar; in the headset the hand menu or the lobby): join the teacher's class (class/ page) with the class code
+   and a roll number. The teacher's page sees where the student is (the VR place, or the page on a screen), VR or screen,
+   battery and a raised hand; it can open a place here, pause the class and send messages. The two games' results go
+   to the teacher too. js/classlite.js and js/classnet.js are shared copies (master in science/js). */
+const CLASS_WEB={planets:"planets",compare:"compare",stars:"sky",craft:"craft",land360:"land",tools:"tools",imissions:"missions",ch3:"land-chandrayaan3-3d"};
+const CLASS_OF_VIEW={body:"planets",moons:"planets",compare:"compare",sky:"stars",craft:"craft",land:"land360",tools:"tools",missions:"imissions"};
+const CLASS_T={space:"Space walk",planets:"Planets & moons",compare:"Compare sizes",stars:"Stars & Milky Way",craft:"Spacecraft",land360:"Landing sites 360°",tools:"Tools",sgame:"Planet puzzle",ch3:"Chandrayaan-3",pad:"Launch pad",rgame:"Build a rocket",rsizes:"Rocket sizes",museum:"3D museum",tours:"360° tours",orbits:"Orbits",imissions:"India's missions"};
+function classHub(){const H=window.duetHub;return H&&H.R&&H.scene&&(H.R.xr.isPresenting||H.gazeMode)?H:null} // in the headset, or a phone in a VR box
+import("./js/classlite.js").then(({ClassLite})=>{
+  const bar=document.querySelector(".bar-in");
+  window.DUETCL=new ClassLite({app:"space",THREE:window.THREE,mount:bar,mountEnd:true,
+    get renderer(){const H=window.duetHub;return H&&H.R},get scene(){const H=window.duetHub;return H&&H.S},get camera(){const H=window.duetHub;return H&&H.cam},
+    lang:()=>{let m="en";try{m=localStorage.getItem("ss360-narr")||"en"}catch(e){}return m==="off"?"en":m},
+    setLang:l=>{if(!["en","hi","hg"].includes(l))return;const H=window.duetHub;if(H&&H.setNarr)H.setNarr(l);else try{localStorage.setItem("ss360-narr",l)}catch(e){}},
+    inVR:()=>!!classHub(),
+    status:()=>{const H=classHub();
+      if(H){const sc=H.scene,st={act:sc.id==="lobby"?undefined:sc.id,mode:sc.id==="lobby"?"Lobby":""};if(sc.prog){const [a,b,w]=sc.prog();st.step=a;st.of=b;if(w)st.state="finished"}return st}
+      const h=decodeURIComponent(location.hash.slice(1)),act=h.startsWith("land-chandrayaan3")?"ch3":CLASS_OF_VIEW[view];
+      return act?{act}:{mode:view==="xr"?"AR VR":view==="home"?"3D Orrery":view.charAt(0).toUpperCase()+view.slice(1)}},
+    open:id=>{
+      if(!CLASS_T[id])return false;
+      if(window.DuetGate&&!DuetGate.allow(false))return false; // a school code opens the whole lab (the free demo is the home page)
+      const H=classHub();if(H){if(!H.scenes[id])return false;H.go(id);return true}
+      const w=CLASS_WEB[id];location.hash=w||"xr";
+      if(!w)setTimeout(()=>{if(window.DUETCL)DUETCL.say(DUETCL.L()==="hi"?"यह गतिविधि VR में है: हेडसेट में VR दबाइए, या फ़ोन पर Phone VR box।":DUETCL.L()==="hg"?"Ye activity VR mein hai: headset mein VR dabaiye, ya phone par Phone VR box.":"This one is in VR: press VR in a headset, or Phone VR box on a phone.","🥽",true)},400);
+      return true},
+    titleOf:id=>CLASS_T[id]||id,
+    freeze:on=>{const H=window.duetHub;if(on&&H&&H.hush)H.hush()}});
+}).catch(()=>{});
 </script>
 
 <script>
