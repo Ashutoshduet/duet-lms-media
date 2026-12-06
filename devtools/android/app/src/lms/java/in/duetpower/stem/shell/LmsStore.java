@@ -295,6 +295,7 @@ final class LmsStore {
     private Entry fetch(String url, Group g) throws NoSpace {
         String name = sha1(url) + ext(url);
         File out = new File(dir, name), part = new File(dir, name + ".part"), pv = new File(dir, name + ".part.v");
+        int busy = 0;                                                  // 429 / 503 answers waited out so far
         for (int attempt = 0; attempt < 3 && !stopCurrent; attempt++) {
             HttpURLConnection c = null;
             try {
@@ -306,6 +307,12 @@ final class LmsStore {
                 c.setRequestProperty("User-Agent", agent); c.setRequestProperty("Accept-Encoding", "identity");
                 if (have > 0) { c.setRequestProperty("Range", "bytes=" + have + "-"); c.setRequestProperty("If-Range", validator); }
                 int code = c.getResponseCode();
+                if ((code == 429 || code == 503) && busy < 4) {                // "too many requests": wait as asked, then again
+                    long w = LmsCore.retryAfterMs(c.getHeaderField("Retry-After"), busy++);
+                    c.disconnect(); c = null; attempt--;
+                    if (!sleepUnlessStopped(w)) return null;
+                    continue;
+                }
                 if (code == 416 && have > 0) { part.delete(); pv.delete(); continue; }
                 boolean resumed = code == 206 && have > 0 && rangeStart(c.getHeaderField("Content-Range")) == have;
                 if (code == 206 && !resumed) { part.delete(); pv.delete(); continue; }   // not the piece asked for: from the start
@@ -342,6 +349,13 @@ final class LmsStore {
             } finally { if (c != null) c.disconnect(); }
         }
         return null;
+    }
+    /** waits ms, waking early when the lesson is stopped; false when it was stopped or interrupted */
+    private boolean sleepUnlessStopped(long ms) {
+        long end = System.currentTimeMillis() + ms;
+        try { while (!stopCurrent && System.currentTimeMillis() < end) Thread.sleep(Math.min(250, Math.max(1, end - System.currentTimeMillis()))); }
+        catch (InterruptedException e) { return false; }
+        return !stopCurrent;
     }
     /** "bytes 1000-1999/5000" → 1000; -1 when it is not a range */
     static long rangeStart(String cr) {

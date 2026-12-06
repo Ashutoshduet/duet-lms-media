@@ -86,6 +86,16 @@ final class LmsCore {
         return !r.startsWith("api/") && !isLmsFile(url);
     }
 
+    /** the User-Agent of the app's own downloads: names the app, its site and a contact, as Wikimedia's User-Agent policy
+     *  asks (upload.wikimedia.org answers 429 to a bare "DuetStemLmsApp/x") */
+    static String storeAgent(String version) { return "DuetStemLmsApp/" + version + " (https://duetpower.in/lms/; info@duetpower.in)"; }
+    /** how long to wait after 429 / 503: the server's Retry-After in seconds (capped at 60 s), else 5, 10, 20, 30 s */
+    static long retryAfterMs(String h, int attempt) {
+        long dflt = Math.min(30000L, 5000L << Math.max(0, Math.min(attempt, 3)));
+        if (h == null) return dflt;
+        try { long sec = Long.parseLong(h.trim()); return sec < 0 ? dflt : sec >= 60 ? 60000L : sec * 1000L; } catch (NumberFormatException e) { return dflt; }
+    }
+
     /** the players the LMS shows in a frame (video, 3D models, simulations) – not the rest of those sites: a tap inside
      *  a frame may only go to another player */
     private static final Pattern EMBED_PLAYER = Pattern.compile("^https://((www\\.|m\\.)?(youtube\\.com|youtube-nocookie\\.com)/embed/|(www\\.)?sketchfab\\.com/models/[^/?#]+/embed([/?#].*)?$|phet\\.colorado\\.edu/sims/|(www\\.)?tinkercad\\.com/embed/).*");
