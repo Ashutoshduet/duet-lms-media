@@ -201,7 +201,9 @@ body.in-vr #dcp{display:none}`;
     const id = qid();
     S.busy = true; S.msg = { text: tx(W.sending) }; render();
     try {
-      const r = await api('sub.save', Object.assign({ qid: id }, body));
+      const send = () => api('sub.save', Object.assign({ qid: id }, body));
+      // one submission every 3 seconds per student: a second one sent at once waits a moment and goes by itself
+      const r = await send().catch((e) => (e.status === 429 && e.code === 'rate' ? new Promise((ok) => setTimeout(ok, 3500)).then(send) : Promise.reject(e)));
       S.msg = { text: tx(W.sent, { p: r.pts, best: r.best ? tx(W.sentBest) : '', left: tx(W.tries, { n: r.left }) }) + ' ' + tx(W.prov) };
       if (S.start) S.start.left = r.left;
     } catch (e) {
