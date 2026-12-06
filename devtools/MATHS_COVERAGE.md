@@ -58,7 +58,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 6 | 5 Prime Time | w6_prime_chairs | |
 | 6 | 6 Perimeter and Area | w6_fence_rope, w6_triangle_inside | |
 | 6 | 7 Fractions | w6_roti_share, m6_fraction_wall | |
-| 6 | 8 Playing with Constructions | w6_rope_compass | |
+| 6 | 8 Playing with Constructions | w6_rope_compass, m6_square_from_rectangle | |
 | 6 | 9 Symmetry | w6_rangoli_symmetry, m6_symmetry | |
 | 6 | 10 The Other Side of Zero | w6_lift_integers, m6_zero_pairs | |
 | 7 | 1 Large Numbers Around Us | w7_crore_cube | |
@@ -102,7 +102,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 9 | 10 How Quantities Combine: Understanding Data | | |
 | 9 | 11 The World of Algorithms | | |
 | 9 | 12 Quadrilaterals | m9_midpoint_quad | |
-| 9 | 13 Two Variables, One Line | | |
+| 9 | 13 Two Variables, One Line | m9_two_variable_line | |
 | 9 | 14 Math of Space: Surface Area and Volume | m9_orange_peel | |
 | 10 | 1 Real Numbers | w10_hcf_tiles | |
 | 10 | 2 Polynomials | w10_poly_graph | |
