@@ -75,12 +75,15 @@ export const onSite = () => /(^|\.)duetpower\.in$/.test(location.hostname) || /^
 
 /* ---------------------------------------------------------------- the challenge's server (same website) */
 let tok = null;
-/** who is signed in to the LMS on this browser now: their id ('' when nobody); remembered for offline use */
+/** who is signed in to the LMS on this browser now: their id ('' when nobody); remembered for offline use. "at" is when
+    the request was sent: an older answer that arrives later never overwrites a newer one (the LMS's pages and the
+    challenge page write it too, at every sign-in and sign-out); a time from the future (a clock put back) does not count */
 async function whoNow() {
-  const me = await api('me', {}, 'index.php');
+  const t = Date.now(), me = await api('me', {}, 'index.php');
   tok = me.csrf;
   const uid = me.user && me.user.role !== 'general' ? String(me.user.id) : '';
-  ls.set(WHO, JSON.stringify({ uid, at: Date.now() }));
+  const o = jget(WHO, null);
+  if (!(o && o.at > t && o.at <= Date.now() + 300000)) ls.set(WHO, JSON.stringify({ uid, at: t }));
   return uid;
 }
 /** the account last seen signed in on this browser (without internet the session cookie is still theirs) */
