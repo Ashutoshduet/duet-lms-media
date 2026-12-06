@@ -1414,3 +1414,11 @@ portfolio, the principal, offline QR hand-in).
   LMS sign-in: `/lms/api/challenge.php`), an offline queue (`localStorage "duet.dc.q"`, shared with DUETBlox and the
   challenge page), and replay for teachers. On GitHub Pages and in the apps: practice only (offline too). Home → 🏆
   Challenge practice opens the practice set. The card is hidden in VR.
+- Shared devices (review 1): the queue, a round task's draft (`rl360.dc.<account>.<round>.<task>`) and its start
+  (`duet.dc.start`, so an offline reload keeps the clock and can queue the work) belong to the LMS account that made them
+  (`duet.dc.who`); only that account's items are sent. Drafts are also saved when the page is left.
+- `robotics/js/dcrun.js` + `dcworker.js`: checks run in a module Web Worker with a time limit (60 s; on the page where a
+  module worker cannot start), so a sketch that keeps the simulator busy cannot freeze the page or the organiser's
+  re-verify. One run keeps at most 64 KB of Serial output. The doorbell and dustbin checks press the button / bring the
+  hand at times that change with the seed (two times each), so a sketch that acts at fixed times without reading its
+  sensor never scores 100.

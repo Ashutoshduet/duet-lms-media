@@ -70,8 +70,8 @@ export const LAB_TASKS = [
     goal: t3('An LED on pin 9 blinks for ever: 1 second on, 1 second off.', 'पिन 9 पर एक LED हमेशा टिमटिमाए: 1 सेकंड जली, 1 सेकंड बुझी।', 'Pin 9 par ek LED hamesha timtimaye: 1 second jali, 1 second bujhi.'),
     hints: [t3('delay(1000) waits one second.', 'delay(1000) एक सेकंड रुकता है।', 'delay(1000) ek second rukta hai.'), t3('loop() repeats by itself: HIGH, wait, LOW, wait.', 'loop() अपने-आप दोहराता है: HIGH, रुको, LOW, रुको।', 'loop() apne-aap dohrata hai: HIGH, ruko, LOW, ruko.')],
     tests: [T('wire', 30, W.led(9)),
-      T('blink', 30, { label: t3('It blinks again and again', 'यह बार-बार टिमटिमाती है', 'Yeh baar-baar timtimati hai'), run: (K) => { const i = K.led(9); if (i < 0) return NEED(LED_W); const r = K.run(6500); if (!r.ok) return NO_RUN; return runs(r.frames, (f) => f.led[i]).filter((x) => x.v).length >= 3 ? null : t3('The LED does not blink: switch it on and off in loop().', 'LED टिमटिमाती नहीं: loop() में उसे जलाइए और बुझाइए।', 'LED timtimati nahi: loop() mein use jalaiye aur bujhaiye.'); } }),
-      T('time', 40, { label: t3('1 s on, 1 s off', '1 सेकंड जली, 1 सेकंड बुझी', '1 s jali, 1 s bujhi'), run: (K) => { const i = K.led(9); if (i < 0) return NEED(LED_W); const r = K.run(6500); if (!r.ok) return NO_RUN; const rs = runs(r.frames, (f) => f.led[i]).slice(1, -1); return rs.length >= 3 && rs.every((x) => near(x.t1 - x.t0, 1000, 150)) ? null : t3('The flashes are not 1 second on and 1 second off.', 'चमक 1 सेकंड जली और 1 सेकंड बुझी नहीं है।', 'Chamak 1 second jali aur 1 second bujhi nahi hai.'); } })] },
+      T('blink', 30, { label: t3('It blinks again and again', 'यह बार-बार टिमटिमाती है', 'Yeh baar-baar timtimati hai'), run: (K) => { const i = K.led(9); if (i < 0) return NEED(LED_W); const r = K.memo('lh', () => K.run(6500)); if (!r.ok) return NO_RUN; return runs(r.frames, (f) => f.led[i]).filter((x) => x.v).length >= 3 ? null : t3('The LED does not blink: switch it on and off in loop().', 'LED टिमटिमाती नहीं: loop() में उसे जलाइए और बुझाइए।', 'LED timtimati nahi: loop() mein use jalaiye aur bujhaiye.'); } }),
+      T('time', 40, { label: t3('1 s on, 1 s off', '1 सेकंड जली, 1 सेकंड बुझी', '1 s jali, 1 s bujhi'), run: (K) => { const i = K.led(9); if (i < 0) return NEED(LED_W); const r = K.memo('lh', () => K.run(6500)); if (!r.ok) return NO_RUN; const rs = runs(r.frames, (f) => f.led[i]).slice(1, -1); return rs.length >= 3 && rs.every((x) => near(x.t1 - x.t0, 1000, 150)) ? null : t3('The flashes are not 1 second on and 1 second off.', 'चमक 1 सेकंड जली और 1 सेकंड बुझी नहीं है।', 'Chamak 1 second jali aur 1 second bujhi nahi hai.'); } })] },
 
   { id: 'j-lab-count3', band: 'J', v: 1, pts: 100, bonus: 20, mins: 20, board: 'uno', drawer: ['led', 'resistor'], code: BLANK,
     title: t3('Ready, steady, go!', 'तैयार, सावधान, चलो!', 'Taiyaar, saavdhaan, chalo!'),
@@ -79,17 +79,17 @@ export const LAB_TASKS = [
     goal: t3('An LED on pin 8 blinks 3 times (0.5 s on, 0.5 s off) and then stays on.', 'पिन 8 पर LED 3 बार टिमटिमाए (0.5 सेकंड जली, 0.5 सेकंड बुझी) और फिर जलती रहे।', 'Pin 8 par LED 3 baar timtimaye (0.5 s jali, 0.5 s bujhi) aur phir jalti rahe.'),
     hints: [t3('Put the blinking in setup(): it runs only once.', 'टिमटिमाना setup() में रखिए: वह एक ही बार चलता है।', 'Timtimana setup() mein rakhiye: woh ek hi baar chalta hai.'), t3('A for loop or a "repeat 3" block saves writing it three times.', 'for लूप या "3 बार दोहराओ" ब्लॉक से तीन बार लिखना नहीं पड़ता।', 'for loop ya "repeat 3" block se teen baar likhna nahi padta.')],
     tests: [T('wire', 25, W.led(8)),
-      T('three', 40, { label: t3('Exactly 3 blinks first', 'पहले ठीक 3 बार टिमटिमाना', 'Pehle theek 3 baar timtimana'), run: (K) => { const i = K.led(8); if (i < 0) return NEED(LED_W); const r = K.run(9000); if (!r.ok) return NO_RUN; const on = runs(r.frames, (f) => f.led[i]).filter((x) => x.v); const n = on.length - 1; return n === 3 && on.slice(0, 3).every((x) => near(x.t1 - x.t0, 500, 120)) ? null : t3(`It blinks ${Math.max(0, n)} times (each 0.5 s) before staying on: it should be 3.`, `जलते रहने से पहले यह ${Math.max(0, n)} बार (हर बार 0.5 सेकंड) टिमटिमाती है: 3 बार होना चाहिए।`, `Jalte rehne se pehle yeh ${Math.max(0, n)} baar (har baar 0.5 s) timtimati hai: 3 baar hona chahiye.`); } }),
-      T('stay', 35, { label: t3('Then it stays on', 'फिर जलती रहती है', 'Phir jalti rehti hai'), run: (K) => { const i = K.led(8); if (i < 0) return NEED(LED_W); const r = K.run(9000); if (!r.ok) return NO_RUN; return lastOf(r.frames, 2500).every((f) => f.led[i]) ? null : t3('At the end the LED does not stay on.', 'आख़िर में LED जलती नहीं रहती।', 'Aakhir mein LED jalti nahi rehti.'); } })] },
+      T('three', 40, { label: t3('Exactly 3 blinks first', 'पहले ठीक 3 बार टिमटिमाना', 'Pehle theek 3 baar timtimana'), run: (K) => { const i = K.led(8); if (i < 0) return NEED(LED_W); const r = K.memo('c3', () => K.run(9000)); if (!r.ok) return NO_RUN; const on = runs(r.frames, (f) => f.led[i]).filter((x) => x.v); const n = on.length - 1; return n === 3 && on.slice(0, 3).every((x) => near(x.t1 - x.t0, 500, 120)) ? null : t3(`It blinks ${Math.max(0, n)} times (each 0.5 s) before staying on: it should be 3.`, `जलते रहने से पहले यह ${Math.max(0, n)} बार (हर बार 0.5 सेकंड) टिमटिमाती है: 3 बार होना चाहिए।`, `Jalte rehne se pehle yeh ${Math.max(0, n)} baar (har baar 0.5 s) timtimati hai: 3 baar hona chahiye.`); } }),
+      T('stay', 35, { label: t3('Then it stays on', 'फिर जलती रहती है', 'Phir jalti rehti hai'), run: (K) => { const i = K.led(8); if (i < 0) return NEED(LED_W); const r = K.memo('c3', () => K.run(9000)); if (!r.ok) return NO_RUN; return lastOf(r.frames, 2500).every((f) => f.led[i]) ? null : t3('At the end the LED does not stay on.', 'आख़िर में LED जलती नहीं रहती।', 'Aakhir mein LED jalti nahi rehti.'); } })] },
 
-  { id: 'j-lab-doorbell', band: 'J', v: 1, pts: 100, bonus: 20, mins: 20, board: 'uno', drawer: ['button', 'buzzer', 'resistor'], code: BLANK,
+  { id: 'j-lab-doorbell', band: 'J', v: 2, pts: 100, bonus: 20, mins: 20, board: 'uno', drawer: ['button', 'buzzer', 'resistor'], code: BLANK,
     title: t3('Doorbell for Dadi', 'दादी के लिए घंटी', 'Dadi ke liye ghanti'),
     story: t3('Dadi cannot hear knocks on the door. Make a doorbell that rings only while the button is pressed.', 'दादी को दरवाज़े की खटखट सुनाई नहीं देती। ऐसी घंटी बनाइए जो सिर्फ़ बटन दबे रहने तक बजे।', 'Dadi ko darwaze ki khatkhat sunai nahi deti. Aisi ghanti banaiye jo sirf button dabe rehne tak baje.'),
     goal: t3('Button on pin 2 (INPUT_PULLUP), buzzer on pin 8: pressed → tone, released → quiet.', 'बटन पिन 2 पर (INPUT_PULLUP), बज़र पिन 8 पर: दबाया → आवाज़, छोड़ा → चुप।', 'Button pin 2 par (INPUT_PULLUP), buzzer pin 8 par: dabaya → awaaz, chhoda → chup.'),
     hints: [t3('With INPUT_PULLUP the pin reads LOW while the button is pressed.', 'INPUT_PULLUP के साथ बटन दबा हो तो पिन LOW पढ़ता है।', 'INPUT_PULLUP ke saath button daba ho to pin LOW padhta hai.'), t3('tone(8, 880) starts the sound, noTone(8) stops it.', 'tone(8, 880) आवाज़ शुरू करता है, noTone(8) रोकता है।', 'tone(8, 880) awaaz shuru karta hai, noTone(8) rokta hai.')],
     tests: [T('wbz', 20, W.buzzer(8)), T('wbt', 20, W.button(2)),
-      T('ring', 30, { label: t3('Pressed: it rings', 'दबाने पर बजती है', 'Dabane par bajti hai'), run: (K) => { const b = K.button(2); if (b < 0 || !K.buzzer(8)) return NEED(t3('button and the buzzer', 'बटन और बज़र', 'button aur buzzer')); const r = K.run(3000, (lab, t) => press(lab, b, t >= 1000 && t < 2000)); if (!r.ok) return NO_RUN; return r.frames.some((f) => f.t > 1100 && f.t < 2000 && f.tone > 0) ? null : t3('Pressing the button does not ring the buzzer.', 'बटन दबाने से बज़र नहीं बजता।', 'Button dabane se buzzer nahi bajta.'); } }),
-      T('quiet', 30, { label: t3('Released: it is quiet', 'छोड़ने पर चुप', 'Chhodne par chup'), run: (K) => { const b = K.button(2); if (b < 0 || !K.buzzer(8)) return NEED(t3('button and the buzzer', 'बटन और बज़र', 'button aur buzzer')); const r = K.run(3000, (lab, t) => press(lab, b, t >= 1000 && t < 2000)); if (!r.ok) return NO_RUN; return r.frames.some((f) => (f.t < 950 || f.t > 2300) && f.tone > 0) ? t3('The buzzer never turns off: it must be quiet when the button is not pressed.', 'बज़र कभी बंद नहीं होता: बटन न दबा हो तो चुप रहना चाहिए।', 'Buzzer kabhi band nahi hota: button na daba ho to chup rehna chahiye.') : null; } })] },
+      T('ring', 30, { label: t3('Pressed: it rings', 'दबाने पर बजती है', 'Dabane par bajti hai'), run: (K) => { const d = bellRun(K); if (d.need) return d.need; if (!d.r.ok) return NO_RUN; return d.presses.every(([a, z]) => d.r.frames.some((f) => f.t > a + 100 && f.t < z && f.tone > 0)) ? null : t3('Pressing the button does not ring the buzzer (each time it is pressed).', 'बटन दबाने से बज़र नहीं बजता (हर बार दबाने पर)।', 'Button dabane se buzzer nahi bajta (har baar dabane par).'); } }),
+      T('quiet', 30, { label: t3('Released: it is quiet', 'छोड़ने पर चुप', 'Chhodne par chup'), run: (K) => { const d = bellRun(K); if (d.need) return d.need; if (!d.r.ok) return NO_RUN; return d.r.frames.some((f) => f.tone > 0 && !d.presses.some(([a, z]) => f.t > a - 50 && f.t < z + 300)) ? t3('The buzzer rings when the button is not pressed: it must be quiet then.', 'बटन न दबा हो तब भी बज़र बजता है: तब चुप रहना चाहिए।', 'Button na daba ho tab bhi buzzer bajta hai: tab chup rehna chahiye.') : null; } })] },
 
   { id: 'j-lab-traffic', band: 'J', v: 1, pts: 100, bonus: 20, mins: 20, board: 'uno', drawer: ['led', 'resistor'], code: BLANK,
     title: t3('Traffic light at the school gate', 'स्कूल गेट की ट्रैफ़िक लाइट', 'School gate ki traffic light'),
@@ -184,7 +184,7 @@ export const LAB_TASKS = [
       T('bright', 20, { label: t3('Bright: off', 'तेज़ रोशनी: बुझी', 'Tez roshni: bujhi'), run: (K) => lampAt(K, 9, 0.8, false) }),
       T('hold', 40, { label: t3('In between, it keeps its state', 'बीच में, हालत वही रहती है', 'Beech mein, haalat wahi rehti hai'), run: (K) => { const i = K.led(9); if (i < 0) return NEED(LED_W); const mid = K.between(28, 42) / 100; const a = K.run(3000, (lab, t) => { if (t === 0) setInput(lab, 'light', 0.08); if (t === 1500) setInput(lab, 'light', mid); }); const b = K.run(3000, (lab, t) => { if (t === 0) setInput(lab, 'light', 0.85); if (t === 1500) setInput(lab, 'light', mid); }); if (!a.ok || !b.ok) return NO_RUN; const onA = a.frames[a.frames.length - 1].led[i], onB = b.frames[b.frames.length - 1].led[i]; return onA && !onB ? null : { t: t3('At {p} % light the lamp should stay as it was (on after dark, off after bright).', '{p} % रोशनी पर लैंप जैसा था वैसा रहना चाहिए (अँधेरे के बाद जला, तेज़ रोशनी के बाद बुझा)।', '{p} % roshni par lamp jaisa tha waisa rehna chahiye (andhere ke baad jala, tez roshni ke baad bujha).'), a: { p: Math.round(mid * 100) } }; } })] },
 
-  { id: 's-lab-dustbin', band: 'S', v: 1, pts: 100, bonus: 20, mins: 30, board: 'uno', drawer: ['hcsr04', 'servo'], code: '#include <Servo.h>\n' + SONAR,
+  { id: 's-lab-dustbin', band: 'S', v: 2, pts: 100, bonus: 20, mins: 30, board: 'uno', drawer: ['hcsr04', 'servo'], code: '#include <Servo.h>\n' + SONAR,
     title: t3('No-touch dustbin', 'बिना छुए खुलने वाला कूड़ेदान', 'Bina chhue khulne wala kooda-daan'),
     story: t3('Swachh Bharat in the canteen: the lid opens when a hand comes close, and closes 2 seconds after it leaves.', 'कैंटीन में स्वच्छ भारत: हाथ पास आने पर ढक्कन खुले, और हाथ हटने के 2 सेकंड बाद बंद हो।', 'Canteen mein Swachh Bharat: haath paas aane par dhakkan khule, aur haath hatne ke 2 second baad band ho.'),
     goal: t3('HC-SR04 trig 9, echo 10; servo on pin 3. Hand closer than 15 cm → 90° (open). 2 s after the hand has gone → 0° (shut).', 'HC-SR04 trig 9, echo 10; सर्वो पिन 3 पर। हाथ 15 cm से पास → 90° (खुला)। हाथ हटने के 2 सेकंड बाद → 0° (बंद)।', 'HC-SR04 trig 9, echo 10; servo pin 3 par. Haath 15 cm se paas → 90° (khula). Haath hatne ke 2 second baad → 0° (band).'),
@@ -302,14 +302,31 @@ function sosGroups(K) {
     return { n: g.length, ok9: g.length === 9, pattern: g.map((d) => (d < 400 ? 'S' : 'L')).join('') + (g.every((d) => near(d, 200, 60) || near(d, 600, 100)) ? '' : '?') };
   });
 }
+/** the doorbell's run: the button is pressed twice, at times that change with the seed (so a sketch has to read it) */
+function bellRun(K) {
+  const b = K.button(2); if (b < 0 || !K.buzzer(8)) return { need: NEED(t3('button and the buzzer', 'बटन और बज़र', 'button aur buzzer')) };
+  return K.memo('bell', () => {
+    const a1 = K.between(600, 1400), z1 = a1 + K.between(700, 1200), a2 = z1 + K.between(700, 1200), z2 = a2 + K.between(500, 900);
+    const presses = [[a1, z1], [a2, z2]];
+    const r = K.run(z2 + 900, (lab, t) => press(lab, b, presses.some(([a, z]) => t >= a && t < z)));
+    return { r, presses };
+  });
+}
+/** the dustbin's run: a hand comes and goes twice, at times that change with the seed (so a sketch has to measure) */
 function binRun(K, part) {
   const s = K.servo(3); if (s < 0 || !K.sonar(9, 10)) return NEED(t3('servo and the sensor', 'सर्वो और सेंसर', 'servo aur sensor'));
-  const r = K.memo('bin', () => K.run(7000, (lab, t) => { if (t === 0) setInput(lab, 'dist', 60); if (t === 1000) setInput(lab, 'dist', 8); if (t === 2500) setInput(lab, 'dist', 60); }));
+  const { r, visits } = K.memo('bin', () => {
+    const ten = (a, b) => 10 * Math.round(K.between(a, b) / 10);
+    const t1 = ten(800, 1600), t2 = t1 + ten(1500, 2200), t3 = t2 + ten(4300, 5000), t4 = t3 + ten(1500, 2200);
+    const visits = [[t1, t2], [t3, t4]];
+    return { visits, r: K.run(t4 + 4600, (lab, t) => { if (t === 0) setInput(lab, 'dist', 60); for (const [a, z] of visits) { if (t === a) setInput(lab, 'dist', 8); if (t === z) setInput(lab, 'dist', 60); } }) };
+  });
   if (!r.ok) return NO_RUN;
   const a = (ms) => at(r.frames, ms).servo[s];
-  if (part === 'open') return near(a(2400), 90, 6) && near(a(900), 0, 6) ? null : t3('A hand at 8 cm does not open the lid to 90° (or it was not shut at 0° before).', '8 cm पर हाथ से ढक्कन 90° तक नहीं खुलता (या पहले 0° पर बंद नहीं था)।', '8 cm par haath se dhakkan 90° tak nahi khulta (ya pehle 0° par band nahi tha).');
-  if (part === 'wait') return near(a(4000), 90, 6) ? null : t3('The lid shuts too soon: keep it open for 2 seconds after the hand leaves.', 'ढक्कन बहुत जल्दी बंद होता है: हाथ हटने के बाद 2 सेकंड खुला रखिए।', 'Dhakkan bahut jaldi band hota hai: haath hatne ke baad 2 second khula rakhiye.');
-  return near(a(6500), 0, 6) ? null : t3('The lid does not shut again after the hand has gone.', 'हाथ हटने के बाद ढक्कन फिर बंद नहीं होता।', 'Haath hatne ke baad dhakkan phir band nahi hota.');
+  const all = (fn) => visits.every(([t1, t2]) => fn(t1, t2));
+  if (part === 'open') return all((t1) => near(a(t1 + 1400), 90, 6) && near(a(t1 - 100), 0, 6)) ? null : t3('A hand at 8 cm does not open the lid to 90° (or it was not shut at 0° before).', '8 cm पर हाथ से ढक्कन 90° तक नहीं खुलता (या पहले 0° पर बंद नहीं था)।', '8 cm par haath se dhakkan 90° tak nahi khulta (ya pehle 0° par band nahi tha).');
+  if (part === 'wait') return all((t1, t2) => near(a(t2 + 1500), 90, 6)) ? null : t3('The lid shuts too soon: keep it open for 2 seconds after the hand leaves.', 'ढक्कन बहुत जल्दी बंद होता है: हाथ हटने के बाद 2 सेकंड खुला रखिए।', 'Dhakkan bahut jaldi band hota hai: haath hatne ke baad 2 second khula rakhiye.');
+  return all((t1, t2) => near(a(t2 + 4000), 0, 6)) ? null : t3('The lid does not shut again after the hand has gone.', 'हाथ हटने के बाद ढक्कन फिर बंद नहीं होता।', 'Haath hatne ke baad dhakkan phir band nahi hota.');
 }
 function flyback(K) {
   const lab = K.fresh(); const d = lab.parts.filter((p) => p.type === 'diode'), m = lab.parts.filter((p) => p.type === 'motor');

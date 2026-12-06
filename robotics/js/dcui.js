@@ -8,8 +8,13 @@
 // device in the challenge's queue (localStorage "duet.dc.q", shared with DUETBlox and the challenge page on the same
 // website) and sent when the internet is back: the server counts it only if the task was started before the round
 // closed, gives it no time bonus, and shows the organiser when it came. Loaded only in challenge mode (main.js).
+// Shared devices (a lab computer, a classroom panel): every queued submission, every draft of a round's task and the
+// start of a task are kept under the LMS account that made them ("duet.dc.who" = the account last seen signed in on
+// this browser); only that account's own items are ever sent, and the server refuses an item of another account.
+// Checks run in a Web Worker with a time limit (dcrun.js), so a sketch that keeps the simulator busy cannot freeze the page.
 import { LAB_TASKS, labTaskById } from './dctasks.js';
-import { checkLab, snapshot, loadInto, boardOf } from './dccheck.js';
+import { snapshot, loadInto, boardOf } from './dccheck.js';
+import { checkSoon } from './dcrun.js';
 
 const Q = new URLSearchParams(location.search);
 const t3 = (en, hi, hg) => ({ en, hi, hg });
@@ -54,8 +59,11 @@ const W = {
   min: t3('Show or hide the task', 'काम दिखाइए या छिपाइए', 'Task dikhaiye ya chhupaiye'),
   err: t3('Could not open: {e}', 'नहीं खुला: {e}', 'Nahi khula: {e}'),
   unknown: t3('This task is not in the lab.', 'यह काम लैब में नहीं है।', 'Yeh kaam lab mein nahi hai.'),
+  offWork: t3('No internet: keep working. Your submission will be kept on this device and sent when the internet is back (no time bonus for work sent later).', 'इंटरनेट नहीं: काम जारी रखिए। आपका जमा इस डिवाइस पर रखा जाएगा और इंटरनेट आने पर भेजा जाएगा (बाद में भेजे काम पर समय बोनस नहीं)।', 'Internet nahi: kaam jaari rakhiye. Aapka submission is device par rakha jayega aur internet aane par bheja jayega (baad mein bheje kaam par time bonus nahi).'),
+  tooLong: t3('The check took too long and was stopped: does your sketch wait (delay) in loop()?', 'जाँच बहुत लंबी चली और रोक दी गई: क्या आपका स्केच loop() में रुकता (delay) है?', 'Jaanch bahut lambi chali aur rok di gayi: kya aapka sketch loop() mein rukta (delay) hai?'),
+  other: t3('Work of another student is waiting on this device; it is sent when they sign in.', 'इस डिवाइस पर किसी दूसरे विद्यार्थी का काम रुका है; उनके साइन इन करने पर भेजा जाएगा।', 'Is device par kisi doosre student ka kaam ruka hai; unke sign in karne par bheja jayega.'),
 };
-const QKEY = 'duet.dc.q';
+const QKEY = 'duet.dc.q', WHO = 'duet.dc.who', STARTS = 'duet.dc.start';
 const API = '/lms/api/';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private window: this visit only */ } } };
@@ -67,8 +75,18 @@ export const onSite = () => /(^|\.)duetpower\.in$/.test(location.hostname) || /^
 
 /* ---------------------------------------------------------------- the challenge's server (same website) */
 let tok = null;
+/** who is signed in to the LMS on this browser now: their id ('' when nobody); remembered for offline use */
+async function whoNow() {
+  const me = await api('me', {}, 'index.php');
+  tok = me.csrf;
+  const uid = me.user && me.user.role !== 'general' ? String(me.user.id) : '';
+  ls.set(WHO, JSON.stringify({ uid, at: Date.now() }));
+  return uid;
+}
+/** the account last seen signed in on this browser (without internet the session cookie is still theirs) */
+const lastWho = () => String((jget(WHO, {}) || {}).uid || '');
 async function api(a, body, file = 'challenge.php', again = true) {
-  if (!tok && file === 'challenge.php') { const me = await api('me', {}, 'index.php'); tok = me.csrf; if (!me.user) throw Object.assign(new Error('login'), { code: 'login', status: 401 }); }
+  if (!tok && file === 'challenge.php') { const uid = await whoNow(); if (!uid) throw Object.assign(new Error('login'), { code: 'login', status: 401 }); }
   let r;
   try { r = await fetch(API + file + '?a=' + a, { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'content-type': 'application/json' }, tok ? { 'x-csrf': tok } : {}), body: JSON.stringify(body || {}) }); }
   catch (e) { throw Object.assign(new Error('offline'), { net: true }); }
@@ -77,23 +95,28 @@ async function api(a, body, file = 'challenge.php', again = true) {
   if (!r.ok || !j) throw Object.assign(new Error((j && j.error) || 'HTTP ' + r.status), { status: r.status, code: j && j.code, net: !j && r.status >= 500 });
   return j;
 }
-/** sends the queued submissions (oldest first); stops at the first one that cannot go yet */
+/** sends the queued submissions of the account signed in now (oldest first) and leaves everyone else's waiting;
+    stops at the first one that cannot go yet. Returns {sent, others} (items of other accounts still waiting). */
 export async function flushQueue() {
-  let q = jget(QKEY, []); if (!Array.isArray(q) || !q.length || !onSite()) return 0;
+  const q = jget(QKEY, []); if (!Array.isArray(q) || !q.length || !onSite()) return { sent: 0, others: 0 };
+  let uid = '';
+  try { uid = await whoNow(); } catch (e) { return { sent: 0, others: 0 }; }
   let sent = 0;
-  while (q.length) {
-    const x = q[0];
-    try { await api('sub.save', Object.assign({}, x.body, { off: true, qid: x.qid })); sent++; }
-    catch (e) { if (e.net || e.status === 401 || e.status === 429 || e.status >= 500) break; /* refused for good (closed, no tries…): dropped */ }
-    q = jget(QKEY, []).filter((y) => y.qid !== x.qid); ls.set(QKEY, JSON.stringify(q));
+  for (const x of q.filter((y) => uid && y.uid === uid)) {
+    try { await api('sub.save', Object.assign({}, x.body, { off: true, qid: x.qid, uid })); sent++; }
+    catch (e) { if (e.net || e.status === 401 || e.status === 429 || e.status >= 500 || e.code === 'who') break; /* refused for good (closed, no tries…): dropped */ }
+    ls.set(QKEY, JSON.stringify(jget(QKEY, []).filter((y) => y.qid !== x.qid)));
   }
-  return sent;
+  return { sent, others: jget(QKEY, []).filter((y) => y.uid !== uid).length };
 }
+/** a round task's start as the server gave it, kept per account (an offline reload can still time and queue the work) */
+function keepStart(uid, rid, task, st) { const all = jget(STARTS, {}); all[uid + '|' + rid + '|' + task] = Object.assign({ at: Date.now() }, st); const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at); ls.set(STARTS, JSON.stringify(Object.fromEntries(keys.slice(0, 100).map((k) => [k, all[k]])))); }
+const startOf = (uid, rid, task) => (uid ? jget(STARTS, {})[uid + '|' + rid + '|' + task] || null : null);
 
 /* ---------------------------------------------------------------- the challenge on the bench */
 export function installDC(app) {
   const tx = (o, a) => { const s = (o && (o[app.lang] || o.en)) || ''; return a ? s.replace(/\{(\w+)\}/g, (m, k) => (a[k] == null ? '' : typeof a[k] === 'object' ? (a[k][app.lang] || a[k].en || '') : a[k])) : s; };
-  const S = { task: null, rid: Q.get('dr') || '', view: null, start: null, hints: 0, res: null, busy: false, msg: null, list: false, timer: 0 };
+  const S = { task: null, rid: Q.get('dr') || '', uid: '', view: null, start: null, hints: 0, res: null, busy: false, msg: null, list: false, timer: 0, others: 0 };
   const practice = LAB_TASKS.filter((x) => x.practice);
   const origDrawer = app.drawerList.bind(app);
   app.drawerList = () => (app.mode === 'dc' && S.task ? S.task.drawer : origDrawer());
@@ -137,8 +160,9 @@ body.in-vr #dcp{display:none}`;
   app.openFree = (...a) => { off(); return free0(...a); };
   const leave = () => { off(); free0(); };
 
-  // the bench for a task: empty, the task's board and starting sketch (or the work saved on this device)
-  const draftKey = () => 'rl360.dc.' + (S.rid ? S.rid + '.' : '') + S.task.id;
+  // the bench for a task: empty, the task's board and starting sketch (or the work saved on this device: a round's
+  // work under the account that did it, so the next student on a shared computer starts afresh)
+  const draftKey = () => 'rl360.dc.' + (S.rid ? S.uid + '.' + S.rid + '.' : '') + S.task.id;
   function bench(circuit, code) {
     app.mode = 'dc'; app.lessonId = null; document.body.classList.add('free', 'dc'); document.body.classList.remove('menu-open');
     app.closeCallout(); app.cancelDrag(); app.rt.lesson = null; app.lab.stop(); app.lab.clear(); app.lab.repair(); app.setWorld(null);
@@ -147,9 +171,11 @@ body.in-vr #dcp{display:none}`;
     app.editor.value = code; app.ranSrc = null; app.clearErrs(); app.clearSerial();
     app.stage.userMoved = false; app.renderAll(); app.stage.setView('home'); app.updateGhosts();
   }
-  function open(id) {
+  async function open(id) {
     const T = labTaskById(id);
     if (!T || (!T.practice && !S.rid)) { S.task = null; S.msg = { bad: true, text: tx(W.unknown) }; pickList(); return; }
+    if (S.rid && onSite()) { try { S.uid = await whoNow(); } catch (e) { S.uid = lastWho(); } }
+    if (S.rid && !S.uid) { S.task = null; S.msg = { bad: true, text: tx(W.signIn) }; S.rid = ''; pickList(); return; }
     S.task = T; S.hints = 0; S.res = null; S.msg = null; S.start = null;
     const d = jget(draftKey(), null);
     bench(d && d.circuit, d && typeof d.code === 'string' ? d.code : T.code);
@@ -161,7 +187,9 @@ body.in-vr #dcp{display:none}`;
   function pickList() { S.list = true; if (app.mode !== 'dc') bench(null, app.editor.value); render(); }
   // the work is kept on this device while it is done (a reload, a flat battery)
   let saveT = 0;
-  const keep = () => { if (app.mode !== 'dc' || !S.task || S.view) return; clearTimeout(saveT); saveT = setTimeout(() => ls.set(draftKey(), JSON.stringify({ circuit: snapshot(app.lab), code: app.code(), at: Date.now() })), 700); };
+  const saveNow = () => { clearTimeout(saveT); saveT = 0; if (app.mode === 'dc' && S.task && !S.view) ls.set(draftKey(), JSON.stringify({ circuit: snapshot(app.lab), code: app.code(), at: Date.now() })); };
+  const keep = () => { if (app.mode !== 'dc' || !S.task || S.view) return; clearTimeout(saveT); saveT = setTimeout(saveNow, 700); };
+  addEventListener('pagehide', () => { if (saveT) saveNow(); }); // (a reload or a closed tab never loses the last change)
   app.lab.on((type) => { if (type === 'parts' || type === 'wires') keep(); });
   const edit0 = app.onEdit.bind(app); app.onEdit = (v) => { edit0(v); keep(); };
 
@@ -171,8 +199,14 @@ body.in-vr #dcp{display:none}`;
     try {
       const r = await api('task.start', { rid: S.rid, task: S.task.id });
       S.start = { s0: r.s0, limit: r.limit, left: r.left, skew: Date.now() - r.now, closes: r.closes };
-      clearInterval(S.timer); S.timer = setInterval(tick, 1000); tick();
-    } catch (e) { S.msg = { bad: true, text: e.net ? tx(W.offStart) : e.code === 'login' || e.code === 'csrf' || e.code === 'profile' ? tx(W.signIn) : tx(W.err, { e: e.message }) }; }
+      keepStart(S.uid, S.rid, S.task.id, S.start);
+    } catch (e) {
+      // no internet: a task this account started before keeps its clock, and its submission waits on the device
+      const kept = e.net ? startOf(S.uid, S.rid, S.task.id) : null;
+      if (kept) { S.start = kept; S.msg = { bad: true, text: tx(W.offWork) }; }
+      else S.msg = { bad: true, text: e.net ? tx(W.offStart) : e.code === 'login' || e.code === 'csrf' || e.code === 'profile' ? tx(W.signIn) : tx(W.err, { e: e.message }) };
+    }
+    if (S.start) { clearInterval(S.timer); S.timer = setInterval(tick, 1000); tick(); }
     render();
   }
   function tick() {
@@ -187,9 +221,9 @@ body.in-vr #dcp{display:none}`;
     if (S.busy) return null; S.busy = true; S.msg = { text: tx(W.checking) }; render();
     await new Promise((r) => setTimeout(r, 40)); // (the message is painted before the checker takes the page)
     const sub = { circuit: snapshot(app.lab), code: app.code() };
-    let res = null;
-    try { res = checkLab(S.task, sub, sd || seed()); } catch (e) { console.warn('dc check', e); }
-    S.busy = false; S.res = res; S.msg = null;
+    let res = null, slow = false;
+    try { res = await checkSoon(S.task.id, sub, sd || seed()); } catch (e) { slow = !!(e && e.timeout); if (!slow) console.warn('dc check', e); }
+    S.busy = false; S.res = res; S.msg = slow ? { bad: true, text: tx(W.tooLong) } : null;
     if (res && !S.rid && !S.view) { const best = jget('rl360.dc.best', {}); if (!(best[S.task.id] >= res.score)) { best[S.task.id] = res.score; ls.set('rl360.dc.best', JSON.stringify(best)); } }
     render();
     return res ? { res, sub } : null;
@@ -197,7 +231,7 @@ body.in-vr #dcp{display:none}`;
   async function submit() {
     if (!S.rid || !S.task || S.busy) return;
     const c = await check(); if (!c) return;
-    const body = { rid: S.rid, task: S.task.id, data: c.sub, sc: c.res.score, tests: c.res.tests.map((x) => ({ id: x.id, ok: x.ok, pts: x.pts, max: x.max })), cv: c.res.cv, seed: c.res.seed, fin: Date.now() };
+    const body = { rid: S.rid, task: S.task.id, uid: S.uid, data: c.sub, sc: c.res.score, tests: c.res.tests.map((x) => ({ id: x.id, ok: x.ok, pts: x.pts, max: x.max })), cv: c.res.cv, seed: c.res.seed, fin: Date.now() };
     const id = qid();
     S.busy = true; S.msg = { text: tx(W.sending) }; render();
     try {
@@ -205,9 +239,9 @@ body.in-vr #dcp{display:none}`;
       // one submission every 3 seconds per student: a second one sent at once waits a moment and goes by itself
       const r = await send().catch((e) => (e.status === 429 && e.code === 'rate' ? new Promise((ok) => setTimeout(ok, 3500)).then(send) : Promise.reject(e)));
       S.msg = { text: tx(W.sent, { p: r.pts, best: r.best ? tx(W.sentBest) : '', left: tx(W.tries, { n: r.left }) }) + ' ' + tx(W.prov) };
-      if (S.start) S.start.left = r.left;
+      if (S.start) { S.start.left = r.left; keepStart(S.uid, S.rid, S.task.id, S.start); }
     } catch (e) {
-      if (e.net) { const q = jget(QKEY, []); q.push({ qid: id, body, at: Date.now() }); ls.set(QKEY, JSON.stringify(q.slice(-50))); S.msg = { bad: true, text: tx(W.queued) }; }
+      if (e.net) { const q = jget(QKEY, []); q.push({ uid: S.uid, qid: id, body, at: Date.now() }); ls.set(QKEY, JSON.stringify(q.slice(-100))); S.msg = { bad: true, text: tx(W.queued) }; }
       else S.msg = { bad: true, text: e.code === 'login' || e.code === 'csrf' ? tx(W.signIn) : e.message };
     }
     S.busy = false; render();
@@ -242,18 +276,19 @@ body.in-vr #dcp{display:none}`;
     }
     if (onSite()) h += `<a class="btn" href="/lms/challenge/">${esc(tx(W.hub))}</a>`;
     h += `<button type="button" class="btn" data-do="leave">${esc(tx(W.leave))}</button></div>`;
-    const q = jget(QKEY, []);
+    const q = jget(QKEY, []).filter((x) => x.uid === (S.uid || lastWho()));
     const msgs = [];
     if (S.msg) msgs.push(`<div class="dc-s${S.msg.bad ? ' bad' : ''}" role="status">${esc(S.msg.text)}</div>`);
     if (S.start && S.rid) msgs.push(`<div class="dc-s">${esc(tx(W.tries, { n: S.start.left }))}</div>`);
     if (Array.isArray(q) && q.length) msgs.push(`<div class="dc-s bad">${esc(tx(W.qn, { n: q.length }))}</div>`);
+    if (S.others) msgs.push(`<div class="dc-s">${esc(tx(W.other))}</div>`);
     el.innerHTML = h + msgs.join('');
     tick();
   }
   const bestOf = (id) => { const b = jget('rl360.dc.best', {})[id]; return b >= 0 ? ` · ${esc(tx(W.best, { s: b }))}` : ''; };
 
   /* -------- start */
-  const sendLater = async () => { try { const n = await flushQueue(); if (n) { S.msg = { text: tx(W.qsent) }; render(); } } catch (e) { /* next time */ } };
+  const sendLater = async () => { try { const f = await flushQueue(); S.others = f.others; if (f.sent) S.msg = { text: tx(W.qsent) }; if (f.sent || f.others) render(); } catch (e) { /* next time */ } };
   addEventListener('online', sendLater);
   setTimeout(sendLater, 1500);
   app.dc = { open, check, state: () => S, render }; // (tests and the headset menu)

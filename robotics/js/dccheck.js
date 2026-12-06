@@ -18,6 +18,7 @@ import { L as LANG, msg } from './i18n.js';
 
 export const DC_LAB_ENGINE = 1;           // the checker's version (with the task's own v: "lab-1.<v>")
 const MAX_PARTS = 80, MAX_WIRES = 200, MAX_CODE = 30000;
+const MAX_SERIAL = 65536; // what one run keeps of the Serial Monitor (a sketch printing without a pause stops being read there)
 const t3 = (en, hi, hg) => ({ en, hi, hg });
 export { t3 };
 
@@ -101,7 +102,8 @@ export class Ctx {
     for (let t = 0; t < ms; t += 10) {
       if (each) each(lab, t);
       lab.step(10);
-      tr.serial += serialOf(lab);
+      const out = serialOf(lab); // (always taken from the board, so nothing piles up there)
+      if (tr.serial.length < MAX_SERIAL) tr.serial += out.slice(0, MAX_SERIAL - tr.serial.length);
       tr.frames.push(this.sample(lab, t + 10));
     }
     return tr;
