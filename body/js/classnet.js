@@ -205,9 +205,11 @@ export class ClassLink {
     try {
       // (not there, or no class with this code there: the direct try goes on, and fails or retries by itself)
       if (!(await relay.available())) { if (forced && gen === this.gen && this.state !== 'on') { this.err = this.err || 'offline'; this.lost(gen); } return; }
-      if (gen !== this.gen || this.via === 'p2p' || !this.relayAllowed) return;
+      if (gen !== this.gen || this.via === 'p2p') return;
+      if (!this.relayAllowed) { if (forced) this.attempt(gen, ''); return; } // (the relay was ruled out meanwhile, e.g. VR started: go on direct)
       const r = await relay.post({ a: 'join', code: this.code, roll: this.roll, app: this.o.app, sid: this.sid });
-      if (gen !== this.gen || this.via === 'p2p' || !this.relayAllowed) return;
+      if (gen !== this.gen || this.via === 'p2p') return;
+      if (!this.relayAllowed) { if (forced) this.attempt(gen, ''); return; }
       if (!r || !r.ok) { this.err = r && r.err === 'nocode' ? 'nocode' : r && r.err === 'locked' ? 'locked' : this.err || 'offline'; if (forced) this.lost(gen); else this.changed(); return; }
       if (this.peer) { const p = this.peer; this.peer = this.conn = null; setTimeout(() => { try { p.destroy(); } catch (e) {} }, 300); }
       this.via = 'relay'; this.rseq = r.seq || 0; this.rq = []; this.up(gen); this.relayLoop(gen);

@@ -569,11 +569,11 @@ document.addEventListener('click', (e) => {
   else if (a === 'lock') { S.locked = !S.locked; kickRelay(); render(); }
   else if (a === 'untarget') { S.target = null; renderTarget(); }
   else if (a === 'end') { if (confirm(t('endQ'))) endClass(); }
-  else if (a === 'lower') { const s = S.students.get(roll); send(s, { t: 'cmd', do: 'help_off' }); if (s) { s.st.help = false; renderCard(s); } }
+  else if (a === 'lower') { const s = S.students.get(roll); send(s, { t: 'cmd', do: 'help_off' }); if (s) { s.st.help = false; renderTab(); } } // (the whole tab: the 'Lower all hands (N)' count changes too)
   else if (a === 'watch') watchDlg(roll); else if (a === 'msg1') msgDlg(roll); else if (a === 'send1') picker('open', roll); else if (a === 'quiz1') picker('quiz', roll);
   else if (a === 'forget') { S.students.delete(roll); renderTab(); }
   else if (a === 'remove') { const s = S.students.get(roll); if (!s || !confirm(t('removeQ', { r: roll }))) return; // (their app is told the class has ended for it)
-    send(s, { t: 'cmd', do: 'end' }); tickAtt(s); S.students.delete(roll); S.removed[roll] = Date.now() + 20000; const c = s.conn; if (c) setTimeout(() => { try { c.close(); } catch (x) {} }, 600); refreshStudents(); }
+    send(s, { t: 'cmd', do: 'end' }); tickAtt(s); S.students.delete(roll); S.removed[roll] = Date.now() + 30000; /* (longer than the relay's 25 s 'fresh' window) */ const c = s.conn; if (c) setTimeout(() => { try { c.close(); } catch (x) {} }, 600); refreshStudents(); }
   else if (a === 'appf') { S.appF = b.dataset.v || ''; renderTab(); }
   else if (a === 'lowerall') { broadcast({ t: 'cmd', do: 'help_off' }); for (const s of S.students.values()) if (s.st) s.st.help = false; renderTab(); }
   else if (a === 'detail') detailDlg(b.dataset.rid);
