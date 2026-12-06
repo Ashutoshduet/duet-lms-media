@@ -31,12 +31,13 @@ async function api(p) {
   }
   return { ok: false, err: 'action' };
 }
+let OFF = false; // the student's device has no internet (section 2, offline)
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 async function context(online = true) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 760 } });
   await ctx.addInitScript(([h]) => { try { localStorage.setItem('duet.lic.v1', JSON.stringify({ h, u: '2027-12-31', a: ['*'], n: 'Test School, Solan', k: '0001', t: Date.now() })); } catch (e) { /* */ } }, [SCHOOL_H]);
   await ctx.route('**/licences.json*', async (r) => { const res = await r.fetch(); const j = await res.json(); if (online) j.sync = SYNC; j.codes[SCHOOL_H] = { u: '2027-12-31', a: ['*'], n: 0 }; await r.fulfill({ response: res, body: JSON.stringify(j) }); });
-  await ctx.route(SYNC + '*', async (r) => { if (!online) return r.abort(); const q = r.request(); const p = q.method() === 'POST' ? JSON.parse(q.postData()) : Object.fromEntries(new URL(q.url()).searchParams); await r.fulfill({ contentType: 'application/json', body: JSON.stringify(await api(p)) }); });
+  await ctx.route(SYNC + '*', async (r) => { if (!online || OFF) return r.abort('internetdisconnected'); /* a routed request skips setOffline, so the register goes down with it */ const q = r.request(); const p = q.method() === 'POST' ? JSON.parse(q.postData()) : Object.fromEntries(new URL(q.url()).searchParams); await r.fulfill({ contentType: 'application/json', body: JSON.stringify(await api(p)) }); });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1|localhost|sync\.test)/, (r) => r.abort());
   return ctx;
 }
@@ -67,10 +68,10 @@ await until(() => DB.results.length >= 2);
 ok(DB.results.filter((r) => r.l === 'blink' || r.l === 'ledres').length === 2, 'both results reached the register: ' + JSON.stringify(DB.results.map((r) => [r.l, r.s, r.sc, r.m, r.h])));
 const r2 = DB.results.find((r) => r.l === 'ledres'); ok(r2 && r2.sc === 100 - 14 - 10 && r2.s === 2, 'ledres scored 76 (2 mistakes, 1 hint) = ★★');
 // offline: a result waits, then goes
-await sctx.setOffline(true); await sp.evaluate(() => { const a = window.app; a.openLesson('traffic'); a.school.attempt.t = 60; a.onLessonComplete(a.rt.lesson); });
+OFF = true; await sctx.setOffline(true); await sp.evaluate(() => { const a = window.app; a.openLesson('traffic'); a.school.attempt.t = 60; a.onLessonComplete(a.rt.lesson); });
 await sp.waitForTimeout(800); const waiting = await sp.evaluate(() => (window.app.school.state.out || []).length);
 ok(waiting >= 1 && !DB.results.some((r) => r.l === 'traffic'), `offline: ${waiting} result waits on the device`);
-await sctx.setOffline(false); await sp.evaluate(() => window.dispatchEvent(new Event('online'))); await until(async () => DB.results.some((r) => r.l === 'traffic') && (await sp.evaluate(() => (window.app.school.state.out || []).length)) === 0);
+OFF = false; await sctx.setOffline(false); await sp.evaluate(() => window.dispatchEvent(new Event('online'))); await until(async () => DB.results.some((r) => r.l === 'traffic') && (await sp.evaluate(() => (window.app.school.state.out || []).length)) === 0);
 ok(DB.results.some((r) => r.l === 'traffic') && (await sp.evaluate(() => (window.app.school.state.out || []).length)) === 0, 'back online: it was sent');
 // ------------------------------------------------------------ 2b. the project card (self-learning: parts, wiring, code, ideas, quiz)
 await sp.evaluate(() => window.app.openLesson('button')); await sp.waitForTimeout(500); await sp.click('#b-card'); await sp.waitForSelector('.sk table');
