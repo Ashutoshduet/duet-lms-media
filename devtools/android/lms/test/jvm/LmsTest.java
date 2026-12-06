@@ -96,6 +96,15 @@ public class LmsTest {
             LmsCore.nav(other, false, true) == LmsCore.NAV_OUT && LmsCore.nav("https://www.youtube.com/watch?v=abc", true, true) == LmsCore.NAV_OUT && LmsCore.nav(other, true, false) == LmsCore.NAV_OUT
             && LmsCore.nav("intent://x#Intent;end", false, true) == LmsCore.NAV_BLOCK && LmsCore.nav("market://details?id=x", false, false) == LmsCore.NAV_BLOCK && LmsCore.nav("intent://x#Intent;end", true, true) == LmsCore.NAV_BLOCK
             && LmsCore.nav("mailto:a@b.c", true, true) == LmsCore.NAV_OUT && LmsCore.nav("tel:123", false, true) == LmsCore.NAV_BLOCK);
+        ok("c14b [r2 #1] a tap inside a player may only open another player; YouTube's / Sketchfab's own pages are a way out (adult check)",
+            LmsCore.nav("https://www.youtube.com/watch?v=abc", false, true) == LmsCore.NAV_OUT && LmsCore.nav("https://youtu.be/abc", false, true) == LmsCore.NAV_OUT
+            && LmsCore.nav("https://www.youtube.com/@channel", false, true) == LmsCore.NAV_OUT && LmsCore.nav("https://m.youtube.com/watch?v=abc", false, true) == LmsCore.NAV_OUT
+            && LmsCore.nav("https://sketchfab.com/3d-models/heart-abc", false, true) == LmsCore.NAV_OUT && LmsCore.nav("https://phet.colorado.edu/en/simulations/x", false, true) == LmsCore.NAV_OUT
+            && LmsCore.nav("https://www.tinkercad.com/things/abc", false, true) == LmsCore.NAV_OUT && LmsCore.nav("https://www.youtube.com/embedx/abc", false, true) == LmsCore.NAV_OUT
+            && LmsCore.nav("https://www.youtube.com/embed/xyz?autoplay=1", false, true) == LmsCore.NAV_IN && LmsCore.nav("https://www.youtube-nocookie.com/embed/xyz", false, true) == LmsCore.NAV_IN
+            && LmsCore.nav("https://sketchfab.com/models/abc123/embed?autostart=1", false, true) == LmsCore.NAV_IN && LmsCore.nav("https://sketchfab.com/models/abc123/embedx", false, true) == LmsCore.NAV_OUT
+            && LmsCore.nav("https://phet.colorado.edu/sims/html/ohms-law/latest/ohms-law_en.html", false, true) == LmsCore.NAV_IN && LmsCore.nav("https://www.tinkercad.com/embed/abc", false, true) == LmsCore.NAV_IN
+            && LmsCore.nav("https://www.youtube.com/watch?v=abc", false, false) == LmsCore.NAV_IN);
         ok("c15 [#6] a lesson PDF / photo opened as the page goes to the page (viewer, from the device); the LMS and its API stay; in a frame it shows there",
             LmsCore.nav(pdf, true, true) == LmsCore.NAV_FILE && LmsCore.nav("https://duetpower.in/lms/guides/kit.pdf?v=2#p=3", true, false) == LmsCore.NAV_FILE && LmsCore.nav(pdf, false, false) == LmsCore.NAV_IN
             && LmsCore.nav("https://duetpower.in/lms/#/lesson/act-bo", true, true) == LmsCore.NAV_IN && LmsCore.nav("https://duetpower.in/lms/api/school.php?a=sub.file&id=x.pdf", true, true) == LmsCore.NAV_IN

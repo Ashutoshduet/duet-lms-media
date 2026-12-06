@@ -21,7 +21,9 @@ $out = [];
 foreach ([['stu', 'Asha Test', 'student', '7', 'Test School'], ['stu2', 'Bina Test', 'student', '7', 'Test School'], ['tea', 'Ravi Teacher', 'teacher', '', 'Test School'],
           ['adm', 'Admin Test', 'admin', '', ''], ['school', 'Test School (shared login)', 'general', '', 'Test School']] as [$k, $name, $role, $klass, $school]) {
     $pw = bin2hex(random_bytes(9));
-    save_user(['name' => $name, 'username' => 'b8' . $k, 'password' => $pw, 'role' => $role, 'klass' => $klass, 'school' => $school], null);
+    $id = save_user(['name' => $name, 'username' => 'b8' . $k, 'password' => $pw, 'role' => $role, 'klass' => $klass, 'school' => $school], null);
     $out[$k] = ['u' => 'b8' . $k, 'p' => $pw];
+    // stu2 used the app offline 60 days ago (600 s of a 900 s day): that offline part must stay as long as the day itself
+    if ($k === 'stu2') { $old = gmdate('Y-m-d', time() + 19800 - 60 * 86400); kv_set('act', $id, ['d' => [$old => 900], 'o' => [$old => 600], 'f' => 1, 'l' => 0]); $out['old'] = $old; }
 }
 echo json_encode($out);

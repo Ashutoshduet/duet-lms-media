@@ -59,6 +59,9 @@ const sum = (o) => Object.values(o || {}).reduce((x, v) => x + (+v || 0), 0);
   for (let i = 0; i < 10; i++) await sch('act.ping', { sec: 1800, off: 1, day: day(0) }, rnd());
   const s5b = await db(STU.u), want = Math.min(14400, secsToday());
   ok('p6b [#10] offline time for today is never more than the time since midnight (and at most 4 hours)', Math.abs((s5b.act.o[day(0)] || 0) - want) <= 10, `${s5b.act.o[day(0)]} s, ${want} s possible`);
+  { const s6 = await db(STU.u);
+    ok('p6c [r2 #2] offline time from long ago (60 days) is kept as long as its day, after new offline and live minutes (a term or year report never counts it as live)',
+      !!ACC.old && s6.act.o[ACC.old] === 600 && s6.act.d[ACC.old] === 900, JSON.stringify({ d: s6.act.d[ACC.old], o: s6.act.o[ACC.old] })); }
   r = await sch('act.ping', { sec: 10 }, 'bad id!');
   ok('p7 a malformed request id is refused (400)', r.status === 400 && r.j && r.j.code === 'bad_op', JSON.stringify(r.j));
   const w0 = (await db(STU.u)).watch || {}, wk = 'php-check|v1.mp4';

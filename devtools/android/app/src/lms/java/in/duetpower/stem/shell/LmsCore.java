@@ -86,9 +86,10 @@ final class LmsCore {
         return !r.startsWith("api/") && !isLmsFile(url);
     }
 
-    /** sites whose players the LMS shows in a frame (video, 3D models, simulations): a tap inside them may stay there */
-    private static final Pattern EMBED = Pattern.compile("^https://([a-z0-9-]+\\.)*(youtube\\.com|youtube-nocookie\\.com|youtu\\.be|ytimg\\.com|sketchfab\\.com|phet\\.colorado\\.edu|tinkercad\\.com)(/.*)?$");
-    static boolean isEmbedHost(String url) { return url != null && EMBED.matcher(url.toLowerCase(Locale.ROOT)).matches(); }
+    /** the players the LMS shows in a frame (video, 3D models, simulations) – not the rest of those sites: a tap inside
+     *  a frame may only go to another player */
+    private static final Pattern EMBED_PLAYER = Pattern.compile("^https://((www\\.|m\\.)?(youtube\\.com|youtube-nocookie\\.com)/embed/|(www\\.)?sketchfab\\.com/models/[^/?#]+/embed([/?#].*)?$|phet\\.colorado\\.edu/sims/|(www\\.)?tinkercad\\.com/embed/).*");
+    static boolean isEmbedPlayer(String url) { return url != null && EMBED_PLAYER.matcher(url.toLowerCase(Locale.ROOT)).matches(); }
 
     /** what the app does with a navigation (WebViewClient.shouldOverrideUrlLoading) */
     static final int NAV_IN = 0, NAV_OUT = 1, NAV_FILE = 2, NAV_FIX = 3, NAV_BLOCK = 4;
@@ -99,8 +100,8 @@ final class LmsCore {
      * NAV_OUT: leaves the app (another site) → the page decides (students first pass an adult check), never silently;
      * NAV_BLOCK: nothing happens (intent:, market:, file: …, or any non-web address from a frame).
      * A frame of another site (a YouTube, Sketchfab or PhET player) keeps its own loads and redirects inside the frame
-     * (they never leave the app, and the frame cannot use the app's bridge); only a tap inside it that goes to a
-     * different site is a way out (NAV_OUT).
+     * (they never leave the app, and the frame cannot use the app's bridge); a tap inside it may only open another
+     * player (an /embed/ address); any other address it taps to (YouTube's own pages too) is a way out (NAV_OUT).
      */
     static int nav(String url, boolean mainFrame, boolean gesture) {
         if (url == null) return NAV_BLOCK;
@@ -112,7 +113,9 @@ final class LmsCore {
         boolean web = l.startsWith("https://") || l.startsWith("http://");
         if (!mainFrame) {
             if (!web) return NAV_BLOCK;
-            if (!gesture || isEmbedHost(url)) return NAV_IN;
+            // a frame's own loads and redirects stay in the frame; a tap goes on only to another player
+            // ("Watch on YouTube", a channel, a related video, the rest of sketchfab.com ... is a way out: adult check)
+            if (!gesture || isEmbedPlayer(url)) return NAV_IN;
             return NAV_OUT;
         }
         return openable(url) ? NAV_OUT : NAV_BLOCK;

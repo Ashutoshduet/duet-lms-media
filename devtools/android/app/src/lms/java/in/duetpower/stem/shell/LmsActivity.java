@@ -514,12 +514,14 @@ public class LmsActivity extends ComponentActivity {
         if (h == null) return;
         File f = new File(new File(getCacheDir(), "save"), h.file);
         boolean asked = myIds.remove(h.id);          // false: the page that asked is gone (the screen was made again)
-        if (u == null) { f.delete(); reply(h.id, "{\"ok\":false,\"err\":\"cancel\"}"); ui.post(this::nextPicker); return; }
+        // an answer goes only to the page that asked: after the screen was made again a new page counts its
+        // requests from the start, so an old id could be one of its own
+        if (u == null) { f.delete(); if (asked) reply(h.id, "{\"ok\":false,\"err\":\"cancel\"}"); ui.post(this::nextPicker); return; }
         Runnable job = () -> {
             boolean ok;
             try (InputStream in = new FileInputStream(f); OutputStream os = getContentResolver().openOutputStream(u)) { copy(in, os, Long.MAX_VALUE); ok = true; } catch (Exception e) { ok = false; }
             f.delete();
-            reply(h.id, ok ? "{\"ok\":true,\"name\":" + LmsCore.q(h.name) + ",\"uri\":" + LmsCore.q(u.toString()) + "}" : "{\"ok\":false,\"err\":\"write\"}");
+            if (asked) reply(h.id, ok ? "{\"ok\":true,\"name\":" + LmsCore.q(h.name) + ",\"uri\":" + LmsCore.q(u.toString()) + "}" : "{\"ok\":false,\"err\":\"write\"}");
             boolean done = ok;
             ui.post(() -> { if (!asked) Toast.makeText(this, getString(done ? R.string.lms_saved : R.string.lms_not_saved), Toast.LENGTH_SHORT).show(); nextPicker(); });
         };
