@@ -4569,7 +4569,7 @@ function updateXRMenu(dt) {
 /* PS5 / Xbox controller in the headset: D-pad moves between the buttons, ✕ / A chooses */
 function xrPadFocus() { const i = XRM.buttons.findIndex(b => b.id === 'fly'); XRM.focus = i >= 0 ? i : XRM.buttons.length ? 0 : -1; drawXRMenu(); }
 function xrPadNav(dir) {
-  const B = XRM.buttons, cur = B[XRM.focus]; if (!cur) { xrPadFocus(); return; }
+  if (CL.frozen) return; const B = XRM.buttons, cur = B[XRM.focus]; if (!cur) { xrPadFocus(); return; }
   const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2; let best = -1, bd = 1e9;
   B.forEach((b, i) => {
     if (b.off || i === XRM.focus) return;
@@ -4579,16 +4579,17 @@ function xrPadNav(dir) {
   });
   if (best >= 0) { XRM.focus = best; drawXRMenu(); }
 }
-function xrPadPress() { const b = XRM.buttons[XRM.focus]; if (b && !b.off) xrAction(b.id); else xrPadFocus(); }
+function xrPadPress() { if (CL.frozen) return; const b = XRM.buttons[XRM.focus]; if (b && !b.off) xrAction(b.id); else xrPadFocus(); }
 function onXRSelect(c) {
   if (window.DuetGate && DuetGate.active) return false;
+  if (CL.frozen) return false; // "Eyes on me": no button behind the teacher's cover can be pressed
   if (!XRM.menuOpen) return false;
   const h = menuHit(c); if (!h || h.i < 0) return false;
   xrAction(XRM.buttons[h.i].id); return true;
 }
 function xrAction(id) {
   if (id === 'class') { if (CL.lite) CL.lite.vrOpen(); XRM.hover = -1; XRM.focus = -1; drawXRMenu(); return; }
-  if (id.startsWith('cl:')) { if (CL.lite) CL.lite.vrPress(id); XRM.hover = -1; drawXRMenu(); return; }
+  if (id.startsWith('cl:')) { if (CL.lite) CL.lite.vrPress(id); XRM.hover = -1; XRM.focus = -1; drawXRMenu(); return; } // (the class page's buttons change: no old focus)
   const [k, v] = id.split(':');
   if (k === 'where') { if (v !== XRM.mode) switchXR(v); return; }
   if (k === 'map') { if (XRM.mode !== 'ar' && v !== S.map) { loadMap(v); renderMenu(); } drawXRMenu(); return; }
@@ -4736,7 +4737,7 @@ renderer.setAnimationLoop(() => {
   drawMinimap(); updateRemote(); if (!$('#touch').hidden) renderTouchButtons();
   if (CL.lite) { try { CL.lite.frame(dt); } catch (e) { } }
 });
-window.DUET_SIM = { drone, S, sim, inp, mission, terrainH, GATES, PRESETS_REF: PRESETS, renderer, camera, controls, loadMap, LINK, recorder, replay, ghost, net, TARGETS, capture, MAPS, world, startFlight, takePhoto, VAL, toggleReplay, updateSensing, updateLink, smartRth, selectDrone, DJIRC, connectDjiRc, readInputs, XRM, startXR, switchXR, exitXR, xrAction, openXRMenu, closeXRMenu, drawXRMenu, ARF, IS_APP, rig, xrMenu, scene };
+window.DUET_SIM = { drone, S, sim, inp, mission, terrainH, GATES, PRESETS_REF: PRESETS, renderer, camera, controls, loadMap, LINK, recorder, replay, ghost, net, TARGETS, capture, MAPS, world, startFlight, takePhoto, VAL, toggleReplay, updateSensing, updateLink, smartRth, selectDrone, DJIRC, connectDjiRc, readInputs, XRM, startXR, switchXR, exitXR, xrAction, onXRSelect, xrPadPress, xrPadNav, CL, openXRMenu, closeXRMenu, drawXRMenu, ARF, IS_APP, rig, xrMenu, scene };
 /* ---------- the live class: 👥 Class (top bar; in the headset on the menu). The teacher's page sees the map, mission and
    step, VR or screen, battery and a raised hand; it can open a mission here, pause ("eyes on me") and send messages.
    Finished missions (inspection, rescue, training lesson, a best race lap) are kept on the device and sent to it. ---------- */

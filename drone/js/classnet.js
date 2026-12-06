@@ -108,11 +108,12 @@ export function relayDown(m) { // teacher → student
 export const relay = {
   url() { return (LOCAL && cstore.get('relayUrl', '')) || RELAY_URL; },
   _ok: null, _at: 0,
-  async post(body, ms = 12000) {
+  // (keepalive: the request still goes when the page is being closed, as for "End class")
+  async post(body, ms = 12000, keepalive = false) {
     try {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ctl ? setTimeout(() => ctl.abort(), ms) : 0;
       // text/plain: a "simple" request, so the browser does not ask first (one request, not two)
-      const r = await fetch(this.url(), { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body), cache: 'no-store', credentials: 'omit', signal: ctl ? ctl.signal : undefined });
+      const r = await fetch(this.url(), { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(body), cache: 'no-store', credentials: 'omit', keepalive: !!keepalive, signal: ctl ? ctl.signal : undefined });
       clearTimeout(tm); const j = await r.json().catch(() => null); return j && typeof j === 'object' ? j : null; // (errors come as JSON too: { err })
     } catch (e) { return null; }
   },
@@ -125,26 +126,31 @@ export const relay = {
 };
 
 // ---------------------------------------------------------------- the student's side
-// o: { app, sub?, status(): {...}, command(msg), snap(w,h): dataURL|null, changed(), relay: true|false }
+// o: { app, sub?, status(): {...}, command(msg), snap(w,h): dataURL|null, changed(), relay: true|false|() => bool }
+// (relay as a function is asked again before every relay request: Robotics answers false in a headset and in VR)
 export class ClassLink {
   constructor(o) {
     this.o = o; this.state = 'off'; this.err = ''; this.help = false; this.watch = 0; this.className = ''; this.frozen = null; this.msg = null; this.via = '';
     this.code = cstore.get('code', ''); this.roll = cleanRoll(cstore.get('roll', ''));
     this.results = cstore.get('results', []); // every result of this device, newest last; .sent once the teacher confirmed it
-    for (const r of this.results) delete r.name; // (an older version kept the name typed at joining: it is not sent any more)
+    // (an older version kept the name typed at joining: it is not sent any more, and is removed from this device now)
+    let had = false; for (const r of this.results) if (r && 'name' in r) { delete r.name; had = true; } if (had) cstore.set('results', this.results);
+    if (cstore.get('name', '')) cstore.set('name', '');
     this.batt = null; this.retry = 0; this.rq = []; this.sid = sidOf();
     if (typeof navigator !== 'undefined' && navigator.getBattery) navigator.getBattery().then((b) => { const f = () => { this.batt = { l: Math.round(b.level * 100), c: b.charging }; }; f(); b.addEventListener('levelchange', f); b.addEventListener('chargingchange', f); }).catch(() => {});
-    // still in a class when the app opened again within 3 hours: join again by itself
-    const was = cstore.get('in', 0); if (this.code && this.roll && was && Date.now() - was < 3 * 3600e3) setTimeout(() => this.join(this.code, this.roll), 600);
+    // still in a class when the app opened again within 3 hours of the last time it was connected: join again by itself
+    // (this does not renew the 3 hours; it stops after the class code is not found twice)
+    const was = cstore.get('in', 0); if (this.code && this.roll && was && Date.now() - was < 3 * 3600e3) setTimeout(() => { if (this.state === 'off') this.join(this.code, this.roll, true); }, 600);
   }
   get on() { return this.state === 'on'; }
   get inClass() { return this.state !== 'off'; }
-  get relayAllowed() { return this.o.relay !== false; }
+  get relayAllowed() { const r = this.o.relay; try { return typeof r === 'function' ? !!r() : r !== false; } catch (e) { return false; } }
   changed() { this.o.changed && this.o.changed(); }
-  join(code, roll) {
+  join(code, roll, auto) {
     code = cleanCode(code); roll = cleanRoll(roll);
     if (code.length < 4 || !roll) { this.err = roll ? 'badcode' : 'badroll'; this.changed(); return false; }
-    this.leave(true); this.code = code; this.roll = roll; cstore.set('code', code); cstore.set('roll', roll); cstore.set('in', Date.now()); cstore.set('name', '');
+    this.leave(true); this.code = code; this.roll = roll; cstore.set('code', code); cstore.set('roll', roll); if (!auto) cstore.set('in', Date.now()); cstore.set('name', '');
+    this.auto = !!auto; this.nocodes = 0;
     this.state = 'connecting'; this.err = ''; this.retry = 0; this.gen = (this.gen || 0) + 1; this.changed();
     this.attempt(this.gen, LOCAL ? cstore.get('via', '') : ''); return true;
   }
@@ -178,25 +184,30 @@ export class ClassLink {
   }
   // connected (either way): say hello, send the status and every unconfirmed result
   up(gen) {
-    clearTimeout(this._fb); this.state = 'on'; this.err = ''; this.retry = 0; cstore.set('in', Date.now());
-    this.send({ t: 'hello', roll: this.roll, app: this.o.app, sub: this.o.sub, v: CLASS_VER, ua: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 160) : '' });
+    clearTimeout(this._fb); this.state = 'on'; this.err = ''; this.retry = 0; this.auto = false; cstore.set('in', Date.now());
+    this.send({ t: 'hello', roll: this.roll, app: this.o.app, sub: this.o.sub, v: CLASS_VER }); // (no device details: the roll number and the app only)
     this.lastSt = ''; this.tick(true); this.flush(); this.changed();
     clearInterval(this._iv); this._iv = setInterval(() => { if (gen === this.gen) this.tick(false); }, 1000); // the status goes out on a timer, so it keeps going while the page is hidden
   }
-  lost(gen) { if (gen !== this.gen) return; if (this.state === 'on' || this.state === 'connecting') { this.state = 'lost'; } this.changed(); this.later(gen); }
+  lost(gen) {
+    if (gen !== this.gen) return;
+    // joined again by itself after the app was reopened, but the class is not there any more (twice): stop asking
+    if (this.auto && this.err === 'nocode' && ++this.nocodes >= 2) { this.leave(true); this.auto = false; cstore.set('in', 0); this.err = 'nocode'; this.changed(); return; }
+    if (this.state === 'on' || this.state === 'connecting') { this.state = 'lost'; } this.changed(); this.later(gen);
+  }
   later(gen) { // try again, a little later each time (3 s … 20 s)
     clearTimeout(this._rt); const d = Math.min(20000, 3000 * (1 + this.retry++));
     this._rt = setTimeout(() => { if (gen !== this.gen || this.state === 'on') return; this.attempt(gen, this.via === 'relay' || (this.retry % 2 === 0 && this.relayAllowed && relay._ok) ? 'relay' : ''); }, d);
   }
   // ------------------------------------------------------------ the relay
   async tryRelay(gen, forced) {
-    if (gen !== this.gen || this.via === 'p2p' || this._rtry) return; this._rtry = true;
+    if (gen !== this.gen || this.via === 'p2p' || this._rtry || !this.relayAllowed) return; this._rtry = true;
     try {
       // (not there, or no class with this code there: the direct try goes on, and fails or retries by itself)
       if (!(await relay.available())) { if (forced && gen === this.gen && this.state !== 'on') { this.err = this.err || 'offline'; this.lost(gen); } return; }
-      if (gen !== this.gen || this.via === 'p2p') return;
+      if (gen !== this.gen || this.via === 'p2p' || !this.relayAllowed) return;
       const r = await relay.post({ a: 'join', code: this.code, roll: this.roll, app: this.o.app, sid: this.sid });
-      if (gen !== this.gen || this.via === 'p2p') return;
+      if (gen !== this.gen || this.via === 'p2p' || !this.relayAllowed) return;
       if (!r || !r.ok) { this.err = r && r.err === 'nocode' ? 'nocode' : r && r.err === 'locked' ? 'locked' : this.err || 'offline'; if (forced) this.lost(gen); else this.changed(); return; }
       if (this.peer) { const p = this.peer; this.peer = this.conn = null; setTimeout(() => { try { p.destroy(); } catch (e) {} }, 300); }
       this.via = 'relay'; this.rseq = r.seq || 0; this.rq = []; this.up(gen); this.relayLoop(gen);
@@ -204,27 +215,40 @@ export class ClassLink {
   }
   async relayLoop(gen) {
     let fails = 0;
+    // a request that did not get through: its results, hello and the newest status go again with the next one
+    const again = (up) => { const newer = this.rq.some((q) => q.t === 'st'); this.rq.unshift(...up.filter((m) => m.t === 'res' || m.t === 'hello' || (m.t === 'st' && !newer))); if (this.rq.length > 60) this.rq = this.rq.slice(-60); };
     while (gen === this.gen && this.via === 'relay') {
+      if (!this.relayAllowed) { this.dropRelay(); return; }
       const up = this.rq.splice(0, 20);
-      const r = await relay.post({ a: 's', code: this.code, roll: this.roll, sid: this.sid, since: this.rseq || 0, up });
+      // (the app goes with every request: back after a long Wi-Fi drop, the relay knows where the student is)
+      const r = await relay.post({ a: 's', code: this.code, roll: this.roll, sid: this.sid, app: this.o.app, since: this.rseq || 0, up });
       if (gen !== this.gen || this.via !== 'relay') return;
-      if (!r) { this.rq.unshift(...up.filter((m) => m.t === 'res' || m.t === 'hello')); if (++fails >= 3 && this.state === 'on') { this.state = 'lost'; this.err = 'offline'; this.changed(); } await sleep(Math.min(15000, 2500 * fails)); continue; }
+      if (!this.relayAllowed) { this.dropRelay(); return; }
+      if (!r) { again(up); if (++fails >= 3 && this.state === 'on') { this.state = 'lost'; this.err = 'offline'; this.changed(); } await sleep(Math.min(15000, 2500 * fails)); continue; }
       if (r.err) {
         if (r.err === 'replaced') { this.err = 'replaced'; this.leave(true); this.state = 'off'; cstore.set('in', 0); this.changed(); return; }
         if (r.err === 'nocode' || r.err === 'gone') { this.via = ''; this.err = 'nocode'; this.lost(gen); return; } // the class has closed (or expired): try both ways again
-        await sleep(r.err === 'slow' ? 5000 : 3000); continue;
+        // locked (a new roll number), full, or a request the relay cannot read: this way does not work now; try again later
+        if (r.err === 'locked' || r.err === 'full' || r.err === 'bad') { this.via = ''; this.err = r.err === 'bad' ? 'offline' : r.err; this.rq = []; this.lost(gen); return; }
+        again(up); await sleep(r.err === 'slow' ? 5000 : 3000); continue; // (busy for a moment: nothing is lost)
       }
       if (fails || this.state !== 'on') { fails = 0; this.state = 'on'; this.err = ''; this.changed(); }
       this.rseq = r.seq || this.rseq; for (const m of r.down || []) this.onData(m);
       await sleep(this.rq.length ? 400 : performance.now() < (this.fastUntil || 0) ? 1200 : 2500);
     }
   }
+  // the relay may not be used any more (Robotics: a headset, or VR has started): leave it now and go on direct only
+  dropRelay() {
+    if (this.via !== 'relay') return; const gen = this.gen; this.via = ''; this.rq = [];
+    if (this.state === 'on') this.state = 'lost'; this.changed(); this.attempt(gen, '');
+  }
   leave(quiet) {
     this.gen = (this.gen || 0) + 1; clearTimeout(this._rt); clearTimeout(this._fb); clearInterval(this._iv);
     if (!quiet && this.state === 'on') { if (this.via === 'relay') relay.post({ a: 's', code: this.code, roll: this.roll, sid: this.sid, since: this.rseq || 0, up: [{ t: 'bye' }], bye: 1 }); else this.send({ t: 'bye' }); }
     const p = this.peer; this.peer = this.conn = null; if (p) setTimeout(() => { try { p.destroy(); } catch (e) {} }, 300);
     this.via = ''; this.rq = [];
-    if (!quiet) { cstore.set('in', 0); this.frozen = null; this.watch = 0; this.help = false; this.className = ''; this.err = ''; }
+    if (!quiet) { cstore.set('in', 0); const was = this.frozen; this.frozen = null; this.watch = 0; this.help = false; this.className = ''; this.err = '';
+      if (was && this.o.command) this.o.command({ t: 'cmd', do: 'unfreeze' }); } // (out of the class, the app is never left paused)
     this.state = 'off'; if (!quiet) this.changed();
   }
   send(m) {
@@ -234,7 +258,13 @@ export class ClassLink {
   onData(m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'ack') { const r = this.results.find((x) => x.rid === m.rid); if (r && !r.sent) { r.sent = 1; cstore.set('results', this.results); this.changed(); } return; }
-    if (m.t === 'welcome') { this.className = String(m.name || '').slice(0, 60); if (m.watch != null) this.setWatch(m.watch, m.big); if (m.frozen) this.frozen = { msg: this.textOf(m.frozen) }; this.changed(); return; }
+    if (m.t === 'welcome') {
+      this.className = String(m.name || '').slice(0, 60); if (m.watch != null) this.setWatch(m.watch, m.big);
+      // joining a class that is in "Eyes on me": the app pauses at once (as for the command); back in a class that has gone on: it goes on
+      if (m.frozen && typeof m.frozen === 'object') { this.frozen = { msg: this.textOf(m.frozen) }; this.o.command && this.o.command({ ...m.frozen, t: 'cmd', do: 'freeze' }); this.tick(true); }
+      else if (this.frozen) { this.frozen = null; this.o.command && this.o.command({ t: 'cmd', do: 'unfreeze' }); this.tick(true); }
+      this.changed(); return;
+    }
     if (m.t === 'watch') { this.setWatch(m.every || 0, m.big); return; }
     if (m.t === 'cmd') {
       this.fastUntil = performance.now() + 20000; // the teacher is busy: on the relay, look for the next command sooner

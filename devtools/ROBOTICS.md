@@ -1395,6 +1395,8 @@ portfolio, the principal, offline QR hand-in).
   step (or Free build), "open" = `openLesson` (the school code still decides), a finished lesson goes to the teacher with
   the school layer's stars, score and active time. The roll number of the profile in use is offered; its name is never sent.
 - In a headset the class runs over the direct link only (no relay), as the headset rule (commit e34beae8) asks; the
-  6-letter class register and the portfolio link stay off there.
+  6-letter class register and the portfolio link stay off there. "Headset" is the browser name or any device where
+  `navigator.xr.isSessionSupported('immersive-vr')` is true (a Quest in desktop view); `relay` is a function that
+  classnet.js asks before every relay request, and a relay link is left the moment a VR session starts (sessionstart).
 - duetpower.in/robotics/lab/ follows GitHub Pages by itself (sync.php, every 10 minutes).
 

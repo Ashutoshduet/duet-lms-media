@@ -2,10 +2,13 @@
 // a copy kept in step by the pre-commit hook): joining a class, the raised hand, the teacher's "eyes on me", messages,
 // quizzes (on the screen and on the headset's panel) and the student's own results.
 import * as THREE from 'three';
-import { ClassLink, QuizRun, snapView, cstore, cleanRoll, cleanCode, APP_NAMES } from './classroom.js';
+import { ClassLink, QuizRun, snapView, cstore, cleanRoll, cleanCode, APP_NAMES, APPS } from './classroom.js';
 import { TutorIndex, pick } from './tutor.js';
 
 const FONT = '"Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif';
+// the apps' own web addresses (same site), for "open the other app" on a screen; in a headset the student opens it from the Library
+const APP_URL = { science: '../science/', maths: '../maths/', body: '../body/', space: '../space/', drone: '../drone/', robotics: '../robotics/' };
+const HEADSET = typeof navigator !== 'undefined' && /OculusBrowser|Quest|Pico|Vive|Wolvic/i.test(navigator.userAgent || '');
 const W = {
   cls: { en: 'Class', hi: 'क्लास', hg: 'Class' },
   join: { en: 'Join your class', hi: 'अपनी क्लास से जुड़िए', hg: 'Apni class se judiye' },
@@ -57,6 +60,8 @@ const W = {
   eyes: { en: 'Eyes on your teacher', hi: 'टीचर की ओर देखिए', hg: 'Teacher ki taraf dekhiye' },
   eyesSub: { en: 'Your teacher has paused the class. Take off the headset or look up and listen.', hi: 'टीचर ने क्लास रोकी है। हेडसेट उतारिए या ऊपर देखकर सुनिए।', hg: 'Teacher ne class roki hai. Headset utaariye ya upar dekhkar suniye.' },
   fromT: { en: 'Message from your teacher', hi: 'टीचर का संदेश', hg: 'Teacher ka message' },
+  openApp: { en: 'Open {a}', hi: '{a} खोलिए', hg: '{a} kholiye' },
+  goappVR: { en: 'Press the Meta button, open {a} from your Library and join with the same code.', hi: 'Meta बटन दबाइए, लाइब्रेरी से {a} खोलिए और इसी कोड से जुड़िए।', hg: 'Meta button dabaiye, Library se {a} kholiye aur isi code se judiye.' },
   ended: { en: 'Your teacher has ended the class.', hi: 'टीचर ने क्लास ख़त्म कर दी है।', hg: 'Teacher ne class khatam kar di hai.' },
   qStart: { en: 'Quiz from your teacher: on the panel on your right', hi: 'टीचर का क्विज़: दाईं ओर के पैनल पर', hg: 'Teacher ka quiz: right side wale panel par' },
   qNoAct: { en: 'Your teacher started a quiz, but it could not be made here.', hi: 'टीचर ने क्विज़ शुरू किया, पर यहाँ नहीं बन सका।', hg: 'Teacher ne quiz shuru kiya, par yahan nahi ban saka.' },
@@ -103,7 +108,7 @@ const CSS = `
 .dc-freeze{position:fixed;inset:0;z-index:9500;background:rgba(6,9,14,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f3eee6;text-align:center;font:600 18px/1.5 ${FONT};padding:24px}
 .dc-freeze h1{font-size:40px;margin:10px 0}.dc-freeze .e{font-size:64px}
 .dc-msg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:9400;max-width:min(560px,calc(100vw - 32px));background:#1d2633;border:2px solid #7fd1ff;color:#f3eee6;border-radius:14px;padding:12px 16px;font:600 16px/1.45 ${FONT};box-shadow:0 12px 40px rgba(0,0,0,.45)}
-.dc-msg small{display:block;color:#7fd1ff;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.dc-msg small{display:block;color:#7fd1ff;font-size:12px;text-transform:uppercase;letter-spacing:.06em}.dc-msg a{color:#7fd1ff;font-weight:800;margin-left:6px}
 .dc-chat{display:flex;flex-direction:column;gap:10px;margin:12px 0;max-height:46vh;overflow:auto}
 .dc-chat .me{align-self:flex-end;background:#2b3a4d;border-radius:14px 14px 4px 14px;padding:8px 12px;max-width:85%}
 .dc-chat .tu{align-self:flex-start;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:14px 14px 14px 4px;padding:10px 12px;max-width:92%;white-space:pre-line}
@@ -158,16 +163,19 @@ export class ClassUI {
     else if (m.do === 'quiz') { const ok = this.startQuiz(m.id || null, 'teacher'); this.say(ok ? (this.xr ? this.t('qStart') : this.t('qStart').split(':')[0]) : this.t('qNoAct'), ok ? '📝' : '⚠'); }
     else if (m.do === 'lang' && m.l) this.ad.setLang && this.ad.setLang(m.l);
     else if (m.do === 'msg') this.say(this.link.msg ? this.link.msg.text : '', '💬', true);
-    else if (m.do === 'goapp' && m.app) { const an = tx(APP_NAMES[m.app], L); this.say(this.t(m.title ? 'goapp' : 'goapp0').split('{a}').join(an).replace('{t}', String(m.title || '').slice(0, 80)), '📲', true); }
+    else if (m.do === 'goapp' && APPS.includes(m.app)) { // (as in classlite.js: a link to the app on a screen; in a headset, how to open it from the Library)
+      const an = tx(APP_NAMES[m.app], L); const vr = this.xr || HEADSET; const text = this.t(m.title ? 'goapp' : 'goapp0').split('{a}').join(an).replace('{t}', String(m.title || '').slice(0, 80));
+      this.say(text + (vr ? ' ' + this.t('goappVR').split('{a}').join(an) : ''), '📲', true, vr ? null : m.app); }
     else if (m.do === 'ended') { this.say(this.t('ended'), '👋'); this.ad.freeze && this.ad.freeze(false); if (this.page === 'class') this.closePage(); }
     void L; this.refresh();
   }
   // a message: a banner on the screen; in the headset, a card in front of the eyes for a few seconds
-  say(text, icon = '💬', fromTeacher = false) {
+  say(text, icon = '💬', fromTeacher = false, appLink = null) {
     if (!text) return; this.note = { text, icon, from: fromTeacher, until: performance.now() + (fromTeacher ? 12000 : 6000) }; this.noteDirty = true;
     if (typeof document === 'undefined') return;
     let el = document.querySelector('.dc-msg'); if (!el) { el = document.createElement('div'); el.className = 'dc-msg'; document.body.appendChild(el); }
-    el.innerHTML = `${fromTeacher ? `<small>${esc(this.t('fromT'))}</small>` : ''}${esc(icon)} ${esc(text)}`; el.style.display = '';
+    const link = appLink && APPS.includes(appLink) ? `<a href="${esc(APP_URL[appLink])}">${esc(this.t('openApp').replace('{a}', tx(APP_NAMES[appLink], this.L())))} ›</a>` : '';
+    el.innerHTML = `${fromTeacher ? `<small>${esc(this.t('fromT'))}</small>` : ''}${esc(icon)} ${esc(text)}${link}`; el.style.display = '';
     clearTimeout(this._mt); this._mt = setTimeout(() => { el.style.display = 'none'; }, fromTeacher ? 12000 : 6000);
   }
   renderFreeze() {

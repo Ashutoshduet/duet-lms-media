@@ -5,11 +5,11 @@
 // No import of three.js: an app that has a headset view passes its own THREE (and renderer, scene, camera).
 //
 // ad: { app, lang(): 'en'|'hi'|'hg'|…, setLang(l)?, mount?: element for the button, status(): { act, step, of, state, mode },
-//       open(id): bool, freeze(on)?, dirty()?, relay?: bool, THREE?, renderer?, scene?, camera?, titleOf?(id) }
+//       open(id): bool, freeze(on)?, dirty()?, relay?: bool | () => bool (asked before every relay request), THREE?, renderer?, scene?, camera?, titleOf?(id) }
 // In the headset the app draws the class page on its own panel: drawVR(ctx, x, y, w, h) gives the buttons it drew
 // ({ id, x, y, w, h }); a press on one goes to vrPress(id). The app calls frame(dt) every frame and done(r) when the
 // student finishes something (r: { id, title, steps, done, ok, secs, stars? }).
-import { ClassLink, cstore, cleanRoll, cleanCode, APP_NAMES, relay } from './classnet.js';
+import { ClassLink, cstore, cleanRoll, cleanCode, APP_NAMES, APPS, relay } from './classnet.js';
 
 const FONT = '"Noto Sans Devanagari", "Noto Sans", "IBM Plex Sans", system-ui, sans-serif';
 const W = {
@@ -32,6 +32,7 @@ const W = {
   replaced: { en: 'Another device joined with your roll number, so this one left the class.', hi: 'आपके रोल नंबर से दूसरा डिवाइस जुड़ गया, इसलिए यह क्लास से हट गया।', hg: 'Aapke roll number se doosra device jud gaya, isliye ye class se hat gaya.' },
   badroll: { en: 'Type your roll number (digits, like 12 or 8B-12).', hi: 'अपना रोल नंबर लिखिए (अंक, जैसे 12 या 8B-12)।', hg: 'Apna roll number likhiye (digits, jaise 12 ya 8B-12).' },
   badcode: { en: 'The class code has 4 digits.', hi: 'क्लास कोड 4 अंकों का होता है।', hg: 'Class code 4 digits ka hota hai.' },
+  privacyP2P: { en: 'The app talks straight to your teacher’s screen over the school Wi-Fi (only the roll number and what you are doing; no server keeps it). Your results are also kept on this device.', hi: 'ऐप स्कूल के Wi-Fi से सीधे आपके टीचर की स्क्रीन से बात करता है (सिर्फ़ रोल नंबर और आप क्या कर रहे हैं; कोई सर्वर इसे नहीं रखता)। आपके नतीजे इस डिवाइस पर भी रखे जाते हैं।', hg: 'App school ke Wi-Fi se seedha aapke teacher ki screen se baat karta hai (sirf roll number aur aap kya kar rahe ho; koi server ise nahi rakhta). Aapke results is device par bhi rakhe jaate hain.' },
   relay: { en: 'through the DUET STEM relay', hi: 'DUET STEM रिले से', hg: 'DUET STEM relay se' },
   hand: { en: 'Raise hand', hi: 'हाथ उठाइए', hg: 'Haath uthao' }, handDown: { en: 'Lower hand', hi: 'हाथ नीचे', hg: 'Haath neeche' },
   handUp: { en: 'Your hand is up. Your teacher can see it.', hi: 'आपका हाथ उठा है। टीचर इसे देख सकते हैं।', hg: 'Aapka haath utha hai. Teacher ise dekh sakte hain.' },
@@ -86,7 +87,7 @@ const CSS = `
 export class ClassLite {
   constructor(ad) {
     this.ad = ad; this.page = null; this.vrPage = null; this.keypad = null; this.note = null; this.prompt = null;
-    this.link = new ClassLink({ app: ad.app, relay: ad.relay !== false, lang: () => this.L(), status: () => this.status(), command: (m) => this.onCommand(m),
+    this.link = new ClassLink({ app: ad.app, relay: typeof ad.relay === 'function' ? ad.relay : ad.relay !== false, lang: () => this.L(), status: () => this.status(), command: (m) => this.onCommand(m),
       snap: (w, h) => this.snap(w, h), changed: () => this.refresh() });
     if (typeof document === 'undefined') return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -124,7 +125,7 @@ export class ClassLite {
       const ti = (this.ad.titleOf && this.ad.titleOf(m.id)) || m.title || m.id;
       this.say(ok ? this.t('opened').replace('{t}', ti) : this.t('cantOpen'), ok ? '📤' : '⚠', true);
     }
-    else if (m.do === 'goapp' && m.app) {
+    else if (m.do === 'goapp' && APPS.includes(m.app)) { // (only our six apps: never a name that is not one)
       const an = tx(APP_NAMES[m.app], L) || m.app; const ti = String(m.title || '').slice(0, 80);
       this.prompt = { app: m.app, text: this.t(m.title ? 'goapp' : 'goapp0').split('{a}').join(an).replace('{t}', ti), at: Date.now() }; // (through the relay no title comes)
       this.say(this.prompt.text + (this.xr || HEADSET ? ' ' + this.t('goappVR').split('{a}').join(an) : ''), '📲', true, !this.xr && !HEADSET ? m.app : null);
@@ -140,7 +141,7 @@ export class ClassLite {
     if (!text) return; const ms = fromTeacher ? 14000 : 7000; this.note = { text, icon, from: fromTeacher, until: performance.now() + ms };
     if (typeof document === 'undefined') return;
     let el = document.querySelector('.dq-msg'); if (!el) { el = document.createElement('div'); el.className = 'dq-msg'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-    const an = appLink ? tx(APP_NAMES[appLink], this.L()) : '';
+    if (appLink && !APPS.includes(appLink)) appLink = null; const an = appLink ? tx(APP_NAMES[appLink], this.L()) : '';
     el.innerHTML = `${fromTeacher ? `<small>${esc(this.t('fromT'))}</small>` : ''}${esc(icon)} ${esc(text)}${appLink ? `<a href="${esc(APP_URL[appLink])}">${esc(this.t('openApp').replace('{a}', an))} ›</a>` : ''}`; el.style.display = '';
     clearTimeout(this._mt); this._mt = setTimeout(() => { el.style.display = 'none'; }, ms); this.dirty();
   }
@@ -173,7 +174,7 @@ export class ClassLite {
         <p class="dq-small">${esc(this.t('rollHow'))}</p>
         <div class="dq-err">${k.err && W[k.err] && k.state !== 'on' ? esc(this.statusText()) : ''}</div>
         <div class="dq-row"><button class="pri" data-q="join">${esc(this.t('joinBtn'))}</button><button data-q="close">${esc(this.t('cancel'))}</button></div>
-        <p class="dq-small">${esc(this.t('privacy'))}</p>`;
+        <p class="dq-small">${esc(this.t(this.link.relayAllowed ? 'privacy' : 'privacyP2P'))}</p>`;
     } else if (this.page === 'class') {
       h = `<h2>👥 ${esc(this.t('cls'))} ${esc(k.code)}</h2>
         <p class="dq-st ${k.state}"><i></i>${esc(this.statusText())}</p><p class="sub">${esc(this.t('roll'))}: ${esc(k.roll)}</p>

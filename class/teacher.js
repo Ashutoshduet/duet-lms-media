@@ -72,6 +72,16 @@ const W = {
   clear: t3('Clear', 'हटाएँ', 'Hatao'), big: t3('Large text', 'बड़े अक्षर', 'Bade akshar'),
   courseOf: t3('Class {c} course', 'कक्षा {c} का कोर्स', 'Class {c} ka course'), more: t3('Type to search all {n}', 'सभी {n} में खोजने के लिए लिखिए', 'Sabhi {n} mein khojne ke liye likhiye'),
   game: t3('game', 'खेल', 'game'), lap: t3('lap', 'लैप', 'lap'),
+  relayKey: t3('Relay: this code now belongs to another class. Students on blocked networks cannot join: start a new class.', 'रिले: यह कोड अब किसी और क्लास का है। रुके नेटवर्क वाले विद्यार्थी नहीं जुड़ पाएँगे: नई क्लास शुरू करें।', 'Relay: ye code ab kisi aur class ka hai. Blocked network wale students nahi jud paayenge: nayi class shuru karein.'),
+  recoded: t3('Code {o} was already in use, so your class has the new code {c}.', 'कोड {o} पहले से इस्तेमाल में था, इसलिए आपकी क्लास का नया कोड {c} है।', 'Code {o} pehle se use mein tha, isliye aapki class ka naya code {c} hai.'),
+  forget: t3('Remove from the list', 'सूची से हटाएँ', 'List se hatao'),
+  remove: t3('Remove from the class', 'क्लास से हटाएँ', 'Class se hatao'),
+  removeQ: t3('Remove roll {r} from the class? Their app leaves the class.', 'रोल {r} को क्लास से हटाएँ? उनका ऐप क्लास छोड़ देगा।', 'Roll {r} ko class se hatayein? Unka app class chhod dega.'),
+  relayEyes: t3('{n} students are connected through the relay: they see the screen and a ready message, not a typed line.', '{n} विद्यार्थी रिले से जुड़े हैं: उन्हें स्क्रीन और तैयार संदेश दिखेगा, लिखी पंक्ति नहीं।', '{n} students relay se jude hain: unhe screen aur ready message dikhega, likhi line nahi.'),
+  lowerAll: t3('Lower all hands', 'सबके हाथ नीचे', 'Sabke haath neeche'),
+  del: t3('Delete', 'हटाएँ', 'Delete'),
+  delQ: t3('Delete class {c} with its results and attendance from this browser? This cannot be undone.', 'क्लास {c} को उसके नतीजों और हाज़िरी के साथ इस ब्राउज़र से हटाएँ? यह वापस नहीं होगा।', 'Class {c} ko uske results aur attendance ke saath is browser se delete karein? Ye wapas nahi hoga.'),
+  lowBatt: t3('Battery low', 'बैटरी कम', 'Battery kam'), close: t3('Close', 'बंद करें', 'Band karein'),
 };
 const SUBJ = { chemistry: t3('Chemistry', 'रसायन', 'Chemistry'), physics: t3('Physics', 'भौतिकी', 'Physics'), biology: t3('Biology', 'जीव विज्ञान', 'Biology'), maths: t3('Maths', 'गणित', 'Maths') };
 const KIND = { journey: t3('Guided journeys', 'गाइडेड यात्राएँ', 'Guided journeys'), lab: t3('Organ lab', 'अंग प्रयोगशाला', 'Organ lab'), sys: t3('Body systems: name the parts', 'शरीर तंत्र: अंगों के नाम', 'Body systems: parts ke naam'), split: t3('Split an organ into its parts', 'अंग को हिस्सों में खोलें', 'Organ ko hisson mein kholo'),
@@ -84,31 +94,50 @@ const QUIZ_APPS = ['science', 'maths', 'body'];
 const D = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
 D.classes = D.classes || {}; D.lang = ['en', 'hi', 'hg'].includes(D.lang) ? D.lang : (navigator.language || '').startsWith('hi') ? 'hi' : 'en';
 if (D.big == null) D.big = /OculusBrowser|Quest|Pico/i.test(navigator.userAgent); // in a headset's browser: large text from the start
-for (const C of Object.values(D.classes)) for (const r of C.results || []) delete r.name; // (older versions kept names sent by the apps)
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { toast('Storage full: export the results'); } }, 300); };
+{ let had = false; for (const C of Object.values(D.classes)) for (const r of C.results || []) if (r && 'name' in r) { delete r.name; had = true; } // (older versions kept names sent by the apps)
+  if (had) try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} } // (saved at once: the names are gone from this browser too)
 const t = (k, v = {}) => { let s = W[k] ? (W[k][D.lang] || W[k].en) : k; for (const [a, b] of Object.entries(v)) s = s.split('{' + a + '}').join(b); return s; };
 const L2 = (o) => (o ? o[D.lang] || (D.lang === 'hg' ? o.en : '') || o.en || '' : '');
 const appName = (a) => L2(APP_NAMES[a]) || a || '';
 
-let CAT = null; const catLoad = fetch('catalog.json').then((r) => r.json()).then((c) => { CAT = c; CAT.by = {}; for (const a of APPS) { CAT.by[a] = new Map(); for (const it of c[a] || []) CAT.by[a].set(it.id, it); } render(); }).catch(() => {});
-const itemOf = (app, id) => { if (!CAT || !id) return null; const base = String(id).replace(/^ch:/, ''); const a = app && CAT.by[app]; return (a && a.get(base)) || (app === 'maths' && CAT.by.science.get(base)) || (!app && (CAT.by.science.get(base) || CAT.by.body.get(base))) || null; };
+// the list of every activity (catalog.json): loaded once; when that fails (no internet for a moment), tried again every 10 s
+let CAT = null, catP = null, catT = 0;
+function catLoad() {
+  if (CAT) return Promise.resolve(CAT); if (catP) return catP;
+  catP = fetch('catalog.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((c) => {
+    CAT = c; CAT.by = {}; for (const a of APPS) { CAT.by[a] = new Map(); for (const it of c[a] || []) CAT.by[a].set(it.id, it); } catP = null; render(); return CAT;
+  }).catch(() => { catP = null; clearTimeout(catT); catT = setTimeout(catLoad, 10000); return null; });
+  return catP;
+}
+catLoad();
+// (Maths Lab 360 has the Science Lab activities too, and Science Lab has some of the maths ones: look in both)
+const itemOf = (app, id) => { if (!CAT || !id) return null; const base = String(id).replace(/^ch:/, ''); const a = app && CAT.by[app]; return (a && a.get(base)) || (app === 'maths' && CAT.by.science.get(base)) || (app === 'science' && CAT.by.maths.get(base)) || (!app && (CAT.by.science.get(base) || CAT.by.body.get(base))) || null; };
 const titleOf = (id, fallback, app) => {
   if (!id) return fallback || ''; const ch = String(id).startsWith('ch:'); const it = itemOf(app, id);
   if (!it) return fallback || id; if (ch) return L2(it.ch) || L2(it.t); return app === 'drone' && it.ch ? `${L2(it.t)} · ${L2(it.ch)}` : L2(it.t);
 };
 
 // ------------------------------------------------------------ live state
-const S = { peer: null, net: 'off', students: new Map(), tab: 'live', live: D.live !== false, frozen: null, locked: false, watching: null, resRange: 'today', inUseTries: 0 };
+const S = { peer: null, net: 'off', students: new Map(), tab: 'live', live: D.live !== false, frozen: null, locked: false, watching: null, resRange: 'today', inUseTries: 0, removed: {}, appF: '' };
 const RH = { ok: null, seq: 0, q: [], fail: 0, gen: 0 }; // the relay
 const cls = () => (D.cur && D.classes[D.cur]) || null;
 const randKey = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 
 function newCode() { let c; do { c = String(1000 + Math.floor(Math.random() * 9000)); } while (D.classes[c] && Date.now() - D.classes[c].last < 30 * 86400e3); return c; }
-function startClass(name) {
-  const code = newCode(); D.classes[code] = { name: name || '', created: Date.now(), last: Date.now(), roster: {}, results: [], att: {}, tk: randKey() }; D.cur = code; S.target = null; save(); S.students.clear(); host(); render();
+function startClass(name, want) { // (want: a code to try, for tests)
+  const code = /^\d{4}$/.test(want || '') && !D.classes[want] ? want : newCode();
+  D.classes[code] = { name: name || '', created: Date.now(), last: Date.now(), roster: {}, results: [], att: {}, tk: randKey() }; D.cur = code; S.fresh = code; S.target = null; save(); S.students.clear(); host(); render();
+}
+// the code of a class started a moment ago is taken (by another teacher's class, on PeerJS or on the relay): this class
+// has nothing yet, so it simply moves to a new code. (A class opened again later keeps its code and says it is in use.)
+function recode(old) {
+  const C = D.classes[old]; if (D.cur !== old || S.fresh !== old || !C || C.results.length || Object.keys(C.att).length || S.students.size) return false;
+  closeLinks(); delete D.classes[old]; const code = newCode(); D.classes[code] = { ...C, created: Date.now(), last: Date.now() }; D.cur = code; S.fresh = code; S.inUseTries = 0;
+  save(); host(); render(); toast(t('recoded', { o: old, c: code })); return true;
 }
 function openClass(code) { if (!D.classes[code]) return; closeLinks(); D.cur = code; D.classes[code].last = Date.now(); save(); S.students.clear(); S.frozen = null; S.target = null; host(); render(); }
-function closeLinks() { if (S.peer) { try { S.peer.destroy(); } catch (e) {} S.peer = null; } RH.gen++; RH.ok = null; RH.q = []; }
+function closeLinks() { if (S.peer) { try { S.peer.destroy(); } catch (e) {} S.peer = null; } RH.gen++; RH.ok = null; RH.err = ''; RH.q = []; }
 
 // ------------------------------------------------------------ the class's own peer: students connect to it
 function loadPeer() { return window.peerjs ? Promise.resolve(window.peerjs) : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '../science/lib/peerjs.min.js'; s.onload = () => ok(window.peerjs); s.onerror = no; document.head.appendChild(s); }); }
@@ -123,7 +152,7 @@ function hostPeer(code) {
     peer.on('disconnected', () => { if (S.peer !== peer) return; S.net = 'connecting'; renderNet(); setTimeout(() => { try { if (S.peer === peer && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 2000); });
     peer.on('error', (e) => { if (S.peer !== peer) return;
       if (e.type === 'unavailable-id') { // the code is still held (this page was just reloaded) or open somewhere else
-        try { peer.destroy(); } catch (x) {} S.peer = null;
+        try { peer.destroy(); } catch (x) {} S.peer = null; if (recode(code)) return;
         if (++S.inUseTries <= 4) { S.net = 'connecting'; renderNet(); setTimeout(() => hostPeer(code), 2500 * S.inUseTries); } else { S.net = 'inuse'; renderNet(); }
         return; }
       if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { S.net = 'offline'; renderNet(); setTimeout(() => { if (S.peer === peer) { try { peer.destroy(); } catch (x) {} S.peer = null; hostPeer(code); } }, 5000); } });
@@ -140,7 +169,7 @@ function accept(c) {
     joined(s);
   });
   c.on('data', (m) => onData(roll, c, m));
-  c.on('close', () => { const s = S.students.get(roll); if (s && s.conn === c) { s.online = false; s.conn = null; tickAtt(s); refreshStudents(); } });
+  c.on('close', () => { const s = S.students.get(roll); if (s && s.conn === c) { s.conn = null; if (s.via === 'p2p') { s.online = false; tickAtt(s); } refreshStudents(); } });
   c.on('error', () => {});
 }
 // a student has come (either way): the welcome, attendance, and the class activity when they are in its app
@@ -158,79 +187,111 @@ function followTarget(s) {
   sendOpen1(s, T.app, T.id, T.title);
 }
 // a student came or went: only the student cards and the count change (the buttons above them stay, so a click on them is never lost)
-function refreshStudents() { renderCount(); if (S.tab === 'live') { const g = $('#grid'); const n = S.students.size; if (g && g.children.length === n) for (const s of S.students.values()) renderCard(s); else renderTab(); } else if (S.tab === 'att') renderAtt(); }
+function refreshStudents() { renderCount(); if (S.tab === 'live') { const g = $('#grid'); const ss = shown(); const ord = ss.map((s) => s.roll).join('|'); if (g && g.dataset.ord === ord) for (const s of ss) renderCard(s); else renderTab(); } else if (S.tab === 'att') renderAtt(); }
 const typing = () => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.roster != null); };
 function renderAtt() { if (!typing()) renderTab(); } // (a name being typed is never redrawn away)
 function send(s, m) {
   if (!s) return false;
-  if (s.via === 'relay') { if (!s.online) return false; const x = relayDown(m); if (!x) return false; RH.q.push({ to: s.roll, m: x }); kickRelay(); return true; }
+  if (s.via === 'relay') { if (!s.online) return false; const x = relayDown(m); if (!x) return false; relayQ(s.roll, x); return true; }
   if (!s.conn || !s.conn.open) return false;
   // a ready message goes as its number and, on the direct link, also as text in the student's own language (older app versions show only text)
   if (m.t === 'cmd' && (m.do === 'msg' || m.do === 'freeze') && PRESETS[m.p] && !m.text && !m.msg) { const tl = PRESETS[m.p][(s.st && s.st.lang) || 'en'] || PRESETS[m.p].en; m = { ...m, [m.do === 'msg' ? 'text' : 'msg']: tl }; }
   try { s.conn.send(m); return true; } catch (e) { return false; }
 }
 function onData(roll, c, m) { const s = S.students.get(roll); if (!s || s.conn !== c) return; handle(s, m); }
+// a picture from an app: only a small JPEG/PNG/WebP made of base64 characters (nothing that could end an attribute)
+const IMG_RX = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const okImg = (x) => typeof x === 'string' && x.length < 24000 && IMG_RX.test(x);
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const int = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : undefined);
+// a student's status: known fields only, each of its kind (texts cut short, numbers whole and in range, yes/no)
+function cleanSt(x) {
+  if (!isObj(x)) return {}; const str = (v, k) => (typeof v === 'string' ? v.slice(0, k) : undefined);
+  const o = { act: str(x.act, 80), title: str(x.title, 120), mode: str(x.mode, 40), step: int(x.step, 0, 999), of: int(x.of, 0, 999),
+    state: typeof x.state === 'string' && /^[a-z]{1,12}$/.test(x.state) ? x.state : undefined, lang: typeof x.lang === 'string' && /^[a-z]{2}$/.test(x.lang) ? x.lang : undefined,
+    vr: !!x.vr, help: !!x.help, frozen: !!x.frozen };
+  if (isObj(x.batt) && int(x.batt.l, 0, 100) !== undefined) o.batt = { l: int(x.batt.l, 0, 100), c: !!x.batt.c };
+  if (isObj(x.quiz)) o.quiz = { i: int(x.quiz.i, 0, 99) || 0, n: int(x.quiz.n, 0, 99) || 0, score: int(x.quiz.score, 0, 99) || 0, done: !!x.quiz.done };
+  for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o;
+}
 function handle(s, m) {
-  if (!m || typeof m !== 'object') return; s.seen = Date.now(); const C = cls(); const roll = s.roll;
-  if (m.t === 'hello') { if (APPS.includes(m.app)) { if (s.app !== m.app) s.waitTarget = !!S.target; s.app = m.app; } s.sub = typeof m.sub === 'string' ? m.sub.slice(0, 12) : ''; s.ua = typeof m.ua === 'string' ? m.ua.slice(0, 160) : ''; renderCard(s); }
-  else if (m.t === 'st') { const was = s.st && s.st.help; s.st = m.s && typeof m.s === 'object' ? m.s : {}; if (s.st.help && !was) { beep(); toast(`✋ ${t('roll')} ${roll}${nameOf(roll) ? ' · ' + nameOf(roll) : ''} ${t('wantsHelp')}`); }
-    if (s.waitTarget) { s.waitTarget = false; followTarget(s); } renderCard(s); renderCount(); }
-  else if (m.t === 'snap') { if (typeof m.img === 'string' && m.img.startsWith('data:image/')) { s.img = m.img; s.imgAt = Date.now(); renderThumb(s); if (S.watching === roll) { const b = $('#bigimg'); if (b) b.src = m.img; } } }
-  else if (m.t === 'res' && m.r && C) { const r = m.r; if (!C.results.some((x) => x.rid === r.rid)) { C.results.push(sanitize(r, roll, s.app)); save(); if (S.tab === 'results') renderTab(); } send(s, { t: 'ack', rid: r.rid }); s.lastRes = r; renderCard(s); }
+  if (!isObj(m)) return; s.seen = Date.now(); const C = cls(); const roll = s.roll;
+  if (m.t === 'hello') { if (APPS.includes(m.app)) { if (s.app !== m.app) s.waitTarget = !!S.target; s.app = m.app; } s.sub = typeof m.sub === 'string' && /^[a-z]{1,12}$/.test(m.sub) ? m.sub : ''; renderCard(s); }
+  else if (m.t === 'st') { const was = !!(s.st && s.st.help); s.st = cleanSt(m.s); if (s.st.help && !was) { beep(); toast(`✋ ${t('roll')} ${roll}${nameOf(roll) ? ' · ' + nameOf(roll) : ''} ${t('wantsHelp')}`); }
+    if (s.waitTarget) { s.waitTarget = false; followTarget(s); } if (!!s.st.help !== was && S.tab === 'live') renderTab(); else renderCard(s); renderCount(); } // (a raised hand moves the card to the front)
+  else if (m.t === 'snap') { if (okImg(m.img)) { s.img = m.img; s.imgAt = Date.now(); renderThumb(s); if (S.watching === roll) { const b = $('#bigimg'); if (b) b.src = m.img; } } }
+  else if (m.t === 'res' && isObj(m.r) && C) { const r = sanitize(m.r, roll, s.app); if (!r.rid) return; // (checked first: the copy kept, shown and confirmed is the clean one)
+    const had = C.results.find((x) => x.rid === r.rid); if (!had) { C.results.push(r); save(); if (S.tab === 'results') renderTab(); } send(s, { t: 'ack', rid: r.rid }); s.lastRes = had || r; renderCard(s); }
   else if (m.t === 'ask' && C && typeof m.q === 'string') { (C.asks || (C.asks = [])).push({ roll, q: m.q.slice(0, 300), found: !!m.found, at: Date.now() }); if (C.asks.length > 500) C.asks = C.asks.slice(-500); save(); if (S.tab === 'results') renderTab(); }
   else if (m.t === 'bye') { s.online = false; tickAtt(s); refreshStudents(); }
 }
 function sanitize(r, roll, app) {
-  const n = (x) => (Number.isFinite(+x) ? +x : 0); const str = (x, k = 400) => String(x ?? '').slice(0, k);
-  return { rid: str(r.rid, 40), at: n(r.at) || Date.now(), roll, kind: r.kind === 'quiz' ? 'quiz' : 'activity', id: str(r.id, 80), title: str(r.title, 200), app: APPS.includes(r.app) ? r.app : app || '', score: n(r.score), total: n(r.total), steps: n(r.steps), done: n(r.done), ok: !!r.ok, secs: n(r.secs), lang: str(r.lang, 4),
-    stars: r.stars != null ? Math.max(0, Math.min(3, n(r.stars))) : undefined,
-    items: Array.isArray(r.items) ? r.items.slice(0, 40).map((i) => ({ q: str(i.q), pick: str(i.pick), right: str(i.right), ok: !!i.ok, lq: i.lq ? str(i.lq) : undefined, lpick: i.lpick ? str(i.lpick) : undefined, lright: i.lright ? str(i.lright) : undefined })) : [] };
+  const n = (x, hi = 1e6) => int(typeof x === 'string' && x.trim() !== '' ? +x : x, 0, hi) || 0; const str = (x, k = 400) => (typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, k) : '');
+  return { rid: typeof r.rid === 'string' && /^[A-Za-z0-9_-]{4,40}$/.test(r.rid) ? r.rid : '', at: n(r.at, 9e12) || Date.now(), roll, kind: r.kind === 'quiz' ? 'quiz' : 'activity', id: str(r.id, 80), title: str(r.title, 200), app: APPS.includes(r.app) ? r.app : app || '',
+    score: n(r.score), total: n(r.total), steps: n(r.steps, 999), done: n(r.done, 999), ok: !!r.ok, secs: n(r.secs, 86400), lang: typeof r.lang === 'string' && /^[a-z]{2}$/.test(r.lang) ? r.lang : '',
+    stars: r.stars != null ? n(r.stars, 3) : undefined,
+    items: Array.isArray(r.items) ? r.items.filter(isObj).slice(0, 40).map((i) => ({ q: str(i.q), pick: str(i.pick), right: str(i.right), ok: !!i.ok, lq: i.lq ? str(i.lq) : undefined, lpick: i.lpick ? str(i.lpick) : undefined, lright: i.lright ? str(i.lright) : undefined })) : [] };
 }
 function tickAtt(s) { const C = cls(); if (!C || !s.since) return; const a = C.att[s.roll] || (C.att[s.roll] = { first: s.since, last: Date.now(), ms: 0 }); a.ms += Date.now() - s.since; a.last = Date.now(); s.since = 0; save(); }
-setInterval(() => { const C = cls(); if (!C) return; const now = Date.now(); for (const s of S.students.values()) if (s.online && s.since) { const a = C.att[s.roll]; if (a) { a.ms += now - s.since; a.last = now; } s.since = now; if (s.via === 'p2p' && now - s.seen > 90000 && s.conn) { try { s.conn.close(); } catch (e) {} } /* silent for 1.5 minutes: the link is dead even if it looks open */ } save(); renderCount(); if (S.tab === 'live') for (const s of S.students.values()) renderCard(s); if (S.tab === 'att') renderAtt(); }, 10000);
+setInterval(() => { const C = cls(); if (!C) return; const now = Date.now();
+  for (const s of S.students.values()) if (s.online && s.since) { const a = C.att[s.roll]; if (a) { a.ms += now - s.since; a.last = now; } s.since = now;
+    // silent for 1.5 minutes: the direct link is dead even if it looks open (its close may never come): the student is away
+    if (s.via === 'p2p' && now - s.seen > 90000) { const c = s.conn; s.conn = null; s.online = false; tickAtt(s); if (c) { try { c.close(); } catch (e) {} } } }
+  save(); renderCount(); if (S.tab === 'live') refreshStudents(); if (S.tab === 'att') renderAtt(); }, 10000);
 const online = () => [...S.students.values()].filter((s) => s.online && (s.via === 'relay' || (s.conn && s.conn.open)));
 const nameOf = (roll) => { const C = cls(); return (C && C.roster[roll]) || ''; };
-function broadcast(m, filter = () => true) { let n = 0; for (const s of online()) if (filter(s) && send(s, m)) n++; return n; }
+// to everyone: each direct link gets it; the relay keeps one copy for all its students ("*"), however many there are
+function broadcast(m, filter) {
+  let n = 0, nr = 0; for (const s of online()) if (!filter || filter(s)) { if (s.via === 'relay' && !filter) nr++; else if (send(s, m)) n++; }
+  const x = nr ? relayDown(m) : null; if (x) { relayQ('*', x); n += nr; } return n;
+}
+function relayQ(to, m) { RH.q.push({ to, m }); if (RH.q.length > 1000) RH.q.splice(0, RH.q.length - 1000); kickRelay(); }
 function setLive(on) { S.live = on; D.live = on; save(); broadcast({ t: 'watch', every: on ? 5000 : 0 }, (s) => s.roll !== S.watching); render(); }
 
 // ------------------------------------------------------------ the relay (only when the DUET STEM relay is there)
-async function relayOpen(code) {
-  const g = ++RH.gen; RH.ok = null; RH.q = []; renderNet();
+async function relayOpen(code, keepQ) {
+  const g = ++RH.gen; RH.ok = null; RH.err = ''; if (!keepQ) RH.q = []; renderNet();
   if (!(await relay.available())) { if (g === RH.gen) { RH.ok = false; renderNet(); } return; }
   const C = cls(); if (!C || D.cur !== code || g !== RH.gen) return; if (!C.tk) { C.tk = randKey(); save(); }
   const r = await relay.post({ a: 'open', code, tk: C.tk }); if (g !== RH.gen) return;
-  if (r && r.err === 'inuse') { RH.ok = false; S.net = 'inuse'; renderNet(); return; }
-  RH.ok = !!(r && r.ok); RH.seq = 0; renderNet(); if (RH.ok) relayLoop(code, g); else setTimeout(() => g === RH.gen && relayOpen(code), 15000);
+  if (r && r.err === 'inuse') { if (recode(code)) return; RH.ok = false; S.net = 'inuse'; renderNet(); return; }
+  RH.ok = !!(r && r.ok); RH.seq = 0; if (RH.ok) RH.opened = code; renderNet(); if (RH.ok) relayLoop(code, g); else setTimeout(() => g === RH.gen && relayOpen(code, true), 15000);
 }
 function kickRelay() { if (RH.wake) RH.wake(); }
+// the commands waiting for the relay: up to 100 a request, and well under its 16 KB
+function takeDown() { const out = []; let len = 0; while (RH.q.length && out.length < 100) { const l = JSON.stringify(RH.q[0]).length + 1; if (out.length && len + l > 12000) break; len += l; out.push(RH.q.shift()); } return out; }
 async function relayLoop(code, g) {
   while (g === RH.gen && D.cur === code) {
-    const C = cls(); const down = RH.q.splice(0, 60);
+    const C = cls(); const down = takeDown();
     const r = await relay.post({ a: 't', code, tk: C.tk, since: RH.seq, down, lock: S.locked });
     if (g !== RH.gen) return;
     if (!r) { RH.q.unshift(...down); RH.fail++; if (RH.fail >= 3 && RH.ok) { RH.ok = false; renderNet(); } await sleep(Math.min(15000, 2500 * RH.fail)); continue; }
-    if (r.err === 'nocode') { RH.q.unshift(...down); relayOpen(code); return; } // (it had expired: open it again, same key)
-    if (r.err) { await sleep(5000); continue; }
+    if (r.err === 'nocode') { RH.q.unshift(...down); relayOpen(code, true); return; } // (it had expired: open it again, same key, nothing lost)
+    if (r.err === 'key') { RH.ok = false; RH.err = 'key'; renderNet(); return; } // (expired and taken by another class: say so)
+    if (r.err) { RH.q.unshift(...down); await sleep(r.err === 'slow' ? 5000 : 3000); continue; } // (busy for a moment: the commands go with the next request)
     if (RH.fail || !RH.ok) { RH.fail = 0; RH.ok = true; renderNet(); }
     RH.seq = r.seq || RH.seq; const now = Date.now();
     for (const [roll, m] of r.up || []) relayMsg(roll, m);
     const ros = r.roster || {}; // each student on the relay, with the seconds since their app last asked
     for (const [roll, [app, age]] of Object.entries(ros)) { const s = S.students.get(roll), fresh = age < 25;
       if (s && s.via === 'relay') { if (fresh && !s.online) { s.online = true; s.since = now; s.seen = now; joined(s); } else if (!fresh && s.online) { s.online = false; tickAtt(s); refreshStudents(); } }
-      else if (fresh && (!s || !s.online)) relayCome(roll, app); }
+      else if (fresh && (!s || !s.online || (s.via === 'p2p' && now - (s.seen || 0) > 20000))) relayCome(roll, app); } // (a silent direct link loses to a live relay one)
     for (const s of S.students.values()) if (s.via === 'relay' && s.online && !ros[s.roll]) { s.online = false; tickAtt(s); refreshStudents(); }
     const n = [...S.students.values()].filter((s) => s.via === 'relay' && s.online).length;
     await new Promise((ok) => { RH.wake = () => { RH.wake = null; setTimeout(ok, 150); }; setTimeout(() => { RH.wake = null; ok(); }, n ? 1500 : 4000); });
   }
 }
-function relayCome(roll, app) {
+function relayCome(roll, app, hello) {
   roll = cleanRoll(roll); if (!roll) return null; let s = S.students.get(roll);
-  if (s && s.online && s.via === 'p2p') return null; // the direct link is still open: that one counts
+  // the direct link counts while it is alive; a hello on the relay, or a direct link silent for 12 s, means the app has moved
+  if (s && s.online && s.via === 'p2p' && !hello && Date.now() - (s.seen || 0) < 12000) return null;
+  if ((S.removed[roll] || 0) > Date.now()) return null; // (just removed by the teacher: their app is leaving)
+  if (s && s.via === 'p2p') { const c = s.conn; s.conn = null; if (s.online) tickAtt(s); if (c) { try { c.close(); } catch (e) {} } }
   if (!s) { s = { roll, st: {}, img: null }; S.students.set(roll, s); }
   Object.assign(s, { conn: null, via: 'relay', app: APPS.includes(app) ? app : s.app || '', online: true, seen: Date.now(), since: Date.now(), img: null });
   joined(s); return s;
 }
-function relayMsg(roll, m) { let s = S.students.get(roll); if (!s || s.via !== 'relay' || !s.online) s = relayCome(roll, m && m.app); if (s) handle(s, m); }
+function relayMsg(roll, m) { let s = S.students.get(roll); if (!s || s.via !== 'relay' || !s.online) s = relayCome(roll, m && m.app, m && m.t === 'hello'); if (s) handle(s, m); }
 
 // ------------------------------------------------------------ page
 let tt = 0; function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 4200); }
@@ -238,7 +299,7 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 function render() {
   document.documentElement.lang = D.lang === 'hg' ? 'en' : D.lang; document.body.classList.toggle('bigtext', !!D.big);
   document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.l === D.lang));
-  $('#b-classes').textContent = '☰ ' + t('classes'); const bb = $('#b-big'); bb.textContent = 'A+'; bb.title = t('big'); bb.classList.toggle('on', !!D.big); bb.setAttribute('aria-pressed', String(!!D.big));
+  $('#b-classes').textContent = '☰ ' + t('classes'); const bb = $('#b-big'); bb.textContent = 'A+'; bb.title = t('big'); bb.setAttribute('aria-label', t('big')); const dx = $('#dlg-x'); dx.title = t('close'); dx.setAttribute('aria-label', t('close')); bb.classList.toggle('on', !!D.big); bb.setAttribute('aria-pressed', String(!!D.big));
   const C = cls(); $('#cname').textContent = C ? (C.name || '') : '';
   const app = $('#app');
   if (!C) { app.innerHTML = setupHTML(); $('#c-name') && $('#c-name').focus(); return; }
@@ -268,7 +329,7 @@ function setupHTML() {
 }
 function renderNet() {
   const el = $('#net'); if (el) { const k = S.net; el.className = 'net ' + (k === 'ok' ? 'ok' : k === 'offline' || k === 'inuse' ? 'bad' : ''); el.innerHTML = `<i></i>${esc(k === 'ok' ? t('ready') : k === 'inuse' ? t('inUse') : k === 'offline' ? t('offline') : t('connecting'))}`; }
-  const rl = $('#rnet'); if (rl) { rl.className = 'net small ' + (RH.ok ? 'ok' : ''); rl.innerHTML = RH.ok == null ? '' : `<i></i>${esc(RH.ok ? t('relayOn') : t('relayOff'))}`; }
+  const rl = $('#rnet'); if (rl) { rl.className = 'net small ' + (RH.ok ? 'ok' : RH.err === 'key' ? 'bad' : ''); rl.innerHTML = RH.ok == null && !RH.err ? '' : `<i></i>${esc(RH.ok ? t('relayOn') : RH.err === 'key' ? t('relayKey') : t('relayOff'))}`; }
 }
 function renderCount() {
   const el = $('#count'); if (el) el.textContent = t('joined', { n: online().length });
@@ -278,10 +339,19 @@ function renderTarget() {
   const el = $('#target'); if (!el) return; const T = S.target;
   el.innerHTML = T ? `<div class="target"><span>📌 <b>${esc(t('target'))}:</b> ${ICON[T.app]} ${esc(appName(T.app))} · ${esc(titleOf(T.id, T.title, T.app))} <small>(${esc(t('targetSub'))})</small></span><button class="btn sm" data-a="untarget">✕ ${esc(t('clear'))}</button></div>` : '';
 }
-function renderTab() { const el = $('#tab'); if (!el) return; if (S.tab === 'live') el.innerHTML = liveHTML(); else if (S.tab === 'results') el.innerHTML = resultsHTML(); else el.innerHTML = attHTML(); }
+function renderTab() { const el = $('#tab'); if (!el) return; if (S.tab === 'live') { el.innerHTML = liveHTML(); const g = $('#grid'); if (g) g.dataset.ord = shown().map((s) => s.roll).join('|'); } else if (S.tab === 'results') el.innerHTML = resultsHTML(); else el.innerHTML = attHTML(); }
 const byRoll = (a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0) || String(a).localeCompare(String(b));
-const sorted = () => [...S.students.values()].sort((a, b) => byRoll(a.roll, b.roll));
-function liveHTML() { const ss = sorted(); return ss.length ? `<div class="grid" id="grid">${ss.map(cardHTML).join('')}</div>` : `<div class="empty">${esc(t('none'))}</div>`; }
+// raised hands first, then by roll number; only the app chosen above the cards (all when none)
+const hand = (s) => !!(s.online && s.st && s.st.help);
+const sorted = () => [...S.students.values()].sort((a, b) => hand(b) - hand(a) || byRoll(a.roll, b.roll));
+const shown = () => sorted().filter((s) => !S.appF || s.app === S.appF);
+function liveHTML() {
+  const all = [...S.students.values()]; if (!all.length) return `<div class="empty">${esc(t('none'))}</div>`;
+  const n = {}; for (const s of all) if (s.app) n[s.app] = (n[s.app] || 0) + 1; if (S.appF && !n[S.appF]) S.appF = '';
+  const hands = all.filter(hand).length; const apps = APPS.filter((a) => n[a]);
+  const bar = `<div class="row filt">${apps.length > 1 ? `<div class="seg" role="group" aria-label="${esc(t('app'))}"><button data-a="appf" data-v="" class="${S.appF ? '' : 'on'}">${esc(t('all'))} ${all.length}</button>${apps.map((a) => `<button data-a="appf" data-v="${a}" class="${S.appF === a ? 'on' : ''}" aria-label="${esc(appName(a))} ${n[a]}">${ICON[a]} ${n[a]}</button>`).join('')}</div>` : ''}${hands ? `<button class="btn sm warn" data-a="lowerall">✋ ${esc(t('lowerAll'))} (${hands})</button>` : ''}</div>`;
+  const ss = shown(); return bar + `<div class="grid" id="grid">${ss.map(cardHTML).join('')}</div>`;
+}
 function stLine(s) {
   const st = s.st || {}; if (!s.online) return t('left') + ' · ' + ago(s.seen);
   if (st.act) { if (st.state === 'finished') return '✓ ' + t('finished'); if (st.of) return t('step', { i: Math.min((st.step || 0) + 1, st.of), n: st.of }) + (st.mode ? ' · ' + st.mode : ''); return st.mode || ''; }
@@ -289,14 +359,14 @@ function stLine(s) {
 }
 const ago = (ts) => { const s = Math.round((Date.now() - (ts || 0)) / 1000); return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
 function cardHTML(s) {
-  const st = s.st || {}; const qz = st.quiz; const nm = nameOf(s.roll); const lr = s.lastRes;
+  const st = s.st || {}; const qz = st.quiz; const nm = nameOf(s.roll); const lr = s.lastRes; const who = `${t('roll')} ${s.roll}`;
   return `<article class="card ${st.help ? 'help' : ''} ${s.online ? '' : 'off'}" data-roll="${esc(s.roll)}">
-    <div class="thumb">${s.img && s.via !== 'relay' ? `<img src="${s.img}" alt="">` : `<span>${ICON[s.app] || '👤'}</span>`}<span class="b">${ICON[s.app] || ''} ${st.vr ? 'VR' : esc(t('screen'))}</span>${st.batt ? `<span class="b bt">${st.batt.c ? '⚡' : '🔋'} ${st.batt.l}%</span>` : ''}${s.via === 'relay' ? `<span class="b rl">⇄ ${esc(t('relay'))}</span>` : ''}${st.help ? '<span class="hand">✋</span>' : ''}${st.frozen ? '<span class="frz">👀</span>' : ''}</div>
+    <div class="thumb">${okImg(s.img) && s.via !== 'relay' ? `<img src="${esc(s.img)}" alt="">` : `<span>${ICON[s.app] || '👤'}</span>`}<span class="b">${ICON[s.app] || ''} ${st.vr ? 'VR' : esc(t('screen'))}</span>${st.batt ? `<span class="b bt${st.batt.l < 20 && !st.batt.c ? ' low' : ''}"${st.batt.l < 20 && !st.batt.c ? ` title="${esc(t('lowBatt'))}"` : ''}>${st.batt.c ? '⚡' : '🔋'} ${esc(st.batt.l)}%</span>` : ''}${s.via === 'relay' ? `<span class="b rl">⇄ ${esc(t('relay'))}</span>` : ''}${st.help ? '<span class="hand">✋</span>' : ''}${st.frozen ? '<span class="frz">👀</span>' : ''}</div>
     <div class="ci"><div class="who"><i></i>${esc(t('roll'))} ${esc(s.roll)}<span class="nm">${esc(nm)}</span></div>
       <div class="ap">${esc(appName(s.app))}${s.sub && s.sub !== s.app && s.sub !== 'science' ? ' · ' + esc(L2(SUBJ[s.sub]) || s.sub) : ''}</div>
       <div class="act">${esc(st.act ? titleOf(st.act, st.title, s.app) : st.title || '')}</div><div class="st">${esc(stLine(s))}</div>
       ${qz ? `<div class="qz">📝 ${esc(qz.done ? t('quizD', { s: qz.score, n: qz.n }) : t('quizP', { i: Math.min(qz.i + 1, qz.n), n: qz.n, s: qz.score }))}</div>` : lr ? `<div class="qz" style="color:var(--mute)">${lr.kind === 'quiz' ? '📝' : '✓'} ${esc(titleOf(lr.id, lr.title, lr.app || s.app))}: ${esc(scTxt(lr))}</div>` : ''}</div>
-    <div class="ca">${st.help ? `<button class="btn sm warn" data-a="lower">✋ ${esc(t('lower'))}</button>` : ''}<button class="btn sm" data-a="watch" ${s.online && s.via !== 'relay' ? '' : 'disabled'} title="${esc(t('watch'))}">👁 ${esc(t('watch'))}</button><button class="btn sm" data-a="msg1" ${s.online ? '' : 'disabled'} title="${esc(t('msg'))}">💬</button><button class="btn sm" data-a="send1" ${s.online ? '' : 'disabled'} title="${esc(t('send'))}">📤</button>${QUIZ_APPS.includes(s.app) ? `<button class="btn sm" data-a="quiz1" ${s.online ? '' : 'disabled'} title="${esc(t('quiz'))}">📝</button>` : ''}${s.online ? '' : `<button class="btn sm bad" data-a="forget">✕</button>`}</div></article>`;
+    <div class="ca">${st.help ? `<button class="btn sm warn" data-a="lower">✋ ${esc(t('lower'))}</button>` : ''}<button class="btn sm" data-a="watch" ${s.online && s.via !== 'relay' ? '' : 'disabled'} title="${esc(t('watch'))}">👁 ${esc(t('watch'))}</button><button class="btn sm" data-a="msg1" ${s.online ? '' : 'disabled'} title="${esc(t('msg'))}" aria-label="${esc(t('msg'))} · ${esc(who)}">💬</button><button class="btn sm" data-a="send1" ${s.online ? '' : 'disabled'} title="${esc(t('send'))}" aria-label="${esc(t('send'))} · ${esc(who)}">📤</button>${QUIZ_APPS.includes(s.app) ? `<button class="btn sm" data-a="quiz1" ${s.online ? '' : 'disabled'} title="${esc(t('quiz'))}" aria-label="${esc(t('quiz'))} · ${esc(who)}">📝</button>` : ''}${s.online ? `<button class="btn sm" data-a="remove" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))} · ${esc(who)}">⏏</button>` : `<button class="btn sm bad" data-a="forget" title="${esc(t('forget'))}" aria-label="${esc(t('forget'))} · ${esc(who)}">✕</button>`}</div></article>`;
 }
 // a card is patched part by part, and only where its text changed: a button being pressed is never replaced under the pointer
 function renderCard(s) {
@@ -353,7 +423,7 @@ function csv() {
 
 // ------------------------------------------------------------ dialogs
 const dlg = $('#dlg');
-function openDlg(h, body, onClick) { $('#dlg-h').textContent = h; $('#dlg-b').innerHTML = body; dlg._click = onClick; dlg._input = null; if (!dlg.open) dlg.showModal(); }
+function openDlg(h, body, onClick) { $('#dlg-h').textContent = h; $('#dlg-b').innerHTML = body; dlg._click = onClick; dlg._input = null; dlg._picker = null; if (!dlg.open) dlg.showModal(); }
 function closeDlg() { if (dlg.open) dlg.close(); }
 dlg.addEventListener('close', () => { if (dlg.open) return; /* (the close event comes a moment later: another dialog may be open by then) */ if (S.watching) { const s = S.students.get(S.watching); send(s, { t: 'watch', every: S.live ? 5000 : 0 }); S.watching = null; } dlg._click = null; });
 $('#dlg-x').onclick = closeDlg;
@@ -371,8 +441,8 @@ function picker(mode, roll) {
   if (!counts[app] && S.lastApp && apps.includes(S.lastApp)) app = S.lastApp;
   let q = '', sub = 'all', cl = 0;
   const groupOf = (i) => (i.ch && (app === 'science' || app === 'maths') ? `${t('cls')} ${i.c} · ${L2(i.ch)}` : app === 'drone' ? L2(i.ch) : app === 'robotics' ? (i.c && sub === 'all' ? t('courseOf', { c: i.c }) : L2(KIND[i.g]) || i.g || '') : L2(KIND[i.k]) || '');
-  const draw = (listOnly) => {
-    if (!CAT) { $('#dlg-b').innerHTML = '…'; return; }
+  const me = {}; const draw = (listOnly) => {
+    if (!CAT) { $('#dlg-b').innerHTML = '…'; catLoad().then((c) => { if (c && dlg.open && dlg._picker === me) draw(); }); return; } // (loaded again if it failed before)
     const items = CAT[app] || []; const subKey = (i) => (app === 'robotics' ? 'g:' + (i.g || '') : i.s || i.k);
     const subs = app === 'drone' ? [] : [...new Set(items.map(subKey))].filter(Boolean); const clss = [...new Set(items.map((i) => i.c).filter(Boolean))].sort((a, b) => a - b);
     const ql = q.toLowerCase();
@@ -402,7 +472,7 @@ function picker(mode, roll) {
     else if (x === 'cur') { const n = sendTo(roll, { t: 'cmd', do: 'quiz' }, (s) => QUIZ_APPS.includes(s.app)); toast(t('sentTo', { n })); closeDlg(); }
   });
   dlg._input = (v) => { q = v; draw(true); }; // typing redraws only the list, never the box being typed in
-  draw();
+  dlg._picker = me; draw();
 }
 // can a student's app open this activity? Maths Lab 360 also has the Science Lab's chemistry, physics and biology
 // activities, and Science Lab has the maths ones; every other app only its own
@@ -410,7 +480,7 @@ function canOpen(s, app, id) {
   if (!s.app || !CAT) return false; const base = String(id || '').replace(/^ch:/, '');
   if (s.app === app) return !base || CAT.by[app].has(base);
   if (s.app === 'maths' && app === 'science') { const it = CAT.by.science.get(base); return !!(it && it.s !== 'maths'); }
-  if (s.app === 'science' && app === 'maths') return CAT.by.science.has(base);
+  if (s.app === 'science' && app === 'maths') return CAT.by.maths.has(base) && CAT.by.science.has(base); // a maths activity that Science Lab also has
   return false;
 }
 // the same activity on every headset: students in its app open it; the others are asked to open that app
@@ -419,8 +489,12 @@ function sendOpen1(s, app, id, title) {
   return send(s, { t: 'cmd', do: 'goapp', app, id, title: titleOf(id, title, app) }) ? 'ask' : '';
 }
 function sendOpen(roll, app, id) {
-  const title = titleOf(id, id, app); let n = 0, m = 0;
-  const at = Date.now(); for (const s of targets(roll)) { const r = sendOpen1(s, app, id, title); if (r === 'open') n++; else if (r === 'ask') { m++; if (!roll) s.askedFor = at; } }
+  const title = titleOf(id, id, app); let n = 0, m = 0; const groups = new Map();
+  const at = Date.now(); for (const s of targets(roll)) {
+    if (!roll && s.via === 'relay' && s.app) { if (!groups.has(s.app)) groups.set(s.app, []); groups.get(s.app).push(s); continue; } // (the relay: one copy per app, below)
+    const r = sendOpen1(s, app, id, title); if (r === 'open') n++; else if (r === 'ask') { m++; if (!roll) s.askedFor = at; } }
+  for (const [a, list] of groups) { const open = canOpen(list[0], app, id); const x = relayDown(open ? { t: 'cmd', do: 'open', id, app } : { t: 'cmd', do: 'goapp', app, id });
+    if (!x) continue; relayQ('@' + a, x); if (open) n += list.length; else { m += list.length; for (const s of list) s.askedFor = at; } }
   if (!roll) { S.target = { app, id, title, at }; renderTarget(); }
   if (!n && !m) toast(t('nobody')); else toast(t('opened', { n }) + (m ? ' · ' + t('askedApp', { m, a: appName(app) }) : ''));
 }
@@ -430,15 +504,17 @@ function msgDlg(roll) {
   openDlg(`💬 ${t('msg')} · ${who}`, `<p class="mute">${esc(t('ready1'))}</p><div class="chips pre">${PRESETS.map((p, i) => `<button data-x="pre" data-i="${i}">${esc(L2(p))}</button>`).join('')}</div>
     <textarea id="mtxt" placeholder="${esc(t('msgP'))}" maxlength="300" aria-label="${esc(t('msg'))}"></textarea>${nr ? `<p class="warnline">⇄ ${esc(t('relayNote', { n: nr }))}</p>` : ''}<button class="btn pri" data-x="go">${esc(t('sendB'))} ›</button>`,
     (x, b) => {
-      if (x === 'pre') { const n = sendTo(roll, { t: 'cmd', do: 'msg', p: +b.dataset.i }, () => true); toast(t('sentTo', { n })); closeDlg(); return; }
-      if (x === 'go') { const v = $('#mtxt').value.trim(); if (!v) return; const p = PRESETS.findIndex((x2) => Object.values(x2).includes(v)); const n = sendTo(roll, p >= 0 ? { t: 'cmd', do: 'msg', p } : { t: 'cmd', do: 'msg', text: v }, () => true); toast(t('sentTo', { n })); closeDlg(); } });
+      const go = (m) => { const n = roll ? sendTo(roll, m, () => true) : broadcast(m); if (!n) toast(t('nobody')); else toast(t('sentTo', { n })); closeDlg(); };
+      if (x === 'pre') { go({ t: 'cmd', do: 'msg', p: +b.dataset.i }); return; }
+      if (x === 'go') { const v = $('#mtxt').value.trim(); if (!v) return; const p = PRESETS.findIndex((x2) => Object.values(x2).includes(v)); go(p >= 0 ? { t: 'cmd', do: 'msg', p } : { t: 'cmd', do: 'msg', text: v }); } });
   setTimeout(() => { const m = $('#mtxt'); if (m && !matchMedia('(pointer:coarse)').matches) m.focus(); }, 30);
 }
 const LANG_ALL = [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish'], ['bn', 'বাংলা'], ['mr', 'मराठी'], ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['gu', 'ગુજરાતી'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'], ['or', 'ଓଡ଼ିଆ']];
 function langDlg() { openDlg('🌐 ' + t('lang'), `<div class="chips">${LANG_ALL.map(([l, n]) => `<button data-x="l" data-v="${l}">${n}</button>`).join('')}</div>`, (x, b) => { if (x === 'l') { const n = broadcast({ t: 'cmd', do: 'lang', l: b.dataset.v }); toast(t('sentTo', { n })); closeDlg(); } }); }
 function eyesDlg() {
   let p = -1;
-  openDlg('👀 ' + t('eyes'), `<p class="mute">${esc(t('eyesMsg'))}</p><div class="chips pre">${PRESETS.map((x, i) => `<button data-x="pre" data-i="${i}">${esc(L2(x))}</button>`).join('')}</div><textarea id="etxt" maxlength="120" style="min-height:60px" aria-label="${esc(t('eyesMsg'))}"></textarea><div style="margin-top:10px"><button class="btn warn" data-x="go">👀 ${esc(t('eyes'))}</button></div>`,
+  const nr = relayCount(online());
+  openDlg('👀 ' + t('eyes'), `<p class="mute">${esc(t('eyesMsg'))}</p><div class="chips pre">${PRESETS.map((x, i) => `<button data-x="pre" data-i="${i}">${esc(L2(x))}</button>`).join('')}</div><textarea id="etxt" maxlength="120" style="min-height:60px" aria-label="${esc(t('eyesMsg'))}"></textarea>${nr ? `<p class="warnline">⇄ ${esc(t('relayEyes', { n: nr }))}</p>` : ''}<div style="margin-top:10px"><button class="btn warn" data-x="go">👀 ${esc(t('eyes'))}</button></div>`,
     (x, b) => {
       if (x === 'pre') { p = +b.dataset.i; $('#etxt').value = L2(PRESETS[p]); document.querySelectorAll('#dlg-b .pre button').forEach((y) => y.classList.toggle('on', y === b)); return; }
       if (x === 'go') { const v = $('#etxt').value.trim(); const pp = p >= 0 && v === L2(PRESETS[p]) ? p : PRESETS.findIndex((y) => Object.values(y).includes(v));
@@ -447,7 +523,7 @@ function eyesDlg() {
 function watchDlg(roll) {
   const s = S.students.get(roll); if (!s) return; if (S.watching && S.watching !== roll) send(S.students.get(S.watching), { t: 'watch', every: S.live ? 5000 : 0 });
   S.watching = roll; send(s, { t: 'watch', every: 1500, big: true });
-  openDlg(`👁 ${t('roll')} ${roll}${nameOf(roll) ? ' · ' + nameOf(roll) : ''}`, `<div class="big">${s.img ? `<img id="bigimg" src="${s.img}" alt="">` : `<img id="bigimg" alt="">`}</div><p id="bigst" style="margin:10px 0 0;font-weight:600">${ICON[s.app] || ''} ${esc(titleOf((s.st || {}).act, (s.st || {}).title, s.app))} · ${esc(stLine(s))}</p>
+  openDlg(`👁 ${t('roll')} ${roll}${nameOf(roll) ? ' · ' + nameOf(roll) : ''}`, `<div class="big">${okImg(s.img) ? `<img id="bigimg" src="${esc(s.img)}" alt="">` : `<img id="bigimg" alt="">`}</div><p id="bigst" style="margin:10px 0 0;font-weight:600">${ICON[s.app] || ''} ${esc(titleOf((s.st || {}).act, (s.st || {}).title, s.app))} · ${esc(stLine(s))}</p>
     <div class="row" style="margin-top:10px"><button class="btn" data-x="msg">💬 ${esc(t('msg'))}</button><button class="btn" data-x="send">📤 ${esc(t('send'))}</button>${QUIZ_APPS.includes(s.app) ? `<button class="btn" data-x="quiz">📝 ${esc(t('quiz'))}</button>` : ''}</div>`,
     (x) => { if (x === 'msg') msgDlg(roll); else if (x === 'send') picker('open', roll); else if (x === 'quiz') picker('quiz', roll); });
 }
@@ -459,16 +535,23 @@ function detailDlg(rid) {
 }
 function classesDlg() {
   const all = Object.entries(D.classes).sort((a, b) => b[1].last - a[1].last);
-  openDlg('☰ ' + t('classes'), `<button class="btn pri" data-x="new">＋ ${esc(t('newClass'))}</button>${all.map(([c, x]) => `<div class="it"><div class="t"><b>${esc(x.name || t('cls'))} · ${esc(c)}</b><small>${new Date(x.last).toLocaleString()} · ${x.results.length} ${esc(t('results'))}</small></div><button class="btn sm" data-x="open" data-c="${esc(c)}">${esc(t('open'))} ›</button></div>`).join('')}`,
-    (x, b) => { if (x === 'new') { closeDlg(); closeLinks(); D.cur = null; save(); S.students.clear(); render(); } else if (x === 'open') { closeDlg(); openClass(b.dataset.c); } });
+  openDlg('☰ ' + t('classes'), `<button class="btn pri" data-x="new">＋ ${esc(t('newClass'))}</button>${all.map(([c, x]) => `<div class="it"><div class="t"><b>${esc(x.name || t('cls'))} · ${esc(c)}</b><small>${new Date(x.last).toLocaleString()} · ${x.results.length} ${esc(t('results'))}</small></div>${c === D.cur ? '' : `<button class="btn sm bad" data-x="del" data-c="${esc(c)}" title="${esc(t('del'))}" aria-label="${esc(t('del'))} · ${esc(x.name || t('cls'))} ${esc(c)}">🗑</button>`}<button class="btn sm" data-x="open" data-c="${esc(c)}">${esc(t('open'))} ›</button></div>`).join('')}`,
+    (x, b) => { if (x === 'new') { closeDlg(); closeLinks(); D.cur = null; save(); S.students.clear(); render(); } else if (x === 'open') { closeDlg(); openClass(b.dataset.c); }
+      else if (x === 'del') { const c = b.dataset.c; if (c !== D.cur && D.classes[c] && confirm(t('delQ', { c }))) { delete D.classes[c]; save(); classesDlg(); if (!D.cur) render(); } } });
 }
 async function endClass() {
   broadcast({ t: 'cmd', do: 'end' }); for (const s of S.students.values()) tickAtt(s); S.frozen = null; S.target = null;
-  const code = D.cur, C = cls(), useRelay = RH.ok && C; const left = RH.q.splice(0);
+  const code = D.cur, C = cls(), useRelay = !!(C && C.tk && (RH.ok || RH.opened === code)); const left = RH.q.splice(0);
+  const x = useRelay ? (RH.closing = { code, tk: C.tk, down: left, seq: RH.seq }) : null;
   await sleep(800); closeLinks(); D.cur = null; save(); S.students.clear(); render();
-  // on the relay: the "end" goes out now, and the class is deleted once every app has had time to read it
-  if (useRelay) { await relay.post({ a: 't', code, tk: C.tk, since: RH.seq, down: left }); await sleep(6000); if (D.cur !== code) relay.post({ a: 'close', code, tk: C.tk }); }
+  if (!x) return;
+  // on the relay: the "end" goes out now (a single copy for everyone), and the class is deleted once every app has had
+  // time to read it; if this page is closed before that, it is deleted at once (pagehide, below)
+  await relay.post({ a: 't', code, tk: x.tk, since: x.seq, down: x.down }); x.down = [];
+  await sleep(6000); if (RH.closing === x) { RH.closing = null; if (D.cur !== code) relay.post({ a: 'close', code, tk: x.tk }, 8000, true); }
 }
+window.addEventListener('pagehide', () => { const x = RH.closing; if (!x) return; RH.closing = null;
+  if (x.down.length) relay.post({ a: 't', code: x.code, tk: x.tk, since: x.seq, down: x.down }, 8000, true); relay.post({ a: 'close', code: x.code, tk: x.tk }, 8000, true); });
 
 // ------------------------------------------------------------ clicks
 document.addEventListener('click', (e) => {
@@ -489,6 +572,10 @@ document.addEventListener('click', (e) => {
   else if (a === 'lower') { const s = S.students.get(roll); send(s, { t: 'cmd', do: 'help_off' }); if (s) { s.st.help = false; renderCard(s); } }
   else if (a === 'watch') watchDlg(roll); else if (a === 'msg1') msgDlg(roll); else if (a === 'send1') picker('open', roll); else if (a === 'quiz1') picker('quiz', roll);
   else if (a === 'forget') { S.students.delete(roll); renderTab(); }
+  else if (a === 'remove') { const s = S.students.get(roll); if (!s || !confirm(t('removeQ', { r: roll }))) return; // (their app is told the class has ended for it)
+    send(s, { t: 'cmd', do: 'end' }); tickAtt(s); S.students.delete(roll); S.removed[roll] = Date.now() + 20000; const c = s.conn; if (c) setTimeout(() => { try { c.close(); } catch (x) {} }, 600); refreshStudents(); }
+  else if (a === 'appf') { S.appF = b.dataset.v || ''; renderTab(); }
+  else if (a === 'lowerall') { broadcast({ t: 'cmd', do: 'help_off' }); for (const s of S.students.values()) if (s.st) s.st.help = false; renderTab(); }
   else if (a === 'detail') detailDlg(b.dataset.rid);
   else if (a === 'csv') csv(); else if (a === 'print') window.print();
 });
@@ -497,4 +584,4 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 window.addEventListener('beforeunload', () => { for (const s of S.students.values()) tickAtt(s); try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} });
 
 render(); if (D.cur && D.classes[D.cur]) host();
-window.DUETCLASS = { S, D, RH, broadcast, cls, catLoad, sendOpen, canOpen }; // for tests
+window.DUETCLASS = { S, D, RH, broadcast, cls, catLoad, sendOpen, canOpen, itemOf, handle, startClass, relayCome, online, endClass, get CAT() { return CAT; } }; // for tests

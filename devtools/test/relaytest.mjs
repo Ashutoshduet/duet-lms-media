@@ -128,7 +128,8 @@ setLimits({ sweep_p: 1000000 });
 setNow(61);
 { const r = await T({ since: 0 }); ok(r.status === 200, 'a minute later the class is still there'); }
 setNow(11 * 60);
-{ const r = await T({ since: 0 }); ok((r.j.up || []).length === 0, 'after 10 minutes old messages are gone'); ok(r.j.roster && Object.keys(r.j.roster).length === 0, 'students who stopped asking for 2 minutes are off the roster'); }
+{ const r = await T({ since: 0 }); ok((r.j.up || []).length === 0, 'after 10 minutes old messages are gone'); const ro = r.j.roster || {};
+  ok(Object.keys(ro).length > 0 && Object.values(ro).every((x) => x[1] >= 120), 'students who stopped asking for 2 minutes stay on the roster, shown as away (' + JSON.stringify(ro) + ')'); }
 setNow(11 * 60 + 31 * 60);
 { const r = await T({ since: 0 }); ok(r.status === 404 && r.j.err === 'nocode', '30 minutes after the teacher page last asked, the class is gone'); }
 setNow(0);
@@ -144,6 +145,74 @@ setLimits({ sweep_p: 1 }); setNow(6 * 3600);
 await req(null, { method: 'POST', raw: JSON.stringify({ a: 'join', code: '1357', roll: '1', app: 'drone', sid: 'sid_sweep_01' }) });
 { const left = fs.readdirSync(data); ok(!left.some((f) => /^c\d+\.json$/.test(f)), 'the sweep removed every expired class: ' + left.filter((f) => f.startsWith('c')).join(',')); ok(left.filter((f) => f.startsWith('r-')).length <= 3, 'and the old minute counters (' + left.filter((f) => f.startsWith('r-')).length + ' left, from this minute)'); }
 setNow(0); setLimits({ sweep_p: 1000000 });
+
+// ---------------------------------------------------------------- review 1 (Build 7)
+const files = () => fs.readdirSync(data);
+const S = (code, roll, sid, o = {}) => req({ a: 's', code, roll, sid, since: 0, up: [], ...o });
+// finding 2: the sweep never deletes a class that is being written; a file it cannot read goes only when it is old
+{ await req({ a: 'open', code: '3141', tk: TK }); fs.writeFileSync(path.join(data, 'c3142.json'), ''); fs.writeFileSync(path.join(data, 'c3143.json'), '{"half":');
+  setLimits({ sweep_p: 1 });
+  let lost = 0; for (let i = 0; i < 12; i++) { const r = await req({ a: i % 2 ? 'join' : 't', code: '3141', tk: TK, roll: String(40 + i), app: 'space', sid: 'sid_sweeprace' + i, since: 0 }); if (r.status !== 200) lost++; }
+  ok(lost === 0 && fs.existsSync(path.join(data, 'c3141.json')), 'a sweep on every request (12 requests) never removes the live class');
+  ok(fs.existsSync(path.join(data, 'c3142.json')) && fs.existsSync(path.join(data, 'c3143.json')), 'an empty or half-written class file that is new is kept by the sweep (it may be being written)');
+  setNow(31 * 60); await req({ a: 'join', code: '9998', roll: '1', app: 'drone', sid: 'sid_sweep_02' });
+  ok(!fs.existsSync(path.join(data, 'c3142.json')) && !fs.existsSync(path.join(data, 'c3143.json')), 'once nobody has written them for 30 minutes, unreadable class files are removed');
+  setNow(0); setLimits({ sweep_p: 1000000 }); }
+// finding 3: back after a Wi-Fi drop of more than 2 minutes, even when joining is locked
+{ await req({ a: 'open', code: '2718', tk: TK }); const j = await req({ a: 'join', code: '2718', roll: '21', app: 'drone', sid: 'sid_rejoin21' });
+  await req({ a: 'join', code: '2718', roll: '22', app: 'space', sid: 'sid_rejoin22' });
+  setNow(3 * 60); await req({ a: 't', code: '2718', tk: TK, since: 0 });
+  const r = await S('2718', '21', 'sid_rejoin21'); ok(j.status === 200 && r.status === 200 && r.j.ok, 'a student back after 3 minutes without Wi-Fi goes on (no "bad")');
+  const ro = (await req({ a: 't', code: '2718', tk: TK, since: 0, lock: true })).j.roster; ok(ro['21'][1] === 0 && ro['21'][0] === 'drone' && ro['22'][1] >= 180, 'the roster shows 21 back in Drone and 22 away');
+  setNow(8 * 60); await req({ a: 't', code: '2718', tk: TK, since: 0, lock: true });
+  const r2 = await S('2718', '22', 'sid_rejoin22'); ok(r2.status === 200, 'joining is locked, but a student away for 8 minutes comes back');
+  const r3 = await req({ a: 'join', code: '2718', roll: '22', app: 'body', sid: 'sid_rejoin22b' }); ok(r3.status === 200, 'and may join again from another app while locked');
+  const r4 = await S('2718', '23', 'sid_rejoin23', { app: 'drone' }); ok(r4.status === 403 && r4.j.err === 'locked', 'a new roll number is still kept out while locked');
+  await req({ a: 't', code: '2718', tk: TK, since: 0, lock: false });
+  const r5 = await S('2718', '24', 'sid_rejoin24'); ok(r5.status === 400, 'an unknown roll with no app is refused (the apps now send their app every time)');
+  const r6 = await S('2718', '24', 'sid_rejoin24', { app: 'maths' }); ok(r6.status === 200, 'with its app it is let in');
+  setNow(0); }
+// only students who asked in the last 2 minutes count towards the limit
+{ setLimits({ sweep_p: 1000000, max_students: 2 }); await req({ a: 'open', code: '1618', tk: TK });
+  await req({ a: 'join', code: '1618', roll: '1', app: 'drone', sid: 'sid_full_0001' }); await req({ a: 'join', code: '1618', roll: '2', app: 'drone', sid: 'sid_full_0002' });
+  setNow(3 * 60); await req({ a: 't', code: '1618', tk: TK, since: 0 });
+  const a = await req({ a: 'join', code: '1618', roll: '3', app: 'drone', sid: 'sid_full_0003' }), b = await req({ a: 'join', code: '1618', roll: '4', app: 'drone', sid: 'sid_full_0004' });
+  ok(a.status === 200 && b.status === 200, 'students away for 3 minutes do not fill the class');
+  const c = await S('1618', '1', 'sid_full_0001'); ok(c.status === 403 && c.j.err === 'full', 'but one of them cannot come back while 2 others are active (full)');
+  setNow(0); setLimits({ sweep_p: 1000000 }); }
+// finding 4: one message for everyone ("*") with 80 students; one app ("@drone"); 100 messages a request
+{ await req({ a: 'open', code: '8080', tk: TK }); const apps = ['drone', 'space', 'robotics', 'science']; let joined = 0;
+  for (let i = 1; i <= 80; i++) { const r = await req({ a: 'join', code: '8080', roll: String(i), app: apps[i % 4], sid: 'sid_eighty' + String(i).padStart(3, '0') }); if (r.status === 200) joined++; }
+  ok(joined === 80, '80 students join: ' + joined);
+  const x81 = await req({ a: 'join', code: '8080', roll: '81', app: 'drone', sid: 'sid_eighty081' }); ok(x81.status === 403 && x81.j.err === 'full', 'the 81st is refused');
+  const t1 = await req({ a: 't', code: '8080', tk: TK, since: 0, down: [{ to: '*', m: { t: 'cmd', do: 'end' } }, { to: '@drone', m: { t: 'cmd', do: 'open', id: 'village:race', app: 'drone' } }, { to: '@nope', m: { t: 'cmd', do: 'unfreeze' } }, { to: '@', m: { t: 'cmd', do: 'unfreeze' } }] });
+  const cf = JSON.parse(fs.readFileSync(path.join(data, 'c8080.json'), 'utf8'));
+  ok(t1.status === 200 && cf.dn.length === 2 && cf.dn[0][2] === '*' && cf.dn[1][2] === '@drone', 'End class for 80 students is stored once ("*"), an app message once ("@drone"); a bad app target is dropped');
+  let got = 0, drone = 0, wrong = 0;
+  for (let i = 1; i <= 80; i++) { const d = (await S('8080', String(i), 'sid_eighty' + String(i).padStart(3, '0'))).j.down || [];
+    if (d.some((m) => m.do === 'end')) got++; const op = d.some((m) => m.do === 'open'); if (op && apps[i % 4] === 'drone') drone++; if (op && apps[i % 4] !== 'drone') wrong++; }
+  ok(got === 80, 'every one of the 80 students gets "End class": ' + got);
+  ok(drone === 20 && wrong === 0, 'only the 20 Drone students get the Drone message: ' + drone + ' (others ' + wrong + ')');
+  const many = Array.from({ length: 120 }, (_, i) => ({ to: String(i % 80 + 1), m: { t: 'cmd', do: 'msg', p: i % 10 } }));
+  const before = cf.seq, t2 = await req({ a: 't', code: '8080', tk: TK, since: 0, down: many }); const cf2 = JSON.parse(fs.readFileSync(path.join(data, 'c8080.json'), 'utf8'));
+  ok(t2.status === 200 && cf2.seq - before === 100, '100 messages are taken in one request (the rest wait for the next): ' + (cf2.seq - before));
+  ok(fs.statSync(path.join(data, 'c8080.json')).size < 60000, 'the class file stays small: ' + fs.statSync(path.join(data, 'c8080.json')).size + ' bytes'); }
+// finding 8: a class is not taken over while its teacher's laptop sleeps
+{ await req({ a: 'open', code: '1492', tk: TK }); setNow(5 * 60); const r = await req({ a: 'open', code: '1492', tk: TK2 }); ok(r.status === 409 && r.j.err === 'inuse', 'after 5 minutes without the teacher the code is still in use for another key');
+  setNow(25 * 60); const r1 = await req({ a: 'open', code: '1492', tk: TK2 }); ok(r1.status === 409, 'and after 25 minutes');
+  setNow(31 * 60); const r2 = await req({ a: 'open', code: '1492', tk: TK2 }); ok(r2.status === 200, 'only when the class has expired (30 minutes) may another key use the code');
+  const r3 = await req({ a: 't', code: '1492', tk: TK, since: 0 }); ok(r3.status === 403 && r3.j.err === 'key', 'the old page then gets "key" (it shows an error)'); setNow(0); }
+// finding 12: no counter files for classes that do not exist; storage only outside the web folder
+{ const n0 = files().filter((f) => f.startsWith('r-')).length; let st = [];
+  for (let i = 0; i < 15; i++) { st.push((await req({ a: 't', code: '7070', tk: 'madeupkey_' + i + '_abcdefghijk', since: 0 })).status); st.push((await S('7071', String(i + 1), 'sid_madeup_' + i)).status); st.push((await req({ a: 'join', code: '7072', roll: '5', app: 'drone', sid: 'sid_madeupj' + i })).status); }
+  const n1 = files().filter((f) => f.startsWith('r-')).length;
+  ok(st.every((x) => x === 404) && n1 - n0 <= 1, `45 requests with made-up codes, keys and devices make no counter files (${n0} -> ${n1}, only the address counter)`); }
+{ setLimits({ sweep_p: 1000000, data: path.join(dir, 'data') }); const r = await req({ a: 'open', code: '4444', tk: TK }); const p = await req(null, { method: 'GET', query: '?ping=1' });
+  ok(r.status === 503 && r.j.err === 'storage' && p.status === 503, 'a data folder inside the web folder is refused: the relay is off (503)');
+  ok(!fs.existsSync(path.join(dir, 'data', 'c4444.json')), 'and nothing was written there'); fs.rmSync(path.join(dir, 'data'), { recursive: true, force: true });
+  setLimits({ sweep_p: 1000000, data: null }); const r2 = await req({ a: 'open', code: '4444', tk: TK }); const p2 = await req(null, { method: 'GET', query: '?ping=1' });
+  ok(r2.status === 503 && p2.status === 503 && !fs.existsSync(path.join(dir, 'data')), 'with no private folder next to the web folder: 503, and no ./data folder is made');
+  setLimits({ sweep_p: 1000000 }); }
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

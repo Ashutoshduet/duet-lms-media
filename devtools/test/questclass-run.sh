@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build 7 tests (the class page with all six apps, and the class relay), on the owner's computer. Each piece runs in
 # under 3 minutes:   devtools/test/questclass-run.sh <part> [port]
-#   parts: relay (the PHP relay alone) · teacher · p2p · p2pb · relayui · relayc · relayb · panels · panels2 · sci · sci2 · xr
+#   parts: relay (the PHP relay alone) · teacher · p2p · p2pb · relayui · relayc · relayb · relayd · panels · panels2 · sci · sci2 · xr
 #   (see devtools/test/questclass.mjs and devtools/CLASSROOM.md)
 # Needs Playwright with its Chromium (NODE_PATH) and the PHP server in WebAssembly: node $B5ENV/phpserve.mjs <root> <port>
 # (B5ENV defaults to $HOME/b5env). The site is served from a temporary folder of links to this repo's apps, plus
@@ -19,6 +19,9 @@ if [ "$P" = "relay" ]; then
 fi
 cp "$REPO/devtools/classrelay/relay.php" "$SITE/classrelay/relay.php"
 printf "<?php\n\$CFG['origins'][] = 'http://127.0.0.1:%s';\n\$CFG['data'] = '%s';\n" $PORT "$TMP/relaydata" > "$SITE/classrelay/relay-test-config.php"
+# (the relay's clock: the tests move it forward to try "more than 2 minutes away")
+printf "\$o = @file_get_contents(__DIR__ . '/relay-test-now.txt'); if (\$o !== false && \$o !== '') \$CFG['now'] = time() + (int)\$o;\n" >> "$SITE/classrelay/relay-test-config.php"
+echo 0 > "$SITE/classrelay/relay-test-now.txt"; export RELAYDIR="$SITE/classrelay" RELAYDATA="$TMP/relaydata"
 node "$ENV/phpserve.mjs" "$SITE" $PORT > "$TMP/srv-$PORT.log" 2>&1 & SRV=$!
 for i in $(seq 1 20); do curl -s -m 5 -o /dev/null http://127.0.0.1:$PORT/class/ && break; sleep 0.5; done
 PT=$P; [ "$P" = "relayui" ] && PT=relay

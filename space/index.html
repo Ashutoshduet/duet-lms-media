@@ -2885,7 +2885,7 @@ function SaurXR(stage,menuEl,opt){
   const showRay=c=>(mode==="vr"||mode==="ar")&&c.userData.mode==="tracked-pointer";
   const grab={c:null,off:new T.Matrix4()},gm=new T.Matrix4(),gp=new T.Vector3(),gq=new T.Quaternion(),gs=new T.Vector3(),ge=new T.Euler(0,0,0,"YXZ");
   const ctrls=[0,1].map(i=>{const c=R.xr.getController(i);c.addEventListener("select",()=>onXRSelect(c));
-    c.addEventListener("selectstart",()=>{if(window.DuetGate&&DuetGate.active)return;if(mode==="vr"&&SPACE&&SPACE.hold)SPACE.hold(c,true)});c.addEventListener("selectend",()=>{if(SPACE&&SPACE.hold)SPACE.hold(c,false)});
+    c.addEventListener("selectstart",()=>{if(window.DuetGate&&DuetGate.active)return;if(window.DUETCL&&DUETCL.link.frozen)return;if(mode==="vr"&&SPACE&&SPACE.hold)SPACE.hold(c,true)});c.addEventListener("selectend",()=>{if(SPACE&&SPACE.hold)SPACE.hold(c,false)});
     c.addEventListener("squeezestart",()=>{if(!R.xr.isPresenting||!W.visible||(window.DuetGate&&DuetGate.active))return;W.updateMatrixWorld();c.updateMatrixWorld();grab.c=c;grab.off.copy(c.matrixWorld).invert().multiply(W.matrixWorld);hideHint()});
     c.addEventListener("squeezeend",()=>{if(grab.c===c)grab.c=null});
     const ln=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-1)]),new T.LineBasicMaterial({color:0xffb347,transparent:true,opacity:.8}));ln.scale.z=4;ln.visible=false;c.add(ln);c.userData.ln=ln;
@@ -2894,6 +2894,7 @@ function SaurXR(stage,menuEl,opt){
   if(window.DuetGate)DuetGate.attachVR({THREE:T,renderer:R,scene:S,camera:cam});
   function onXRSelect(c){
     if(window.DuetGate&&DuetGate.active)return;
+    if(window.DUETCL&&DUETCL.link.frozen)return; // "Eyes on me": nothing behind the teacher's cover can be pressed
     if(mode==="vr"&&SPACE){SPACE.select(c);return}
     if(bar.visible){const id=barHit(ctrlRay(c));if(id){barPress(id);return}}
     if(mode==="ar"&&!placed){if(reticle.visible)placeAt(reticle.matrix);return}
@@ -3517,7 +3518,7 @@ function VRHub(o){
         if(a.panel)hov.set(a.panel,(hov.get(a.panel)||a.btn&&a.btn.id)||null)}else d.visible=false});
     for(const p of panels){const h=hov.has(p)?hov.get(p):null;if(p.hover!==h){p.hover=h;p.setHL(h)}}}
   function press(a,c){
-    if(!a)return false;H.lastHit=a;
+    if(!a)return false;if(window.DUETCL&&DUETCL.link.frozen)return false;H.lastHit=a;
     if(a.panel){if(a.btn&&a.panel.onPress){a.panel.onPress(a.btn.id,c);haptic(c)}return true}
     if(a.pick&&H.scene&&H.scene.pick){H.scene.pick(a.pick.userData.pick||a.pick,c);haptic(c);return true}
     return false}
@@ -3781,7 +3782,8 @@ function VRHub(o){
 
   /* ---------- public ---------- */
   let frames=0;const saved={};
-  return {
+  const frozen=()=>!!(window.DUETCL&&DUETCL.link.frozen); // "Eyes on me": the class has paused this app
+  const api={
     enter(arg,eo){saved.near=cam.near;saved.far=cam.far;cam.near=.05;cam.far=3000;cam.updateProjectionMatrix();
       rig.add(cam);cam.position.set(0,0,0);cam.quaternion.identity();ctrls.forEach(c=>rig.add(c));frames=0;H.pending=arg||"lobby";menuOn=true;
       H.gazeMode=!!(eo&&eo.gaze&&gz);menuYaw=null;GZ.key=null;if(H.gazeMode){cam.add(gz);gz.position.set(0,0,0);gz.quaternion.identity();cam.add(ret);ret.visible=true}
@@ -3803,23 +3805,25 @@ function VRHub(o){
       if(H.gazeMode)updGaze(dt);else updPointers();
       if(H.classFrame)H.classFrame(dt)},
     active:()=>!!H.scene||frames<3,
-    select(c){if(c.userData.justGrabbed){c.userData.justGrabbed=false;return}
+    select(c){if(frozen())return;if(c.userData.justGrabbed){c.userData.justGrabbed=false;return}
       if(SND.blocked){SND.blocked=false;if(SND.ambWant)H.ambient(SND.ambWant,true)}
       if(NAR.blocked){const b=NAR.blocked;NAR.blocked=null;H.say(b,true)}if(board.mesh.visible&&performance.now()<boardUntil-1000)boardUntil=performance.now()+600;const a=c.userData.aim||H.aimFrom(c);if(!press(a,c)&&H.scene&&H.scene.empty)H.scene.empty(c)},
-    hold(c,on){if(on){c.userData.justGrabbed=false;const a=c.userData.aim||H.aimFrom(c);
+    hold(c,on){if(on&&frozen())return;if(on){c.userData.justGrabbed=false;const a=c.userData.aim||H.aimFrom(c);
         if(a&&a.pick&&H.scene&&H.scene.grab){const spec=H.scene.grab(a.pick.userData.pick||a.pick,a);if(spec&&startGrab(c,spec,a))return}
         if(a)return;holds.set(c,performance.now())}else{endGrab(c);holds.delete(c)}},
     pad:{immersive:true,look3d:true,
       look:(x,y,dt)=>H.move(x,y,0,0,false,dt,{speed:H.scene&&H.scene.flySpeed,noFly:H.scene&&H.scene.noFly}),
       zoom:(z,dt)=>H.move(0,0,0,-z,false,dt,{speed:H.scene&&H.scene.flySpeed,noFly:H.scene&&H.scene.noFly}),
-      a:()=>{if(SND.blocked){SND.blocked=false;if(SND.ambWant)H.ambient(SND.ambWant,true)}if(NAR.blocked){const b=NAR.blocked;NAR.blocked=null;H.say(b,true)}const a=H.aimGaze();if(!press(a,null)&&H.scene&&H.scene.btnA)H.scene.btnA()},
-      b:()=>{if(card.mesh.visible)H.hideCard();else if(H.scene&&H.scene.btnB)H.scene.btnB();else go("lobby");return true},
-      x:()=>{if(H.scene&&H.scene.btnX)H.scene.btnX()},y:()=>{menuOn=!menuOn},start:()=>{if(H.gazeMode&&o.onRecenter)o.onRecenter()},
-      prev:()=>{if(H.scene&&H.scene.prev)H.scene.prev()},next:()=>{if(H.scene&&H.scene.next)H.scene.next();else if(H.scene&&H.scene.btnA)H.scene.btnA()},
-      dpad:d=>{if(d==="left"&&H.scene&&H.scene.prev)H.scene.prev();else if(d==="right"&&H.scene&&H.scene.next)H.scene.next();return true},
+      a:()=>{if(frozen())return;if(SND.blocked){SND.blocked=false;if(SND.ambWant)H.ambient(SND.ambWant,true)}if(NAR.blocked){const b=NAR.blocked;NAR.blocked=null;H.say(b,true)}const a=H.aimGaze();if(!press(a,null)&&H.scene&&H.scene.btnA)H.scene.btnA()},
+      b:()=>{if(frozen())return true;if(card.mesh.visible)H.hideCard();else if(H.scene&&H.scene.btnB)H.scene.btnB();else go("lobby");return true},
+      x:()=>{if(frozen())return;if(H.scene&&H.scene.btnX)H.scene.btnX()},y:()=>{menuOn=!menuOn},start:()=>{if(H.gazeMode&&o.onRecenter)o.onRecenter()},
+      prev:()=>{if(frozen())return;if(H.scene&&H.scene.prev)H.scene.prev()},next:()=>{if(frozen())return;if(H.scene&&H.scene.next)H.scene.next();else if(H.scene&&H.scene.btnA)H.scene.btnA()},
+      dpad:d=>{if(frozen())return true;if(d==="left"&&H.scene&&H.scene.prev)H.scene.prev();else if(d==="right"&&H.scene&&H.scene.next)H.scene.next();return true},
       helpXR:()=>H.hint(H.gazeMode?"Bluetooth controller":"Gamepad",[["Left stick","move"],["A / OK","press what you look at"],["B","back"],["LB / RB","previous / next"],["X","scene button (speed)"],["Y  ·  ☰","menu  ·  re-centre"]],9)},
     go,H
   };
+  H.hubSelect=c=>api.select(c); // (for tests: a controller's trigger)
+  return api;
 }
 
 /* ================= LOBBY ================= */

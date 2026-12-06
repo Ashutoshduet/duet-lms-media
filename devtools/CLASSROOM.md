@@ -64,17 +64,25 @@ networks that block WebRTC, Hinglish and large text on the teacher's page, and "
 ## The relay (`devtools/classrelay/`)
 - `relay.php` (PHP 7.4+, no database): one JSON file per class, under a file lock. It stores the class code, a hash of
   the teacher page's key, roll numbers with their app and a random device id, and messages checked field by field
-  (the same rules as classnet.js). Limits: 16 KB a request, 20 messages a request, 80 students a class, 400 messages
-  waiting, 3 000 classes, requests a minute per student (60), per teacher page (150) and per address (1 800: a whole
-  school can share one address). Forgets: a message after 10 min, a student who stops asking after 2 min, a class 30 min
-  after the teacher's page stops asking and 4 h after it was opened; **End class** deletes it at once.
+  (the same rules as classnet.js). Limits: 16 KB a request, 20 messages a request (the teacher's page: 100), 80 active
+  students a class, 1 000 messages waiting, 3 000 classes, requests a minute per student (60), per teacher page (150)
+  and per address (1 800: a whole school can share one address); the per-student and per-teacher counters are made only
+  for a class that exists. A message for everyone (`"*"`) or for one app (`"@drone"`) is stored once.
+  Forgets: a message after 10 min, a class 30 min after the teacher's page stops asking and 4 h after it was opened;
+  **End class** deletes it at once (also when the page is closed during the 6 s wait: a keepalive request). A student
+  who stops asking for 2 min is shown as away and no longer counts towards the 80, but keeps the place: back on Wi-Fi
+  (even after a long drop, even when joining is locked) the app goes on. Another key may use a code only after its
+  class has expired (30 min idle); a brand-new class whose code is taken moves to a new code by itself.
+- The sweep (1 request in 25) takes each class file under the same lock as a request (skipped when busy) and deletes a
+  file it cannot read only when nobody has written it for 30 minutes.
 - No IP log: an address is only counted for a minute, as an HMAC with a key that changes every day; the counter file is
   deleted after 2 minutes. The script writes no log. (The web server's own access log on Hestia is not under the
   script's control: see "Upload" below.)
 - CORS: only `https://ashutoshduet.github.io` and `https://duetpower.in`. A POST without one of them is refused.
 - Upload (by a person, not done yet): `relay.php` and `.htaccess` to `duetpower.in/classrelay/`. It keeps its data in
-  `../../private/classrelay` (outside the web folder; Hestia has `private/` next to `public_html/`) and only if that
-  folder is missing in `classrelay/data/` (closed by the .htaccess it writes there). Then `https://duetpower.in/classrelay/relay.php?ping=1`
+  `../../private/classrelay` (outside the web folder; Hestia has `private/` next to `public_html/`). If that folder
+  cannot be made or written, the relay answers 503 and stays off (nothing is ever kept in the web folder, so nginx
+  needs no rule for it). Then `https://duetpower.in/classrelay/relay.php?ping=1`
   must answer `{"ok":1,"relay":1,"v":1}`; the apps and the class page use it from then on, with no new app version.
   Optional: switch off the access log for `/classrelay/` in the Hestia web template (nginx `access_log off;` in a
   `location /classrelay/` block), so no address is kept anywhere.
@@ -95,16 +103,24 @@ networks that block WebRTC, Hinglish and large text on the teacher's page, and "
 ## Tests
 On the owner's computer (Playwright 1.63 + headless Chromium, PHP 8.3 through WebAssembly in `$HOME/b5env`):
 `devtools/test/questclass-run.sh <part> [port]` runs one piece (under 3 minutes) with its own PHP server and a temporary
-site of links to this repo (`relay`, then `teacher p2p p2pb relayui relayc relayb panels panels2 sci sci2 xr`;
+site of links to this repo (`relay`, then `teacher p2p p2pb relayui relayc relayb relayd panels panels2 sci sci2 xr`;
 screenshots in `/tmp/duet-questclass/shots`; `xr` needs `devtools/node_modules/iwer`, from `./devtools/setup.sh`).
 - `node devtools/test/relaytest.mjs <docroot> <port>` with `node phpserve.mjs <docroot> <port>`: the relay through a real
   PHP server (CORS, input checks, names / typed text / pictures dropped, nothing with a name or an address stored,
-  replaced device, lock, full class, rate limits, every time limit, End class, the sweep). 63 checks.
+  replaced device, lock, full class, rate limits, every time limit, End class, the sweep; review 1: the sweep never
+  deletes a class being written, back after more than 2 minutes and in a locked class, only active students count
+  towards 80, one message for 80 students ("*") and per app ("@drone"), 100 commands a request, no takeover before a
+  class expires, no counter files for made-up classes, 503 when the data folder is in the web folder or missing). 90 checks.
 - `PART=<part> BASE=http://127.0.0.1:<port> node devtools/test/questclass.mjs <shots>` with the site and `classrelay/relay.php`
   (and a `relay-test-config.php` allowing that origin) served by the same PHP server. Parts (each under 3 minutes):
   `teacher` (the page alone, six apps, Hindi / Hinglish / large text / a phone), `p2p` and `p2pb` (a teacher with
   Drone, Robotics and Space students over the real public PeerJS server), `relay`, `relayc`, `relayb` (the same through
   the relay), `panels` / `panels2` (the class pages on the headset panels), `xr` (WebXR on an emulated Quest 3, IWER:
   menu / tab / panel, "eyes on your teacher" in front of the eyes, the teacher's "open" in VR), `sci` (Science through
-  the relay, a quiz), `sci2` (Science and Human Body over the direct link: quiz with answers, watch).
+  the relay, a quiz), `sci2` (Science and Human Body over the direct link: quiz with answers, watch), `relayd` (light
+  students, classnet.js alone in a page: one relay message for all / per app, joining a paused class, back after
+  3 minutes away in a locked class, the relay switched off for one, auto-rejoin giving up, a code clash, the "key"
+  error, End class when the page is closed at once). Review 1 also added: XSS payloads (pictures, status, results) on
+  the teacher's page directly and over a real link, raised hands first, app filter, remove, delete old classes, labels,
+  the catalogue loaded again, the drone / space paused against headset input, Robotics with an emulated Quest = no relay.
 - The older `devtools/test/classtest.mjs` (puppeteer, Science / Maths / Human Body over PeerJS) still applies.

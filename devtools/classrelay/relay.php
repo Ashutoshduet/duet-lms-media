@@ -8,23 +8,26 @@
 //    is in, a random number for each student's device, and messages made only of fixed words, activity ids and numbers
 //    (step, battery, score, the number of a ready message). Every message is checked against a fixed list of fields:
 //    no names, no typed text, no pictures. Roll numbers are 1–8 characters with a digit and at most 2 letters.
-//  - how long: a message 10 minutes; a student who stops asking 2 minutes; a class 30 minutes after the teacher's page
-//    stops asking, and 4 hours after it was opened at the latest. "End class" deletes it at once.
+//  - how long: a message 10 minutes; a class 30 minutes after the teacher's page stops asking, and 4 hours after it was
+//    opened at the latest ("End class" deletes it at once). A student who stops asking for 2 minutes is shown as away
+//    (and no longer counts towards the 80 a class), but keeps the place: back on Wi-Fi it goes on, even in a locked class.
 //  - no IP log: the address is only used, as a keyed hash that changes every day, to count requests for a minute
 //    (a flood limit); that counter is deleted after 2 minutes. Nothing is written to any log by this script.
 //  - only our two sites may use it from a browser (CORS): https://ashutoshduet.github.io and https://duetpower.in.
-//  - limits: 16 KB a request, 20 messages a request, 80 students a class, 400 messages waiting, a few thousand classes,
-//    and requests per minute per student, per teacher page and per network address.
-// Storage: one small JSON file per class, in ../../private/classrelay (outside the web folder, on Hestia) when that
-// folder exists, else in ./data (closed to the web by the .htaccess this script writes there).
+//  - limits: 16 KB a request, 20 messages a request, 80 students a class, 1 000 messages waiting, a few thousand classes,
+//    and requests per minute per student, per teacher page and per network address (counted only for a class that exists).
+//    A message for everyone ("*") or for one app ("@drone") is stored once, not once per student.
+// Storage: one small JSON file per class, in ../../private/classrelay (outside the web folder: Hestia has private/ next
+// to public_html/). If that folder cannot be used the relay does not run (503): nothing is ever kept in the web folder.
 declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('log_errors', '0');
 
 $CFG = [
   'origins' => ['https://ashutoshduet.github.io', 'https://duetpower.in'],
-  'class_ttl' => 4 * 3600, 'idle_ttl' => 30 * 60, 'msg_ttl' => 600, 'student_ttl' => 120, 'inuse_s' => 120,
-  'max_body' => 16384, 'max_msgs' => 20, 'max_students' => 80, 'max_queue' => 400, 'max_classes' => 3000,
+  'class_ttl' => 4 * 3600, 'idle_ttl' => 30 * 60, 'msg_ttl' => 600, 'student_ttl' => 120,
+  'inuse_s' => 30 * 60, // another key may take a code over only once the class has expired (the key stays in the teacher's browser)
+  'max_body' => 16384, 'max_msgs' => 20, 'max_students' => 80, 'max_queue' => 1000, 'max_classes' => 3000, 'max_down' => 100,
   'rate_ip' => 1800, 'rate_student' => 60, 'rate_teacher' => 150, // requests a minute (a whole class can share one address)
   'data' => null, 'now' => null, 'sweep_p' => 25, // (a sweep for old files on 1 request in 25)
 ];
@@ -53,17 +56,18 @@ if ($origin !== '') {
   header('Access-Control-Max-Age: 86400');
 }
 if ($method === 'OPTIONS') { http_response_code(204); exit; }
-if ($method === 'GET') { if (isset($_GET['ping'])) out(200, ['ok' => 1, 'relay' => 1, 'v' => 1]); out(404, ['err' => 'nothing']); }
+if ($method === 'GET') { if (isset($_GET['ping'])) { dataDir(); out(200, ['ok' => 1, 'relay' => 1, 'v' => 1]); } out(404, ['err' => 'nothing']); }
 if ($method !== 'POST') out(405, ['err' => 'method']);
 
 // ---------------------------------------------------------------- storage
 function dataDir(): string {
   global $CFG; static $dir = null; if ($dir !== null) return $dir;
   $priv = dirname(__DIR__, 2) . '/private';
-  $dir = $CFG['data'] ?: (is_dir($priv) && is_writable($priv) ? $priv . '/classrelay' : __DIR__ . '/data');
-  if (!is_dir($dir)) @mkdir($dir, 0700, true);
-  if (strpos($dir, __DIR__) === 0 && !is_file($dir . '/.htaccess')) { @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n"); @file_put_contents($dir . '/index.html', ''); }
-  if (!is_dir($dir) || !is_writable($dir)) out(503, ['err' => 'storage']);
+  $dir = $CFG['data'] ?: (is_dir($priv) && is_writable($priv) ? $priv . '/classrelay' : '');
+  if ($dir !== '' && !is_dir($dir)) @mkdir($dir, 0700, true);
+  // no usable folder outside the web: the relay stays off (the apps then use the direct link only)
+  $in = fn($a, $b) => strpos(rtrim((string)(realpath($a) ?: $a), '/') . '/', rtrim((string)(realpath($b) ?: $b), '/') . '/') === 0;
+  if ($dir === '' || !is_dir($dir) || !is_writable($dir) || $in($dir, __DIR__)) { $dir = null; out(503, ['err' => 'storage']); }
   return $dir;
 }
 function salt(): string { // the key for the address hash: new every day
@@ -85,8 +89,13 @@ function sweep(): void {
   global $CFG; $d = dataDir(); $t = now();
   foreach (glob($d . '/r-*.txt') ?: [] as $f) if ($t - (int)@filemtime($f) > 120) @unlink($f);
   foreach (glob($d . '/c*.json') ?: [] as $f) {
-    $c = json_decode((string)@file_get_contents($f), true);
-    if (!is_array($c) || expired($c)) @unlink($f);
+    // under the same lock as withClass(): a class being written is never read half-way (skipped when busy)
+    $h = @fopen($f, 'r+'); if (!$h) continue;
+    if (!flock($h, LOCK_EX | LOCK_NB)) { fclose($h); continue; }
+    $c = json_decode((string)stream_get_contents($h), true);
+    // an unreadable file goes only when nobody has written it for a long time (never one that is just being written)
+    $gone = is_array($c) ? expired($c) : $t - (int)@filemtime($f) > $CFG['idle_ttl'];
+    if ($gone) { ftruncate($h, 0); flock($h, LOCK_UN); fclose($h); @unlink($f); } else { flock($h, LOCK_UN); fclose($h); }
   }
 }
 function expired(array $c): bool { global $CFG; $t = now(); return $t - (int)($c['t0'] ?? 0) > $CFG['class_ttl'] || $t - (int)($c['tl'] ?? 0) > $CFG['idle_ttl']; }
@@ -95,7 +104,11 @@ function expired(array $c): bool { global $CFG; $t = now(); return $t - (int)($c
 function withClass(string $code, callable $fn, bool $create = false) {
   $f = dataDir() . '/c' . $code . '.json';
   if (!$create && !is_file($f)) return $fn(null)[1];
-  $h = @fopen($f, 'c+'); if (!$h) out(503, ['err' => 'storage']); flock($h, LOCK_EX);
+  for ($i = 0; ; $i++) {
+    $h = @fopen($f, 'c+'); if (!$h) out(503, ['err' => 'storage']); flock($h, LOCK_EX);
+    // the sweep may have deleted this file while we waited for the lock: then open it again
+    if ((fstat($h)['nlink'] ?? 1) > 0 || $i > 2) break; flock($h, LOCK_UN); fclose($h);
+  }
   $raw = stream_get_contents($h); $c = $raw ? json_decode($raw, true) : null; if (!is_array($c) || expired($c)) $c = null;
   [$n, $ret] = $fn($c);
   if ($n === false || ($n === null && $c === null)) { ftruncate($h, 0); flock($h, LOCK_UN); fclose($h); @unlink($f); return $ret; }
@@ -105,8 +118,13 @@ function withClass(string $code, callable $fn, bool $create = false) {
 function prune(array &$c): void {
   global $CFG; $t = now();
   foreach (['up', 'dn'] as $q) { $c[$q] = array_values(array_filter($c[$q] ?? [], fn($x) => $t - $x[1] <= $CFG['msg_ttl'])); if (count($c[$q]) > $CFG['max_queue']) $c[$q] = array_slice($c[$q], -$CFG['max_queue']); }
-  foreach ($c['st'] ?? [] as $r => $s) if ($t - $s['l'] > $CFG['student_ttl']) unset($c['st'][$r]);
+  // students stay (back after a long Wi-Fi drop, they go on); only when the list is twice the limit do the longest away go
+  $st = (array)($c['st'] ?? []);
+  if (count($st) > 2 * $CFG['max_students']) { uasort($st, fn($a, $b) => $b['l'] <=> $a['l']); $st = array_slice($st, 0, 2 * $CFG['max_students'], true); }
+  $c['st'] = $st;
 }
+function active(array $c): int { global $CFG; $t = now(); $n = 0; foreach ((array)$c['st'] as $s) if ($t - $s['l'] <= $CFG['student_ttl']) $n++; return $n; }
+function classFile(string $code): string { return dataDir() . '/c' . $code . '.json'; }
 
 // ---------------------------------------------------------------- what is allowed in a message (the same as classnet.js)
 function rx(string $re, $v): ?string { return is_string($v) && preg_match($re, $v) ? $v : null; }
@@ -161,7 +179,8 @@ $t = now();
 if ($a === 'open' || $a === 't' || $a === 'close') { // ------------------------------------------------ the teacher's page
   $tk = rx('/^[A-Za-z0-9_-]{20,64}$/', $q['tk'] ?? null); if (!$tk) out(400, ['err' => 'bad']);
   $tkh = hash('sha256', 'duet-class|' . $tk);
-  if (overLimit("t|$code|$tkh", $CFG['rate_teacher'])) out(429, ['err' => 'slow']);
+  // (a per-teacher counter only for a class that exists: made-up keys and codes cannot fill the folder with counters)
+  if ($a !== 'open') { if (!is_file(classFile($code))) out(404, ['err' => 'nocode']); if (overLimit("t|$code|$tkh", $CFG['rate_teacher'])) out(429, ['err' => 'slow']); }
   if ($a === 'open') {
     $isNew = !is_file(dataDir() . "/c$code.json");
     if ($isNew && count(glob(dataDir() . '/c*.json') ?: []) >= $CFG['max_classes']) { sweep(); if (count(glob(dataDir() . '/c*.json') ?: []) >= $CFG['max_classes']) out(503, ['err' => 'busy']); }
@@ -178,15 +197,17 @@ if ($a === 'open' || $a === 't' || $a === 'close') { // ------------------------
     if (!hash_equals($c['tkh'], $tkh)) return [null, [403, ['err' => 'key']]];
     if ($a === 'close') return [false, [200, ['ok' => 1]]];
     $c['st'] = (array)$c['st']; prune($c); $c['tl'] = $t; $c['lock'] = !empty($q['lock']);
-    $down = is_array($q['down'] ?? null) ? array_slice($q['down'], 0, 60) : [];
+    $down = is_array($q['down'] ?? null) ? array_slice($q['down'], 0, $CFG['max_down']) : [];
     foreach ($down as $d) {
-      if (!is_array($d)) continue; $to = ($d['to'] ?? '') === '*' ? '*' : okRoll($d['to'] ?? null); $m = relayDown($d['m'] ?? null);
+      if (!is_array($d)) continue; $to0 = $d['to'] ?? ''; $m = relayDown($d['m'] ?? null);
+      // everyone ("*"), the students in one app ("@drone") or one roll number
+      $to = $to0 === '*' ? '*' : (is_string($to0) && strlen($to0) > 1 && $to0[0] === '@' && app_(substr($to0, 1)) ? $to0 : okRoll($to0));
       if ($to && $m) $c['dn'][] = [++$c['seq'], $t, $to, $m];
     }
     if (count($c['dn']) > $CFG['max_queue']) $c['dn'] = array_slice($c['dn'], -$CFG['max_queue']);
     $since = int_($q['since'] ?? 0, 0, PHP_INT_MAX) ?? 0; $up = []; $last = $since;
     foreach ($c['up'] as $x) if ($x[0] > $since) { $up[] = [$x[2], $x[3]]; $last = $x[0]; if (count($up) >= 200) break; }
-    $roster = []; foreach ($c['st'] as $roll => $s) $roster[(string)$roll] = [$s['app'], $t - $s['l']];
+    $roster = []; foreach ($c['st'] as $roll => $s) $roster[(string)$roll] = [$s['app'], $t - $s['l']]; // (the teacher's page shows away after 25 s)
     if (!$c['st']) $c['st'] = new stdClass();
     return [$c, [200, ['ok' => 1, 'seq' => count($up) >= 200 ? $last : $c['seq'], 'up' => $up, 'roster' => (object)$roster]]];
   });
@@ -196,17 +217,19 @@ if ($a === 'open' || $a === 't' || $a === 'close') { // ------------------------
 if ($a === 'join' || $a === 's') { // ------------------------------------------------ a student's app
   $roll = okRoll($q['roll'] ?? null); $sid = rx('/^[A-Za-z0-9_-]{8,32}$/', $q['sid'] ?? null);
   if (!$roll || !$sid) out(400, ['err' => 'bad']);
+  if (!is_file(classFile($code))) out(404, ['err' => 'nocode']);
   if (overLimit("s|$code|$roll|$sid", $CFG['rate_student'])) out(429, ['err' => 'slow']);
   $r = withClass($code, function ($c) use ($roll, $sid, $t, $q, $a, $CFG) {
     if (!$c) return [null, [404, ['err' => 'nocode']]];
     $c['st'] = (array)$c['st']; prune($c); $s = $c['st'][$roll] ?? null;
     if ($a === 'join' || !$s) {
       $app = app_($q['app'] ?? null) ?? ($s['app'] ?? null); if (!$app) return [null, [400, ['err' => 'bad']]];
+      // a roll number the class already has may come back while joining is locked (as on the direct link)
       if (!$s && $c['lock']) return [null, [403, ['err' => 'locked']]];
-      if (!$s && count($c['st']) >= $CFG['max_students']) return [null, [403, ['err' => 'full']]];
+      if ((!$s || $t - $s['l'] > $CFG['student_ttl']) && active($c) >= $CFG['max_students']) return [null, [403, ['err' => 'full']]];
       $c['st'][$roll] = $s = ['sid' => $sid, 'app' => $app, 'l' => $t];
       if ($a === 'join') return [$c, [200, ['ok' => 1, 'seq' => $c['seq']]]];
-    }
+    } elseif ($t - $s['l'] > $CFG['student_ttl'] && active($c) >= $CFG['max_students']) return [null, [403, ['err' => 'full']]]; // (back from away: a place among the 80 active)
     if (!hash_equals($s['sid'], $sid)) return [null, [409, ['err' => 'replaced']]];
     $c['st'][$roll]['l'] = $t;
     $up = is_array($q['up'] ?? null) ? array_slice($q['up'], 0, $CFG['max_msgs']) : [];
@@ -214,7 +237,8 @@ if ($a === 'join' || $a === 's') { // ------------------------------------------
     if (!empty($q['bye'])) unset($c['st'][$roll]);
     if (count($c['up']) > $CFG['max_queue']) $c['up'] = array_slice($c['up'], -$CFG['max_queue']);
     $since = int_($q['since'] ?? 0, 0, PHP_INT_MAX) ?? 0; $down = []; $seq = $c['seq'];
-    foreach ($c['dn'] as $x) if ($x[0] > $since && ($x[2] === '*' || $x[2] === $roll)) { $down[] = $x[3]; if (count($down) >= 50) { $seq = $x[0]; break; } }
+    $myApp = '@' . ($c['st'][$roll]['app'] ?? '');
+    foreach ($c['dn'] as $x) if ($x[0] > $since && ($x[2] === '*' || $x[2] === $roll || $x[2] === $myApp)) { $down[] = $x[3]; if (count($down) >= 50) { $seq = $x[0]; break; } }
     if (!$c['st']) $c['st'] = new stdClass();
     return [$c, [200, ['ok' => 1, 'seq' => $seq, 'down' => $down]]];
   });

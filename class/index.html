@@ -112,6 +112,8 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
 .appline{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-weight:600}
 .ci .ap{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
 .thumb .b.rl{top:auto;bottom:6px;left:6px;background:rgba(15,111,168,.85)}
+.thumb .b.bt.low{background:#b3261e;color:#fff}
+.row.filt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
 .target{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px dashed var(--accent);border-radius:12px;padding:8px 12px;margin:0 0 12px}
 .target span{flex:1;min-width:200px}.target small{color:var(--mute)}
 .warnline{color:var(--warn);font-weight:600;margin:6px 0}.mute{color:var(--mute)}.center{text-align:center}.btn.wide{width:100%;justify-content:center;margin-bottom:6px}
@@ -146,11 +148,11 @@ body.bigtext .toast{font-size:20px;padding:14px 20px}
   <div class="cname" id="cname"></div>
   <div class="sp"></div>
   <div class="seg" id="langs" role="group" aria-label="Language"><button data-l="en">EN</button><button data-l="hi">हिंदी</button><button data-l="hg">Hinglish</button></div>
-  <button class="btn sm" id="b-big" aria-pressed="false">A+</button>
+  <button class="btn sm" id="b-big" aria-pressed="false" aria-label="Large text" title="Large text">A+</button>
   <button class="btn sm" id="b-classes"></button>
 </header>
 <main id="app"></main>
-<dialog id="dlg"><div class="dh"><h3 id="dlg-h"></h3><button class="btn sm" id="dlg-x">✕</button></div><div class="db" id="dlg-b"></div></dialog>
+<dialog id="dlg"><div class="dh"><h3 id="dlg-h"></h3><button class="btn sm" id="dlg-x" aria-label="Close" title="Close">✕</button></div><div class="db" id="dlg-b"></div></dialog>
 <div class="toast" id="toast"></div>
 <script type="module" src="teacher.js"></script>
 </body>
