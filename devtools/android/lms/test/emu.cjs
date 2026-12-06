@@ -6,7 +6,11 @@
 //  - API calls go "to the internet": here a local copy of the LMS (PHP) – cookies and all; other media come from a
 //    fake internet that answers any picture / video / model address with a small real file;
 //  - offline: everything else fails like a phone with no network;
-//  - the bridge: window.DuetNative.info() and post(id, cmd, json), answers through DuetApp._reply / DuetApp._event.
+//  - the bridge: window.DuetNative.info(key) and post(key, id, cmd, json) in EVERY frame (as Android's
+//    addJavascriptInterface), doing nothing without this run's key; answers through DuetApp._reply / DuetApp._event;
+//  - the store's rules: RESERVE free space before every file (else every waiting lesson stops with "space"), files of
+//    the LMS saved / opened by the app itself (saveUrl / openUrl), sign-out wipe of the app's own copies;
+//  - the WebView's User-Agent ends with "DuetStemLmsApp/<version>" (LmsActivity), so requests to the LMS carry it.
 const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib'), crypto = require('crypto');
 
 const LMS = 'https://duetpower.in/lms/';
@@ -30,7 +34,7 @@ class Emu {
   /** o: { appDir, appJs, local (http://127.0.0.1:port), storeDir, video (a small video file), log } */
   constructor(o) {
     this.key = crypto.randomBytes(16).toString('hex');   // as LmsServer: a new key every app run, only in index.html
-    Object.assign(this, { refused: 0, online: true, unmetered: true, wifiOnly: true, zoom: 100, calls: [], net: [], ops: [], pages: new Set(), drop: null, slow: 0 }, o);
+    Object.assign(this, { refused: 0, online: true, unmetered: true, wifiOnly: true, zoom: 100, calls: [], net: [], ops: [], pages: new Set(), drop: null, hang: null, slow: 0, free: 5e9, held: [] }, o);
     fs.mkdirSync(this.storeDir, { recursive: true });
     this.idxFile = path.join(this.storeDir, 'index.json');
     this.idx = fs.existsSync(this.idxFile) ? JSON.parse(fs.readFileSync(this.idxFile, 'utf8')) : { files: {}, groups: {} };
@@ -51,10 +55,13 @@ class Emu {
   }
 
   async attach(ctx) {
+    this.ctx = ctx;
     await ctx.exposeBinding('__duetPost', (src, key, id, cmd, args) => {
       if (key !== this.key) { this.refused++; return; }            // LmsActivity.Bridge.post: no key, nothing done
       this.post(src.page, id, cmd, JSON.parse(args || '{}')).catch((e) => console.log('emu error', cmd, e));
     });
+    // the bridge object in every frame (Android puts it in each one); info() answers only with this run's key
+    await ctx.addInitScript((K) => { (function () { const k0 = K; window.DuetNative = { info: function (k) { return k === k0 && window.__duetInfo ? window.__duetInfo : '{}'; }, post: function (k, i, c, a) { window.__duetPost(k, i, c, a); } }; })(); }, this.key);
     await ctx.route('**/*', (r) => this.route(r));
     ctx.on('page', (p) => this.pages.add(p));
   }
@@ -79,6 +86,7 @@ class Emu {
       if (this.pagesOut && this.pagesOut[url]) return r.fulfill({ status: 200, headers: { 'Content-Type': 'text/html' }, body: this.pagesOut[url] });   // a test page of another site
       if (req.method() === 'GET' && this.idx.files[url]) return this.serveStored(r, url);
       if (!this.online) { this.net.push('X ' + url); return r.abort('internetdisconnected'); }
+      if (this.hang && this.hang.test(url)) { this.net.push('HANG ' + url); this.held.push(r); return; }   // lie-fi: no answer, ever
       if (url.startsWith(LMS)) return this.forward(r, url);
       const x = this.internet(url);
       this.net.push((x ? '200 ' : '404 ') + url);
@@ -88,10 +96,9 @@ class Emu {
     } catch (e) { console.log('route error', url, e.message); return r.abort('failed').catch(() => {}); }
   }
   inject(html) {
-    const shim = `<script>window.__duetInfo=${JSON.stringify(JSON.stringify(this.info()))};window.__duetInfoSet=function(s){window.__duetInfo=s};` +
-      `window.DuetNative={info:function(){return window.__duetInfo},post:function(k,i,c,a){window.__duetPost(k,i,c,a)}};</script>`;
-    // the app adds exactly these two script tags (LmsServer → LmsCore.inject); the shim stands in for addJavascriptInterface
-    return html.replace(/<head>/i, '<head>' + shim + `<script>window.__duetKey=${JSON.stringify(this.key)}</script><script src="./js/duet-app.js?v=a1"></script>`);
+    const shim = `<script>window.__duetInfo=${JSON.stringify(JSON.stringify(this.info()))};window.__duetInfoSet=function(s){window.__duetInfo=s};</script>`;
+    // the app adds exactly these two script tags (LmsServer → LmsCore.inject); the shim stands in for the app's state
+    return html.replace(/<head>/i, '<head>' + shim + `<script>window.__duetKey=${JSON.stringify(this.key)}</script><script src="./js/duet-app.js?v=a2"></script>`);
   }
   serveStored(r, url) {
     const e = this.idx.files[url], buf = fs.readFileSync(path.join(this.storeDir, e.f));
@@ -108,6 +115,11 @@ class Emu {
     const req = r.request(), h = await req.allHeaders();
     const u = new URL(url), target = new URL(this.local); target.pathname = u.pathname; target.search = u.search;
     const op = h['x-duet-op'];
+    h['user-agent'] = (h['user-agent'] || 'Mozilla/5.0') + ' DuetStemLmsApp/1.0.0-test';   // as the app's web view sends it
+    // the sign-in cookie from the browser's own cookie jar for this address (as the web view sends it): the request's
+    // reported headers can carry a stale cookie under interception, which would start a new session on the server
+    const jar = await this.ctx.cookies(url).catch(() => null);
+    if (jar) { if (jar.length) h.cookie = jar.map((c) => c.name + '=' + c.value).join('; '); else delete h.cookie; }
     const body = req.postDataBuffer();
     if (op) this.ops.push({ op, a: u.searchParams.get('a'), body: body ? body.toString('utf8') : '' });
     if (this.slow) await new Promise((ok) => setTimeout(ok, this.slow));
@@ -134,15 +146,25 @@ class Emu {
     else if (cmd === 'stop') { const g = this.idx.groups[a.id]; if (g && g.st !== 'done') { g.st = 'stopped'; this.save(); } this.queue = this.queue.filter((x) => x !== a.id); }
     else if (cmd === 'del') r = this.del(a.ids || []);
     else if (cmd === 'set') { if ('wifiOnly' in a) this.wifiOnly = !!a.wifiOnly; if ('zoom' in a) this.zoom = +a.zoom; if (this.wifiOnly === false) this.kick(); }
-    else if (cmd === 'save') r = { ok: true, name: a.name, uri: 'content://downloads/test/' + encodeURIComponent(a.name) };
+    else if (cmd === 'save') r = (a.b64 || '').length > 14e6 ? { ok: false, err: 'big' } : { ok: true, name: a.name, uri: 'content://downloads/test/' + encodeURIComponent(a.name) };
+    else if (cmd === 'saveUrl' || cmd === 'openUrl') {
+      // LmsActivity.saveUrl / openUrl: only files of duetpower.in; from the store when downloaded, else from the network
+      const u = String(a.url || '').split('#')[0];
+      if (!u.startsWith('https://duetpower.in/')) r = { ok: false, err: 'bad' };
+      else if (this.idx.files[u]) r = cmd === 'saveUrl' ? { ok: true, name: a.name || u.split('/').pop(), uri: 'content://downloads/test/1' } : { ok: true, how: 'device' };
+      else if (!this.online) r = { ok: false, err: 'offline' };
+      else r = cmd === 'saveUrl' ? { ok: true, name: a.name || decodeURIComponent(u.split('?')[0].split('/').pop()), uri: 'content://downloads/test/2' } : { ok: true, how: 'net' };
+    }
+    else if (cmd === 'wipe') r = { ok: true, n: 0 };
     else if (cmd === 'open') r = { ok: true, how: /^https:\/\/duetpower\.in\/robotics\/lab\//.test(a.url) ? 'browser' : 'browser' };
     await page.evaluate(([i, x]) => window.DuetApp && window.DuetApp._reply(i, x), [id, r]).catch(() => {});
   }
   list() {
     const used = Object.values(this.idx.files).reduce((x, e) => x + e.z, 0);
-    return { groups: Object.entries(this.idx.groups).map(([id, g]) => Object.assign({ id }, g, { urls: undefined })), stored: Object.keys(this.idx.files), used, free: 5e9 };
+    return { groups: Object.entries(this.idx.groups).map(([id, g]) => Object.assign({ id }, g, { urls: undefined })), stored: Object.keys(this.idx.files), used, free: this.free };
   }
   dl(a) {
+    if (this.free < Emu.RESERVE) return { error: 'space' };               // Bridge "dl": the device is already full
     if (!a.id || !Array.isArray(a.urls)) return { error: 'bad' };
     const g = this.idx.groups[a.id] || {};
     Object.assign(g, { title: a.title || '', urls: a.urls, data: a.data || {}, of: a.urls.length, n: a.urls.filter((u) => this.idx.files[u]).length, st: 'queued', mobile: !!a.mobile, at: Date.now() });
@@ -153,6 +175,7 @@ class Emu {
   }
   del(ids) {
     for (const id of ids) delete this.idx.groups[id];
+    this.queue = this.queue.filter((x) => !ids.includes(x));
     const keep = new Set(); for (const g of Object.values(this.idx.groups)) for (const u of g.urls || []) keep.add(u);
     let freed = 0;
     for (const [u, e] of Object.entries(this.idx.files)) if (!keep.has(u)) { freed += e.z; try { fs.unlinkSync(path.join(this.storeDir, e.f)); } catch (x) { /* gone */ } delete this.idx.files[u]; }
@@ -169,21 +192,31 @@ class Emu {
         if (!this.online) { g.st = 'queued'; return; }
         g.st = 'run'; let failed = 0;
         for (const u of g.urls) {
+          if (this.idx.groups[id] !== g || g.st === 'stopped') break;          // deleted or stopped meanwhile (LmsStore: stopCurrent)
           if (this.idx.files[u]) continue;
           const x = this.online ? this.internet(u) : null;
           await new Promise((ok) => setTimeout(ok, 15));
           if (!x) { failed++; continue; }
+          if (this.free < Emu.RESERVE + x.body.length) { await this.outOfSpace(); return; }   // LmsStore.work: before every file
           const f = crypto.createHash('sha1').update(u).digest('hex') + '.' + ((u.split('?')[0].split('.').pop() || 'bin').slice(0, 5));
           fs.writeFileSync(path.join(this.storeDir, f), x.body);
           this.idx.files[u] = { f, z: x.body.length, t: x.type };
           g.n = g.urls.filter((v) => this.idx.files[v]).length; g.b = g.urls.reduce((s, v) => s + (this.idx.files[v] ? this.idx.files[v].z : 0), 0);
           await this.event('dl', this.pub(id));
         }
+        if (this.idx.groups[id] !== g || g.st === 'stopped') { if (this.queue[0] === id) this.queue.shift(); continue; }
         g.st = failed ? 'err' : 'done'; g.failed = failed; this.save(); this.queue.shift();
         await this.event('dl', this.pub(id));
       }
     } finally { this.running = false; }
   }
-  pub(id) { const g = this.idx.groups[id]; return { id, st: g.st, n: g.n, of: g.of, b: g.b, tb: g.tb || 0, failed: g.failed || 0, title: g.title, data: g.data }; }
+  /** LmsStore.outOfSpace: every waiting lesson stops ("space"), the queue is emptied */
+  async outOfSpace() {
+    const ids = this.queue.slice(); this.queue = [];
+    for (const id of ids) { const g = this.idx.groups[id]; if (g && g.st !== 'done') g.st = 'space'; }
+    this.save(); for (const id of ids) await this.event('dl', this.pub(id));
+  }
+  pub(id) { const g = this.idx.groups[id]; if (!g) return { id, st: 'gone' }; return { id, st: g.st, n: g.n, of: g.of, b: g.b, tb: g.tb || 0, failed: g.failed || 0, title: g.title, data: g.data }; }
 }
+Emu.RESERVE = 50 * 1024 * 1024;
 module.exports = { Emu, LMS, png };

@@ -15,8 +15,10 @@
    - Remote / D-pad friendly on classroom panels and TV boxes; Android back closes panels first.
    - Reports (Excel CSV) and handed-in files are saved to the device's Downloads; "Print / save as PDF" uses Android
      printing; other websites open in the browser and the other DUET apps open in their own app when installed.
-   - Sign-out on a shared device: this person's saved answers, cached data and lesson code leave the device (unsent work
-     is sent first; if that is impossible the person is asked before it is deleted).
+   - Sign-out on a shared device: this person's saved answers, cached data, lesson code and "hand in" photos leave the
+     device (unsent work is sent first; if that is impossible the person is asked before it is deleted).
+   - Leaving the app for another website (a link in a lesson, a tap inside a video or 3D player) is never silent: a student
+     first passes an adult check (a teacher or parent answers a sum); DUET's own sites and apps open directly.
    No analytics, no ads, nothing sent anywhere but the DUET STEM LMS itself. */
 (function () {
   'use strict';
@@ -26,7 +28,9 @@
   // this run's key, given only to this page (never to a frame of another site): every request to the app carries it
   const KEY = String(window.__duetKey || ''); try { delete window.__duetKey; } catch (e) { window.__duetKey = undefined; }
 
-  const VER = 'a1';
+  const VER = 'a2';
+  const PRIVACY = 'https://duetpower.in/lms/privacy.html';    // the DUET STEM LMS privacy policy (also the Play Store link)
+  const NET_MS = 15000;                                       // no request to the LMS waits longer (lie-fi, captive portals)
   const LMS = new URL('./', location.href).href;           // https://duetpower.in/lms/
   const ofetch = window.fetch.bind(window);
 
@@ -52,6 +56,10 @@
       syncNow: 'Sync now', online: 'Online', privacy: 'No ads and no tracking. Your work goes only to the DUET STEM LMS.',
       close: 'Close', lessons: '{n} lessons', delQ: 'Delete the downloaded videos and photos of “{t}”?', yes: 'Delete', no: 'Keep',
       offlineChip: 'Offline', badNet: 'The internet is very slow – showing what is saved on this device.', settings: 'Settings',
+      noSpaceDl: 'Downloads stopped: not enough free space on this device. Delete some downloads or files, then try again.',
+      tooBig: 'This file is too big to save from here (more than 10 MB).', noApp: 'No app on this device opens this file',
+      privacyL: 'Privacy Policy', leaveH: 'This opens a website outside DUET STEM LMS', leaveQ: 'It goes to {h}. Ask your teacher or a parent.',
+      adultQ: 'Grown-up check: {a} × {b} =', adultNo: 'Not right – ask a grown-up.', cancel: 'Cancel', goOn: 'Open',
     },
     hi: {
       offBar: 'इंटरनेट नहीं है – डाउनलोड किए लेसन चलेंगे, आपका काम यहीं सेव है', toSend: ' ({n} भेजना बाकी)',
@@ -73,6 +81,10 @@
       syncNow: 'अभी sync करें', online: 'ऑनलाइन', privacy: 'कोई विज्ञापन नहीं, कोई ट्रैकिंग नहीं। आपका काम सिर्फ़ DUET STEM LMS को जाता है।',
       close: 'बंद करें', lessons: '{n} लेसन', delQ: '“{t}” के डाउनलोड किए वीडियो और फ़ोटो हटाएँ?', yes: 'हटाएँ', no: 'रखें',
       offlineChip: 'ऑफ़लाइन', badNet: 'इंटरनेट बहुत धीमा है – डिवाइस में सेव चीज़ें दिखा रहे हैं।', settings: 'सेटिंग्स',
+      noSpaceDl: 'डाउनलोड रुक गए: डिवाइस में जगह कम है। कुछ डाउनलोड या फ़ाइलें हटाकर फिर कोशिश करें।',
+      tooBig: 'यह फ़ाइल यहाँ से सेव करने के लिए बहुत बड़ी है (10 MB से ज़्यादा)।', noApp: 'यह फ़ाइल खोलने वाला कोई ऐप इस डिवाइस में नहीं है',
+      privacyL: 'प्राइवेसी पॉलिसी', leaveH: 'यह DUET STEM LMS के बाहर की वेबसाइट खोलता है', leaveQ: 'यह {h} पर जाता है। अपने टीचर या माता-पिता से पूछें।',
+      adultQ: 'बड़ों के लिए: {a} × {b} =', adultNo: 'सही नहीं – किसी बड़े से पूछें।', cancel: 'रद्द करें', goOn: 'खोलें',
     },
     hng: {
       offBar: 'Internet nahi hai – download kiye lessons chalenge, aapka kaam yahin save hai', toSend: ' ({n} bhejna baaki)',
@@ -94,6 +106,10 @@
       syncNow: 'Abhi sync karo', online: 'Online', privacy: 'Koi ads nahi, koi tracking nahi. Aapka kaam sirf DUET STEM LMS ko jaata hai.',
       close: 'Band karo', lessons: '{n} lessons', delQ: '“{t}” ke download kiye videos aur photos hatayein?', yes: 'Hatao', no: 'Rakho',
       offlineChip: 'Offline', badNet: 'Internet bahut slow hai – device mein save cheezein dikha rahe hain.', settings: 'Settings',
+      noSpaceDl: 'Downloads ruk gaye: device mein jagah kam hai. Kuch downloads ya files hatao, phir dobara try karo.',
+      tooBig: 'Yeh file yahan se save karne ke liye bahut badi hai (10 MB se zyada).', noApp: 'Is device mein yeh file kholne wala koi app nahi hai',
+      privacyL: 'Privacy Policy', leaveH: 'Yeh DUET STEM LMS ke bahar ki website kholta hai', leaveQ: 'Yeh {h} par jaata hai. Apne teacher ya parents se poocho.',
+      adultQ: 'Bado ke liye: {a} × {b} =', adultNo: 'Sahi nahi – kisi bade se poocho.', cancel: 'Cancel', goOn: 'Kholo',
     },
   };
   const lang = () => { try { const l = localStorage.getItem('duetlms.lang'); return S[l] ? l : 'hng'; } catch (e) { return 'hng'; } };
@@ -112,7 +128,7 @@
       try { N.post(KEY, id, cmd, JSON.stringify(args || {})); } catch (e) { waits.delete(id); no(e); }
     });
   }
-  function info() { try { return JSON.parse(N.info() || '{}') || {}; } catch (e) { return {}; } }
+  function info() { try { return JSON.parse(N.info(KEY) || '{}') || {}; } catch (e) { return {}; } }
   const DuetApp = window.DuetApp = {
     ver: VER,
     _reply(id, r) { const w = waits.get(id); if (!w) return; waits.delete(id); if (r && r.error) w.no(new Error(r.error)); else w.ok(r || {}); },
@@ -143,6 +159,7 @@
       async del(k) { const s = await st('kv', 'readwrite'); if (s) return rq(s.delete(k)); mem.kv.delete(k); },
       async keys() { const s = await st('kv'); return s ? rq(s.getAllKeys()) : [...mem.kv.keys()]; },
       async qAll() { const s = await st('q'); const a = s ? await rq(s.getAll()) : [...mem.q.values()]; return a.sort((x, y) => x.id - y.id); },
+      async qGet(id) { const s = await st('q'); return s ? rq(s.get(id)) : mem.q.get(id); },
       async qAdd(it) { const s = await st('q', 'readwrite'); if (s) return rq(s.add(it)); it.id = ++mid; mem.q.set(it.id, it); return it.id; },
       async qPut(it) { const s = await st('q', 'readwrite'); if (s) return rq(s.put(it)); mem.q.set(it.id, it); },
       async qDel(id) { const s = await st('q', 'readwrite'); if (s) return rq(s.delete(id)); mem.q.delete(id); },
@@ -153,12 +170,12 @@
   const I0 = info();
   const st = {
     online: I0.online !== false, unmetered: I0.unmetered !== false, wifiOnly: I0.wifiOnly !== false, zoom: I0.zoom || 100,
-    uid: '', role: '', csrf: '', pending: 0, flushing: false, needLogin: false, lastSync: 0, lastOk: 0,
+    uid: '', role: '', uname: '', csrf: '', pending: 0, flushing: false, needLogin: false, lastSync: 0, lastOk: 0,
     stored: new Set(), groups: {}, used: 0, free: 0, sending: null,
   };
   const ready = (async () => {
     const me = await DB.get('me').catch(() => null);
-    if (me && me.user) { st.uid = me.user.id; st.role = me.user.role; st.csrf = me.csrf || ''; }
+    if (me && me.user) { st.uid = me.user.id; st.role = me.user.role; st.uname = me.user.username || ''; st.csrf = me.csrf || ''; }
     const m = await DB.get('meta').catch(() => null); if (m) st.lastSync = m.lastSync || 0;
     await countPending();
   })();
@@ -197,6 +214,15 @@
     if (init.signal) { if (init.signal.aborted) c.abort(); else init.signal.addEventListener('abort', () => c.abort()); }
     return { init: Object.assign({}, init, { signal: c.signal }), done: () => clearTimeout(t) };
   }
+  /** a request of the app's own (sending saved work, who is signed in, signing out) that never hangs: after NET_MS it
+   *  fails like a lost connection, so "Sync now" / Retry are never locked by a captive portal or a dead connection */
+  async function tfetch(url, init, ms) {
+    const to = withTimeout(init || {}, ms || NET_MS);
+    try {
+      const r = await ofetch(url, to.init), body = await r.arrayBuffer();          // the whole answer within the time
+      return new Response([101, 204, 205, 304].includes(r.status) ? null : body, { status: r.status, statusText: r.statusText, headers: r.headers });
+    } finally { to.done(); }
+  }
 
   async function api(ep, a, url, input, init) {
     await ready;
@@ -204,7 +230,7 @@
     const body = typeof init.body === 'string' ? init.body : null;
     await plReady;
     if (a === 'logout' && ep === 'index') return logout(url, init, body);
-    if (st.online && pendingLogout) await doPendingLogout();
+    if (st.online && pendingLogout) await doPendingLogout();          // then st.csrf is the new session's token
     const read = READS.has(k), write = WRITES.has(k) && body !== null;
     const h = headersOf(init);
     if (st.csrf && h.has('X-CSRF') && a !== 'me' && a !== 'login') h.set('X-CSRF', st.csrf);   // the newest token this session got
@@ -229,15 +255,21 @@
       return offErr();
     }
     to.done(); markOnline();
-    if (r.status === 401 && a !== 'me' && a !== 'login') {
+    if (r.status === 401 && a !== 'me') {
       const j = await r.clone().json().catch(() => null);
       if (j && j.code === 'csrf') {                                    // the token changed (e.g. after offline use): get the new one, once
         const me = await rawMe().catch(() => null);
-        if (me && me.user && me.user.id === st.uid && me.csrf) { h.set('X-CSRF', me.csrf); try { r = await ofetch(url, Object.assign({}, send, { headers: h })); } catch (e) { markOffline(); return write ? offline(ep, a, k, body, op) : offErr(); } }
+        if (me && me.csrf && (me.user ? me.user.id : '') === st.uid) {
+          h.set('X-CSRF', me.csrf);
+          try { r = await tfetch(url, Object.assign({}, send, { headers: h }), read ? 12000 : NET_MS); }
+          catch (e) { if (init.signal && init.signal.aborted) throw e; markOffline(); return write ? offline(ep, a, k, body, op, true) : offErr(); }
+        }
       }
     }
     if (write && r.status >= 500) return offline(ep, a, k, body, op, true);   // the server is busy: keep it and send later
-    if (r.ok) after(ep, a, k, body, r.clone());
+    // who is signed in and their token: taken before the page sees the answer, so the page's very next request already
+    // goes with the new token (never a "session expired" right after a sign-in)
+    if (r.ok) { const pa = after(ep, a, k, body, r.clone()); if (ep === 'index' && (a === 'me' || a === 'login' || a === 'profile.enter')) await pa.catch(() => {}); }
     if (st.pending && !st.flushing) soon(flush, 1500);
     return r;
   }
@@ -263,7 +295,7 @@
     const me = full ? { installed: full.installed, auto: full.auto, settings: full.settings, user: u, csrf: csrf || st.csrf } : Object.assign({}, cur, { installed: true, user: u, csrf: csrf || st.csrf });
     await DB.set('me', me).catch(() => {});
     if (u && u.role === 'general') await DB.set('gen', { user: u }).catch(() => {});
-    st.uid = id; st.role = u ? u.role : '';
+    st.uid = id; st.role = u ? u.role : ''; st.uname = u ? u.username || '' : '';
     if (prev && prev !== id) await forgetCache(prev);                   // someone else now: the last person's copies go
     st.needLogin = false;
     await countPending(); render(); refreshBadges();
@@ -271,7 +303,7 @@
   }
 
   async function rawMe() {
-    const r = await ofetch(LMS + 'api/index.php?a=me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' });
+    const r = await tfetch(LMS + 'api/index.php?a=me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' });
     const j = await r.json(); markOnline();
     if (j && j.csrf) st.csrf = j.csrf;
     return j;
@@ -297,13 +329,26 @@
     return json(res, 200, { 'X-Duet-Queued': '1' });
   }
 
-  /** keep one write for later; similar writes are joined (never one that is being sent right now) */
-  async function save(ep, a, b, op) {
+  /**
+   * keep one write for later; similar writes are joined. Each saved write has a request id (op) that the server does at
+   * most once. A write that went out once ("tried": its answer may have been lost while the server did it) is never
+   * changed under its old id: time and watch seconds (added up by the server) go into a new item with a new id; a
+   * write that replaces (progress, class, register, "seen") gets a new id with its new content. The one being sent
+   * right now is never touched. One change of the saved list at a time (qLock), so sending and saving never mix.
+   */
+  const ADDS = new Set(['act.ping', 'watch.save']);
+  let qChain = Promise.resolve();
+  function qLock(fn) { const p = qChain.then(fn, fn); qChain = p.catch(() => {}); return p; }
+  function save(ep, a, b, op) { return qLock(() => save0(ep, a, b, op)); }
+  async function save0(ep, a, b, op) {
     const uid = st.uid, q = await DB.qAll().catch(() => []);
     // a request that already went out once (op) may have been done by the server: it stays on its own, with its id
-    const mine = op ? [] : q.filter((i) => i.uid === uid && i.a === a && i.id !== st.sending);
-    const put = async (it) => { if (it.id) await DB.qPut(it); else await DB.qAdd(it); };
-    const item = (key, body) => ({ uid, ep, a, key, body, op: op || opId(), at: Date.now() });
+    const mine = op ? [] : q.filter((i) => i.uid === uid && i.a === a && i.id !== st.sending && !(ADDS.has(a) && i.tried));
+    const put = async (it) => {
+      if (it.id) { if (it.tried) { it.op = opId(); it.tried = false; } await DB.qPut(it); }   // changed: a new request id
+      else await DB.qAdd(it);
+    };
+    const item = (key, body) => ({ uid, ep, a, key, body, op: op || opId(), at: Date.now(), tried: !!op });
     let out = { ok: true };
     if (a === 'progress.save') {
       const p = { done: b.done || {}, quiz: b.quiz || {}, last: b.last || null };
@@ -311,9 +356,10 @@
       const pg = ckey(uid, 'index:progress.get', null);
       await DB.set(pg, { at: Date.now(), j: { progress: Object.assign({}, p, { updatedAt: Date.now() }) } }).catch(() => {});
     } else if (a === 'act.ping') {
+      // one saved item holds at most 30 minutes (the server credits at most that much from one request)
       const day = today(), sec = Math.max(0, Math.min(120, +b.sec || 0));
       if (sec > 0) {
-        const it = mine.find((i) => i.key === day && i.body.sec + sec <= 3600);
+        const it = mine.find((i) => i.key === day && i.body.sec + sec <= 1800);
         if (it) { it.body.sec += sec; await put(it); } else await put(item(day, { sec, off: 1, day }));
       }
       let kl = await DB.get('klass|' + uid).catch(() => null);
@@ -354,8 +400,13 @@
       if (!me || !me.user || me.user.role === 'general') { st.needLogin = true; return; }
       if (me.user.id !== st.uid) await setUser(me.user, me.csrf);
       q = q.filter((i) => i.uid === me.user.id);
-      for (const it of q) {
-        st.sending = it.id;
+      for (const it0 of q) {
+        // take the newest copy and mark it "tried" before it goes out (its answer may get lost while the server does it)
+        const it = await qLock(async () => {
+          const cur = await DB.qGet(it0.id).catch(() => null); if (!cur) return null;
+          st.sending = cur.id; cur.tried = true; await DB.qPut(cur); return cur;
+        });
+        if (!it) continue;
         let body = it.body;
         if (it.a === 'progress.save') {
           const g = await post('index', 'progress.get', {});
@@ -364,10 +415,11 @@
         }
         const r = await post(it.ep, it.a, body, it.op);
         if (r.ok) {
-          await DB.qDel(it.id); sent++;
+          await qLock(() => DB.qDel(it.id)); sent++;
           if (it.a === 'progress.save') await DB.set(ckey(it.uid, 'index:progress.get', null), { at: Date.now(), j: { progress: Object.assign({}, body, { updatedAt: Date.now() }) } }).catch(() => {});
-        } else if (r.drop) { await DB.qDel(it.id); }                    // the server said no (a bad request): never block the rest
-        else break;                                                     // offline, server busy or signed out: next time
+        } else if (r.drop) { await qLock(() => DB.qDel(it.id)); }       // the server said no (a bad request): never block the rest
+        else { st.sending = null; break; }                              // offline, server busy or signed out: next time
+        st.sending = null;
       }
       await countPending();
       if (!st.pending) { st.lastSync = Date.now(); await setMeta({ lastSync: st.lastSync }); if (sent) toast(T('allSent')); }
@@ -385,7 +437,7 @@
       const h = { 'Content-Type': 'application/json', 'X-CSRF': st.csrf };
       if (op) h['X-Duet-Op'] = op;
       let r;
-      try { r = await ofetch(LMS + 'api/' + ep + '.php?a=' + a, { method: 'POST', headers: h, body: JSON.stringify(body || {}), credentials: 'same-origin' }); }
+      try { r = await tfetch(LMS + 'api/' + ep + '.php?a=' + a, { method: 'POST', headers: h, body: JSON.stringify(body || {}), credentials: 'same-origin' }); }
       catch (e) { markOffline(); return { stop: true }; }
       markOnline();
       const j = await r.json().catch(() => null);
@@ -421,37 +473,56 @@
     if (!plP) plP = (async () => {
       const p = pendingLogout;
       try {
-        const r = await ofetch(LMS + 'api/index.php?a=logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': st.csrf }, body: JSON.stringify({ full: !!p.full }), credentials: 'same-origin' });
-        if (r.ok || r.status === 401) { pendingLogout = null; await DB.del('pendingLogout').catch(() => {}); }
+        const r = await tfetch(LMS + 'api/index.php?a=logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': st.csrf }, body: JSON.stringify({ full: !!p.full }), credentials: 'same-origin' });
+        if (r.ok || r.status === 401) {
+          pendingLogout = null; await DB.del('pendingLogout').catch(() => {});
+          // the session got a new id and a new token: take it now, so the next request (a sign-in, "who are you?") works
+          await rawMe().catch(() => null);
+        }
       } catch (e) { markOffline(); }
     })().finally(() => { plP = null; });
     return plP;
   }
+  /** signed out on this device at once: the shared school login comes back (switch) or nobody is signed in */
+  async function signedOutHere(sw) {
+    const gen = sw ? await DB.get('gen').catch(() => null) : null, back = gen && gen.user ? gen.user : null;
+    const cur = (await DB.get('me').catch(() => null)) || {};
+    await DB.set('me', Object.assign(cur, { user: back })).catch(() => {});
+    st.uid = back ? back.id : ''; st.role = back ? back.role : ''; st.uname = back ? back.username || '' : '';
+    return back;
+  }
   async function logout(url, init, body) {
     let b = {}; try { b = body ? JSON.parse(body) : {}; } catch (e) { b = {}; }
-    const uid = st.uid;
-    if (uid && st.role !== 'general') {
+    const uid = st.uid, person = uid && st.role !== 'general';
+    if (person) {
       if (st.online && (await countPending())) await flush();
       const n = await countPending();
       if (n && !(await ask(T('signOutQ', { n }), T('signOutDel'), T('stay')))) { toast(T('stayed')); return json({ error: T('stayed'), code: 'kept' }, 409); }
     }
-    let r = null;
+    let r = null, j = null, done = false, sw = false;
     if (st.online) {
       const h = headersOf(init); if (st.csrf) h.set('X-CSRF', st.csrf);
-      try { r = await ofetch(url, Object.assign({}, init, { headers: h })); markOnline(); } catch (e) { markOffline(); r = null; }
+      try {
+        r = await tfetch(url, Object.assign({}, init, { headers: h })); markOnline();
+        j = await r.clone().json().catch(() => null);
+        if (r.status === 401 && j && j.code === 'csrf') {                // an old token: the newest one, once
+          const me = await rawMe().catch(() => null);
+          if (me && me.csrf && me.user && me.user.id === uid) { h.set('X-CSRF', me.csrf); r = await tfetch(url, Object.assign({}, init, { headers: h })); j = await r.clone().json().catch(() => null); }
+          else if (me && (!me.user || me.user.role === 'general')) { done = true; sw = !!me.user; }   // the server signed them out already
+        }
+        if (j && j.ok) { done = true; sw = !!j.switch; }
+      } catch (e) { markOffline(); }
     }
-    if (uid && st.role !== 'general') await wipe(uid);
-    if (r) {
-      const j = await r.clone().json().catch(() => null);
-      if (j && j.ok && !j.switch) { await DB.set('me', Object.assign((await DB.get('me').catch(() => null)) || {}, { user: null })).catch(() => {}); st.uid = ''; st.role = ''; }
-      render(); return r;
+    if (person) await wipe(uid);
+    if (done) {
+      // signed out on the server: the device says so at once (before the page asks again), so a child who opens the
+      // app next – even with no internet – never finds the last person still signed in
+      await signedOutHere(sw);
+      render(); return r && j && j.ok ? r : json(sw ? { ok: true, switch: true } : { ok: true });
     }
-    // no internet: signed out on this device now, and on the server as soon as the app is online again
+    // no internet (or no answer): signed out on this device now, and on the server as soon as the app is online again
     pendingLogout = { full: !!b.full, at: Date.now() }; await DB.set('pendingLogout', pendingLogout).catch(() => {});
-    const gen = await DB.get('gen').catch(() => null), cur = (await DB.get('me').catch(() => null)) || {};
-    const back = !b.full && gen && gen.user && st.role !== 'general' ? gen.user : null;
-    await DB.set('me', Object.assign(cur, { user: back })).catch(() => {});
-    st.uid = back ? back.id : ''; st.role = back ? back.role : '';
+    const back = await signedOutHere(!b.full && st.role !== 'general');
     render();
     return json(back ? { ok: true, switch: true } : { ok: true }, 200, { 'X-Duet-Offline': '1' });
   }
@@ -459,6 +530,7 @@
   async function wipe(uid) {
     for (const it of await DB.qAll().catch(() => [])) if (it.uid === uid) await DB.qDel(it.id).catch(() => {});
     await forgetCache(uid);
+    await call('wipe', {}).catch(() => {});                            // the app's own copies: "hand in" photos, files kept for viewing
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith('duetlms.') && (k.endsWith('.' + uid) || k.startsWith('duetlms.play.'))) localStorage.removeItem(k);
       for (const k of Object.keys(sessionStorage)) if (k.startsWith('duetlms.ai.')) sessionStorage.removeItem(k);
@@ -541,7 +613,7 @@
 
   /* ---------------- downloads (done by the app) ---------------- */
   async function refreshStore() {
-    try { const r = await call('list', {}); st.stored = new Set(r.stored || []); st.groups = {}; for (const g of r.groups || []) st.groups[g.id] = g; st.used = r.used || 0; st.free = r.free || 0; }
+    try { const r = await call('list', {}); st.stored = new Set(r.stored || []); st.groups = {}; for (const g of r.groups || []) if (/^L:/.test(g.id)) st.groups[g.id] = g; st.used = r.used || 0; st.free = r.free || 0; }
     catch (e) { /* keep the last view */ }
   }
   const lessonState = (L) => {
@@ -554,17 +626,25 @@
     let b = 0, unk = 0; for (const u of urls) { const z = r.sizes ? r.sizes[u] : -1; if (z >= 0) b += z; else unk++; }
     return { b, unk, n: urls.length };
   }
+  const BUSY = /^(run|queued|wait-wifi)$/;
   async function download(lessons, mobile) {
     for (const L of lessons) {
-      const urls = mediaOf(L);
-      if (urls.length) await call('dl', { id: 'L:' + L.id, title: L.t, urls, data: { c: L.c, l: L.id, lang: lang() }, mobile: !!mobile }).catch((e) => toast(String(e.message) === 'space' ? T('noSpace') : T('needNet')));
+      const s = lessonState(L);
+      // a lesson already on the device, or already on its way, is left as it is ("Download all" never starts it again);
+      // "use mobile data this time" asks again for every lesson still waiting (for Wi-Fi or in the line behind it)
+      if (!s.urls.length || s.ready || (s.g && (mobile ? s.g.st === 'run' : BUSY.test(s.g.st)))) continue;
+      const r = await call('dl', { id: 'L:' + L.id, title: L.t, urls: s.urls, data: { c: L.c, l: L.id, lang: lang() }, mobile: !!mobile }).catch((e) => ({ err: String(e.message) }));
+      if (r && r.err) { toast(r.err === 'space' ? T('noSpaceDl') : T('needNet')); break; }
     }
     await refreshStore(); refreshBadges(); renderPanel();
   }
   async function remove(ids) { await call('del', { ids }).catch(() => {}); await refreshStore(); refreshBadges(); renderPanel(); }
+  let spaceT = 0;
   listen('dl', (g) => {
-    if (g && g.id) { st.groups[g.id] = Object.assign(st.groups[g.id] || {}, g); }
-    if (g && (g.st === 'done' || g.st === 'err')) { refreshStore().then(() => { refreshBadges(); renderPanel(); }); }
+    if (!g || !/^L:/.test(g.id || '')) return;                          // the app's own viewer files are not a lesson
+    st.groups[g.id] = Object.assign(st.groups[g.id] || {}, g);
+    if (g.st === 'space' && Date.now() - spaceT > 5000) { spaceT = Date.now(); toast(T('noSpaceDl')); }
+    if (g.st === 'done' || g.st === 'err' || g.st === 'space') { refreshStore().then(() => { refreshBadges(); renderPanel(); }); }
     else { refreshBadges(true); renderPanel(true); }
   });
   listen('net', (n) => {
@@ -611,13 +691,20 @@ body.duet-bar-on{padding-bottom:96px}body.duet-bar-on #ds-hand{bottom:calc(76px 
 #duet-toast button{background:#fff;color:#1B2A41;border:0;border-radius:999px;min-height:34px;padding:0 12px;font-weight:700}
 .duet-nonet{display:grid;place-items:center;min-height:180px;padding:20px;border-radius:12px;background:var(--c-surface-2,#eef0f5);color:var(--c-muted,#5b6475);text-align:center;font:600 15px/1.45 var(--f-body,system-ui,sans-serif)}
 html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outline-offset:3px!important;border-radius:8px}
+#duet-priv{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:55;display:none;padding:6px 12px;border-radius:999px;
+  background:var(--c-surface,#fff);color:var(--c-muted,#5b6475);font:600 13px/1.3 var(--f-body,system-ui,sans-serif);text-decoration:underline;box-shadow:inset 0 0 0 1px var(--c-line,#d8dbe3)}
+#duet-priv.on{display:inline-block}body.duet-bar-on #duet-priv{bottom:calc(84px + env(safe-area-inset-bottom))}
+#duet-ask input{width:96px;min-height:42px;font:700 18px/1 var(--f-body,system-ui,sans-serif);border-radius:10px;border:1.5px solid var(--c-line-strong,#b9bfcc);padding:0 10px;background:var(--c-surface,#fff);color:inherit}
+#duet-ask .no{color:var(--c-bad,#b3261e);font-size:14px;min-height:20px;margin-top:6px}
 `;
-  let bar, fab, panel = null, askEl = null, toastT = 0;
+  let bar, fab, priv, panel = null, askEl = null, toastT = 0;
   function el(tag, attrs, html) { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; }
   function mount() {
     const s = el('style', { id: 'duet-app-css' }); s.textContent = CSS; document.head.appendChild(s);
     bar = el('div', { id: 'duet-bar', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(bar);
     fab = el('button', { id: 'duet-fab', type: 'button' }); fab.onclick = () => openPanel(); document.body.appendChild(fab);
+    // the privacy policy, always one tap away on the sign-in and "who are you?" screens (and in the Downloads panel)
+    priv = el('a', { id: 'duet-priv', href: PRIVACY }, esc(T('privacyL'))); priv.onclick = (e) => { e.preventDefault(); leave(PRIVACY); }; document.body.appendChild(priv);
     bar.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'retry') { st.online = true; flush(); } if (b.dataset.k === 'panel') openPanel(); });
     new MutationObserver((ms) => {
       if (ms.every((m) => m.target.closest && m.target.closest('#duet-dl,#duet-bar,#duet-fab,#duet-panel,#duet-toast,.duet-ok'))) return;
@@ -642,6 +729,8 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
     const showFab = !cls && st.uid && /^#\/(course|lesson|courses|classes|class)\b|^#\/?$|^$/.test(route);
     fab.className = showFab ? 'on' : '';
     const fl = `⬇ ${esc(T('downloads'))}${st.pending ? ` <b>${st.pending}</b>` : ''}`; if (fab.innerHTML !== fl) fab.innerHTML = fl;
+    const signIn = !st.uid || st.role === 'general' || !!document.querySelector('input[type=password],#who-n');
+    priv.className = signIn ? 'on' : ''; if (priv.textContent !== T('privacyL')) priv.textContent = T('privacyL');
   }
   function toast(msg, act) {
     let t = document.getElementById('duet-toast'); if (t) t.remove();
@@ -658,6 +747,37 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
       askEl.cancel = () => done(false);
       document.body.appendChild(askEl); askEl.querySelector('[data-v="0"]').focus();
     });
+  }
+
+  /** the adult check before a child leaves the app for another website: a grown-up answers a times-table sum */
+  function gate(where) {
+    return new Promise((ok) => {
+      if (askEl) askEl.cancel ? askEl.cancel() : askEl.remove();
+      const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 4); let wrong = 0;
+      askEl = el('div', { id: 'duet-ask', class: 'gate', role: 'dialog', 'aria-modal': 'true' }, `<div class="sh"><p style="margin:0 0 4px"><b>${esc(T('leaveH'))}</b></p><p style="margin:0">${esc(T('leaveQ', { h: where }))}</p>` +
+        `<label style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px"><span data-q>${esc(T('adultQ', { a, b }))}</span><input id="duet-gate" type="text" inputmode="numeric" autocomplete="off" maxlength="3"></label><div class="no" aria-live="polite"></div>` +
+        `<div class="row"><button type="button" class="duet-btn g" data-v="0">${esc(T('cancel'))}</button><button type="button" class="duet-btn" data-v="1">${esc(T('goOn'))}</button></div></div>`);
+      const box = askEl, inp = box.querySelector('#duet-gate');
+      const done = (v) => { if (askEl === box) askEl = null; box.remove(); ok(v); };
+      const check = () => { if (+String(inp.value).trim() === a * b) return done(true); inp.value = ''; box.querySelector('.no').textContent = T('adultNo'); if (++wrong >= 3) done(false); else inp.focus(); };
+      box.onclick = (e) => { const bt = e.target.closest('button'); if (bt) { if (bt.dataset.v === '1') check(); else done(false); } else if (e.target === box) done(false); };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } });
+      box.cancel = () => done(false);
+      document.body.appendChild(box); inp.focus();
+    });
+  }
+  // grown-ups who skip the check: an admin, or a teacher account the admin made (anyone may say "teacher" at a shared login)
+  const grownUp = () => st.role === 'admin' || (st.role === 'teacher' && !/^g\./.test(st.uname || ''));
+  const DUET_HOST = /^(duetpower\.in|www\.duetpower\.in|ashutoshduet\.github\.io)$/;
+  /** leave the app: DUET's own sites and apps at once; any other site (a link in a lesson, a tap inside a video or 3D
+   *  player – the app hands those here) only after the adult check for students */
+  async function leave(u) {
+    let x; try { x = new URL(u, location.href); } catch (e) { return false; }
+    if (!/^(https?|mailto|tel):$/.test(x.protocol)) return false;
+    const duet = /^https?:$/.test(x.protocol) && DUET_HOST.test(x.hostname);
+    if (!duet && !grownUp() && !(await gate(/^https?:$/.test(x.protocol) ? x.hostname : x.href.replace(/^[a-z]+:/, '')))) return false;
+    await call('open', { url: x.href }).catch(() => {});
+    return true;
   }
 
   // the download box on a course page and a lesson page, and "✓ Offline" on each ready lesson
@@ -702,7 +822,8 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
     const readyN = states.filter((s) => s.ready).length;
     const run = lessons.map((L) => st.groups['L:' + L.id]).filter((g) => g && (g.st === 'run' || g.st === 'queued' || g.st === 'wait-wifi'));
     const errs = lessons.map((L) => st.groups['L:' + L.id]).filter((g) => g && g.st === 'err');
-    let sig = [r.kind, r.id, urls.length, missing.length, readyN, run.map((g) => g.st + (g.b || 0)).join(), errs.length, st.unmetered, st.wifiOnly, st.online, lang()].join('|');
+    const full = lessons.some((L) => { const g = st.groups['L:' + L.id]; return g && g.st === 'space'; });
+    let sig = [r.kind, r.id, urls.length, missing.length, readyN, run.map((g) => g.st + (g.b || 0)).join(), errs.length, full, st.unmetered, st.wifiOnly, st.online, lang()].join('|');
     if (box.dataset.sig === sig) return; box.dataset.sig = sig;
     const course = r.kind === 'course';
     let html = '';
@@ -716,8 +837,9 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
     } else {
       const key = missing.slice().sort().join('\n'); let z = sizeCache.get(key);
       html = `<div class="t"><b>${esc(course ? T('dlCourse') : T('dlLesson'))}</b><span class="s" data-size>${z ? esc(T('size', { s: mb(z.b), n: z.n }) + (z.unk ? T('sizeMore') : '')) : esc(st.online ? T('checking') : T('needNet'))}</span>` +
-        `${course && readyN ? `<span class="s"> · ${esc(T('readyN', { a: readyN, b: lessons.length }))}</span>` : ''}${errs.length ? `<span class="s"> · ${esc(T('failed', { n: errs.reduce((x, g) => x + (g.failed || 0), 0) }))}</span>` : ''}<span class="s" style="display:block">${esc(T('textReady'))}</span></div>` +
-        `<button type="button" class="duet-btn" data-k="get"${st.online ? '' : ' disabled'}>⬇ ${esc(errs.length ? T('tryAgain') : course ? T('dlCourse') : T('dlLesson'))}</button>`;
+        `${course && readyN ? `<span class="s"> · ${esc(T('readyN', { a: readyN, b: lessons.length }))}</span>` : ''}${errs.length ? `<span class="s"> · ${esc(T('failed', { n: errs.reduce((x, g) => x + (g.failed || 0), 0) }))}</span>` : ''}` +
+        `${full ? `<span class="s" data-space style="display:block;color:var(--c-bad,#b3261e)">${esc(T('noSpaceDl'))}</span>` : ''}<span class="s" style="display:block">${esc(T('textReady'))}</span></div>` +
+        `<button type="button" class="duet-btn" data-k="get"${st.online ? '' : ' disabled'}>⬇ ${esc(errs.length || full ? T('tryAgain') : course ? T('dlCourse') : T('dlLesson'))}</button>`;
       if (!z && st.online) sizes(missing).then((v) => { sizeCache.set(key, v); const s = box.querySelector('[data-size]'); if (s) s.textContent = T('size', { s: mb(v.b), n: v.n }) + (v.unk ? T('sizeMore') : ''); });
     }
     box.innerHTML = html; box._lessons = lessons;
@@ -768,13 +890,14 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
     if (cs.length) h += `<div class="row" style="margin-top:8px"><button type="button" class="duet-btn g" data-k="delall">${esc(T('delAll'))}</button></div>`;
     h += `<h3>${esc(T('settings'))}</h3><label class="sw"><input type="checkbox" data-k="wifi"${st.wifiOnly ? ' checked' : ''}> ${esc(T('wifiOnly'))}</label>`;
     h += `<div class="row z" role="group" aria-label="${esc(T('textSize'))}"><span>${esc(T('textSize'))}:</span>${[100, 115, 130, 150].map((z, i) => `<button type="button" class="duet-btn g" data-k="zoom" data-z="${z}" aria-pressed="${st.zoom === z}" style="font-size:${14 + i * 2}px">A${'+'.repeat(i)}</button>`).join('')}</div>`;
-    h += `<p class="s" style="margin-top:14px">${esc(T('privacy'))} · v${esc(String(I0.app || ''))}</p></div>`;
+    h += `<p class="s" style="margin-top:14px">${esc(T('privacy'))} · <a href="${esc(PRIVACY)}" data-k="privacy" style="color:inherit;text-decoration:underline">${esc(T('privacyL'))}</a> · v${esc(String(I0.app || ''))}</p></div>`;
     panel.innerHTML = h;
   }
   async function panelClick(e) {
     if (e.target === panel) return closePanel();
     const b = e.target.closest('[data-k]'); if (!b) return;
     const k = b.dataset.k;
+    if (k === 'privacy') { e.preventDefault(); return leave(PRIVACY); }
     if (k === 'close') return closePanel();
     if (k === 'sync') { st.online = true; await flush(); await refreshStore(); }
     if (k === 'get') { const I = await index(); await download(b.dataset.ids.split(',').map((x) => I.lessons[x]).filter(Boolean), false); }
@@ -826,9 +949,23 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
     }
     return best;
   }
+  // OK / Enter (a remote's centre key) on something that is not a real button – a quiz option or a tab made of a
+  // <div role="radio"> – presses it, unless the page handled the key itself (checked when the key has gone all the way)
+  const ACT = '[role=radio],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=checkbox],[role=option],[role=switch],[role=button],[role=link],[role=treeitem]';
+  const NATIVE = /^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY|VIDEO|AUDIO|OPTION|LABEL|IFRAME)$/;
+  addEventListener('keydown', (e) => {
+    if (!(e.key === 'Enter' || e.key === ' ' || e.key === 'Select' || e.keyCode === 23) || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    const t = e.target;
+    if (!t || t.nodeType !== 1 || NATIVE.test(t.tagName) || t.isContentEditable || !t.matches(ACT) || t.getAttribute('aria-disabled') === 'true') return;
+    const after = (ev) => { if (ev !== e) return; if (!e.defaultPrevented) { e.preventDefault(); t.click(); } };
+    addEventListener('keydown', after, { once: true });                 // window, bubbling: the very last to see the key
+    setTimeout(() => removeEventListener('keydown', after), 0);         // someone stopped the key: the page handled it
+  }, true);
   addEventListener('keydown', (e) => {
     if (!(e.key in DIRS) || e.altKey || e.ctrlKey || e.metaKey) return;
     const t = e.target;
+    // a video or audio player with the focus: left / right seek in it (up / down still move on)
+    if (t && (t.tagName === 'VIDEO' || t.tagName === 'AUDIO') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/^(checkbox|radio|button|submit)$/.test(t.type || '') || t.closest && t.closest('canvas,[role=slider],[role=application],.cm-editor,.monaco-editor'))) return;
     const n = nextFocus(e.key);
     if (!n) return;                                                     // nothing that way: the page scrolls as usual
@@ -848,37 +985,71 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
   }
 
   /* ---------------- files to the device, printing, links ---------------- */
+  const MAX_BLOB = 10e6;      // a file the page makes itself (a report) goes through the bridge: at most 10 MB
   function b64(blob) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(blob); }); }
-  async function saveLink(a) {
-    const href = a.href, name = a.getAttribute('download') || decodeURIComponent((href.split('?')[0].split('/').pop()) || 'file');
-    try {
-      const r = await ofetch(href, { credentials: 'same-origin' }); if (!r.ok) throw new Error('http ' + r.status);
-      let fn = name; const cd = r.headers.get('Content-Disposition') || ''; const m = /filename\*=UTF-8''([^;]+)|filename="([^"]+)"/i.exec(cd); if (!a.getAttribute('download') && m) fn = decodeURIComponent(m[1] || m[2]);
-      const blob = await r.blob(); if (blob.size > 40e6) throw new Error('big');
-      const res = await call('save', { name: fn, mime: blob.type || 'application/octet-stream', b64: await b64(blob) });
-      if (res && res.ok) toast(T('saved', { name: res.name || fn }), res.uri ? { label: T('open'), fn: () => call('openFile', { uri: res.uri }) } : null);
-      else toast(res && res.err === 'space' ? T('noSpace') : T('saveFail'));
-    } catch (e) { toast(T('saveFail')); }
+  function saved(res, fn) {
+    if (res && res.ok) toast(T('saved', { name: res.name || fn }), res.uri ? { label: T('open'), fn: () => call('openFile', { uri: res.uri }) } : null);
+    else if (res && res.err === 'cancel') { /* the person closed "save as" */ }
+    else toast(res && res.err === 'space' ? T('noSpace') : res && res.err === 'big' ? T('tooBig') : res && res.err === 'offline' ? T('needNet') : T('saveFail'));
   }
+  /** a file to the device's Downloads: a file of the LMS is fetched and written by the app itself (with this session's
+   *  sign-in, streamed – any size, never through the page's memory); a file the page made (blob:, data:) is passed over
+   *  when it is small enough; another site's file is a way out of the app like a link */
+  async function saveLink(a) {
+    const href = a.href, dl = a.getAttribute('download') || '';
+    let x; try { x = new URL(href, location.href); } catch (e) { toast(T('saveFail')); return; }
+    if (x.protocol === 'https:' && x.origin === location.origin) { x.hash = ''; saved(await call('saveUrl', { url: x.href, name: dl }).catch(() => null), dl); return; }
+    if (x.protocol === 'blob:' || x.protocol === 'data:') {
+      try {
+        const blob = await (await ofetch(href)).blob();
+        if (blob.size > MAX_BLOB) { toast(T('tooBig')); return; }
+        const fn = dl || 'DUET-STEM-file';
+        saved(await call('save', { name: fn, mime: blob.type || '', b64: await b64(blob) }).catch(() => null), fn);
+      } catch (e) { toast(T('saveFail')); }
+      return;
+    }
+    leave(x.href);
+  }
+  /** a PDF, photo or video of the LMS opened with a tap: the phone's viewer shows it (from the device when downloaded) */
+  async function openLmsFile(u) {
+    let x; try { x = new URL(u, location.href); } catch (e) { return; }
+    x.hash = '';
+    const r = await call('openUrl', { url: x.href }).catch(() => null);
+    if (!r || !r.ok) toast(r && r.err === 'offline' ? T('needNet') : r && r.err === 'space' ? T('noSpace') : T('noApp'));
+  }
+  // a file of the LMS that is not a page (as LmsCore.isLmsFile): lesson media, or a document by its type
+  const LMS_FILE = /\.(pdf|zip|csv|txt|xlsx?|docx?|pptx?|sb3|ino|py|mp4|m4v|webm|mp3|ogg|wav|m4a|jpe?g|png|webp|gif|svg|glb|gltf)$/i;
+  const isLmsFile = (x) => { const base = new URL(LMS).pathname; if (x.origin !== location.origin || !x.pathname.startsWith(base)) return false; const r = x.pathname.slice(base.length); return !/^(api|assets|js|content)\//.test(r) && (/^media\//.test(r) || LMS_FILE.test(r)); };
+  // every "download" link, also one a script makes and clicks without putting it on the page
   const aclick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
-    if (this.hasAttribute('download') && /^(blob:|data:)/.test(this.href)) { saveLink(this); return; }
+    if (this.hasAttribute('download') && /^(blob:|data:|https?:)/.test(this.href)) { saveLink(this); return; }
     return aclick.call(this);
   };
-  const isLms = (u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith(new URL(LMS).pathname) && !/\/api\//.test(x.pathname); } catch (e) { return false; } };
+  const isLms = (u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && x.pathname.startsWith(new URL(LMS).pathname) && !/\/api\//.test(x.pathname) && !isLmsFile(x); } catch (e) { return false; } };
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button) return;
     const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
     const href = a.getAttribute('href') || '';
-    if (/^(javascript:|#|mailto:|tel:)/i.test(href)) { if (/^(mailto:|tel:)/i.test(href)) { e.preventDefault(); call('open', { url: href }); } return; }
+    if (/^(javascript:|#)/i.test(href)) return;
+    if (/^(mailto:|tel:)/i.test(href)) { e.preventDefault(); leave(href); return; }
     if (a.hasAttribute('download')) { e.preventDefault(); saveLink(a); return; }
-    let same = false; try { same = new URL(a.href).origin === location.origin && new URL(a.href).pathname.startsWith(new URL(LMS).pathname); } catch (x) { /* odd link */ }
-    if (!same) { e.preventDefault(); call('open', { url: a.href }); return; }
+    let x = null; try { x = new URL(a.href); } catch (err) { /* odd link */ }
+    if (x && isLmsFile(x)) { e.preventDefault(); openLmsFile(x.href); return; }
+    const same = !!x && x.origin === location.origin && x.pathname.startsWith(new URL(LMS).pathname);
+    if (!same) { e.preventDefault(); if (x) leave(x.href); return; }
     if (a.target && a.target !== '_self') { e.preventDefault(); location.href = a.href; }
   }, false);
   const wopen = window.open;
   window.open = function (u, t, f) {
-    try { if (u && !isLms(u)) { call('open', { url: new URL(u, location.href).href }); return null; } if (u) { location.href = new URL(u, location.href).href; return window; } } catch (e) { /* fall back */ }
+    try {
+      if (u) {
+        const x = new URL(u, location.href);
+        if (isLmsFile(x)) { openLmsFile(x.href); return null; }
+        if (!isLms(x.href)) { leave(x.href); return null; }
+        location.href = x.href; return window;
+      }
+    } catch (e) { /* fall back */ }
     return wopen.call(window, u, t, f);
   };
   window.print = function () { call('print', { title: document.title }).catch(() => {}); };
@@ -893,8 +1064,11 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
   // for the app's own checks and the tests
   DuetApp._state = () => ({ online: st.online, uid: st.uid, role: st.role, pending: st.pending, lastSync: st.lastSync, needLogin: st.needLogin, flushing: st.flushing });
   DuetApp._flush = flush;
-  // a file the LMS sent as a download (the app hands its address here): fetched with this session, saved to the device
-  DuetApp._download = (u) => { try { const x = new URL(u, location.href); if (x.origin === location.origin) saveLink({ href: x.href, getAttribute: () => null }); } catch (e) { /* not a file of the LMS */ } };
+  // from the app: a file the LMS sent as a download (saved by the app with this session's sign-in), a PDF / photo of
+  // the LMS opened as a page, and a way out of the app (a frame of another site, a link no part of the page handled)
+  DuetApp._download = (u) => { try { const x = new URL(u, location.href); if (x.origin === location.origin) saveLink({ href: x.href, getAttribute: () => null }); else leave(x.href); } catch (e) { /* not an address */ } };
+  DuetApp._file = (u) => { openLmsFile(u); };
+  DuetApp._out = (u) => { leave(u); };
   DuetApp._mediaOf = async (id) => { const I = await index(); return I.lessons[id] ? mediaOf(I.lessons[id]) : []; };
   DuetApp._store = () => refreshStore().then(() => ({ stored: [...st.stored], groups: st.groups, used: st.used }));
 })();

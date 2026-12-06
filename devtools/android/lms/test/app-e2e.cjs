@@ -10,6 +10,16 @@
 //           (online, and offline with the server told later)
 //   PART=e  remote control / D-pad, Android back, report saved to Downloads, print, links out, Wi-Fi only, text size,
 //           delete downloads; phone and 75" panel screenshots
+//   Build 8, Google AI Studio review 1:
+//   PART=f  [#1] answers lost on the way, then new offline work: nothing lost, everything counted exactly once;
+//           [#9] a request that never answers (lie-fi) gives up after 15 s and "Sync now" works again
+//   PART=g  [#2] shared login: online sign-out, the network drops before the page asks again, the app is closed –
+//           reopened offline it is NOT the last student; [#4] offline sign-out, then the next person signs in at once
+//   PART=h  [#16] privacy policy link (sign-in screen, panel), adult check before another website (a lesson link, a
+//           video player's link); [#6] lesson PDF opens in a viewer (from the device when downloaded); [#18] any
+//           download link, also one a script makes; [#12] big page-made files refused, LMS files saved by the app;
+//           [#13] remote OK on quiz options made of divs, left/right seek in a video; [#15] "Download all" skips ready
+//           lessons; [#8] a full device stops the downloads
 // env: SITE (local LMS dir with api/), LOCAL (its http://127.0.0.1:port), APPJS (duet-app.js), WORK (profile, store,
 //      state), VIDEO (a short WebM), ACC (JSON of the test accounts from testdb.php), PHP (command that runs a PHP file),
 //      SHOTS (screenshot dir)
@@ -31,9 +41,12 @@ const COURSE = 'act', LESSON = 'act-l298';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function open(profile, o = {}) {
-  const ctx = await chromium.launchPersistentContext(path.join(W, profile), { viewport: o.vp || { width: 1280, height: 860 }, isMobile: !!o.mobile, hasTouch: !!o.mobile, deviceScaleFactor: 1 });
+  // every request of the page is answered by the emulator (the app's rules, the local LMS); the proxy goes nowhere, so
+  // nothing the browser might send around the interception can ever reach the real duetpower.in (a live session cookie
+  // from there once replaced the local one in a test run)
+  const ctx = await chromium.launchPersistentContext(path.join(W, profile), { viewport: o.vp || { width: 1280, height: 860 }, isMobile: !!o.mobile, hasTouch: !!o.mobile, deviceScaleFactor: 1, proxy: { server: 'http://127.0.0.1:9' } });
   const emu = new Emu({ appDir: SITE, appJs: process.env.APPJS, local: process.env.LOCAL, storeDir: path.join(W, 'store-' + profile), video: process.env.VIDEO, online: o.online !== false, unmetered: o.unmetered !== false });
-  await emu.attach(ctx);
+  await emu.attach(ctx); global.__lastEmu = emu;
   const p = emu.page(ctx.pages()[0] || await ctx.newPage());
   p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
   if (o.lang) await p.addInitScript((l) => { try { localStorage.setItem('duetlms.lang', l); } catch (e) {} }, o.lang);
@@ -53,7 +66,7 @@ const tab = (p, re) => p.locator('main nav button.subtab', { hasText: re }).firs
 async function press(l) { await l.evaluate((e) => e.scrollIntoView({ block: 'center' })); await l.click(); }
 async function waitFor(fn, ms = 20000, step = 300) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(step); } return false; }
 
-const PARTS = (process.env.PART || 'a,b,c,d,e').split(',');
+const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
 (async () => {
   const t0 = Date.now();
   if (PARTS.includes('a')) {
@@ -208,7 +221,7 @@ const PARTS = (process.env.PART || 'a,b,c,d,e').split(',');
     ok('d5b before sign-out the device holds this person\'s copies', (await idbKeys(p)).some((k) => String(k).includes('|' + st1.uid + '|')) && (await p.evaluate((u) => Object.keys(localStorage).some((k) => k.endsWith('.' + u)), st1.uid)));
     await signOut(); await p.waitForTimeout(3000);
     const keys = await idbKeys(p), ls = await p.evaluate(() => Object.keys(localStorage)), ss = await p.evaluate(() => Object.keys(sessionStorage)), q = await queue(p);
-    ok('d6 sign-out wipes this person\'s copies, saved work, progress copy, lesson code and AI chat from the device', !keys.some((k) => String(k).includes('|' + st1.uid + '|') || k === 'klass|' + st1.uid) && !q.some((i) => i.uid === st1.uid) && !ls.some((k) => k.includes(st1.uid) || k.startsWith('duetlms.play.')) && !ss.some((k) => k.startsWith('duetlms.ai.')), JSON.stringify({ keys, ls }));
+    ok('d6 sign-out wipes this person\'s copies, saved work, progress copy, lesson code and AI chat from the device, and the app\'s own copies (camera photos: "wipe")', !keys.some((k) => String(k).includes('|' + st1.uid + '|') || k === 'klass|' + st1.uid) && !q.some((i) => i.uid === st1.uid) && !ls.some((k) => k.includes(st1.uid) || k.startsWith('duetlms.play.')) && !ss.some((k) => k.startsWith('duetlms.ai.')) && emu.calls.some((c) => c.cmd === 'wipe'), JSON.stringify({ keys, ls }));
     const st3 = await p.evaluate(() => DuetApp._state());
     ok('d7 the shared device goes back to the school login ("who are you?")', st3.role === 'general' && await p.locator('#who-n').isVisible(), JSON.stringify(st3));
     // offline sign-out: signed out on the device at once, and on the server as soon as there is internet
@@ -284,11 +297,14 @@ const PARTS = (process.env.PART || 'a,b,c,d,e').split(',');
     // a page of another site in a frame (as a YouTube or Sketchfab player is) sees the bridge object (Android puts it in
     // every frame) but has no key: whatever it asks is refused
     emu.pagesOut = { 'https://www.youtube.com/embed/b8test': '<script>let r = "no parent key"; try { r = String(parent.__duetKey); } catch (e) {} ' +
+      'window.__infoSeen = DuetNative.info("") + "|" + DuetNative.info("guess") + "|" + DuetNative.info(r); ' +
       'window.__duetPost("", "z1", "save", JSON.stringify({ name: "x.bat", b64: "QUJD" })); window.__duetPost("guess", "z2", "del", JSON.stringify({ ids: ["L:elec-ohm"] })); window.__duetPost(r, "z3", "open", JSON.stringify({ url: "https://evil.example/" }));</script>' };
     const saves = emu.calls.length;
     await p.evaluate(() => { const f = document.createElement('iframe'); f.src = 'https://www.youtube.com/embed/b8test'; document.body.appendChild(f); });
     await p.waitForTimeout(2000);
-    ok('e12 a page of another site in a frame cannot use the app bridge (no key: refused)', emu.refused >= 3 && emu.calls.length === saves, `${emu.refused} refused, ${emu.calls.length - saves} done`);
+    const fr = p.frames().find((f) => /youtube\.com\/embed\/b8test/.test(f.url()));
+    const infoSeen = fr ? await fr.evaluate(() => window.__infoSeen).catch(() => "x") : "no frame";
+    ok('e12 a page of another site in a frame cannot use the app bridge (no key: refused) and [#17] learns nothing from info()', emu.refused >= 3 && emu.calls.length === saves && infoSeen === "{}|{}|{}", `${emu.refused} refused, ${emu.calls.length - saves} done, info: ${infoSeen}`);
     ok('e10 no page errors', !p.errs.length, p.errs.join(' / '));
     await ctx.close();
     // a phone: the bar and the download box fit
@@ -299,10 +315,217 @@ const PARTS = (process.env.PART || 'a,b,c,d,e').split(',');
     ok('e11 phone (390 px): no sideways scrolling with the offline bar and download box', fit);
     await ph.ctx.close();
   }
+  const api = (p, ep, a, body) => p.evaluate(([e, x, b]) => fetch('api/' + e + '.php?a=' + x, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': 'page' }, body: JSON.stringify(b) }).then((r) => r.json()).catch((er) => ({ err: String(er) })), [ep, a, body]);
+  if (PARTS.includes('f')) {
+    const { ctx, emu, p } = await open('stu');
+    // the page's own minute counter is kept at zero (page "in the background"): only the work below is counted
+    await p.addInitScript(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); });
+    await p.goto(LMS + '#/course/' + COURSE, { waitUntil: 'load' }); await p.waitForTimeout(2500);
+    await waitFor(async () => (await p.evaluate(() => DuetApp._state())).pending === 0, 30000, 500);
+    const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), WK = 'f-les|f.mp4';
+    const base = (await db(ACC.stu.u))[0], o0 = (base.act && base.act.o && base.act.o[day]) || 0, w0 = (base.watch && base.watch[WK] && base.watch[WK].s) || 0;
+    await emu.setOnline(false); await p.waitForTimeout(300);
+    await api(p, 'index', 'progress.save', { done: { 'f-l1': 1 }, quiz: {}, last: 'f-l1' });
+    await api(p, 'school', 'watch.save', { lesson: 'f-les', vid: '/v/f.mp4', dur: 100, add: 30, pct: 30 });
+    await api(p, 'school', 'act.ping', { sec: 60 });
+    const q0 = await queue(p); const opP = (q0.find((i) => i.a === 'progress.save') || {}).op;
+    // round 1: the answer to progress.save is lost (the server did it); the phone is offline again at once
+    emu.drop = /index\.php\?a=progress\.save/;
+    await emu.setOnline(true);
+    await waitFor(async () => emu.net.some((x) => x.startsWith('LOST')), 20000, 100);
+    emu.online = false; await emu.setOnline(false);
+    await waitFor(async () => !(await p.evaluate(() => DuetApp._state())).flushing, 20000, 200);
+    const q1 = await queue(p), p1 = q1.find((i) => i.a === 'progress.save');
+    ok('f1 [#1] a write whose answer was lost stays, marked "tried", with its request id', p1 && p1.tried === true && p1.op === opP, JSON.stringify(q1.map((i) => [i.a, i.op.slice(0, 6), i.tried])));
+    // new offline work: the next lesson done, more video watched
+    await api(p, 'index', 'progress.save', { done: { 'f-l1': 1, 'f-l2': 1 }, quiz: {}, last: 'f-l2' });
+    const q2 = await queue(p), p2 = q2.find((i) => i.a === 'progress.save');
+    ok('f2 [#1] new progress after that goes out under a NEW request id (the old one is spent on the server)', p2 && p2.op !== opP && !p2.tried && p2.body.done['f-l2'] && q2.filter((i) => i.a === 'progress.save').length === 1, JSON.stringify(q2.map((i) => [i.a, i.op.slice(0, 6), i.tried])));
+    // round 2: progress goes through, the answer to watch.save is lost; then 25 s more watched offline
+    const opW = (q2.find((i) => i.a === 'watch.save') || {}).op;
+    emu.drop = /school\.php\?a=watch\.save/; emu.net.length = 0;
+    await emu.setOnline(true);
+    await waitFor(async () => emu.net.some((x) => x.startsWith('LOST')), 20000, 100);
+    emu.online = false; await emu.setOnline(false);
+    await waitFor(async () => !(await p.evaluate(() => DuetApp._state())).flushing, 20000, 200);
+    await api(p, 'school', 'watch.save', { lesson: 'f-les', vid: '/v/f.mp4', dur: 100, add: 25, pct: 55 });
+    const q3 = await queue(p), ws = q3.filter((i) => i.a === 'watch.save');
+    ok('f3 [#1] watch time after a lost answer is never added to the "tried" item: a new item with a new id', ws.length === 2 && ws.some((i) => i.op === opW && i.tried && i.body.add === 30) && ws.some((i) => i.op !== opW && !i.tried && i.body.add === 25), JSON.stringify(ws.map((i) => [i.op.slice(0, 6), i.tried, i.body.add])));
+    await emu.setOnline(true);
+    const sent = await waitFor(async () => (await p.evaluate(() => DuetApp._state())).pending === 0, 40000, 500);
+    const after = (await db(ACC.stu.u))[0];
+    const wdiff = ((after.watch && after.watch[WK] && after.watch[WK].s) || 0) - w0, odiff = ((after.act && after.act.o && after.act.o[day]) || 0) - o0;
+    ok('f4 [#1] everything reached the server exactly once: both lessons done, 30 + 25 s of video, 60 s offline time', sent && after.progress.done['f-l1'] && after.progress.done['f-l2'] && wdiff === 55 && odiff === 60, JSON.stringify({ sent, wdiff, odiff, done: Object.keys(after.progress.done).filter((k) => k.startsWith('f-')) }));
+    // #9: lie-fi – the server never answers; the app gives up after 15 s and Retry / Sync now work again
+    await emu.setOnline(false); await p.waitForTimeout(300);
+    await api(p, 'school', 'act.ping', { sec: 30 });
+    emu.hang = /api\/index\.php\?a=me/; emu.net.length = 0;
+    await emu.setOnline(true);
+    await waitFor(async () => emu.net.some((x) => x.startsWith('HANG')), 15000, 100);
+    const t1 = Date.now();
+    const gaveUp = await waitFor(async () => !(await p.evaluate(() => DuetApp._state())).flushing, 30000, 250);
+    const waited = Date.now() - t1, stH = await p.evaluate(() => DuetApp._state());
+    ok('f5 [#9] a request that never answers gives up after about 15 s (sending is not locked), the work stays saved', gaveUp && waited < 20000 && stH.pending === 1, `${waited} ms, ${JSON.stringify(stH)}`);
+    emu.hang = null;
+    await p.evaluate(() => DuetApp._flush());
+    const again = await waitFor(async () => (await p.evaluate(() => DuetApp._state())).pending === 0, 45000, 300);
+    ok('f6 [#9] when the server answers again, "Sync now" sends it', again);
+    ok('f7 no page errors', !p.errs.length, p.errs.join(' / '));
+    await ctx.close();
+  }
+  if (PARTS.includes('g')) {
+    for (const d of ['shared2', 'store-shared2']) fs.rmSync(path.join(W, d), { recursive: true, force: true });
+    let { ctx, emu, p } = await open('shared2');
+    const dismiss = async () => { for (const s of ['.ds-modal [data-k="6"]', '.ds-modal [data-later]', '#ds-toast [data-x]']) if (await p.locator(s).first().isVisible().catch(() => false)) { await p.locator(s).first().click().catch(() => {}); await p.waitForTimeout(400); } };
+    const who = async (name) => { await p.locator('#who-n').fill(name); await p.locator('form button.btn.lg').first().click(); await p.locator('form button[type=submit]').click(); await p.waitForTimeout(4000); await dismiss(); };
+    const signOut = async () => { await p.locator('header button[aria-haspopup=menu]').last().click(); await p.waitForTimeout(400); await p.locator('[role=menuitem]', { hasText: /Log ?out|लॉग आउट/i }).first().click(); };
+    await signIn(p, ACC.school);
+    const A1 = 'Meera ' + Math.random().toString(36).slice(2, 7);
+    await who(A1);
+    const sA = await p.evaluate(() => DuetApp._state());
+    // the network drops just after the server's "signed out" answer, before the page asks who is signed in now
+    emu.afterLogout = true;
+    const fwd = emu.forward.bind(emu);
+    emu.forward = async (r, url) => { const out = await fwd(r, url); if (emu.afterLogout && /a=logout/.test(url)) { emu.afterLogout = false; emu.online = false; emu.net.push('--- dropped after logout'); } return out; };
+    await signOut(); await p.waitForTimeout(2500);
+    await ctx.close();                                                   // the app is closed
+    ({ ctx, emu, p } = await open('shared2', { online: false }));         // the next child opens it, no internet
+    await p.goto(LMS, { waitUntil: 'load' }); await p.waitForTimeout(3500);
+    const sB = await p.evaluate(() => DuetApp._state());
+    ok('g1 [#2] shared login: signed out online, network lost before the page asked again, app closed – reopened offline it is NOT the last student (back to "who are you?")', sA.role === 'student' && sB.uid !== sA.uid && sB.role === 'general' && await p.locator('#who-n').isVisible().catch(() => false), JSON.stringify([sA, sB]));
+    await p.screenshot({ path: path.join(SHOTS, 'g-reopened-offline.png') });
+    // #4: offline sign-out, then the next person signs in as soon as the internet is back (no reload)
+    await emu.setOnline(true); await p.waitForTimeout(1500);
+    const B1 = 'Arjun ' + Math.random().toString(36).slice(2, 7), C1 = 'Sara ' + Math.random().toString(36).slice(2, 7);
+    await who(B1);
+    const sC = await p.evaluate(() => DuetApp._state());
+    await emu.setOnline(false); await p.waitForTimeout(300);
+    await signOut(); await p.waitForTimeout(2500);
+    const sD = await p.evaluate(() => DuetApp._state());
+    emu.net.length = 0;
+    await emu.setOnline(true); await p.waitForTimeout(800);
+    await who(C1);
+    const sE = await p.evaluate(() => DuetApp._state()), log = emu.net.filter((x) => /api\//.test(x));
+    ok('g2 [#4] offline sign-out, internet back, the next person signs in at once: the server is told, the new token taken, no "session expired" (401) on the way',
+      sC.role === 'student' && sD.role === 'general' && sE.role === 'student' && sE.uid !== sC.uid && log.some((x) => /^200 .*a=logout/.test(x)) && log.some((x) => /^200 .*a=profile\.enter/.test(x)) && !log.some((x) => /^401 /.test(x)), JSON.stringify([sC.role, sD.role, sE.role]) + ' ' + log.join(' / '));
+    const who3 = (await db(C1)).find((u) => u.role === 'student');
+    ok('g3 [#4] the new person exists on the server under their own name', !!who3 && who3.id === sE.uid, JSON.stringify(who3));
+    ok('g4 no page errors', !p.errs.length, p.errs.join(' / '));
+    await ctx.close();
+  }
+  if (PARTS.includes('h')) {
+    // #16: the privacy policy on the sign-in screen
+    for (const d of ['anon', 'store-anon']) fs.rmSync(path.join(W, d), { recursive: true, force: true });
+    const an = await open('anon');
+    await an.p.goto(LMS, { waitUntil: 'networkidle' }); await an.p.waitForTimeout(1500);
+    const pv = an.p.locator('#duet-priv');
+    const pvOn = await pv.isVisible().catch(() => false), pvT = pvOn ? await pv.innerText() : '';
+    if (pvOn) await pv.click(); await an.p.waitForTimeout(500);
+    ok('h1 [#16] the sign-in screen shows a Privacy Policy link; it opens the policy (DUET\'s own site: no adult check)', pvOn && /Privacy/i.test(pvT) && an.emu.calls.some((c) => c.cmd === 'open' && c.a.url === 'https://duetpower.in/lms/privacy.html') && !(await an.p.locator('#duet-ask').count()), pvT);
+    await an.p.screenshot({ path: path.join(SHOTS, 'h-signin-privacy.png') });
+    await an.ctx.close();
+    const { ctx, emu, p } = await open('stu');
+    await signIn(p, ACC.stu);
+    await p.goto(LMS + '#/lesson/' + LESSON, { waitUntil: 'load' }); await p.waitForTimeout(3000);
+    await p.locator('#duet-fab').click().catch(() => {}); await p.waitForTimeout(800);
+    const panelPriv = await p.locator('#duet-panel [data-k=privacy]').isVisible().catch(() => false);
+    await p.evaluate(() => DuetApp.back());
+    ok('h2 [#16] the Downloads panel has the Privacy Policy link; signed in, the floating link is not in the way', panelPriv && !(await p.locator('#duet-priv').isVisible()));
+    // #16: leaving the app for another website – a student passes the adult check first
+    const inject = (html) => p.evaluate((h) => { const d = document.createElement('div'); d.className = 't-box'; d.innerHTML = h; document.querySelector('main').prepend(d); }, html);
+    await inject('<a id="t-ext" href="https://en.wikipedia.org/wiki/Robot">Robot</a> <a id="t-pdf" href="https://duetpower.in/lms/media/library/b8-guide.pdf">Guide</a>');
+    const opens = () => emu.calls.filter((c) => c.cmd === 'open').length;
+    let n0 = opens();
+    const tap = (sel) => p.evaluate((x) => document.querySelector(x).click(), sel);
+    await tap('#t-ext'); await p.waitForTimeout(500);
+    const g1 = await p.locator('#duet-ask.gate').isVisible().catch(() => false);
+    await p.locator('#duet-gate').fill('1'); await p.locator('#duet-ask [data-v="1"]').click(); await p.waitForTimeout(300);
+    const wrongStays = await p.locator('#duet-ask.gate').isVisible().catch(() => false) && opens() === n0;
+    const qtxt = await p.locator('#duet-ask [data-q]').innerText(); const m = /(\d+)\s*×\s*(\d+)/.exec(qtxt);
+    await p.locator('#duet-gate').fill(String(+m[1] * +m[2])); await p.locator('#duet-ask [data-v="1"]').click(); await p.waitForTimeout(500);
+    const op1 = emu.calls.filter((c) => c.cmd === 'open').pop();
+    ok('h3 [#16] a student tapping a link to another website gets the adult check first; a wrong answer opens nothing, the right one opens it', g1 && wrongStays && opens() === n0 + 1 && op1.a.url === 'https://en.wikipedia.org/wiki/Robot' && /#\/lesson\//.test(p.url()), qtxt);
+    await p.screenshot({ path: path.join(SHOTS, 'h-adult-check.png') });
+    n0 = opens();
+    await p.evaluate(() => DuetApp._out('https://www.youtube.com/watch?v=b8test'));   // as LmsActivity does for a frame's link out
+    await p.waitForTimeout(400);
+    const g2 = await p.locator('#duet-ask.gate').isVisible().catch(() => false);
+    await p.evaluate(() => DuetApp.back()); await p.waitForTimeout(300);
+    ok('h4 [#5][#16] a link out from inside a video player (handed over by the app) also asks first; Back cancels it and nothing opens', g2 && opens() === n0 && !(await p.locator('#duet-ask').count()));
+    // #6: a lesson PDF link opens in the phone's viewer (the app fetches it), the LMS page stays
+    await tap('#t-pdf'); await p.waitForTimeout(500);
+    const ou = emu.calls.filter((c) => c.cmd === 'openUrl').pop();
+    ok('h5 [#6] a lesson PDF link is opened by the app in a viewer (not the browser, not a page change)', ou && ou.a.url === 'https://duetpower.in/lms/media/library/b8-guide.pdf' && /#\/lesson\//.test(p.url()) && !emu.calls.some((c) => c.cmd === 'open' && /b8-guide/.test(c.a.url)));
+    const stored = Object.keys(emu.idx.files).find((u) => u.startsWith('https://duetpower.in/lms/'));
+    await emu.setOnline(false); await p.waitForTimeout(300);
+    await tap('#t-pdf'); await p.waitForTimeout(600);
+    const toastOff = await p.locator('#duet-toast').innerText().catch(() => '');
+    let fromDevice = true;
+    await p.evaluate(() => { const t = document.getElementById('duet-toast'); if (t) t.remove(); });
+    if (stored) { const k = emu.calls.length; await p.evaluate((u) => DuetApp._file(u), stored); await p.waitForTimeout(500); const c = emu.calls.slice(k).find((x) => x.cmd === 'openUrl'); fromDevice = !!c && !(await p.locator('#duet-toast').innerText().catch(() => '')).includes('internet'); }
+    ok('h6 [#6] offline: a PDF not on the device says it needs the internet; a downloaded lesson file opens from the device', /internet|इंटरनेट/i.test(toastOff) && fromDevice, toastOff + ' | stored: ' + (stored || 'none'));
+    await emu.setOnline(true); await p.waitForTimeout(300);
+    // #18 / #12: every download link – also one a script makes and clicks without adding it to the page
+    let k0 = emu.calls.length;
+    await p.evaluate(() => { const a = document.createElement('a'); a.href = 'https://duetpower.in/lms/media/covers/b8-test.svg'; a.download = 'b8 cover.svg'; a.click(); });
+    await p.waitForTimeout(500);
+    const su = emu.calls.slice(k0).find((c) => c.cmd === 'saveUrl');
+    ok('h7 [#18][#12] a download link of the LMS made by a script (never on the page) is saved: the app fetches it itself (only its address crosses the bridge)', su && su.a.url === 'https://duetpower.in/lms/media/covers/b8-test.svg' && su.a.name === 'b8 cover.svg' && !emu.calls.slice(k0).some((c) => c.cmd === 'save'), JSON.stringify(su && su.a));
+    k0 = emu.calls.length;
+    await p.evaluate(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['name,score\nRiya,9\n'], { type: 'text/csv' })); a.download = 'b8.csv'; a.click(); });
+    await p.waitForTimeout(800);
+    const sb = emu.calls.slice(k0).find((c) => c.cmd === 'save');
+    await p.evaluate(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([new Uint8Array(11e6)])); a.download = 'big.bin'; a.click(); });
+    await p.waitForTimeout(1500);
+    const bigToast = await p.locator('#duet-toast').innerText().catch(() => '');
+    ok('h8 [#18][#12] a small file the page made is saved; one over 10 MB is refused in the page (never 50 MB of text through the bridge)', sb && sb.a.name === 'b8.csv' && Buffer.from(sb.data, 'base64').toString().includes('Riya') && !emu.calls.slice(k0).some((c) => c.cmd === 'save' && c.a.name === 'big.bin') && /10 MB/.test(bigToast), bigToast);
+    // #13: remote control OK on a quiz option made of a <div role=radio>; a page that handles the key itself is pressed once; left/right seek in a video
+    await inject('<div id="t-r" role="radio" tabindex="0" aria-checked="false" onclick="this.setAttribute(\'aria-checked\',\'true\')">Option A</div>' +
+      '<div id="t-c" role="checkbox" tabindex="0" data-n="0" onclick="this.dataset.n=+this.dataset.n+1" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.click()}">Own keys</div>' +
+      '<video id="t-v" controls muted width="160" height="90"></video>');
+    await p.focus('#t-r'); await p.keyboard.press('Enter');
+    await p.focus('#t-c'); await p.keyboard.press('Enter');
+    await p.evaluate(() => { window.__arrowPrevented = null; addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') window.__arrowPrevented = e.defaultPrevented; }); });
+    await p.focus('#t-v'); await p.keyboard.press('ArrowRight');
+    const dp = await p.evaluate(() => ({ r: document.querySelector('#t-r').getAttribute('aria-checked'), c: document.querySelector('#t-c').dataset.n, v: document.activeElement && document.activeElement.id, prevented: window.__arrowPrevented }));
+    ok('h9 [#13] remote OK presses a <div role=radio> quiz option; a page\'s own key handling is not doubled; left/right stay with a focused video (seeking)', dp.r === 'true' && dp.c === '1' && dp.v === 't-v' && dp.prevented === false, JSON.stringify(dp));
+    await p.evaluate(() => document.querySelectorAll('.t-box').forEach((x) => x.remove()));
+    // #15: "Download all lessons" leaves lessons already on the device alone
+    await p.goto(LMS + '#/course/' + COURSE); await p.waitForTimeout(2000);
+    const only = await p.evaluate(() => DuetApp._mediaOf('act-bo'));
+    const others = []; for (const id of ['act-l298', 'act-relay', 'act-servo']) others.push(...await p.evaluate((i) => DuetApp._mediaOf(i), id));
+    const mine = only.filter((u) => !others.includes(u));
+    emu.del(['L:act-bo']); for (const u of mine) delete emu.idx.files[u]; emu.save();
+    await p.reload({ waitUntil: 'load' }); await p.waitForSelector('#duet-dl button[data-k=get]', { timeout: 15000 });
+    k0 = emu.calls.length;
+    await p.locator('#duet-dl button[data-k=get]').click();
+    await waitFor(async () => (await p.locator('#duet-dl button[data-k=del]').count()) > 0, 60000, 500);
+    const dls = emu.calls.slice(k0).filter((c) => c.cmd === 'dl').map((c) => c.a.id);
+    ok('h10 [#15] "Download all lessons" with 3 of 4 ready asks only for the missing one', dls.length === 1 && dls[0] === 'L:act-bo', JSON.stringify(dls));
+    // #8: a full device stops the downloads at once and says so; with room again "Try again" finishes
+    emu.del(['L:act-bo']); for (const u of mine) delete emu.idx.files[u]; emu.save();
+    emu.free = 50 * 1024 * 1024 + 1000;
+    await p.reload({ waitUntil: 'load' }); await p.waitForSelector('#duet-dl button[data-k=get]', { timeout: 15000 });
+    await p.locator('#duet-dl button[data-k=get]').click();
+    const full = await waitFor(async () => /space|जगह|jagah/i.test(await p.locator('#duet-dl').innerText()), 15000, 300);
+    const gst = (emu.idx.groups['L:act-bo'] || {}).st;
+    await p.screenshot({ path: path.join(SHOTS, 'h-no-space.png') });
+    ok('h11 [#8] not enough free space: the download stops at once ("space") and the box says so with Try again', full && gst === 'space' && !emu.queue.length, (await p.locator('#duet-dl').innerText()).replace(/\n/g, ' | '));
+    emu.free = 5e9;
+    await p.locator('#duet-dl button[data-k=get]').click();
+    const fin = await waitFor(async () => (await p.locator('#duet-dl button[data-k=del]').count()) > 0, 60000, 500);
+    ok('h12 [#8] with room again, "Try again" finishes the lesson', fin && (emu.idx.groups['L:act-bo'] || {}).st === 'done');
+    ok('h13 no page errors', !p.errs.length, p.errs.join(' / '));
+    await ctx.close();
+  }
   const n = res.filter((x) => x).length;
   console.log(`${n} passed, ${res.length - n} failed  [${PARTS.join(',')}] ${Math.round((Date.now() - t0) / 1000)}s`);
   process.exit(res.length - n ? 1 : 0);
-})().catch((e) => { console.log('FAIL  crashed:', e.message.split('\n')[0], (e.stack || '').split('\n').find((l) => l.includes('app-e2e')) || ''); process.exit(2); });
+})().catch((e) => {
+  console.log('FAIL  crashed:', e.message.split('\n')[0], (e.stack || '').split('\n').find((l) => l.includes('app-e2e')) || '');
+  try { if (global.__lastEmu) fs.writeFileSync(path.join(W, 'crash-net.txt'), global.__lastEmu.net.join('\n')); } catch (x) { /* only for looking into it */ }
+  process.exit(2);
+});
 
 function fetchLocal(p, body, headers) {
   return new Promise((ok, no) => {

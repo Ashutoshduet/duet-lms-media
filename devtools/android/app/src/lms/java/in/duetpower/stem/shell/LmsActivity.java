@@ -52,13 +52,23 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The DUET STEM LMS app: the live LMS (https://duetpower.in/lms/) in a web view, with its front end and the lessons a
@@ -66,22 +76,38 @@ import java.util.concurrent.Executors;
  * (duet-app.js) talks to this activity through "DuetNative": downloads, network state, saving files, printing, links.
  * No analytics, no ads, no permissions beyond the internet and network state (the camera for "hand in a photo" is
  * the phone's own camera app, which needs no permission here).
+ * The downloads (LmsStore) and the network state belong to the app's process, not to this screen: a screen made
+ * again (rotation, text size, language, a crashed page process) uses the same store and its one worker.
  */
 public class LmsActivity extends ComponentActivity {
+    // the network, for the whole app (the store of the process reads it through NET)
+    private static volatile boolean online = true, unmetered = true;
+    private static final LmsStore.Net NET = new LmsStore.Net() {
+        @Override public boolean online() { return online; }
+        @Override public boolean unmetered() { return unmetered; }
+    };
+    private static final AtomicBoolean updating = new AtomicBoolean();
+    static final long MAX_BLOB_B64 = 14_000_000L;            // a file the page made itself: at most 10 MB (as base64)
+    static final long MAX_SAVE = 500L * 1024 * 1024;          // a file of the LMS saved to Downloads, streamed: at most 500 MB
+
     private WebView web;
     private FrameLayout root;
     private LmsServer server;
     private LmsStore store;
+    private LmsStore.Listener dlListener;
     private SharedPreferences prefs;
     private ConnectivityManager cm;
     private ConnectivityManager.NetworkCallback netCb;
-    private volatile boolean online = true, unmetered = true;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newFixedThreadPool(2);
     private View fullView; private WebChromeClient.CustomViewCallback fullCb;
     private ValueCallback<Uri[]> pickCb; private Uri cameraUri;
     private long lastBack;
-    private String pendingSaveId; private byte[] pendingSave;
+    private volatile String webUa = "";
+    // Android 8–9 "save as": one system picker at a time, the files waiting in the app's cache (queue in the preferences)
+    private final Object saveQLock = new Object();
+    private boolean pickerOpen;
+    private final Set<String> myIds = Collections.synchronizedSet(new HashSet<>());
 
     private final ActivityResultLauncher<Intent> pick = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (r) -> {
         ValueCallback<Uri[]> cb = pickCb; pickCb = null; if (cb == null) return;
@@ -97,11 +123,8 @@ public class LmsActivity extends ComponentActivity {
     });
     // Android 8–9: "save to Downloads" asks where (no storage permission needed); Android 10+ writes to Downloads directly
     private final ActivityResultLauncher<Intent> createDoc = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (r) -> {
-        String id = pendingSaveId; byte[] data = pendingSave; pendingSaveId = null; pendingSave = null;
-        if (id == null) return;
-        Uri u = r.getResultCode() == RESULT_OK && r.getData() != null ? r.getData().getData() : null;
-        if (u == null) { reply(id, "{\"ok\":false,\"err\":\"cancel\"}"); return; }
-        bg.execute(() -> { try (OutputStream os = getContentResolver().openOutputStream(u)) { os.write(data); reply(id, "{\"ok\":true,\"uri\":" + LmsCore.q(u.toString()) + "}"); } catch (Exception e) { reply(id, "{\"ok\":false,\"err\":\"write\"}"); } });
+        pickerOpen = false;
+        finishSave(r.getResultCode() == RESULT_OK && r.getData() != null ? r.getData().getData() : null);
     });
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -110,13 +133,16 @@ public class LmsActivity extends ComponentActivity {
         prefs = getSharedPreferences("lms", MODE_PRIVATE);
         cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         readNet();
-        store = new LmsStore(new File(getFilesDir(), "offline"), new LmsStore.Net() {
-            @Override public boolean online() { return online; }
-            @Override public boolean unmetered() { return unmetered; }
-        }, userAgentTail());
+        store = LmsStore.shared(new File(getApplicationContext().getFilesDir(), "offline"), NET, userAgentTail());
         store.wifiOnly = prefs.getBoolean("wifiOnly", true);
-        store.setListener((json) -> event("dl", json));
+        dlListener = (json) -> event("dl", json);
+        store.setListener(dlListener);
         server = new LmsServer(this, store);
+        // files waiting for "save as" (Android 8–9): after a fresh start nothing waits any more; after the screen was
+        // made again the picker's answer comes to this screen
+        pickerOpen = saved != null && saved.getBoolean("pickerOpen", false);
+        if (saved == null) { synchronized (saveQLock) { prefs.edit().remove("saveq").apply(); } LmsCore.wipeDir(new File(getCacheDir(), "save"), null); LmsCore.wipeDir(new File(getCacheDir(), "view"), null); }
+        else if (!pickerOpen) ui.post(this::nextPicker);
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         root = new FrameLayout(this);
@@ -149,6 +175,7 @@ public class LmsActivity extends ComponentActivity {
         s.setTextZoom(prefs.getInt("zoom", 100));
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setUserAgentString(s.getUserAgentString() + " " + userAgentTail());
+        webUa = s.getUserAgentString();
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.addJavascriptInterface(new Bridge(), "DuetNative");
@@ -156,8 +183,13 @@ public class LmsActivity extends ComponentActivity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return server.serve(r); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
-                if (LmsCore.isLmsPage(u) || u.startsWith(LmsCore.BASE + "api/") || u.startsWith("about:")) return false;
-                openOut(u); return true;
+                switch (LmsCore.nav(u, r.isForMainFrame(), r.hasGesture())) {
+                    case LmsCore.NAV_IN: return false;
+                    case LmsCore.NAV_FIX: v.loadUrl(LmsCore.slashFix(u)); return true;
+                    case LmsCore.NAV_FILE: toPage("_file", u); return true;          // a PDF / photo of the LMS: its viewer, from the device when downloaded
+                    case LmsCore.NAV_OUT: toPage("_out", u); return true;            // another site: the page asks first (an adult check for students)
+                    default: return true;
+                }
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 // the page's process ended (low memory on a cheap phone): start the screen again instead of closing the app
@@ -172,9 +204,9 @@ public class LmsActivity extends ComponentActivity {
             @Override public void onHideCustomView() { hideFull(); }
         });
         web.setDownloadListener((url, ua, cd, mime, len) -> {
-            // a file the LMS sends as a download (a handed-in PDF, a report): the page saves it with its sign-in
-            if (url.startsWith(LmsCore.ORIGIN + "/")) web.evaluateJavascript("window.DuetApp&&DuetApp._download(" + LmsCore.q(url) + ")", null);
-            else openOut(url);
+            // a file the LMS sends as a download (a handed-in PDF, a report): saved by the app with the page's sign-in;
+            // a download of another site is a way out of the app like any link
+            if (url.startsWith(LmsCore.ORIGIN + "/")) toPage("_download", url); else toPage("_out", url);
         });
         web.loadUrl(LmsCore.START);   // always a fresh start (a restored web view can come back blank)
 
@@ -182,15 +214,24 @@ public class LmsActivity extends ComponentActivity {
             @Override public void handleOnBackPressed() { back(); }
         });
         watchNet();
-        // newer LMS front end in the background (from the next start), only on Wi-Fi unless the person allowed mobile data
-        Thread t = new Thread(() -> {
-            Updater.cleanup(getApplicationContext());
-            try { Thread.sleep(20000); } catch (InterruptedException e) { return; }
-            if (online && (unmetered || !store.wifiOnly)) Updater.run(getApplicationContext());
-        }, "duet-update");
-        t.setPriority(Thread.MIN_PRIORITY); t.start();
+        // newer LMS front end in the background (from the next start), only on Wi-Fi unless the person allowed mobile data;
+        // once per app process (a screen made again does not start a second one)
+        if (updating.compareAndSet(false, true)) {
+            Context app = getApplicationContext(); LmsStore st0 = store;
+            Thread t = new Thread(() -> {
+                try {
+                    Updater.cleanup(app);
+                    try { Thread.sleep(20000); } catch (InterruptedException e) { return; }
+                    if (online && (unmetered || !st0.wifiOnly)) Updater.run(app);
+                } finally { updating.set(false); }
+            }, "duet-update");
+            t.setPriority(Thread.MIN_PRIORITY); t.start();
+        }
         store.kick();
     }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putBoolean("pickerOpen", pickerOpen); }
+
+    private void toPage(String fn, String url) { if (web != null) web.evaluateJavascript("window.DuetApp&&DuetApp." + fn + "&&DuetApp." + fn + "(" + LmsCore.q(url) + ")", null); }
 
     private String userAgentTail() { return "DuetStemLmsApp/" + BuildConfig.VERSION_NAME; }
 
@@ -304,17 +345,20 @@ public class LmsActivity extends ComponentActivity {
 
     /** what the page's layer (duet-app.js) can ask of the app */
     final class Bridge {
-        @JavascriptInterface public String info() {
+        // the key too: a page of another site in a frame learns nothing about the device
+        @JavascriptInterface public String info(String key) {
+            if (!LmsCore.keyOk(key, server.key)) return "{}";
             return "{\"platform\":\"android\",\"app\":" + LmsCore.q(BuildConfig.VERSION_NAME) + ",\"vc\":" + BuildConfig.VERSION_CODE + ",\"online\":" + online + ",\"unmetered\":" + unmetered
                 + ",\"wifiOnly\":" + store.wifiOnly + ",\"zoom\":" + prefs.getInt("zoom", 100) + ",\"api\":" + Build.VERSION.SDK_INT + ",\"tv\":" + isTv() + "}";
         }
         // every frame of the page can see this object (Android's rule), so each call must carry the key that only the
         // LMS page itself received with index.html (LmsServer): a video or 3D site in a frame cannot use it
         @JavascriptInterface public void post(String key, String id, String cmd, String args) {
-            if (key == null || !java.security.MessageDigest.isEqual(key.getBytes(), server.key.getBytes())) return;
+            if (!LmsCore.keyOk(key, server.key)) return;
             if (id == null || cmd == null || id.length() > 40) return;
+            if (args != null && args.length() > MAX_BLOB_B64 + 4096) { reply(id, "{\"ok\":false,\"err\":\"big\"}"); return; }
             bg.execute(() -> {
-                try { handle(id, cmd, args == null || args.length() > 60_000_000 ? new JSONObject() : new JSONObject(args)); }
+                try { handle(id, cmd, args == null ? new JSONObject() : new JSONObject(args)); }
                 catch (Exception e) { reply(id, "{\"error\":" + LmsCore.q(e.getMessage() == null ? "error" : e.getMessage()) + "}"); }
             });
         }
@@ -346,6 +390,15 @@ public class LmsActivity extends ComponentActivity {
                 e.apply(); reply(id, "{\"ok\":true}"); return;
             }
             case "save": save(id, a); return;
+            case "saveUrl": saveUrl(id, a); return;
+            case "openUrl": openUrl(id, a); return;
+            case "wipe": {
+                // a person signed out: their "hand in" photos and the files kept for viewing leave the device (a file still
+                // waiting for "save as" stays until the person has chosen where it goes)
+                Set<String> keep; synchronized (saveQLock) { keep = LmsCore.SaveQ.parse(prefs.getString("saveq", "")).files(); }
+                int n = LmsCore.wipeDir(new File(getCacheDir(), "camera"), null) + LmsCore.wipeDir(new File(getCacheDir(), "save"), keep) + LmsCore.wipeDir(new File(getCacheDir(), "view"), null);
+                reply(id, "{\"ok\":true,\"n\":" + n + "}"); return;
+            }
             case "openFile": {
                 String u = a.optString("uri");
                 if (!u.startsWith("content://")) { reply(id, "{\"ok\":false}"); return; }
@@ -366,29 +419,145 @@ public class LmsActivity extends ComponentActivity {
         }
     }
 
-    /** a file from the page (a class report, a handed-in file) into the phone's Downloads */
-    private void save(String id, JSONObject a) throws Exception {
-        byte[] data = Base64.decode(a.optString("b64"), Base64.DEFAULT);
-        String name = LmsCore.safeName(a.optString("name")), mime = a.optString("mime", "application/octet-stream");
-        if (mime.isEmpty() || mime.length() > 100) mime = LmsCore.mime(name);
+    /** a small file the page made itself (a class report as CSV: a blob of at most 10 MB) into the phone's Downloads */
+    private void save(String id, JSONObject a) {
+        String b = a.optString("b64");
+        if (b.length() > MAX_BLOB_B64) { reply(id, "{\"ok\":false,\"err\":\"big\"}"); return; }
+        byte[] data = Base64.decode(b, Base64.DEFAULT);
+        String name = LmsCore.safeName(a.optString("name"));
+        toDownloads(id, name, LmsCore.saveMime(a.optString("mime"), name), new ByteArrayInputStream(data), data.length);
+    }
+
+    /** a file of the LMS (a handed-in PDF, a lesson guide, a report the server makes): fetched by the app itself with the
+     *  page's sign-in cookie and streamed to the file (never through the page's memory); from the device when downloaded */
+    private void saveUrl(String id, JSONObject a) {
+        String url = LmsCore.key(a.optString("url"));
+        if (!url.startsWith(LmsCore.ORIGIN + "/")) { reply(id, "{\"ok\":false,\"err\":\"bad\"}"); return; }
+        String given = a.optString("name"), last = lastSegment(url);
+        LmsStore.Entry e = store.get(url);
+        if (e != null) {
+            String name = LmsCore.safeName(given.isEmpty() ? last : given);
+            try (InputStream in = new FileInputStream(store.fileOf(e))) { toDownloads(id, name, LmsCore.saveMime(e.type, name), in, store.fileOf(e).length()); }
+            catch (IOException x) { reply(id, "{\"ok\":false,\"err\":\"write\"}"); }
+            return;
+        }
+        if (!online) { reply(id, "{\"ok\":false,\"err\":\"offline\"}"); return; }
+        HttpURLConnection c = null;
+        try {
+            c = lmsGet(url);
+            int code = c.getResponseCode();
+            if (code != 200) { reply(id, "{\"ok\":false,\"err\":" + LmsCore.q(code == 401 || code == 403 ? "login" : "http") + "}"); return; }
+            String name = LmsCore.safeName(!given.isEmpty() ? given : !LmsCore.dispositionName(c.getHeaderField("Content-Disposition")).isEmpty() ? LmsCore.dispositionName(c.getHeaderField("Content-Disposition")) : last);
+            long len = c.getContentLengthLong();
+            if (len > MAX_SAVE) { reply(id, "{\"ok\":false,\"err\":\"big\"}"); return; }
+            try (InputStream in = c.getInputStream()) { toDownloads(id, name, LmsCore.saveMime(c.getContentType(), name), in, len); }
+        } catch (IOException x) { reply(id, "{\"ok\":false,\"err\":\"net\"}"); }
+        finally { if (c != null) c.disconnect(); }
+    }
+    private static String lastSegment(String url) {
+        String p = url; int q = p.indexOf('?'); if (q >= 0) p = p.substring(0, q);
+        p = p.substring(p.lastIndexOf('/') + 1);
+        try { p = java.net.URLDecoder.decode(p.replace("+", "%2B"), "UTF-8"); } catch (Exception ignored) { /* as it is */ }
+        return p.isEmpty() ? "DUET-STEM-file" : p;
+    }
+    /** a GET to the LMS with this app's sign-in (the web view's cookie for duetpower.in); never follows a redirect */
+    private HttpURLConnection lmsGet(String url) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(20000); c.setReadTimeout(30000); c.setInstanceFollowRedirects(false); c.setUseCaches(false);
+        String ck = CookieManager.getInstance().getCookie(url); if (ck != null && !ck.isEmpty()) c.setRequestProperty("Cookie", ck);
+        c.setRequestProperty("User-Agent", webUa.isEmpty() ? userAgentTail() : webUa);
+        return c;
+    }
+    private static long copy(InputStream in, OutputStream os, long max) throws IOException {
+        byte[] buf = new byte[65536]; long n = 0; int k;
+        while ((k = in.read(buf)) > 0) { n += k; if (n > max) throw new IOException("big"); os.write(buf, 0, k); }
+        return n;
+    }
+    private static boolean full(Exception e) { String m = e.getMessage(); return m != null && (m.contains("ENOSPC") || m.contains("No space left")); }
+
+    /** into Downloads/DUET STEM (Android 10+, no permission needed); on Android 8–9 the person picks where */
+    private void toDownloads(String id, String name, String mime, InputStream in, long len) {
+        if (len > 0 && getCacheDir().getUsableSpace() < len + LmsStore.RESERVE) { reply(id, "{\"ok\":false,\"err\":\"space\"}"); return; }
         if (Build.VERSION.SDK_INT >= 29) {
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, name); v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DUET STEM"); v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (u == null) { reply(id, "{\"ok\":false,\"err\":\"write\"}"); return; }
-            try (OutputStream os = getContentResolver().openOutputStream(u)) { os.write(data); }
-            catch (Exception e) { getContentResolver().delete(u, null, null); reply(id, "{\"ok\":false,\"err\":\"" + (e.getMessage() != null && e.getMessage().contains("ENOSPC") ? "space" : "write") + "\"}"); return; }
+            try (OutputStream os = getContentResolver().openOutputStream(u)) { copy(in, os, MAX_SAVE); }
+            catch (Exception e) { getContentResolver().delete(u, null, null); reply(id, "{\"ok\":false,\"err\":\"" + (full(e) ? "space" : "big".equals(e.getMessage()) ? "big" : "write") + "\"}"); return; }
             v.clear(); v.put(MediaStore.MediaColumns.IS_PENDING, 0); getContentResolver().update(u, v, null, null);
             reply(id, "{\"ok\":true,\"name\":" + LmsCore.q(name) + ",\"uri\":" + LmsCore.q(u.toString()) + "}");
-        } else {
-            String m = mime;
-            ui.post(() -> {
-                pendingSaveId = id; pendingSave = data;
-                try { createDoc.launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(m).putExtra(Intent.EXTRA_TITLE, name)); }
-                catch (Exception e) { pendingSaveId = null; pendingSave = null; reply(id, "{\"ok\":false,\"err\":\"write\"}"); }
-            });
+            return;
         }
+        // Android 8–9: the file waits in the app's cache, keyed by its request, until the person has picked where it goes
+        File d = new File(getCacheDir(), "save"); d.mkdirs();
+        File f = new File(d, "s-" + Long.toHexString(System.nanoTime()) + "-" + Integer.toHexString(id.hashCode() & 0xffff) + ".bin");
+        try (OutputStream os = new FileOutputStream(f)) { copy(in, os, MAX_SAVE); }
+        catch (Exception e) { f.delete(); reply(id, "{\"ok\":false,\"err\":\"" + (full(e) ? "space" : "write") + "\"}"); return; }
+        synchronized (saveQLock) { LmsCore.SaveQ q = LmsCore.SaveQ.parse(prefs.getString("saveq", "")); q.add(id, f.getName(), name, mime); prefs.edit().putString("saveq", q.text()).commit(); }
+        myIds.add(id);
+        ui.post(this::nextPicker);
+    }
+    private void nextPicker() {
+        if (pickerOpen || isFinishing() || isDestroyed()) return;
+        LmsCore.SaveQ.Item h; synchronized (saveQLock) { h = LmsCore.SaveQ.parse(prefs.getString("saveq", "")).head(); }
+        if (h == null) return;
+        pickerOpen = true;
+        try { createDoc.launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(h.mime.isEmpty() ? "application/octet-stream" : h.mime).putExtra(Intent.EXTRA_TITLE, h.name)); }
+        catch (Exception e) { pickerOpen = false; finishSave(null); }
+    }
+    /** the picker answered (null: cancelled): the first waiting file goes there, then the next one is asked for */
+    private void finishSave(Uri u) {
+        LmsCore.SaveQ.Item h;
+        synchronized (saveQLock) { LmsCore.SaveQ q = LmsCore.SaveQ.parse(prefs.getString("saveq", "")); h = q.pop(); prefs.edit().putString("saveq", q.text()).commit(); }
+        if (h == null) return;
+        File f = new File(new File(getCacheDir(), "save"), h.file);
+        boolean asked = myIds.remove(h.id);          // false: the page that asked is gone (the screen was made again)
+        if (u == null) { f.delete(); reply(h.id, "{\"ok\":false,\"err\":\"cancel\"}"); ui.post(this::nextPicker); return; }
+        Runnable job = () -> {
+            boolean ok;
+            try (InputStream in = new FileInputStream(f); OutputStream os = getContentResolver().openOutputStream(u)) { copy(in, os, Long.MAX_VALUE); ok = true; } catch (Exception e) { ok = false; }
+            f.delete();
+            reply(h.id, ok ? "{\"ok\":true,\"name\":" + LmsCore.q(h.name) + ",\"uri\":" + LmsCore.q(u.toString()) + "}" : "{\"ok\":false,\"err\":\"write\"}");
+            boolean done = ok;
+            ui.post(() -> { if (!asked) Toast.makeText(this, getString(done ? R.string.lms_saved : R.string.lms_not_saved), Toast.LENGTH_SHORT).show(); nextPicker(); });
+        };
+        try { bg.execute(job); } catch (Exception e) { new Thread(job, "duet-save").start(); }
+    }
+
+    /** a PDF / photo / video of the LMS opened with a tap: shown by the phone's own viewer app through this app's file
+     *  provider – from the device when the lesson is downloaded, else fetched once into the app's cache */
+    private void openUrl(String id, JSONObject a) {
+        String url = LmsCore.key(a.optString("url"));
+        if (!url.startsWith(LmsCore.ORIGIN + "/")) { reply(id, "{\"ok\":false,\"err\":\"bad\"}"); return; }
+        File f; String type;
+        LmsStore.Entry e = store.get(url);
+        if (e != null) { f = store.fileOf(e); type = LmsCore.saveMime(e.type, url); }
+        else {
+            if (!online) { reply(id, "{\"ok\":false,\"err\":\"offline\"}"); return; }
+            File d = new File(getCacheDir(), "view"); d.mkdirs();
+            f = new File(d, LmsStore.sha1(url) + LmsStore.ext(url));
+            HttpURLConnection c = null;
+            try {
+                c = lmsGet(url);
+                int code = c.getResponseCode();
+                if (code != 200) { reply(id, "{\"ok\":false,\"err\":" + LmsCore.q(code == 401 || code == 403 ? "login" : "http") + "}"); return; }
+                long len = c.getContentLengthLong();
+                if (len > MAX_SAVE || (len > 0 && d.getUsableSpace() < len + LmsStore.RESERVE)) { reply(id, "{\"ok\":false,\"err\":\"space\"}"); return; }
+                try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(f)) { copy(in, os, MAX_SAVE); }
+                type = LmsCore.saveMime(c.getContentType(), url);
+            } catch (Exception x) { f.delete(); reply(id, "{\"ok\":false,\"err\":\"" + (full(x) ? "space" : "net") + "\"}"); return; }
+            finally { if (c != null) c.disconnect(); }
+        }
+        Uri u;
+        try { u = FileProvider.getUriForFile(this, getPackageName() + ".files", f); } catch (Exception x) { reply(id, "{\"ok\":false,\"err\":\"bad\"}"); return; }
+        String t = type;
+        ui.post(() -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, t).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); }
+            catch (ActivityNotFoundException x) { Toast.makeText(this, getString(R.string.lms_no_app), Toast.LENGTH_SHORT).show(); }
+        });
+        reply(id, "{\"ok\":true,\"how\":" + LmsCore.q(e != null ? "device" : "net") + "}");
     }
 
     /* ---------------- life cycle ---------------- */
@@ -401,6 +570,7 @@ public class LmsActivity extends ComponentActivity {
         if (online && !o) store.kick();
     }
     @Override protected void onDestroy() {
+        store.dropListener(dlListener);                    // the store stays (one per app); this screen lets go of it
         try { if (netCb != null) cm.unregisterNetworkCallback(netCb); } catch (Exception ignored) { /* gone */ }
         if (web != null) { web.loadUrl("about:blank"); root.removeView(web); web.destroy(); web = null; }
         bg.shutdown();

@@ -18,7 +18,7 @@ final class LmsCore {
     static final String START = BASE;
     /** the app's page layer (shell/duet-app.js in the install); its version is part of the address so a new app never mixes */
     static final String APP_JS = "js/duet-app.js";
-    static final String APP_JS_VER = "a1";
+    static final String APP_JS_VER = "a2";
     private static final Pattern FRONT = Pattern.compile("^(index\\.html|assets/[^?#]+|js/[^?#]+|content/[^/?#]+\\.json|media/covers/[^?#]+)$");
 
     /** the path of an LMS front-end file inside the app's copy ("index.html", "assets/…", …), or null for anything else */
@@ -33,26 +33,143 @@ final class LmsCore {
         return FRONT.matcher(p).matches() || p.equals(APP_JS) ? p : null;
     }
 
-    /** the 3D and 360° viewer libraries the LMS loads from public CDNs: inside the app, so 3D and 360° work offline */
-    private static final Map<String, String> LIBS = new HashMap<>();
-    static {
-        LIBS.put("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js", "shell/lib/three.min.js");
-        LIBS.put("https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js", "shell/lib/OrbitControls.js");
-        LIBS.put("https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js", "shell/lib/GLTFLoader.js");
-        LIBS.put("https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.js", "shell/lib/pannellum.js");
-        LIBS.put("https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.css", "shell/lib/pannellum.css");
+    /**
+     * the 3D and 360° viewer libraries the LMS loads from public CDNs (three.js, its loaders, Pannellum). The build reads
+     * the exact addresses from the bundled front end and puts those files in the install with a list (shell/lib/libs.tsv,
+     * "address TAB asset" per line), so the copies always match what this front end loads. A later web update that loads
+     * another version is kept for offline use the first time it is loaded online (LmsServer → LmsStore.keepLib).
+     */
+    static Map<String, String> parseLibs(String tsv) {
+        Map<String, String> m = new HashMap<>();
+        if (tsv == null) return m;
+        for (String line : tsv.split("\n")) {
+            String[] p = line.trim().split("\t");
+            if (p.length == 2 && isViewerLib(p[0]) && p[1].matches("shell/lib/[A-Za-z0-9._-]+")) m.put(p[0], p[1]);
+        }
+        return m;
     }
-    static String libAsset(String url) { return url == null ? null : LIBS.get(url); }
-    static Map<String, String> libs() { return LIBS; }
+    private static final Pattern VIEWER_LIB = Pattern.compile("^https://(cdnjs\\.cloudflare\\.com/ajax/libs/(three\\.js|pannellum)/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+\\.(js|css)"
+        + "|cdn\\.jsdelivr\\.net/npm/three@[A-Za-z0-9._-]+/examples/js/[A-Za-z0-9._/-]+\\.js)$");
+    /** an address of a 3D / 360° viewer library on a public CDN (the only outside scripts the app keeps for offline use) */
+    static boolean isViewerLib(String url) { return url != null && url.length() < 300 && !url.contains("..") && VIEWER_LIB.matcher(url).matches(); }
 
     /** the stored-file key of an address: the address without its #fragment */
     static String key(String url) { if (url == null) return null; int h = url.indexOf('#'); return h >= 0 ? url.substring(0, h) : url; }
 
-    /** an LMS page of this app (stays inside the app); the API and anything else on duetpower.in is not a page */
-    static boolean isLmsPage(String url) {
-        if (url == null || !url.startsWith(BASE)) return url != null && (url.equals(ORIGIN + "/lms") || url.startsWith(ORIGIN + "/lms#") || url.startsWith(ORIGIN + "/lms?"));
+    /** "https://duetpower.in/lms" (no slash, maybe with ?… or #…) → the same address under https://duetpower.in/lms/;
+     *  null for anything else. The page's own files are relative to /lms/, so it must never run at /lms. */
+    static String slashFix(String url) {
+        if (url == null) return null;
+        String root = ORIGIN + "/lms";
+        if (url.equals(root)) return BASE;
+        if (url.startsWith(root + "?") || url.startsWith(root + "#")) return BASE + url.substring(root.length());
+        return null;
+    }
+
+    /** a file of the LMS that is not a page: lesson media (media/…) or a document by its type (a PDF guide, a CSV …) */
+    private static final Pattern DOC_EXT = Pattern.compile(".*\\.(pdf|zip|csv|txt|xlsx?|docx?|pptx?|sb3|ino|py|mp4|m4v|webm|mp3|ogg|wav|m4a|jpe?g|png|webp|gif|svg|glb|gltf)$", Pattern.CASE_INSENSITIVE);
+    static boolean isLmsFile(String url) {
+        if (url == null || !url.startsWith(BASE)) return false;
         String r = url.substring(BASE.length());
-        return !r.startsWith("api/") && !r.startsWith("media/");
+        int q = r.indexOf('?'); if (q >= 0) r = r.substring(0, q);
+        int h = r.indexOf('#'); if (h >= 0) r = r.substring(0, h);
+        if (r.startsWith("api/") || r.startsWith("assets/") || r.startsWith("js/") || r.startsWith("content/")) return false;   // the API and the page's own code
+        return r.startsWith("media/") || DOC_EXT.matcher(r).matches();
+    }
+
+    /** an LMS page of this app (stays inside the app); the API, lesson files and anything else on duetpower.in is not a page */
+    static boolean isLmsPage(String url) {
+        if (url == null) return false;
+        if (slashFix(url) != null) return true;
+        if (!url.startsWith(BASE)) return false;
+        String r = url.substring(BASE.length());
+        return !r.startsWith("api/") && !isLmsFile(url);
+    }
+
+    /** sites whose players the LMS shows in a frame (video, 3D models, simulations): a tap inside them may stay there */
+    private static final Pattern EMBED = Pattern.compile("^https://([a-z0-9-]+\\.)*(youtube\\.com|youtube-nocookie\\.com|youtu\\.be|ytimg\\.com|sketchfab\\.com|phet\\.colorado\\.edu|tinkercad\\.com)(/.*)?$");
+    static boolean isEmbedHost(String url) { return url != null && EMBED.matcher(url.toLowerCase(Locale.ROOT)).matches(); }
+
+    /** what the app does with a navigation (WebViewClient.shouldOverrideUrlLoading) */
+    static final int NAV_IN = 0, NAV_OUT = 1, NAV_FILE = 2, NAV_FIX = 3, NAV_BLOCK = 4;
+    /**
+     * NAV_IN: it loads where it is (an LMS page, the LMS API's own answers, a frame's own loads);
+     * NAV_FIX: the LMS at /lms without the slash → loaded as /lms/;
+     * NAV_FILE: a PDF / photo / video of the LMS opened as the page → the page opens it (from the device when downloaded);
+     * NAV_OUT: leaves the app (another site) → the page decides (students first pass an adult check), never silently;
+     * NAV_BLOCK: nothing happens (intent:, market:, file: …, or any non-web address from a frame).
+     * A frame of another site (a YouTube, Sketchfab or PhET player) keeps its own loads and redirects inside the frame
+     * (they never leave the app, and the frame cannot use the app's bridge); only a tap inside it that goes to a
+     * different site is a way out (NAV_OUT).
+     */
+    static int nav(String url, boolean mainFrame, boolean gesture) {
+        if (url == null) return NAV_BLOCK;
+        String l = url.toLowerCase(Locale.ROOT);
+        if (l.startsWith("about:")) return NAV_IN;
+        if (slashFix(url) != null) return mainFrame ? NAV_FIX : NAV_IN;
+        if (isLmsPage(url) || url.startsWith(BASE + "api/")) return NAV_IN;
+        if (isLmsFile(url)) return mainFrame ? NAV_FILE : NAV_IN;
+        boolean web = l.startsWith("https://") || l.startsWith("http://");
+        if (!mainFrame) {
+            if (!web) return NAV_BLOCK;
+            if (!gesture || isEmbedHost(url)) return NAV_IN;
+            return NAV_OUT;
+        }
+        return openable(url) ? NAV_OUT : NAV_BLOCK;
+    }
+
+    /** the bridge key check (constant time, UTF-8) */
+    static boolean keyOk(String given, String want) {
+        return given != null && want != null && java.security.MessageDigest.isEqual(given.getBytes(java.nio.charset.StandardCharsets.UTF_8), want.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** the file name in a Content-Disposition header (filename*=UTF-8''… first, then filename="…"), or "" */
+    static String dispositionName(String cd) {
+        if (cd == null) return "";
+        Matcher m = Pattern.compile("filename\\*\\s*=\\s*(?:UTF-8|utf-8)''([^;\\s]+)").matcher(cd);
+        if (m.find()) { try { return java.net.URLDecoder.decode(m.group(1).replace("+", "%2B"), "UTF-8"); } catch (Exception e) { /* the plain name then */ } }
+        m = Pattern.compile("filename\\s*=\\s*\"([^\"]*)\"").matcher(cd); if (m.find()) return m.group(1);
+        m = Pattern.compile("filename\\s*=\\s*([^;\\s]+)").matcher(cd); if (m.find()) return m.group(1);
+        return "";
+    }
+    /** the type a saved file gets: the server's / page's type, unless it says nothing useful – then the one of its name */
+    static String saveMime(String mime, String name) {
+        String m = mime == null ? "" : mime.trim().toLowerCase(Locale.ROOT);
+        int semi = m.indexOf(';'); if (semi >= 0) m = m.substring(0, semi).trim();
+        if (m.isEmpty() || m.length() > 100 || m.equals("application/octet-stream") || m.equals("binary/octet-stream") || !m.matches("[a-z0-9.+-]+/[a-z0-9.+-]+")) {
+            String byName = mime(name == null ? "" : name);
+            return byName;
+        }
+        return m;
+    }
+
+    /** deletes the files in a folder (a person's camera photos, files waiting to be saved) except the names kept; returns how many */
+    static int wipeDir(java.io.File dir, java.util.Set<String> keep) {
+        java.io.File[] fs = dir == null ? null : dir.listFiles(); int n = 0;
+        if (fs != null) for (java.io.File f : fs) if (f.isFile() && (keep == null || !keep.contains(f.getName())) && f.delete()) n++;
+        return n;
+    }
+
+    /**
+     * Files waiting for "Save as" on Android 8–9 (one system picker at a time): in order, each with its own request id,
+     * written to the app's preferences as text so a waiting file survives the screen being made again (rotation,
+     * low memory). One line per file: id TAB temp file TAB name TAB type.
+     */
+    static final class SaveQ {
+        static final class Item { final String id, file, name, mime; Item(String id, String file, String name, String mime) { this.id = id; this.file = file; this.name = name; this.mime = mime; } }
+        private final java.util.ArrayList<Item> items = new java.util.ArrayList<>();
+        static SaveQ parse(String s) {
+            SaveQ q = new SaveQ();
+            if (s != null) for (String line : s.split("\n")) { String[] p = line.split("\t", -1); if (p.length == 4 && !p[0].isEmpty() && p[1].matches("[A-Za-z0-9._-]+")) q.items.add(new Item(p[0], p[1], p[2], p[3])); }
+            return q;
+        }
+        private static String clean(String s) { return s == null ? "" : s.replaceAll("[\\t\\n\\r]", " "); }
+        void add(String id, String file, String name, String mime) { items.add(new Item(clean(id), clean(file), clean(name), clean(mime))); }
+        Item head() { return items.isEmpty() ? null : items.get(0); }
+        Item pop() { return items.isEmpty() ? null : items.remove(0); }
+        int size() { return items.size(); }
+        java.util.Set<String> files() { java.util.Set<String> s = new java.util.HashSet<>(); for (Item i : items) s.add(i.file); return s; }
+        String text() { StringBuilder b = new StringBuilder(); for (Item i : items) b.append(i.id).append('\t').append(i.file).append('\t').append(i.name).append('\t').append(i.mime).append('\n'); return b.toString(); }
     }
 
     /** "bytes=a-b" → {start, end} inside a file of this size; null when there is no (usable) range */
@@ -124,8 +241,12 @@ final class LmsCore {
     }
 
     static String mime(String p) {
-        String x = p.substring(p.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
-        int q = x.indexOf('?'); if (q >= 0) x = x.substring(0, q);
+        if (p == null) return "application/octet-stream";
+        int q = p.indexOf('?'); if (q >= 0) p = p.substring(0, q);           // "v.mp4?v=1.2" is an MP4, not a ".2"
+        int h = p.indexOf('#'); if (h >= 0) p = p.substring(0, h);
+        int sl = p.lastIndexOf('/'), dot = p.lastIndexOf('.');
+        if (dot < 0 || dot < sl) return "application/octet-stream";
+        String x = p.substring(dot + 1).toLowerCase(Locale.ROOT);
         switch (x) {
             case "html": case "htm": return "text/html";
             case "js": case "mjs": return "text/javascript";
@@ -148,6 +269,11 @@ final class LmsCore {
             case "vtt": return "text/vtt";
             case "pdf": return "application/pdf";
             case "csv": return "text/csv";
+            case "zip": return "application/zip";
+            case "xlsx": return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            case "docx": return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            case "pptx": return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+            case "ogv": return "video/ogg";
             case "woff2": return "font/woff2";
             case "woff": return "font/woff";
             case "ttf": return "font/ttf";

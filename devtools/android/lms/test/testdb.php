@@ -1,7 +1,7 @@
 <?php
 // DUET STEM LMS app tests – make a fresh LOCAL test database for a local copy of the LMS and print its test accounts.
 // usage: php testdb.php <lms dir with api/> <sqlite path>
-// Writes <lms dir>/api/config.php (SQLite) and creates: a student, a teacher, an admin and a shared school login
+// Writes <lms dir>/api/config.php (SQLite) and creates: two students, a teacher, an admin and a shared school login
 // ("general"), each with a fresh random password, printed once as JSON on stdout (the caller keeps it in memory).
 // Refuses anything that is not a test path (the sqlite file must be under /tmp/claude-0/ or /dev/shm/), so it can never
 // touch a real LMS.
@@ -17,7 +17,8 @@ require $dir . '/api/lib/bootstrap.php';
 require $dir . '/api/lib/actions.php';
 db()->schema();
 $out = [];
-foreach ([['stu', 'Asha Test', 'student', '7', 'Test School'], ['tea', 'Ravi Teacher', 'teacher', '', 'Test School'],
+// stu2: the server checks (php-check.cjs) use their own student, so their offline-time caps never touch the browser test's
+foreach ([['stu', 'Asha Test', 'student', '7', 'Test School'], ['stu2', 'Bina Test', 'student', '7', 'Test School'], ['tea', 'Ravi Teacher', 'teacher', '', 'Test School'],
           ['adm', 'Admin Test', 'admin', '', ''], ['school', 'Test School (shared login)', 'general', '', 'Test School']] as [$k, $name, $role, $klass, $school]) {
     $pw = bin2hex(random_bytes(9));
     save_user(['name' => $name, 'username' => 'b8' . $k, 'password' => $pw, 'role' => $role, 'klass' => $klass, 'school' => $school], null);

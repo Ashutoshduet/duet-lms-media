@@ -29,7 +29,7 @@
       android:theme="@style/DuetTheme" android:hardwareAccelerated="true" android:largeHeap="true" android:usesCleartextTraffic="false"
       android:supportsRtl="true">
     <activity android:name=".LmsActivity" android:exported="true" android:screenOrientation="${orientation}"
-        android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|smallestScreenSize|uiMode|density|navigation"
+        android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|smallestScreenSize|uiMode|density|navigation|fontScale|locale|layoutDirection"
         android:launchMode="singleTask" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />

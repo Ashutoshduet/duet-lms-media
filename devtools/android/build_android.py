@@ -25,13 +25,20 @@ APPS = {
   # the DUET STEM LMS: the live LMS (duetpower.in/lms) with offline lessons; portrait on phones, landscape on panels
   'lms':     dict(id='in.duetpower.stem.lms', name='DUET STEM LMS', icon=None, fit=1.0, bg='#1B2A41', lms=True),
 }
-LIBS = {  # the 3D / 360° viewer libraries the LMS loads from CDNs: inside the app (MIT licences, kept with them)
-  'three.min.js': 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-  'OrbitControls.js': 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js',
-  'GLTFLoader.js': 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
-  'pannellum.js': 'https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.js',
-  'pannellum.css': 'https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.css',
-}
+# the 3D / 360° viewer libraries the LMS loads from public CDNs (three.js and its loaders, Pannellum; MIT licences): the
+# build reads their exact addresses from the bundled front end, so the copies inside the app are always the ones this
+# front end loads (LmsCore.isViewerLib is the same pattern). A newer one a later web update loads is kept by the app the
+# first time it is loaded online.
+import re
+VIEWER_LIB = re.compile(r'https://(?:cdnjs\.cloudflare\.com/ajax/libs/(?:three\.js|pannellum)/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+\.(?:js|css)'
+                        r'|cdn\.jsdelivr\.net/npm/three@[A-Za-z0-9._-]+/examples/js/[A-Za-z0-9._/-]+\.js)(?![A-Za-z0-9._/-])')
+def viewer_libs(front):
+    found = set()
+    for root, _, names in os.walk(front):
+        for n in names:
+            if n.rsplit('.', 1)[-1] in ('js', 'html', 'css'):
+                found.update(VIEWER_LIB.findall(open(os.path.join(root, n), encoding='utf-8', errors='replace').read()))
+    return sorted(u for u in found if '..' not in u)
 
 def lms_icon(path):
     # the LMS icon: an open book with the DUET STEM spark, white on DUET orange (drawn here, nothing copied)
@@ -57,6 +64,8 @@ def content_lms(dst):
     sys.path.insert(0, R); import lms_mirror
     src = os.environ.get('LMS_SRC', '/tmp/claude-0/kits/out/lms'); cache = os.environ.get('LMS_CACHE', os.path.join(OUT, 'lms', 'live-cache'))
     man = lms_mirror.mirror(src, dst + '/app', cache)
+    libs = viewer_libs(dst + '/app')
+    if not libs: sys.exit('no 3D / 360 viewer library found in the LMS front end: check VIEWER_LIB')
     # text files are kept gzip-packed inside the install (an install keeps assets as they are: 34 MB → about 12 MB);
     # LmsServer unpacks them while serving
     import gzip
@@ -68,13 +77,17 @@ def content_lms(dst):
                 os.remove(f)
     os.makedirs(dst + '/shell/lib', exist_ok=True)
     shutil.copy2(os.path.join(R, 'lms/web/duet-app.js'), dst + '/shell/duet-app.js')
-    import urllib.request
-    for n, u in LIBS.items():
+    import urllib.request, hashlib
+    tsv = []
+    for u in libs:
+        n = hashlib.sha1(u.encode()).hexdigest()[:10] + '-' + u.rsplit('/', 1)[-1]     # two versions never share a name
         c = os.path.join(cache, 'lib', n)
         if not os.path.exists(c):
             os.makedirs(os.path.dirname(c), exist_ok=True)
             with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'DUET-STEM-LMS-app-build'}), timeout=60) as r: open(c, 'wb').write(r.read())
-        shutil.copy2(c, dst + '/shell/lib/' + n)
+        shutil.copy2(c, dst + '/shell/lib/' + n); tsv.append(u + '\t' + 'shell/lib/' + n)
+    open(dst + '/shell/lib/libs.tsv', 'w').write('\n'.join(tsv) + '\n')
+    print('viewer libraries from the front end:', ', '.join(u.split('/')[-1] + ' (' + u.split('/')[-2] + ')' for u in libs))
     # the file list for the server (public_html/lms/offline.json): the installed apps update their copy from it
     os.makedirs(os.path.join(OUT, 'lms', 'server'), exist_ok=True); shutil.copy2(dst + '/app/offline.json', os.path.join(OUT, 'lms', 'server', 'offline.json'))
     return man

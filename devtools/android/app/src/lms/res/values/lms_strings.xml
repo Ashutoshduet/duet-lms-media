@@ -4,4 +4,6 @@
   <string name="lms_choose">Hand in a photo or a file</string>
   <string name="lms_no_browser">No browser on this device to open the link</string>
   <string name="lms_no_app">No app on this device opens this file</string>
+  <string name="lms_saved">Saved</string>
+  <string name="lms_not_saved">The file was not saved</string>
 </resources>

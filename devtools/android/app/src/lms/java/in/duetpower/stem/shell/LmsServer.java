@@ -22,7 +22,9 @@ import java.util.Map;
  *  - the LMS front end (https://duetpower.in/lms/ index.html, assets, js, content, covers) from the copy inside the
  *    install, or from the newer copy the Updater saved (only changed files) – the page keeps its real address, so the
  *    sign-in cookie and the CSRF token of the LMS work as on the website; index.html gets the app's layer (duet-app.js);
- *  - the 3D / 360° viewer libraries the LMS takes from public CDNs (inside the install);
+ *  - the 3D / 360° viewer libraries the LMS takes from public CDNs: the ones this front end loads are inside the install
+ *    (shell/lib/libs.tsv, made by the build from the front end itself); one a later web update loads is kept by the
+ *    store the first time it is loaded online;
  *  - lesson videos, photos and models the person downloaded (LmsStore), with byte ranges for video.
  * Everything else (the LMS API, lessons not downloaded) goes to the network as usual (null).
  */
@@ -31,6 +33,7 @@ final class LmsServer {
     private final Map<String, String> bundled, overlay;
     private final File overlayDir;
     private final LmsStore store;
+    private final Map<String, String> libs;
     /** a new random key every time the app starts; the bridge does nothing for a caller without it */
     final String key;
 
@@ -43,14 +46,23 @@ final class LmsServer {
         Updater.Active a = Updater.active(ctx, bv);
         overlay = a == null ? new HashMap<>() : a.files;
         overlayDir = a == null ? null : a.dir;
+        libs = LmsCore.parseLibs(Updater.readAsset(assets, "shell/lib/libs.tsv"));
     }
 
     WebResourceResponse serve(WebResourceRequest req) {
         if (!"GET".equalsIgnoreCase(req.getMethod())) return null;
         String url = req.getUrl().toString();
         try {
-            String lib = LmsCore.libAsset(url);
+            String lib = libs.get(url);
             if (lib != null) return asset(lib, LmsCore.mime(lib), true);
+            if (LmsCore.isViewerLib(url)) {                               // a newer viewer than the install carries
+                LmsStore.Entry e = store.get(url);
+                if (e != null) return stored(req, e);
+                store.keepLib(url);                                         // from the network now, from the device next time
+                return null;
+            }
+            String fix = LmsCore.slashFix(url);
+            if (fix != null) return moved(fix);
             String rel = LmsCore.frontRel(url);
             if (rel != null) {
                 if (rel.equals(LmsCore.APP_JS)) return asset("shell/duet-app.js", "text/javascript", false);
@@ -76,6 +88,13 @@ final class LmsServer {
         h.put("Cache-Control", "no-cache");
         if (size >= 0) h.put("Content-Length", String.valueOf(size));
         return new WebResourceResponse(LmsCore.mime(rel), rel.endsWith(".html") || rel.endsWith(".js") || rel.endsWith(".json") || rel.endsWith(".css") ? "utf-8" : null, 200, "OK", h, in);
+    }
+
+    /** https://duetpower.in/lms (no slash): a tiny page that goes to /lms/ (its files are relative to /lms/) */
+    private static WebResourceResponse moved(String to) {
+        byte[] b = ("<!doctype html><meta charset=\"utf-8\"><script>location.replace(" + LmsCore.q(to) + ")</script>").getBytes(StandardCharsets.UTF_8);
+        Map<String, String> h = new HashMap<>(); h.put("Cache-Control", "no-cache");
+        return new WebResourceResponse("text/html", "utf-8", 200, "OK", h, new ByteArrayInputStream(b));
     }
 
     /** a front-end file inside the install; big text files are kept gzip-packed there (name.gz) and unpacked here */

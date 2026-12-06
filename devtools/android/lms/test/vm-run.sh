@@ -2,7 +2,7 @@
 # DUET STEM LMS app tests on the owner's computer (Linux VM): one piece per call, each under 3 minutes.
 #   vm-run.sh setup <bundle.tgz>    unpack the test bundle into $HOME/b8 and make a fresh local test LMS (PHP + SQLite)
 #   vm-run.sh php                   server checks: request ids done once, offline minutes for the right day (no browser)
-#   vm-run.sh e2e <a|b|c|d|e>       one piece of the browser test (app-e2e.cjs) against the local LMS
+#   vm-run.sh e2e <a|b|c|d|e|f|g|h> one piece of the browser test (app-e2e.cjs) against the local LMS
 #   vm-run.sh jvm                   the app's Java logic on this computer's JVM (LmsTest)
 # The local LMS runs from $HOME/b8/site (the app's own copy of the front end + the LMS API) on port 8961, with its
 # database under /tmp/claude-0/b8/ (a test database only; test accounts get fresh random passwords at setup).
@@ -17,8 +17,11 @@ start_php() {
 }
 case "$1" in
   setup)
-    rm -rf $B/t $B/site $B/work /tmp/claude-0/b8; mkdir -p $B/t $B/site/lms $B/work /tmp/claude-0/b8 /tmp/claude-0/phptmp
-    tar -xzf "$2" -C $B/t
+    # a bundle without front/ (the app's copy of the LMS front end, 33 MB) keeps the one already here
+    rm -rf $B/t.new; mkdir -p $B/t.new; tar -xzf "$2" -C $B/t.new || exit 1
+    [ -d $B/t.new/front ] || mv $B/t/front $B/t.new/front
+    [ -f $B/t.new/test/v.webm ] || cp $B/t/test/v.webm $B/t.new/test/v.webm
+    rm -rf $B/t $B/site $B/work /tmp/claude-0/b8; mv $B/t.new $B/t; mkdir -p $B/site/lms $B/work /tmp/claude-0/b8 /tmp/claude-0/phptmp
     cp -r $B/t/front/. $B/site/lms/; cp -r $B/t/api $B/site/lms/api
     mkdir -p $B/site/b8test; cp $B/t/test/dbcheck.php $B/site/b8test/   # test-only reader of the local test database (127.0.0.1)
     $PHPCLI $B/t/test/testdb.php $B/site/lms /tmp/claude-0/b8/lms-b8.sqlite > $B/acc.json 2>$B/setup.err
