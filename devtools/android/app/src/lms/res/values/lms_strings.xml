@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="lms_back_again">Press back again to close DUET STEM LMS</string>
+  <string name="lms_choose">Hand in a photo or a file</string>
+  <string name="lms_no_browser">No browser on this device to open the link</string>
+  <string name="lms_no_app">No app on this device opens this file</string>
+  <string name="lms_saved">Saved</string>
+  <string name="lms_not_saved">The file was not saved</string>
+</resources>

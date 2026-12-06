@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- camera/: the one folder the phone's camera app may write a "hand in" photo into.
+     offline/ and view/: a downloaded lesson file (a PDF guide, a photo, a video) or one fetched for viewing, shown by the
+     phone's own viewer app. The provider is not exported: another app reads only the one file it was handed, once. -->
+<paths>
+  <cache-path name="camera" path="camera/" />
+  <cache-path name="view" path="view/" />
+  <files-path name="offline" path="offline/" />
+</paths>
