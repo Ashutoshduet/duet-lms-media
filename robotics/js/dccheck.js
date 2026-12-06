@@ -190,7 +190,9 @@ export class Ctx {
       return -1;
     });
   }
-  /** analogRead(ach) while one input changes: [{x, v}] for the values xs (kind: 'pot' | 'light' | 'temp') */
+  /** analogRead(ach) while one input changes: [{x, v}] for the values xs (kind: 'pot' | 'light' | 'temp'); null when the
+      pin is not driven by anything (a pin connected to nothing picks up the room's hum: its readings jump about, so a
+      floating pin can never pass for a sensor by chance) */
   analog(ach, kind, xs) {
     return this.memo('an' + ach + kind + xs.join(','), () => {
       const out = [];
@@ -198,6 +200,8 @@ export class Ctx {
         const r = this.runOn(`void setup(){ Serial.begin(115200); } void loop(){ Serial.println(analogRead(${ach})); delay(50); }`, 400, null, (lab) => setInput(lab, kind, x));
         if (!r.ok) return null;
         const vals = r.serial.trim().split(/\r?\n/).map(Number).filter((n) => !Number.isNaN(n));
+        const tail = vals.slice(-4);
+        if (tail.length >= 2 && Math.max(...tail) - Math.min(...tail) > 8) return null;
         out.push({ x, v: vals.length ? vals[vals.length - 1] : -1 });
       }
       return out;
@@ -250,6 +254,12 @@ const FAIL_CODE = t3('Your code does not build: {why}', 'आपका कोड 
 const FAIL_CRASH = t3('This test stopped with an error in the checker.', 'यह टेस्ट जाँचने वाले में गड़बड़ी से रुक गया।', 'Yeh test checker mein error se ruk gaya.');
 /** Checks a submission against a task: every test of the task, its points, and why it failed (3 languages). */
 export function checkLab(task, sub, seed = 1) {
+  // the lab's own small randomness (sensor noise, a floating pin's hum) comes from the seed during a check, so the same
+  // submission and seed always give the same result; the check runs in one go, so nothing else sees this Math.random
+  const keep = Math.random; Math.random = rng((seed ^ 0x9e3779b9) >>> 0);
+  try { return checkWith(task, sub, seed); } finally { Math.random = keep; }
+}
+function checkWith(task, sub, seed) {
   const t0 = Date.now(); const K = new Ctx(sub, seed);
   const tests = []; let score = 0;
   const cc = K.compiled();
