@@ -117,8 +117,8 @@ const LOGO = new URL('../brand/duet-stem-logo-light.png', KIT).href;
 let logoImg = null;
 function logo() { return new Promise((res) => { if (logoImg) return res(logoImg); const i = new Image(); i.onload = () => { logoImg = i; res(i); }; i.onerror = () => res(null); i.src = LOGO; }); }
 const CERT = {
-  en: { head: 'CERTIFICATE OF ACHIEVEMENT', certify: 'This is to certify that', of: (c, s) => [c && `Class ${c}`, s].filter(Boolean).join(' · '), has: 'has successfully completed', teacher: 'Teacher', principal: 'Principal', check: 'Check code', date: 'Date' },
-  hi: { head: 'उपलब्धि प्रमाण-पत्र', certify: 'प्रमाणित किया जाता है कि', of: (c, s) => [c && `कक्षा ${c}`, s].filter(Boolean).join(' · '), has: 'ने सफलतापूर्वक पूरा किया', teacher: 'शिक्षक', principal: 'प्रधानाचार्य', check: 'जाँच कोड', date: 'दिनांक' },
+  en: { head: 'CERTIFICATE OF ACHIEVEMENT', certify: 'Robotics Lab 360 celebrates', of: (c, s) => [c && `Class ${c}`, s].filter(Boolean).join(' · '), has: 'who built, wired and coded their way through', teacher: 'Teacher', principal: 'Principal', check: 'Check code', date: 'Date' },
+  hi: { head: 'उपलब्धि प्रमाण-पत्र', certify: 'Robotics Lab 360 बधाई देता है', of: (c, s) => [c && `कक्षा ${c}`, s].filter(Boolean).join(' · '), has: 'को, जिन्होंने बनाकर, जोड़कर और कोड करके पूरा किया', teacher: 'शिक्षक', principal: 'प्रधानाचार्य', check: 'जाँच कोड', date: 'दिनांक' },
 };
 const FONT = '"Noto Sans Devanagari",system-ui,sans-serif';
 function fit(cx, text, max, size, weight) { let s = size; do { cx.font = `${weight} ${s}px ${FONT}`; s -= 2; } while (cx.measureText(text).width > max && s > 14); return s + 2; }

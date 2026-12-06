@@ -41,7 +41,7 @@ const S = {
   folio: t3('Portfolio for parents', 'अभिभावकों के लिए पोर्टफ़ोलियो', 'Parents ke liye portfolio'),
   folioHow: t3('A link to your work (stars, skills, certificates) that your parents can open on their phone.', 'आपके काम (सितारे, कौशल, प्रमाण-पत्र) का लिंक, जो अभिभावक फ़ोन पर खोल सकते हैं।', 'Aapke kaam (stars, skills, certificates) ka link, jo parents phone par khol sakte hain.'),
   recent: t3('Recent lessons', 'हाल के पाठ', 'Haal ke lessons'), teacher: t3('Teacher? Open the dashboard →', 'शिक्षक हैं? डैशबोर्ड खोलिए →', 'Teacher hain? Dashboard kholiye →'),
-  blox: t3('Scratch-style games, music and AI: DUETBlox (13 guided lessons) →', 'Scratch जैसे गेम, संगीत और AI: DUETBlox (13 पाठ) →', 'Scratch jaise games, music aur AI: DUETBlox (13 lessons) →'),
+  blox: t3('Scratch-style games, music and AI: DUET Jugnu (13 guided lessons) →', 'Scratch जैसे गेम, संगीत और AI: DUET जुगनू (13 पाठ) →', 'Scratch jaise games, music aur AI: DUET Jugnu (13 lessons) →'),
   askWho: t3('Ask "who is learning?" when the lab opens (a shared computer)', 'लैब खुलते ही पूछिए "कौन सीख रहा है?" (साझा कंप्यूटर)', 'Lab khulte hi poochiye "kaun seekh raha hai?" (shared computer)'),
   result: t3('{st}  ·  score {sc}  ·  {t}  ·  {m} mistakes  ·  {h} hints', '{st}  ·  अंक {sc}  ·  {t}  ·  {m} ग़लतियाँ  ·  {h} संकेत', '{st}  ·  score {sc}  ·  {t}  ·  {m} galtiyan  ·  {h} hints'),
   again: t3('Try for ★★★', '★★★ के लिए फिर', '★★★ ke liye phir'), challenge: t3('🏁 Challenge', '🏁 चुनौती', '🏁 Challenge'),

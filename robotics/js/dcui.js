@@ -20,7 +20,7 @@ const Q = new URLSearchParams(location.search);
 const t3 = (en, hi, hg) => ({ en, hi, hg });
 const W = {
   name: t3('DUET STEM Challenge', 'DUET STEM चैलेंज', 'DUET STEM Challenge'),
-  band: { J: t3('Junior · Class 3–5', 'जूनियर · कक्षा 3–5', 'Junior · Class 3–5'), M: t3('Middle · Class 6–8', 'मिडिल · कक्षा 6–8', 'Middle · Class 6–8'), S: t3('Senior · Class 9–12', 'सीनियर · कक्षा 9–12', 'Senior · Class 9–12') },
+  band: { J: t3('Chingari · Class 3–5', 'चिंगारी · कक्षा 3–5', 'Chingari · Class 3–5'), M: t3('Jwala · Class 6–8', 'ज्वाला · कक्षा 6–8', 'Jwala · Class 6–8'), S: t3('Mashaal · Class 9–12', 'मशाल · कक्षा 9–12', 'Mashaal · Class 9–12') },   // Build 11: our own band names (spark / flame / torch); codes J / M / S stay
   practice: t3('Practice', 'अभ्यास', 'Practice'),
   round: t3('Round', 'राउंड', 'Round'),
   pick: t3('Pick a practice task', 'अभ्यास का काम चुनिए', 'Practice ka kaam chuniye'),
