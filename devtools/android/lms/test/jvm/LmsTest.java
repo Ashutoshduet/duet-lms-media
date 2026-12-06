@@ -40,6 +40,7 @@ public class LmsTest {
     static volatile int slowMs = 0;
     static volatile byte[] chg = data(300_000, 5); static volatile String chgTag = "\"v1\"";   // a file that changes on the server
     static volatile boolean flaky = true;
+    static final java.util.concurrent.atomic.AtomicInteger busyLeft = new java.util.concurrent.atomic.AtomicInteger(0);   // 429 answers still to give on /busy/
     static final byte[] HUGE = data(6_500_000, 6);
 
     public static void main(String[] args) throws Exception {
@@ -69,6 +70,10 @@ public class LmsTest {
             && LmsCore.frontRel("https://duetpower.in/lms/content/sub/x.json") == null && LmsCore.frontRel("https://duetpower.in/lmsx/index.html") == null);
         Map<String, String> libs = LmsCore.parseLibs("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js\tshell/lib/0a1b-three.min.js\nhttps://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js\tshell/lib/9f-GLTFLoader.js\n"
             + "https://evil.example/x.js\tshell/lib/x.js\nhttps://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.js\t../../secret\n");
+        ok("c23 [phone] downloads name the app, its site and a contact (Wikimedia User-Agent policy); the wait after 429/503 follows Retry-After (max 60 s), else 5/10/20/30 s",
+            "DuetStemLmsApp/1.0.0 (https://duetpower.in/lms/; info@duetpower.in)".equals(LmsCore.storeAgent("1.0.0"))
+            && LmsCore.retryAfterMs("2", 0) == 2000 && LmsCore.retryAfterMs("900", 0) == 60000 && LmsCore.retryAfterMs(null, 0) == 5000 && LmsCore.retryAfterMs(null, 1) == 10000
+            && LmsCore.retryAfterMs("Wed, 21 Oct 2026 07:28:00 GMT", 2) == 20000 && LmsCore.retryAfterMs(null, 7) == 30000 && LmsCore.retryAfterMs("-3", 0) == 5000 && LmsCore.retryAfterMs("9223372036854775807", 0) == 60000);
         ok("c3 3D and 360° viewer libraries: the list the build made from the front end (only CDN viewer addresses, only files in shell/lib)", libs.size() == 2 && "shell/lib/0a1b-three.min.js".equals(libs.get("https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js")) && libs.get("https://cdnjs.cloudflare.com/ajax/libs/three.js/r150/three.min.js") == null, libs);
         long[] r1 = LmsCore.range("bytes=100-199", 1000), r2 = LmsCore.range("bytes=900-", 1000), r3 = LmsCore.range("bytes=-50", 1000), r4 = LmsCore.range("bytes=0-5000", 1000);
         ok("c4 video byte ranges", Arrays.equals(r1, new long[]{100, 199}) && Arrays.equals(r2, new long[]{900, 999}) && Arrays.equals(r3, new long[]{950, 999}) && Arrays.equals(r4, new long[]{0, 999})
@@ -294,6 +299,13 @@ public class LmsTest {
         s.keepLib(lib); s.keepLib(jq);
         waitSt(s, LmsStore.LIBS_GROUP, "done", 10000);
         ok("r11 [#17] a newer three.js is kept by the app the first time it is loaded online (other scripts are not)", s.get(lib) != null && s.get(jq) == null && same(s.fileOf(s.get(lib)), A), s.groupJson(LmsStore.LIBS_GROUP));
+
+        // real-phone check: Wikimedia answers "429 too many requests" (with Retry-After) – the app waits as asked and goes on
+        busyLeft.set(2); String bz = "https://media.test/busy/w.png"; long tb = System.currentTimeMillis();
+        s.enqueue("L:bz", "bz", "{}", Collections.singletonList(bz), false); waitSt(s, "L:bz", "done", 20000);
+        long tookB = System.currentTimeMillis() - tb;
+        ok("r12 [phone] a 429 answer is waited out (Retry-After) and the file still downloads; it is not counted as failed", st(s, "L:bz").equals("done") && s.get(bz) != null && same(s.fileOf(s.get(bz)), A) && tookB >= 1800 && busyLeft.get() <= 0,
+            st(s, "L:bz") + " in " + tookB + " ms");
     }
 
     static void serve(HttpExchange x) throws java.io.IOException {
@@ -301,6 +313,9 @@ public class LmsTest {
         if (p.startsWith("/chg/")) { body = chg; type = "video/mp4"; tag = chgTag; }
         else if (p.startsWith("/nov/")) { body = V; type = "video/mp4"; noTag = true; }
         else if (p.startsWith("/huge/")) { body = HUGE; type = "video/mp4"; }
+        else if (p.startsWith("/busy/")) {
+            if (!"HEAD".equals(x.getRequestMethod()) && busyLeft.getAndDecrement() > 0) { x.getResponseHeaders().add("Retry-After", "1"); x.sendResponseHeaders(429, -1); x.close(); return; }
+            body = A; type = "image/png"; }
         else if (p.startsWith("/flaky/")) { if (flaky) { x.sendResponseHeaders(404, -1); x.close(); return; } body = A; type = "image/png"; }
         else if (p.startsWith("/sp/")) { body = A; type = "image/png"; }
         else if (p.endsWith("three.min.js") || p.endsWith("jquery.min.js")) { body = A; type = "text/javascript"; }

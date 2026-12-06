@@ -88,6 +88,8 @@ const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
     ok('a5 every media file of the course is on the device', uniq.every((u) => stored.includes(u)), `${uniq.filter((u) => stored.includes(u)).length}/${uniq.length}`);
     await p.waitForTimeout(800);
     ok('a6 each lesson row is marked "✓ Offline"', (await p.locator('main a[href^="#/lesson/act-"] .duet-ok').count()) >= 4, await p.locator('.duet-ok').count());
+    const okPlace = await p.evaluate(() => [...document.querySelectorAll('main a[href^="#/lesson/act-"] .duet-ok')].map((b) => (b.parentElement.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40)));
+    ok('a6b [phone] the "✓ Offline" mark sits with the lesson title, not inside the lesson number', okPlace.length >= 4 && okPlace.every((t) => !/^\d+\s*✓/.test(t) && t.length > 12), JSON.stringify(okPlace.slice(0, 3)));
     await p.screenshot({ path: path.join(SHOTS, 'a-course-ready.png') });
     ok('a7 no page errors', !p.errs.length, p.errs.join(' / '));
     state.uniq = uniq; keep();
@@ -420,7 +422,10 @@ const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
     await an.p.goto(LMS, { waitUntil: 'networkidle' }); await an.p.waitForTimeout(1500);
     const pv = an.p.locator('#duet-priv');
     const pvOn = await pv.isVisible().catch(() => false), pvT = pvOn ? await pv.innerText() : '';
+    // real-phone check: the page can scroll above the floating link, so it never covers the last card or button
+    const room = await an.p.evaluate(() => ({ on: document.body.classList.contains('duet-float-on'), pad: parseFloat(getComputedStyle(document.body).paddingBottom) || 0, h: (document.getElementById('duet-priv') || {}).offsetHeight || 0 }));
     if (pvOn) await pv.click(); await an.p.waitForTimeout(500);
+    ok('h1b [phone] the page has room under the floating Privacy Policy link (nothing is covered at the end of the page)', room.on && room.pad >= room.h + 16, JSON.stringify(room));
     ok('h1 [#16] the sign-in screen shows a Privacy Policy link; it opens the policy (DUET\'s own site: no adult check)', pvOn && /Privacy/i.test(pvT) && an.emu.calls.some((c) => c.cmd === 'open' && c.a.url === 'https://duetpower.in/lms/privacy.html') && !(await an.p.locator('#duet-ask').count()), pvT);
     await an.p.screenshot({ path: path.join(SHOTS, 'h-signin-privacy.png') });
     await an.ctx.close();
@@ -431,6 +436,8 @@ const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
     const panelPriv = await p.locator('#duet-panel [data-k=privacy]').isVisible().catch(() => false);
     await p.evaluate(() => DuetApp.back());
     ok('h2 [#16] the Downloads panel has the Privacy Policy link; signed in, the floating link is not in the way', panelPriv && !(await p.locator('#duet-priv').isVisible()));
+    const room2 = await p.evaluate(() => ({ fab: (document.getElementById('duet-fab') || {}).className, on: document.body.classList.contains('duet-float-on'), pad: parseFloat(getComputedStyle(document.body).paddingBottom) || 0, h: (document.getElementById('duet-fab') || {}).offsetHeight || 0 }));
+    ok('h2b [phone] with the floating Downloads button the page also has room under it (no lesson title covered)', room2.fab !== 'on' || (room2.on && room2.pad >= room2.h + 16), JSON.stringify(room2));
     // #16: leaving the app for another website – a student passes the adult check first
     const inject = (html) => p.evaluate((h) => { const d = document.createElement('div'); d.className = 't-box'; d.innerHTML = h; document.querySelector('main').prepend(d); }, html);
     await inject('<a id="t-ext" href="https://en.wikipedia.org/wiki/Robot">Robot</a> <a id="t-pdf" href="https://duetpower.in/lms/media/library/b8-guide.pdf">Guide</a>');

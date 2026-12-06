@@ -133,7 +133,7 @@ public class LmsActivity extends ComponentActivity {
         prefs = getSharedPreferences("lms", MODE_PRIVATE);
         cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         readNet();
-        store = LmsStore.shared(new File(getApplicationContext().getFilesDir(), "offline"), NET, userAgentTail());
+        store = LmsStore.shared(new File(getApplicationContext().getFilesDir(), "offline"), NET, LmsCore.storeAgent(BuildConfig.VERSION_NAME));
         store.wifiOnly = prefs.getBoolean("wifiOnly", true);
         dlListener = (json) -> event("dl", json);
         store.setListener(dlListener);
