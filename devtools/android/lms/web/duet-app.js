@@ -694,6 +694,7 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
 #duet-priv{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:55;display:none;padding:6px 12px;border-radius:999px;
   background:var(--c-surface,#fff);color:var(--c-muted,#5b6475);font:600 13px/1.3 var(--f-body,system-ui,sans-serif);text-decoration:underline;box-shadow:inset 0 0 0 1px var(--c-line,#d8dbe3)}
 #duet-priv.on{display:inline-block}body.duet-bar-on #duet-priv{bottom:calc(84px + env(safe-area-inset-bottom))}
+body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 #duet-ask input{width:96px;min-height:42px;font:700 18px/1 var(--f-body,system-ui,sans-serif);border-radius:10px;border:1.5px solid var(--c-line-strong,#b9bfcc);padding:0 10px;background:var(--c-surface,#fff);color:inherit}
 #duet-ask .no{color:var(--c-bad,#b3261e);font-size:14px;min-height:20px;margin-top:6px}
 `;
@@ -731,6 +732,8 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
     const fl = `⬇ ${esc(T('downloads'))}${st.pending ? ` <b>${st.pending}</b>` : ''}`; if (fab.innerHTML !== fl) fab.innerHTML = fl;
     const signIn = !st.uid || st.role === 'general' || !!document.querySelector('input[type=password],#who-n');
     priv.className = signIn ? 'on' : ''; if (priv.textContent !== T('privacyL')) priv.textContent = T('privacyL');
+    // the page can always be scrolled above the floating Downloads / Privacy Policy buttons (they never cover a title or button)
+    document.body.classList.toggle('duet-float-on', !cls && (showFab || signIn));
   }
   function toast(msg, act) {
     let t = document.getElementById('duet-toast'); if (t) t.remove();
