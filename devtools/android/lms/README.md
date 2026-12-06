@@ -76,8 +76,8 @@ unsent work waits up to 14 days for them on that device, then goes.
   the account and its progress); on the device, sign out or "Delete all downloads".
 * **Children (Families policy):** the app is for school students; there are no ads, no third-party trackers and no
   public sharing. A **Privacy Policy** link is on the sign-in and "who are you?" screens and in the Downloads panel; it
-  points to `https://duetpower.in/lms/privacy.html` – **that page does not exist yet: a person must write and publish
-  it (the same address goes into the Play Console)**. Leaving the app for any site that is not DUET's (a link in a lesson,
+  points to `https://duetpower.in/lms/privacy.html` (source: private `duet-lms-source`, `lms-build/privacy.html`; the same
+  address goes into the Play Console). Leaving the app for any site that is not DUET's (a link in a lesson,
   a tap inside a YouTube / Sketchfab / PhET player) shows an **adult check** first (a times-table sum a teacher or
   parent answers; three wrong answers close it) for students and the shared login; admins and teacher accounts made by
   the admin go straight. Web debugging is off in release builds.
@@ -90,6 +90,7 @@ unsent work waits up to 14 days for them on that device, then goes.
   caps and `act.o`, `offMins` / `liveMins` / `offAct` in `report.get`)
   – all three from the private `duet-lms-source` repo, branch `lms-app`. Backward compatible: requests without the new
   header work exactly as before; older apps and the website are unchanged.
+* `lms-build/privacy.html` → `public_html/lms/privacy.html` (the LMS privacy policy, English + Hindi summary).
 * `offline.json` (made by `build_android.py lms`, in `<DUET_OUT>/lms/server/`) → `public_html/lms/offline.json`.
   After every later LMS front-end deploy, make a new one: `python3 devtools/android/lms_mirror.py <LMS build dir> /tmp/lmsapp`
   and upload `/tmp/lmsapp/offline.json` with the build, so installed apps update their copy.
@@ -115,3 +116,16 @@ unsent work waits up to 14 days for them on that device, then goes.
 A real phone / panel check is still needed (WebView, camera app and hand-in upload, Downloads on Android 8–9 and 10+,
 printing, the remote control on a panel, video `play()` after a tap that first loads something –
 `setMediaPlaybackRequiresUserGesture(true)` – and the Privacy Policy page once it exists).
+
+## Review record
+
+Google AI Studio (Gemini 4 Hydrogen, thinking high), 4 rounds:
+1. 18 findings (2 critical, 8 high, 6 medium, 2 low) – all fixed (059159d3 / lms-app 69332c8).
+2. 17 confirmed fixed, 1 partly; 3 new (a tap inside a lesson's player could browse YouTube without the adult check;
+   offline minutes pruned at 15 days; an Android 8–9 save answer after the screen was made again) – fixed (25c6816c / ea8ecf0).
+3. All fixed, no new code bugs; notes on the privacy page (Tinkercad, content hosts, DPDP consent and grievances) – done.
+4. Privacy page: nothing untrue, nothing blocking missing – **safe to publish** (after the owner's real-device checks
+   for the Play release).
+
+Owner's computer, final code: JVM 51/51, php-check 17/17, app-e2e 74/74.
+
