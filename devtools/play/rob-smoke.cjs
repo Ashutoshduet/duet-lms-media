@@ -14,7 +14,8 @@
 //   s8  the student's own page has no DUET Jugnu web link inside the Android app (the web keeps it); links that others
 //       open (portfolio, class QR) use the lab's public web address, not the app-only appassets address
 //   s9  the teacher's dashboard (teacher.html) inside the Android app: no link to another site, no PeerJS, no request
-//       to any other site on opening
+//       to any other site on opening; its online-class join QR code and "Copy link" are built from the lab's public
+//       address (shareBase), not from the app-only page address
 // env: ASSETS (the APK's assets folder), WORK (browser profiles)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -22,7 +23,7 @@ const A = process.env.ASSETS, W = process.env.WORK; const HOST = 'appassets.andr
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', glb: 'model/gltf-binary', woff2: 'font/woff2', ktx2: 'image/ktx2', hdr: 'application/octet-stream', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg' };
 const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 400) : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const VER = process.env.APPVER || '1.1.2'; // the versionName of the build under test (the app bridge's version())
+const VER = process.env.APPVER || '1.1.3'; // the versionName of the build under test (the app bridge's version())
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 async function serve(ctx, unlock, web) {
   await ctx.route('**/*', async (route) => {
@@ -111,10 +112,12 @@ if (require.main === module) (async () => {
   // s9: the teacher's dashboard inside the Android app
   { const { ctx, p } = await open('en', 'lesson=meet', { name: 'smoke-teacher', settle: 2000 }); const urls = []; ctx.on('request', (q) => urls.push(q.url()));
     await p.goto(`https://${HOST}/app/teacher.html?lang=en`, { waitUntil: 'load' }); await sleep(3000);
-    const r = await p.evaluate(() => ({ title: document.title, links: [...document.querySelectorAll('a[href]')].map((a) => a.href), peer: !!window.peerjs }));
+    const r = await p.evaluate(async () => { const src = await (await fetch('js/teacher.js')).text(); return { title: document.title, links: [...document.querySelectorAll('a[href]')].map((a) => a.href), peer: !!window.peerjs,
+      share: /const LAB = new URL\('index\.html', shareBase\(\)\)\.href/.test(src) && /const link = LAB \+ '\?join=' \+ code;/.test(src) && /\$\('#t-cl'\)\.onclick = async \(\) => \{ await copyText\(link\)/.test(src) && /qrSvg\(link\)/.test(src),
+      base: (await import('./js/schoolkit.js')).shareBase() }; });
     const ext = r.links.filter((h) => !h.startsWith('https://appassets.androidplatform.net/')); const other = urls.filter((u) => !u.startsWith('https://appassets.androidplatform.net/'));
-    ok('s9 teacher.html in the app: no link to another site, no PeerJS, no request to another site', /Teacher dashboard/.test(r.title) && !ext.length && !r.peer && !urls.some((u) => /peerjs/i.test(u)) && !other.length,
-      JSON.stringify({ title: r.title, links: r.links.length, ext, other: other.slice(0, 3) }));
+    ok('s9 teacher.html in the app: no link to another site, no PeerJS, no request to another site; the join QR and "Copy link" use the public address', /Teacher dashboard/.test(r.title) && !ext.length && !r.peer && !urls.some((u) => /peerjs/i.test(u)) && !other.length && r.share && r.base === 'https://ashutoshduet.github.io/duet-lms-media/robotics/',
+      JSON.stringify({ title: r.title, links: r.links.length, ext, other: other.slice(0, 3), share: r.share, base: r.base }));
     errs.push(...p.errs); await ctx.close(); }
   ok('s6 no page errors', !errs.length, errs.slice(0, 5).join(' / '));
   const n = res.filter(Boolean).length; console.log(`${n} passed, ${res.length - n} failed  [rob-smoke]`);

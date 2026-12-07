@@ -14,7 +14,14 @@
 //   s7  inside the Android app: no link to another site on the main page, no "coming soon" subjects, the class sheet
 //       says the class goes through the DUET STEM relay, Ask has no microphone and never sends a question out (even
 //       with a tutor address saved), a teacher's "open another app" message has no link
-// env: ASSETS (the APK's assets folder), WORK (browser profiles), APPVER (versionName)
+//   s9  a code already used on all its devices: the message names the number of devices ("3") in English, हिन्दी and
+//       Hinglish, on the screen and in the headset's own text – never a raw "{m}"
+//   s10 right after a valid code: Burning magnesium ribbon (Class 10 chemistry), Onion peel cells (Class 8 biology) and
+//       a locked experiment open, with no code screen (the App access instructions for Google's reviewers)
+//   (s9 and s10 use two made-up test codes in a test-only code list served in this browser, and a stubbed device
+//    register; no real school code is used or needed)
+// env: ASSETS (the APK's assets folder), WORK (browser profiles), APPVER (versionName), PARTS (main = s1–s4, more = s5 and
+// s7, codes = s9 and s10; default all – each call on the owner's computer must stay under 3 minutes)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const A = process.env.ASSETS, W = process.env.WORK, VER = process.env.APPVER || '1.1.0'; const HOST = 'appassets.androidplatform.net';
@@ -52,8 +59,8 @@ async function toDemo(p) { const b = p.locator('#lic button.alt').first(); if (a
 module.exports = { open, gate, toDemo, sleep, HOST };
 
 if (require.main === module) (async () => {
-  const errs = []; const gtext = {};
-  for (const lang of ['en', 'hi', 'hg']) {
+  const errs = []; const gtext = {}; const PARTS = (process.env.PARTS || 'main,more,codes').split(','); const has = (x) => PARTS.includes(x);
+  for (const lang of has('main') ? ['en', 'hi', 'hg'] : []) {
     const { ctx, p } = await open(lang, '', { name: 'smoke-' + lang });
     const g0 = await gate(p); gtext['start-' + lang] = g0;
     await toDemo(p); const g1 = await gate(p);
@@ -83,17 +90,17 @@ if (require.main === module) (async () => {
   const who = { en: /ask your school or DUET STEM/, hi: /विद्यालय या DUET STEM से पूछिए/, hg: /apne school ya DUET STEM se poochiye/ };
   const whoStart = { en: /school receives this code from DUET STEM/, hi: /DUET STEM से मिलता है/, hg: /DUET STEM se milta hai/ };
   const mail = (g) => g.links.length === 1 && /^mailto:info@duetpower\.in/.test(g.links[0]) && /info@duetpower\.in/.test(g.text);
-  ok('s4 the code screen says who gives the code and an e-mail for help, in 3 languages; no price / buy / pay / renew / subscription words; its only link is an e-mail',
+  if (has('main')) ok('s4 the code screen says who gives the code and an e-mail for help, in 3 languages; no price / buy / pay / renew / subscription words; its only link is an e-mail',
     ['en', 'hi', 'hg'].every((l) => gtext[l] && who[l].test(gtext[l].text) && whoStart[l].test(gtext['start-' + l].text) && !BAD.test(gtext[l].text) && !BAD.test(gtext['start-' + l].text) && mail(gtext[l]) && mail(gtext['start-' + l])),
     JSON.stringify({ en: (gtext.en || {}).text, start: ((gtext['start-en'] || {}).text || '').replace(/\s+/g, ' ').slice(0, 200), hg: ((gtext.hg || {}).text || '').replace(/\s+/g, ' ').slice(0, 160) }).replace(/\\n/g, ' ').slice(0, 600));
   // s5: a wrong code with no internet
-  { const { ctx, p } = await open('en', '', { name: 'smoke-code' });
+  if (has('more')) { const { ctx, p } = await open('en', '', { name: 'smoke-code' });
     await p.locator('#lic-in').fill('DUET-ABCD-EFGH-JKMN'); await p.locator('#lic .go').click(); await sleep(4000);
     const msg = (await p.locator('#lic .m').innerText().catch(() => '')).trim();
     ok('s5 a wrong code with no internet gives a message, not an error', /No internet|not valid/i.test(msg) && !p.errs.length, msg + ' ' + p.errs.join(' / '));
     errs.push(...p.errs); await ctx.close(); }
   // s7: inside the Android app
-  { const urls = []; const { ctx, p } = await open('en', '', { name: 'smoke-android', urls, store: { 'duet.class.tutorUrl': JSON.stringify('https://tutor.example.org/ask') } });
+  if (has('more')) { const urls = []; const { ctx, p } = await open('en', '', { name: 'smoke-android', urls, store: { 'duet.class.tutorUrl': JSON.stringify('https://tutor.example.org/ask') } });
     await toDemo(p);
     const r = await p.evaluate(async () => {
       const ext = [...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => !h.startsWith('https://appassets.androidplatform.net/'));
@@ -109,6 +116,28 @@ if (require.main === module) (async () => {
     ok('s7 inside the Android app: no link to another site, no "coming soon" subjects, the class goes through the DUET STEM relay, Ask has no microphone and sends nothing out, no link to another app',
       !r.ext.length && r.subs.length >= 4 && !r.subs.some((s) => / off:/.test(' ' + s) || /^off/.test(s)) && /through the DUET STEM relay/.test(r.join) && !r.mic && !tutorCalls.length && !other.length && !r.sayLinks && r.ans,
       JSON.stringify({ ext: r.ext.slice(0, 3), subs: r.subs, relay: /through the DUET STEM relay/.test(r.join), mic: r.mic, ans: r.ans, tutorCalls: tutorCalls.length, other: other.slice(0, 3), sayLinks: r.sayLinks }));
+    errs.push(...p.errs); await ctx.close(); }
+  // s9 / s10: a test-only code list (two made-up codes) and a stubbed device register
+  if (has('codes')) { const { ctx, p } = await open('en', '', { name: 'smoke-codes' });
+    const USED = 'DUET-TEST-ZZZZ-0003', GOOD = 'DUET-TEST-ZZZZ-0007';
+    const [hu, hg] = await p.evaluate(async (c) => { const L = await import('./js/licence.js'); return [await L.codeHash(c[0]), await L.codeHash(c[1])]; }, [USED, GOOD]);
+    await ctx.route(`https://${HOST}/licences.json**`, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' },
+      body: JSON.stringify({ claim: 'https://register.test/claim', codes: { [hu]: { u: '2099-12-31', a: ['science'], n: 3 }, [hg]: { u: '2099-12-31', a: ['science'], n: 0 } } }) }));
+    await ctx.route('https://register.test/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, err: 'used', max: 3 }) }));
+    const used = {};
+    for (const l of ['en', 'hi', 'hg']) {
+      await p.locator(`#lic .lg button[data-l="${l}"]`).click(); await p.evaluate(() => { document.querySelector('#lic .m').textContent = ''; }); await p.locator('#lic-in').fill(USED); await p.locator('#lic .go').click();
+      let t = ''; for (let i = 0; i < 20 && !/info@duetpower\.in/.test(t); i++) { await sleep(300); t = (await p.locator('#lic .m').innerText().catch(() => '')).trim(); } used[l] = t;
+    }
+    const vr = await p.evaluate(async () => { const L = await import('./js/licence.js'); return ['en', 'hi', 'hg'].map((l) => L.licText('used', l, { m: 3 })); });
+    const want = { en: /works on 3 device\(s\) only/, hi: /सिर्फ़ 3 डिवाइस/, hg: /sirf 3 device/ };
+    ok('s9 a code used on all its devices: the message names "3" devices in 3 languages (screen and headset text), never a raw {m}',
+      ['en', 'hi', 'hg'].every((l, i) => want[l].test(used[l]) && want[l].test(vr[i]) && !/\{m\}/.test(used[l] + vr[i])), JSON.stringify({ en: used.en, hg: used.hg }));
+    await p.locator('#lic .lg button[data-l="en"]').click(); await p.locator('#lic-in').fill(GOOD); await p.locator('#lic .go').click();
+    for (let i = 0; i < 20 && (await gate(p)).active; i++) await sleep(400);
+    const after = []; for (const id of ['mg_burn', 'bio8_onion_peel', 'chinarose']) { await p.evaluate((i) => app.openExp(i), id); let cur = null; for (let k = 0; k < 30 && cur !== id; k++) { await sleep(400); cur = await p.evaluate(() => app.runner.exp && app.runner.exp.id); } after.push([id, cur === id, !(await gate(p)).active]); }
+    const demo = await p.evaluate(() => app.demo);
+    ok('s10 right after a valid code: Burning magnesium ribbon, Onion peel cells and a locked experiment open, no code screen', demo === false && after.every(([, a, b]) => a && b), JSON.stringify({ demo, after }));
     errs.push(...p.errs); await ctx.close(); }
   ok('s6 no page errors', !errs.length, errs.slice(0, 5).join(' / '));
   const n = res.filter(Boolean).length; console.log(`${n} passed, ${res.length - n} failed  [sci-smoke]`);
