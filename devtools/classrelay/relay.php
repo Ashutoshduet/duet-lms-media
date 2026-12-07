@@ -13,7 +13,9 @@
 //    (and no longer counts towards the 80 a class), but keeps the place: back on Wi-Fi it goes on, even in a locked class.
 //  - no IP log: the address is only used, as a keyed hash that changes every day, to count requests for a minute
 //    (a flood limit); that counter is deleted after 2 minutes. Nothing is written to any log by this script.
-//  - only our two sites may use it from a browser (CORS): https://ashutoshduet.github.io and https://duetpower.in.
+//  - only our two sites may use it from a browser (CORS): https://ashutoshduet.github.io and https://duetpower.in, and the
+//    DUET Android apps, whose pages come from https://appassets.androidplatform.net inside the app (Dec 2026: in the
+//    Android apps a live class goes only through this relay, never through the public PeerJS server).
 //  - limits: 16 KB a request, 20 messages a request, 80 students a class, 1 000 messages waiting, a few thousand classes,
 //    and requests per minute per student, per teacher page and per network address (counted only for a class that exists).
 //    A message for everyone ("*") or for one app ("@drone") is stored once, not once per student.
@@ -24,7 +26,7 @@ ini_set('display_errors', '0');
 ini_set('log_errors', '0');
 
 $CFG = [
-  'origins' => ['https://ashutoshduet.github.io', 'https://duetpower.in'],
+  'origins' => ['https://ashutoshduet.github.io', 'https://duetpower.in', 'https://appassets.androidplatform.net'],
   'class_ttl' => 4 * 3600, 'idle_ttl' => 30 * 60, 'msg_ttl' => 600, 'student_ttl' => 120,
   'inuse_s' => 30 * 60, // another key may take a code over only once the class has expired (the key stays in the teacher's browser)
   'max_body' => 16384, 'max_msgs' => 20, 'max_students' => 80, 'max_queue' => 1000, 'max_classes' => 3000, 'max_down' => 100,

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 
 // the link itself (direct WebRTC, or the relay when a school network blocks that) is in classnet.js, shared by all six apps
-export { CLASS_VER, classPeerId, ICE, cstore, loadPeer, ClassLink, PRESETS, cleanRoll, cleanCode, APP_NAMES, APPS } from './classnet.js';
+export { CLASS_VER, classPeerId, ICE, cstore, loadPeer, ClassLink, PRESETS, cleanRoll, cleanCode, APP_NAMES, APPS, RELAY_ONLY } from './classnet.js';
 
 // ---------------------------------------------------------------- a quiz: questions with 3 or 4 choices, answered one by one
 // q: { q: {en,hi,hg}, opts: [{en,hi,hg}…], right: index, kind, img? , part? }

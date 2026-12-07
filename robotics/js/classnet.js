@@ -11,6 +11,9 @@
 //     duetpower.in passes short messages both ways. It carries the class code, roll numbers, the app, activity ids,
 //     numbers (step, battery, scores) and the teacher's commands, nothing else: no names, no typed text, no pictures.
 //     It forgets a class within hours. relayUp() / relayDown() below cut every message down to that before it is sent.
+// In the Android apps (the DUET app shell gives the page window.DuetNative) only way 2 is used: the public PeerJS server
+// and the public STUN servers are never contacted there (Google Play review, Dec 2026). There the teacher sees no live
+// picture and sends only the ready messages, as for any student on the relay.
 // The status goes out on a timer, results are kept on the device and sent again until the teacher's page confirms them,
 // and the app joins again by itself when it is reopened within 3 hours.
 
@@ -19,6 +22,8 @@ const PREFIX = 'duetstem-class-v1-';
 export const classPeerId = (code) => PREFIX + String(code).replace(/\D/g, '');
 export const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 export const RELAY_URL = 'https://duetpower.in/classrelay/relay.php';
+// the Android apps: the relay only (see the top of this file)
+export const RELAY_ONLY = () => typeof window !== 'undefined' && !!window.DuetNative;
 export const APPS = ['science', 'maths', 'body', 'space', 'drone', 'robotics'];
 export const APP_NAMES = {
   science: { en: 'Science Lab 360', hi: 'साइंस लैब 360', hg: 'Science Lab 360' }, maths: { en: 'Maths Lab 360', hi: 'मैथ्स लैब 360', hg: 'Maths Lab 360' },
@@ -155,8 +160,10 @@ export class ClassLink {
     this.attempt(this.gen, LOCAL ? cstore.get('via', '') : ''); return true;
   }
   // one try: direct first; the relay when the direct link has not opened after 9 s (or cannot start at all)
+  // (in the Android apps: the relay only; while the app may not use it – VR – the class waits and tries again later)
   attempt(gen, prefer) {
     if (gen !== this.gen) return;
+    if (RELAY_ONLY()) { if (this.relayAllowed) this.tryRelay(gen, true); else { this.err = this.err || 'offline'; this.lost(gen); } return; }
     if (prefer === 'relay' && this.relayAllowed) { this.tryRelay(gen, true); return; }
     clearTimeout(this._fb); if (this.relayAllowed) this._fb = setTimeout(() => { if (gen === this.gen && this.state !== 'on') this.tryRelay(gen); }, 9000);
     if (this.peer && !this.peer.destroyed && !this.peer.disconnected) { this.connect(gen); return; }

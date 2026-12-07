@@ -2,7 +2,7 @@
 // a copy kept in step by the pre-commit hook): joining a class, the raised hand, the teacher's "eyes on me", messages,
 // quizzes (on the screen and on the headset's panel) and the student's own results.
 import * as THREE from 'three';
-import { ClassLink, QuizRun, snapView, cstore, cleanRoll, cleanCode, APP_NAMES, APPS } from './classroom.js';
+import { ClassLink, QuizRun, snapView, cstore, cleanRoll, cleanCode, APP_NAMES, APPS, RELAY_ONLY } from './classroom.js';
 import { TutorIndex, pick } from './tutor.js';
 
 const FONT = '"Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif';
@@ -23,6 +23,7 @@ const W = {
   del: { en: 'Delete', hi: 'मिटाएँ', hg: 'Delete' },
   next: { en: 'Next', hi: 'आगे', hg: 'Aage' },
   privacy: { en: 'The app talks to your teacher’s screen over the school Wi-Fi (if the network blocks that, through the DUET STEM relay: only the roll number and what you are doing). Your results are also kept on this device.', hi: 'ऐप स्कूल के Wi-Fi से आपके टीचर की स्क्रीन से बात करता है (नेटवर्क रोके तो DUET STEM रिले से: सिर्फ़ रोल नंबर और आप क्या कर रहे हैं)। आपके नतीजे इस डिवाइस पर भी रखे जाते हैं।', hg: 'App school ke Wi-Fi se aapke teacher ki screen se baat karta hai (network roke to DUET STEM relay se: sirf roll number aur aap kya kar rahe ho). Aapke results is device par bhi rakhe jaate hain.' },
+  privacyRelay: { en: 'The app talks to your teacher’s screen through the DUET STEM relay on duetpower.in: only the roll number and what you are doing (no names, no pictures; it forgets the class within hours). Your results are also kept on this device.', hi: 'ऐप duetpower.in पर DUET STEM रिले से आपके टीचर की स्क्रीन से बात करता है: सिर्फ़ रोल नंबर और आप क्या कर रहे हैं (कोई नाम नहीं, कोई तस्वीर नहीं; रिले कुछ घंटों में क्लास भूल जाता है)। आपके नतीजे इस डिवाइस पर भी रखे जाते हैं।', hg: 'App duetpower.in par DUET STEM relay se aapke teacher ki screen se baat karta hai: sirf roll number aur aap kya kar rahe ho (koi naam nahi, koi picture nahi; relay kuch ghanton mein class bhool jaata hai). Aapke results is device par bhi rakhe jaate hain.' },
   badroll: { en: 'Type your roll number (digits, like 12 or 8B-12).', hi: 'अपना रोल नंबर लिखिए (अंक, जैसे 12 या 8B-12)।', hg: 'Apna roll number likhiye (digits, jaise 12 ya 8B-12).' },
   badcode: { en: 'The class code has 4 digits.', hi: 'क्लास कोड 4 अंकों का होता है।', hg: 'Class code 4 digits ka hota hai.' },
   locked: { en: 'Your teacher has closed joining for now.', hi: 'टीचर ने अभी जुड़ना बंद किया है।', hg: 'Teacher ne abhi judna band kiya hai.' },
@@ -227,7 +228,7 @@ export class ClassUI {
         <p class="dc-small">${esc(this.t('rollHow'))}</p>
         <div class="dc-err">${k.err && (k.inClass ? k.state !== 'on' : W[k.err]) ? esc(this.statusText()) : ''}</div>
         <div class="dc-row"><button class="pri" data-a="join">${esc(this.t('joinBtn'))}</button><button data-a="close">${esc(this.t('cancel'))}</button></div>
-        <p class="dc-small">${esc(this.t('privacy'))}</p>`;
+        <p class="dc-small">${esc(this.t(RELAY_ONLY() ? 'privacyRelay' : 'privacy'))}</p>`;
     } else if (this.page === 'class') {
       h = `<h2>👥 ${esc(this.t('cls'))} ${esc(k.code)}${k.className ? ` · ${esc(k.className)}` : ''}</h2>
         <p class="dc-st ${k.state}"><i></i>${esc(this.statusText())}</p><p class="sub">${esc(this.t('roll'))}: ${esc(k.roll)}${k.via === 'relay' ? ` · ${esc(this.t('relay'))}` : ''}</p>

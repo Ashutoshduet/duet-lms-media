@@ -37,6 +37,9 @@ for (let i = 0; i < 40; i++) { try { await fetch(URL0 + '?ping=1', { headers: { 
 // ---------------------------------------------------------------- the browser's side: CORS
 { const r = await req(null, { method: 'GET', query: '?ping=1' }); ok(r.status === 200 && r.j && r.j.ok === 1 && r.j.relay === 1, 'ping answers'); ok(r.h.get('access-control-allow-origin') === ORIGIN, 'CORS: our site is allowed (' + r.h.get('access-control-allow-origin') + ')'); }
 { const r = await req(null, { method: 'GET', query: '?ping=1', origin: 'https://duetpower.in' }); ok(r.h.get('access-control-allow-origin') === 'https://duetpower.in', 'CORS: duetpower.in is allowed'); }
+// the DUET Android apps (their pages come from appassets.androidplatform.net inside the app; there the class goes only
+// through this relay)
+{ const A = 'https://appassets.androidplatform.net'; const r = await req(null, { method: 'GET', query: '?ping=1', origin: A }); ok(r.status === 200 && r.h.get('access-control-allow-origin') === A, 'CORS: the DUET Android apps are allowed (' + r.h.get('access-control-allow-origin') + ')'); }
 { const r = await req(null, { method: 'GET', query: '?ping=1', origin: OTHER }); ok(r.status === 403 && !r.h.get('access-control-allow-origin'), 'CORS: another site is refused'); }
 { const r = await req({ a: 'open', code: '4321', tk: TK }, { origin: OTHER }); ok(r.status === 403, 'another site cannot open a class'); }
 { const r = await req({ a: 'open', code: '4321', tk: TK }, { origin: '' }); ok(r.status === 403, 'a request without an Origin cannot open a class'); }
