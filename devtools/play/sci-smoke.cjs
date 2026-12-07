@@ -1,0 +1,115 @@
+// DUET Science Lab 360 – Google Play release smoke test of the app's content as it is inside the APK (assets/app and
+// assets/licences.json), served at the Android app's own address (https://appassets.androidplatform.net/app/…) with the
+// app's bridge (window.DuetNative) stubbed, and NO internet (every other request is refused), as on a phone offline:
+//   s1  the app opens in English, हिन्दी and Hinglish on its code screen (enter a code, or try the free demo), and
+//       "Try the free demo" leaves the lab open
+//   s2  every free demo experiment (the Open Labs and the first experiment of each class in each subject) opens without
+//       the code screen
+//   s3  locked experiments (chemistry, physics, maths, biology, several classes) show the code screen, not an error, in
+//       3 languages, and "Back to the free demo" closes it; "Enter your DUET STEM code" in the list opens it too
+//   s4  the code screen's words in 3 languages: who gives the code, an e-mail for help (its only link, mailto:); no
+//       price, buy, pay, renew or subscription words
+//   s5  a wrong code typed with no internet gives a message, not an error
+//   s6  no page errors in the whole run
+//   s7  inside the Android app: no link to another site on the main page, no "coming soon" subjects, the class sheet
+//       says the class goes through the DUET STEM relay, Ask has no microphone and never sends a question out (even
+//       with a tutor address saved), a teacher's "open another app" message has no link
+// env: ASSETS (the APK's assets folder), WORK (browser profiles), APPVER (versionName)
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const A = process.env.ASSETS, W = process.env.WORK, VER = process.env.APPVER || '1.1.0'; const HOST = 'appassets.androidplatform.net';
+const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', woff2: 'font/woff2', ktx2: 'image/ktx2', hdr: 'application/octet-stream', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'video/webm', txt: 'text/plain' };
+const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 400) : ''}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
+async function serve(ctx, unlock, web, urls) {
+  await ctx.route('**/*', async (route) => {
+    const u = new URL(route.request().url()); if (urls) urls.push(u.href);
+    if (u.host !== HOST) return route.abort('internetdisconnected');
+    let p = decodeURIComponent(u.pathname); if (p === '/licences.json' || p === '/app/licences.json') p = '/licences.json';
+    const f = path.join(A, p); if (!f.startsWith(A) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: 'not found' });
+    return route.fulfill({ status: 200, contentType: MIME[(f.split('.').pop() || '').toLowerCase()] || 'application/octet-stream', body: fs.readFileSync(f), headers: { 'Cache-Control': 'no-store' } });
+  });
+  await ctx.addInitScript(([unlock, web, ver]) => {
+    if (!web) window.DuetNative = { platform: () => 'android', version: () => ver, vrMode() {}, deviceId: () => '0123456789abcdef0123456789abcdef', deviceName: () => 'Test Phone', openChrome(u) { window.__opened = u; }, openExternal(u) { window.__opened = u; } };
+  }, [!!unlock, !!web, VER]);
+}
+async function open(lang, q, o = {}) {
+  const dir = path.join(W, 'sci-' + (o.name || 'smoke')); fs.rmSync(dir, { recursive: true, force: true });
+  const ctx = await chromium.launchPersistentContext(dir, { viewport: o.vp || { width: 960, height: 540 }, deviceScaleFactor: o.dsf || 1, isMobile: true, hasTouch: true, args: ARGS, locale: lang === 'hi' ? 'hi-IN' : 'en-IN' });
+  await serve(ctx, o.unlock, o.web, o.urls); const p = ctx.pages()[0] || await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
+  if (o.store) await p.addInitScript((s) => { for (const [k, v] of Object.entries(s)) try { localStorage.setItem(k, v); } catch (e) {} }, o.store);
+  await p.goto(`https://${HOST}/app/index.html?lang=${lang}${q ? '&' + q : ''}`, { waitUntil: 'load' });
+  for (let i = 0; i < 180 && !(await p.evaluate(() => !!(window.app && document.body.classList.contains('ready'))).catch(() => false)); i++) await sleep(500);
+  await sleep(o.settle || 2500);
+  // tests and screenshots only: the full version without a code (as app.demo = false after a real code; no code is used)
+  if (o.unlock) { await toDemo(p); await p.evaluate(() => { app.demo = false; app.ui.renderAll(); }); await sleep(500); }
+  return { ctx, p };
+}
+const gate = (p) => p.evaluate(() => { const g = document.getElementById('lic'); const r = g && g.getBoundingClientRect(); return { active: !!g, shown: !!(g && r.width > 0 && r.height > 0 && getComputedStyle(g).display !== 'none'), text: g ? g.innerText : '', alt: g && g.querySelector('.alt') ? g.querySelector('.alt').innerText : '', links: g ? [...g.querySelectorAll('a[href]')].map((a) => a.href) : [] }; });
+// the code screen's second button: "Try the free demo" on the first screen, "‹ Back to the free demo" on a locked one
+async function toDemo(p) { const b = p.locator('#lic button.alt').first(); if (await b.isVisible().catch(() => false)) await b.click(); await sleep(900); if (await p.evaluate(() => document.body.classList.contains('pick'))) { await p.evaluate(() => app.ui.setClass(0)); await sleep(500); } }
+module.exports = { open, gate, toDemo, sleep, HOST };
+
+if (require.main === module) (async () => {
+  const errs = []; const gtext = {};
+  for (const lang of ['en', 'hi', 'hg']) {
+    const { ctx, p } = await open(lang, '', { name: 'smoke-' + lang });
+    const g0 = await gate(p); gtext['start-' + lang] = g0;
+    await toDemo(p); const g1 = await gate(p);
+    const st = await p.evaluate(() => ({ demo: app.demo, lang: document.documentElement.lang, ids: app.demoSet.size }));
+    ok(`s1 [${lang}] the app opens on its code screen (code or free demo); "Try the free demo" leaves the lab open`, g0.active && g0.shown && /demo|डेमो/i.test(g0.alt) && !g1.active && st.demo, JSON.stringify([g0.alt.replace(/\s+/g, ' ').slice(0, 80), st]));
+    if (lang === 'en') {
+      const ids = await p.evaluate(() => [...app.demoSet]); const bad = [];
+      for (const id of ids) { await p.evaluate((i) => app.openExp(i), id); let cur = null, g = null; for (let k = 0; k < 30; k++) { await sleep(500); g = await gate(p); cur = await p.evaluate(() => app.runner.exp && app.runner.exp.id); if (g.active || cur === id) break; } if (g.active || cur !== id) bad.push([id, cur, g.active]); if (g.active) await toDemo(p); }
+      ok(`s2 every free demo experiment opens without the code screen (${ids.length}: the Open Labs + the first of each class and subject)`, !bad.length && ids.length >= 20, JSON.stringify({ n: ids.length, bad: bad.slice(0, 5) }));
+    }
+    // locked experiments: per subject, one from Class 7 and one from Class 10 that the free demo does not open
+    const LOCKED = await p.evaluate(async () => { const { BY_ID, subjOf } = await import('./js/experiments.js'); const out = [];
+      for (const sub of ['chemistry', 'physics', 'maths', 'biology']) for (const c of [7, 10]) { const e = Object.values(BY_ID).find((x) => subjOf(x) === sub && x.cls === c && app.isLocked(x.id)); if (e) out.push(e.id); } return out; });
+    const locked = [];
+    for (const id of LOCKED) {
+      const before = await p.evaluate(() => app.runner.exp && app.runner.exp.id); await p.evaluate((i) => app.openExp(i), id); await sleep(1200);
+      const g = await gate(p); const same = (await p.evaluate(() => app.runner.exp && app.runner.exp.id)) === before;
+      if (id === LOCKED[0]) { gtext[lang] = g; }
+      locked.push([id, g.active && g.shown && /Back|लौटिए|wapas/i.test(g.alt), same]);
+      await toDemo(p); locked.push([id + ' closed', !(await gate(p)).active, true]);
+    }
+    await p.evaluate(() => app.askCode(null)); await sleep(900); const gc = await gate(p); locked.push(['enter-code button', gc.active && gc.shown, true]); await toDemo(p);
+    ok(`s3 [${lang}] locked experiments (${LOCKED.length}: chemistry, physics, maths, biology; Classes 7 and 10) show the code screen (not an error) and it closes back to the demo`, LOCKED.length >= 8 && locked.every(([, a, b]) => a === true && b === true), JSON.stringify(locked));
+    errs.push(...p.errs.map((e) => lang + ': ' + e)); await ctx.close();
+  }
+  const BAD = /₹|\bRs\.?\s?\d|price|\bbuy\b|purchase|\bpay\b|payment|renew|subscri|pricing|ख़रीद|खरीद|कीमत|क़ीमत|मूल्य|भुगतान|सदस्यता|सब्सक्रिप्शन|रिन्यू|नवीनीकरण|kharid|keemat/i;
+  const who = { en: /ask your school or DUET STEM/, hi: /विद्यालय या DUET STEM से पूछिए/, hg: /apne school ya DUET STEM se poochiye/ };
+  const whoStart = { en: /school receives this code from DUET STEM/, hi: /DUET STEM से मिलता है/, hg: /DUET STEM se milta hai/ };
+  const mail = (g) => g.links.length === 1 && /^mailto:info@duetpower\.in/.test(g.links[0]) && /info@duetpower\.in/.test(g.text);
+  ok('s4 the code screen says who gives the code and an e-mail for help, in 3 languages; no price / buy / pay / renew / subscription words; its only link is an e-mail',
+    ['en', 'hi', 'hg'].every((l) => gtext[l] && who[l].test(gtext[l].text) && whoStart[l].test(gtext['start-' + l].text) && !BAD.test(gtext[l].text) && !BAD.test(gtext['start-' + l].text) && mail(gtext[l]) && mail(gtext['start-' + l])),
+    JSON.stringify({ en: (gtext.en || {}).text, start: ((gtext['start-en'] || {}).text || '').replace(/\s+/g, ' ').slice(0, 200), hg: ((gtext.hg || {}).text || '').replace(/\s+/g, ' ').slice(0, 160) }).replace(/\\n/g, ' ').slice(0, 600));
+  // s5: a wrong code with no internet
+  { const { ctx, p } = await open('en', '', { name: 'smoke-code' });
+    await p.locator('#lic-in').fill('DUET-ABCD-EFGH-JKMN'); await p.locator('#lic .go').click(); await sleep(4000);
+    const msg = (await p.locator('#lic .m').innerText().catch(() => '')).trim();
+    ok('s5 a wrong code with no internet gives a message, not an error', /No internet|not valid/i.test(msg) && !p.errs.length, msg + ' ' + p.errs.join(' / '));
+    errs.push(...p.errs); await ctx.close(); }
+  // s7: inside the Android app
+  { const urls = []; const { ctx, p } = await open('en', '', { name: 'smoke-android', urls, store: { 'duet.class.tutorUrl': JSON.stringify('https://tutor.example.org/ask') } });
+    await toDemo(p);
+    const r = await p.evaluate(async () => {
+      const ext = [...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => !h.startsWith('https://appassets.androidplatform.net/'));
+      const subs = [...document.querySelectorAll('#subjects button')].map((b) => b.className + ':' + b.textContent);
+      app.cls.openPage('join'); await new Promise((s) => setTimeout(s, 400)); const join = (document.querySelector('.dc-modal') || {}).innerText || ''; app.cls.closePage();
+      app.cls.openAsk(); await new Promise((s) => setTimeout(s, 400)); const mic = !!document.querySelector('.dc-modal [data-a="mic"]');
+      await app.cls.ask('What is an acid?'); await new Promise((s) => setTimeout(s, 600)); const ans = (app.cls.chat || []).slice(-1)[0] || {}; app.cls.closePage();
+      app.cls.say('Open the Maths Lab', '💬', true, 'maths'); await new Promise((s) => setTimeout(s, 300));
+      const sayLinks = [...document.querySelectorAll('.dc-say a, #dc-say a, .dc-msg a')].length;
+      return { ext, subs, join, mic, ans: (ans.text || '').slice(0, 80), sayLinks };
+    });
+    const tutorCalls = urls.filter((u) => /tutor\.example\.org/.test(u)); const other = urls.filter((u) => !u.startsWith('https://appassets.androidplatform.net/'));
+    ok('s7 inside the Android app: no link to another site, no "coming soon" subjects, the class goes through the DUET STEM relay, Ask has no microphone and sends nothing out, no link to another app',
+      !r.ext.length && r.subs.length >= 4 && !r.subs.some((s) => / off:/.test(' ' + s) || /^off/.test(s)) && /through the DUET STEM relay/.test(r.join) && !r.mic && !tutorCalls.length && !other.length && !r.sayLinks && r.ans,
+      JSON.stringify({ ext: r.ext.slice(0, 3), subs: r.subs, relay: /through the DUET STEM relay/.test(r.join), mic: r.mic, ans: r.ans, tutorCalls: tutorCalls.length, other: other.slice(0, 3), sayLinks: r.sayLinks }));
+    errs.push(...p.errs); await ctx.close(); }
+  ok('s6 no page errors', !errs.length, errs.slice(0, 5).join(' / '));
+  const n = res.filter(Boolean).length; console.log(`${n} passed, ${res.length - n} failed  [sci-smoke]`);
+})().catch((e) => { console.log('ERR', e.stack || e.message); process.exit(1); });
