@@ -99,7 +99,7 @@ public class MainActivity extends ComponentActivity {
         t.setPriority(Thread.MIN_PRIORITY); t.start();
     }
 
-    /** a link that leaves the app (Links.java says which kind): the phone's mail app, dialler, browser or another app */
+    /** a link that leaves the app (Links.java says which kind): the phone's mail app, dialler or browser – nothing else */
     private void openOutside(String url) {
         int k = Links.kind(url, ContentServer.HOST);
         try {
@@ -108,19 +108,10 @@ public class MainActivity extends ComponentActivity {
                 case Links.MAIL: i = new Intent(Intent.ACTION_SENDTO, Uri.parse(url)); break;   // e.g. the code screen's help e-mail
                 case Links.PHONE: i = new Intent(Intent.ACTION_DIAL, Uri.parse(url)); break;    // the number is shown, never called by itself
                 case Links.WEB: i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE); break;
-                case Links.INTENT: // as a browser does: only an app that may be opened from a browser, never a named part of an app, no rights to files
-                    i = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
-                    i.addCategory(Intent.CATEGORY_BROWSABLE); i.setComponent(null); i.setSelector(null);
-                    i.setFlags(i.getFlags() & ~(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION));
-                    break;
-                default: return; // javascript:, file:, content:, data:, blob:, market: … are ignored
+                default: return; // intent:, javascript:, file:, content:, data:, blob:, market: … are ignored
             }
             startActivity(i);
-        } catch (ActivityNotFoundException | java.net.URISyntaxException | SecurityException e) {
-            String f = k == Links.INTENT ? Links.intentFallback(url) : null; // no such app: its web page, if it has one
-            if (f != null) try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(f)).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (Exception ignored) { /* no browser */ }
-        }
+        } catch (ActivityNotFoundException | SecurityException e) { /* no mail app, dialler or browser on this device */ }
     }
 
     private void hideBars() {
