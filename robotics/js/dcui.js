@@ -91,6 +91,8 @@ const E = {
   which_school: t3("Which school?", "कौन-सा स्कूल?", "Kaun sa school?"),
   who: t3("This work belongs to another student: it is sent when they sign in", "यह किसी दूसरे छात्र का काम है: उनके साइन इन करने पर भेजा जाएगा", "Yeh kisi doosre student ka kaam hai: unke sign in karne par bheja jayega")
 };
+/** the words of a server key or code – own entries only (a code like "constructor" is not a word of ours: then the server's text) */
+const ownE = (k) => (typeof k === 'string' && Object.prototype.hasOwnProperty.call(E, k) ? E[k] : undefined);
 const W = {
   name: t3('DUET STEM Challenge', 'DUET STEM चैलेंज', 'DUET STEM Challenge'),
   band: { J: t3('Nova · Class 3–5', 'नोवा · कक्षा 3–5', 'Nova · Class 3–5'), M: t3('Orbit · Class 6–8', 'ऑर्बिट · कक्षा 6–8', 'Orbit · Class 6–8'), S: t3('Zenith · Class 9–12', 'ज़ेनिथ · कक्षा 9–12', 'Zenith · Class 9–12') },   // Build 12: the band names Nova / Orbit / Zenith (the owner's choice); codes J / M / S stay
@@ -168,7 +170,7 @@ async function api(a, body, file = 'challenge.php', again = true) {
   catch (e) { throw Object.assign(new Error('offline'), { net: true }); }
   let j = null; try { j = await r.json(); } catch (e) { /* not JSON: a captive portal, a proxy page */ }
   if (again && file === 'challenge.php' && j && j.code === 'csrf') { tok = null; return api(a, body, file, false); } // (a new session since the token was read)
-  if (!r.ok || !j) throw Object.assign(new Error((j && j.error) || 'HTTP ' + r.status), { status: r.status, code: j && j.code, key: j && j.key, txt: j && ((j.key && E[j.key]) || E[j.code]), args: j && j.args, net: !j && r.status >= 500 });
+  if (!r.ok || !j) throw Object.assign(new Error((j && j.error) || 'HTTP ' + r.status), { status: r.status, code: j && j.code, key: j && j.key, txt: j && (ownE(j.key) || ownE(j.code)), args: j && j.args, net: !j && r.status >= 500 });
   return j;
 }
 /** sends the queued submissions of the account signed in now (oldest first) and leaves everyone else's waiting;

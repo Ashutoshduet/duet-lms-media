@@ -57,8 +57,13 @@ test('the challenge server answers in Robotics Lab 360 (dcui.js E): every code a
   const codes = ['csrf', 'login', 'profile', 'server', 'db', 'json', 'method', 'origin', 'perm', 'unknown', 'not_installed', 'bad_op', 'forbidden', 'school', 'round', 'student', 'closed', 'soon', 'band', 'task', 'join', 'tries', 'data', 'who', 'score', 'start', 'certs', 'rate', 'sub', 'open', 'late', 'decided', 'named', 'entry', 'name', 'dates', 'tasks', 'type'];
   const keys = ['teachers_only', 'admins_only', 'not_allowed', 'no_school', 'which_school', 'band_pick', 'band_empty', 'task_none', 'task_band', 'tries_left', 'tries_range', 'data_empty', 'code_long', 'circuit_bad', 'data_big', 'rate_day', 'rate_wait', 'rate_lookup', 'started_late', 'certs_sent', 'certs_late', 'certs_after', 'open_after', 'late_list', 'late_wait', 'tasks_max', 'tasks_pick', 'tasks_used', 'json_only'];
   for (const code of [...codes, ...keys]) if (!E[code]) problems.push(`dcui.js E: no words for "${code}"`);
-  // the key first, then the code, then the server's own text
-  assert.match(src, /txt: j && \(\(j\.key && E\[j\.key\]\) \|\| E\[j\.code\]\)/);
+  // the key first, then the code, then the server's own text – our own entries only (Build 13: a code like "constructor"
+  // is not a word of ours, so the server's text is shown)
+  assert.match(src, /txt: j && \(ownE\(j\.key\) \|\| ownE\(j\.code\)\)/);
+  const own = src.match(/\nconst ownE = (.+);\n/); assert.ok(own, 'ownE');
+  const ownE = new Function('E', `return ${own[1]};`)(E);
+  for (const k of ['constructor', '__proto__', 'toString', 'hasOwnProperty', undefined, null, 7]) assert.equal(ownE(k), undefined, String(k));
+  assert.equal(ownE('tries'), E.tries); assert.equal(ownE('tries_left'), E.tries_left);
   for (const [code, r] of Object.entries(E)) checkRow(`dcui.js E.${code}`, r.en, r.hi, r.hg, problems);
   assert.deepEqual(problems, []);
 });
