@@ -2,7 +2,7 @@
 // the DUET STEM class register, devtools/school-server) and offline (students' hand-in QR codes, and the students who
 // use this same computer). The teacher's classes and keys stay on this device (localStorage 'rl360.school', tclasses).
 import * as SC from './school.js';
-import { sheet, closeSheet, scanSheet, qrSvg, esc, t3, copyText, shareText, saveBlob, drawCert, saveCanvas, printCanvas, kitStyle } from './schoolkit.js';
+import { sheet, closeSheet, scanSheet, qrSvg, esc, t3, copyText, shareText, saveBlob, drawCert, saveCanvas, printCanvas, kitStyle, shareBase } from './schoolkit.js';
 import { tx, L, LANGS } from './i18n.js';
 import { LESSONS, BY_ID } from './lessons.js';
 import { CURRICULUM } from './curriculum.js';
@@ -42,7 +42,7 @@ const S = {
 const $ = (s, r = document) => r.querySelector(s);
 const fmtDay = (d) => { if (!d) return ''; if (typeof d === 'number') { const x = new Date(d); return `${String(x.getDate()).padStart(2, '0')}-${String(x.getMonth() + 1).padStart(2, '0')}-${x.getFullYear()}`; } return d.length === 8 ? `${d.slice(6, 8)}-${d.slice(4, 6)}-${d.slice(0, 4)}` : d; };
 const title = (id) => (BY_ID[id] ? tx(BY_ID[id].title) : id);
-const LAB = new URL('index.html', location.href).href;
+const LAB = new URL('index.html', shareBase()).href; // (for links and QR codes that others open: schoolkit.js shareBase)
 
 let st = SC.load(); const save = () => SC.save(st);
 st.tclasses = st.tclasses || {}; st.roster = st.roster || {};
@@ -116,7 +116,7 @@ function bindClass(code) {
   $('#t-jq').onclick = () => { const box = sheet(`<h2>${esc(c.name)} · <span style="font-family:var(--mono)">${esc(code)}</span></h2><p>${esc(tx(S.joinHow))}</p><div class="qr">${qrSvg(link)}</div><div class="code">${esc(link)}</div>`); void box; };
   $('#t-oq').onclick = () => { const txt = SC.classCode(Object.assign({ code }, c)); sheet(`<h2>${esc(tx(S.offQR))}</h2><p>${esc(tx(S.offHow))}</p><div class="qr">${qrSvg(LAB + '?join=' + encodeURIComponent(txt))}</div>`); };
   $('#t-cl').onclick = async () => { await copyText(link); toast('✓'); };
-  $('#t-od').onclick = () => { const l = new URL('teacher.html#t=' + code + '.' + c.tk, location.href).href; const box = sheet(`<h2>${esc(tx(S.otherDev))}</h2><p>${esc(tx(S.otherHow))}</p><div class="qr">${qrSvg(l)}</div><div class="row"><button class="btn" id="t-c2">${esc(tx(S.copyLink))}</button></div>`); box.querySelector('#t-c2').onclick = () => copyText(l); };
+  $('#t-od').onclick = () => { const l = new URL('teacher.html#t=' + code + '.' + c.tk, shareBase()).href; const box = sheet(`<h2>${esc(tx(S.otherDev))}</h2><p>${esc(tx(S.otherHow))}</p><div class="qr">${qrSvg(l)}</div><div class="row"><button class="btn" id="t-c2">${esc(tx(S.copyLink))}</button></div>`); box.querySelector('#t-c2').onclick = () => copyText(l); };
   $('#t-asg').onclick = () => editAsg(code, -1);
   for (const b of document.querySelectorAll('[data-ea]')) b.onclick = () => editAsg(code, +b.dataset.ea);
   $('#t-rf').onclick = () => pull(code);
@@ -150,7 +150,7 @@ function student(code, key) {
     <h3>${esc(tx(S.hDone))}</h3><div class="tw"><table><tr><th></th><th>★</th><th>%</th><th>${esc(tx(S.hTime))}</th><th>${esc(tx(S.hMis))}</th><th>${esc(tx(S.hHint))}</th><th>🏁</th><th></th></tr>${rows}</table></div>`, { wide: true });
   box.querySelector('#t-rc').onclick = () => reportCard(c, s);
   box.querySelector('#t-ce').onclick = () => certificate(c, s);
-  const pf = box.querySelector('#t-pf'); if (pf) pf.onclick = () => copyText(new URL('portfolio.html?p=' + s.pk, location.href).href).then(() => toast('✓'));
+  const pf = box.querySelector('#t-pf'); if (pf) pf.onclick = () => copyText(new URL('portfolio.html?p=' + s.pk, shareBase()).href).then(() => toast('✓'));
 }
 async function certificate(c, s) {
   const T = SC.totals(s.res); const sk = SC.skillReport(s.res, BY_ID); const best = Object.entries(sk).filter(([, x]) => x.lv >= 1).sort((a, b) => b[1].pts - a[1].pts).slice(0, 2).map(([k, x]) => `${tx(SC.LEVELS[x.lv])}: ${tx(SC.SKILLS[k])}`).join(', ');

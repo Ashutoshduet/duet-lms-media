@@ -8,6 +8,10 @@ import { tx } from './i18n.js';
 export const t3 = (en, hi, hg) => ({ en, hi, hg });
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const KIT = new URL('.', import.meta.url).href;
+// links that someone opens outside this device (a portfolio for parents, a class link or QR code, the teacher's link
+// for another computer): inside the Android app the pages come from appassets.androidplatform.net, an address that exists
+// only inside the app, so these links use the lab's public address on the web instead (where the app's files come from)
+export const shareBase = () => (typeof location !== 'undefined' && location.host === 'appassets.androidplatform.net' ? 'https://ashutoshduet.github.io/duet-lms-media/robotics/' : location.href);
 
 // ------------------------------------------------------------ styles (the lab's own colours and fonts)
 let styled = false;

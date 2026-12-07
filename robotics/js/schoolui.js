@@ -9,7 +9,7 @@
 //                         internet a student shows a hand-in QR code to the teacher's dashboard
 //   ⬇ Install             the browser's own install (an app window and an icon; works without the internet)
 import * as SC from './school.js';
-import { sheet, closeSheet, sheetOpen, scanSheet, qrSvg, esc, t3, copyText, shareText, drawCert, saveCanvas, printCanvas, kitStyle } from './schoolkit.js';
+import { sheet, closeSheet, sheetOpen, scanSheet, qrSvg, esc, t3, copyText, shareText, drawCert, saveCanvas, printCanvas, kitStyle, shareBase } from './schoolkit.js';
 import { tx, L } from './i18n.js';
 import { LESSONS, BY_ID } from './lessons.js';
 import { CURRICULUM } from './curriculum.js';
@@ -187,7 +187,7 @@ export function installSchool(app) {
     flushSoon();
   }
   function bindPick(box) { for (const b of box.querySelectorAll('[data-pick]')) b.onclick = () => { st.me = b.dataset.pick; save(); renderTop(); app.renderStrip(); openMe(); }; }
-  const folioLink = (p) => new URL('portfolio.html?p=' + SC.ids(p).pk, location.href).href;
+  const folioLink = (p) => new URL('portfolio.html?p=' + SC.ids(p).pk, shareBase()).href;
   function classCards(p) {
     const R = st.res[p.id] || {};
     return (p.joined || []).map((code) => {

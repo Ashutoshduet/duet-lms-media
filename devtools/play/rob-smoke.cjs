@@ -11,7 +11,10 @@
 //   s5  a wrong code typed with no internet gives a message, not an error
 //   s6  no page errors in the whole run
 //   s7  the DUET STEM Challenge practice (3 tasks, checked on the device) opens in the free demo, offline
-//   s8  the student's own page has no DUET Jugnu web link inside the Android app (the web keeps it)
+//   s8  the student's own page has no DUET Jugnu web link inside the Android app (the web keeps it); links that others
+//       open (portfolio, class QR) use the lab's public web address, not the app-only appassets address
+//   s9  the teacher's dashboard (teacher.html) inside the Android app: no link to another site, no PeerJS, no request
+//       to any other site on opening
 // env: ASSETS (the APK's assets folder), WORK (browser profiles)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -19,6 +22,7 @@ const A = process.env.ASSETS, W = process.env.WORK; const HOST = 'appassets.andr
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', glb: 'model/gltf-binary', woff2: 'font/woff2', ktx2: 'image/ktx2', hdr: 'application/octet-stream', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg' };
 const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 400) : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const VER = process.env.APPVER || '1.1.2'; // the versionName of the build under test (the app bridge's version())
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 async function serve(ctx, unlock, web) {
   await ctx.route('**/*', async (route) => {
@@ -28,10 +32,10 @@ async function serve(ctx, unlock, web) {
     const f = path.join(A, p); if (!f.startsWith(A) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: 'not found' });
     return route.fulfill({ status: 200, contentType: MIME[(f.split('.').pop() || '').toLowerCase()] || 'application/octet-stream', body: fs.readFileSync(f), headers: { 'Cache-Control': 'no-store' } });
   });
-  await ctx.addInitScript(([unlock, web]) => {
-    if (!web) window.DuetNative = { platform: () => 'android', version: () => '1.1.0', vrMode() {}, deviceId: () => '0123456789abcdef0123456789abcdef', deviceName: () => 'Test Phone', openChrome(u) { window.__opened = u; }, openExternal(u) { window.__opened = u; } };
+  await ctx.addInitScript(([unlock, web, ver]) => {
+    if (!web) window.DuetNative = { platform: () => 'android', version: () => ver, vrMode() {}, deviceId: () => '0123456789abcdef0123456789abcdef', deviceName: () => 'Test Phone', openChrome(u) { window.__opened = u; }, openExternal(u) { window.__opened = u; } };
     if (unlock) setInterval(() => { const g = window.DuetGate; if (g && !g.__u) { g.__u = 1; g.allow = () => true; g.licensedFor = () => true; } if (g) g.state = 'ok'; }, 50);   // screenshots only: the full version without a code
-  }, [!!unlock, !!web]);
+  }, [!!unlock, !!web, VER]);
 }
 async function open(lang, q, o = {}) {
   const dir = path.join(W, 'rob-' + (o.name || 'smoke')); fs.rmSync(dir, { recursive: true, force: true });
@@ -100,10 +104,18 @@ if (require.main === module) (async () => {
       const { ctx, p } = await open('en', 'lesson=meet', { name: 'smoke-me' + (web ? 'w' : ''), web, settle: 3000 });
       if ((await gate(p)).active) await toDemo(p);
       await p.click('#b-me'); await sleep(700); await p.fill('#sk-n', 'Test Student'); await p.click('#sk-go'); await sleep(1200);
-      has[web ? 'web' : 'android'] = await p.evaluate(() => ({ blox: !!document.querySelector('a[href*="duetblox"]'), teacher: !!document.querySelector('a[href="teacher.html"]') }));
+      has[web ? 'web' : 'android'] = await p.evaluate(async () => ({ blox: !!document.querySelector('a[href*="duetblox"]'), teacher: !!document.querySelector('a[href="teacher.html"]'), share: (await import('./js/schoolkit.js')).shareBase() }));
       errs.push(...p.errs); await ctx.close();
     }
-    ok('s8 no DUET Jugnu web link inside the Android app (the web keeps it)', has.android.teacher && !has.android.blox && has.web.teacher && has.web.blox, JSON.stringify(has)); }
+    ok('s8 no DUET Jugnu web link inside the Android app (the web keeps it); shared links use the public web address', has.android.teacher && !has.android.blox && has.web.teacher && has.web.blox && has.android.share === 'https://ashutoshduet.github.io/duet-lms-media/robotics/', JSON.stringify(has)); }
+  // s9: the teacher's dashboard inside the Android app
+  { const { ctx, p } = await open('en', 'lesson=meet', { name: 'smoke-teacher', settle: 2000 }); const urls = []; ctx.on('request', (q) => urls.push(q.url()));
+    await p.goto(`https://${HOST}/app/teacher.html?lang=en`, { waitUntil: 'load' }); await sleep(3000);
+    const r = await p.evaluate(() => ({ title: document.title, links: [...document.querySelectorAll('a[href]')].map((a) => a.href), peer: !!window.peerjs }));
+    const ext = r.links.filter((h) => !h.startsWith('https://appassets.androidplatform.net/')); const other = urls.filter((u) => !u.startsWith('https://appassets.androidplatform.net/'));
+    ok('s9 teacher.html in the app: no link to another site, no PeerJS, no request to another site', /Teacher dashboard/.test(r.title) && !ext.length && !r.peer && !urls.some((u) => /peerjs/i.test(u)) && !other.length,
+      JSON.stringify({ title: r.title, links: r.links.length, ext, other: other.slice(0, 3) }));
+    errs.push(...p.errs); await ctx.close(); }
   ok('s6 no page errors', !errs.length, errs.slice(0, 5).join(' / '));
   const n = res.filter(Boolean).length; console.log(`${n} passed, ${res.length - n} failed  [rob-smoke]`);
 })().catch((e) => { console.log('ERR', e.stack || e.message); process.exit(1); });
