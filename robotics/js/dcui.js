@@ -27,7 +27,7 @@ const E = {
   bad_op: t3("Bad request id", "अनुरोध की पहचान ग़लत है", "Request ki ID galat hai"),
   band: t3("Check the band", "बैंड जाँचें", "Band check karo"),
   band_empty: t3("This round has no tasks for that band", "इस राउंड में उस बैंड के लिए कोई काम नहीं है", "Is round mein us band ke liye koi task nahi hai"),
-  band_pick: t3("Which band? Chingari (Class 3-5), Jwala (6-8) or Mashaal (9-12)", "कौन-सा बैंड? चिंगारी (कक्षा 3-5), ज्वाला (6-8) या मशाल (9-12)", "Kaun sa band? Chingari (Class 3-5), Jwala (6-8) ya Mashaal (9-12)"),
+  band_pick: t3("Which band? Nova (Class 3-5), Orbit (6-8) or Zenith (9-12)", "कौन-सा बैंड? नोवा (कक्षा 3-5), ऑर्बिट (6-8) या ज़ेनिथ (9-12)", "Kaun sa band? Nova (Class 3-5), Orbit (6-8) ya Zenith (9-12)"),
   certs: t3("The certificates of this round have been made", "इस राउंड के सर्टिफ़िकेट बन चुके हैं", "Is round ke certificates ban chuke hain"),
   certs_after: t3("Certificates are made after the round closes", "सर्टिफ़िकेट राउंड बंद होने के बाद बनते हैं", "Certificates round band hone ke baad bante hain"),
   certs_late: t3("The certificates of this round have been made: late work can no longer be decided", "इस राउंड के सर्टिफ़िकेट बन चुके हैं: अब देर से आए काम पर फ़ैसला नहीं हो सकता", "Is round ke certificates ban chuke hain: ab der se aaye kaam par faisla nahi ho sakta"),
@@ -93,7 +93,7 @@ const E = {
 };
 const W = {
   name: t3('DUET STEM Challenge', 'DUET STEM चैलेंज', 'DUET STEM Challenge'),
-  band: { J: t3('Chingari · Class 3–5', 'चिंगारी · कक्षा 3–5', 'Chingari · Class 3–5'), M: t3('Jwala · Class 6–8', 'ज्वाला · कक्षा 6–8', 'Jwala · Class 6–8'), S: t3('Mashaal · Class 9–12', 'मशाल · कक्षा 9–12', 'Mashaal · Class 9–12') },   // Build 11: our own band names (spark / flame / torch); codes J / M / S stay
+  band: { J: t3('Nova · Class 3–5', 'नोवा · कक्षा 3–5', 'Nova · Class 3–5'), M: t3('Orbit · Class 6–8', 'ऑर्बिट · कक्षा 6–8', 'Orbit · Class 6–8'), S: t3('Zenith · Class 9–12', 'ज़ेनिथ · कक्षा 9–12', 'Zenith · Class 9–12') },   // Build 12: the band names Nova / Orbit / Zenith (the owner's choice); codes J / M / S stay
   practice: t3('Practice', 'अभ्यास', 'Practice'),
   round: t3('Round', 'राउंड', 'Round'),
   pick: t3('Pick a practice task', 'अभ्यास का काम चुनिए', 'Practice ka kaam chuniye'),
