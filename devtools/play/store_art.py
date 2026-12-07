@@ -14,7 +14,18 @@ TEXT = {
   'lms': {'bg': '#1B2A41',
           'en': ('LMS', 'Lessons, quizzes and class reports', 'Works offline  ·  English  ·  हिन्दी  ·  Hinglish'),
           'hi': ('LMS', 'पाठ, क्विज़ और कक्षा की रिपोर्ट', 'बिना इंटरनेट भी  ·  English  ·  हिन्दी  ·  Hinglish')},
+  'robotics': {'bg': '#0E3A2F',
+          'en': ('Robotics Lab 360', 'Build circuits, write code and watch them work in 3D', 'Free demo  ·  Works offline  ·  English  ·  हिन्दी  ·  Hinglish'),
+          'hi': ('Robotics Lab 360', 'सर्किट बनाइए, कोड लिखिए और 3D में चलता देखिए', 'मुफ़्त डेमो  ·  बिना इंटरनेट भी  ·  English  ·  हिन्दी  ·  Hinglish')},
 }
+def wrap(d, text, f, width):
+    if d.textlength(text, font=f) <= width: return [text]   # as written (keeps the wide gaps around the dots)
+    lines = []
+    for w in text.split():
+        t = (lines[-1] + ' ' + w) if lines else w
+        if lines and d.textlength(t, font=f) <= width: lines[-1] = t
+        else: lines.append(w)
+    return lines
 def font(w, s): return ImageFont.truetype(FONT % w, s, layout_engine=ImageFont.Layout.RAQM)
 def icon(app, out):
     t = TEXT[app]; n = 512; im = Image.new('RGBA', (n, n), t['bg'])
@@ -25,20 +36,24 @@ def rounded(img, r):
     o = img.convert('RGBA'); o.putalpha(m); return o
 def feature(app, out, lang, shots):
     t = TEXT[app]; W, H = 1024, 500; bg = Image.new('RGBA', (W, H), t['bg']); d = ImageDraw.Draw(bg)
+    land = bool(shots and shots[0] and Image.open(shots[0]).size[0] > Image.open(shots[0]).size[1]); top0 = 78 if land else 120
     # a quiet backdrop: two soft circles in a lighter navy (drawn here, no picture of anyone else's)
     glow = Image.new('RGBA', (W, H), (0, 0, 0, 0)); g = ImageDraw.Draw(glow)
     g.ellipse((560, -260, 1300, 480), fill=(255, 255, 255, 14)); g.ellipse((-260, 300, 360, 900), fill=(255, 255, 255, 10))
     bg.alpha_composite(glow.filter(ImageFilter.GaussianBlur(2)))
-    logo = Image.open(B.LOGO).convert('RGBA'); lw = 470; logo = logo.resize((lw, round(logo.size[1] * lw / logo.size[0])), Image.LANCZOS)
-    x0 = 64; bg.alpha_composite(logo, (x0, 120))
-    tag, l1, l2 = t[lang]; y = 120 + logo.size[1] + 26
+    logo = Image.open(B.LOGO).convert('RGBA'); lw = 440 if land else 470; logo = logo.resize((lw, round(logo.size[1] * lw / logo.size[0])), Image.LANCZOS)
+    x0 = 64; bg.alpha_composite(logo, (x0, top0))
+    tag, l1, l2 = t[lang]; y = top0 + logo.size[1] + 26
     f0 = font('Medium', 26); tw = d.textlength(tag, font=f0)
     d.rounded_rectangle((x0, y, x0 + tw + 34, y + 44), 22, fill='#D95200'); d.text((x0 + 17, y + 5), tag, font=f0, fill='#ffffff')
-    y += 66; d.text((x0, y), l1, font=font('Medium', 31), fill='#F4F1EA'); y += 50
-    d.text((x0, y), l2, font=font('Regular', 21), fill='#C9D3E0')
+    f1 = font('Medium', 31); y += 66
+    for ln in wrap(d, l1, f1, 470 if land else 900): d.text((x0, y), ln, font=f1, fill='#F4F1EA'); y += 44
+    y += 6; f2 = font('Regular', 21 if not land else 19)
+    for ln in wrap(d, l2, f2, 470 if land else 900): d.text((x0, y), ln, font=f2, fill='#C9D3E0'); y += 30
     # the real app: phone screenshots in plain rounded frames (no device frame)
-    # the second screenshot behind on the right, the first in front of it
-    for p, x, top, h in ((shots[1], 778, 34, 420), (shots[0], 628, 64, 412)):
+    # the second screenshot behind on the right, the first in front of it (phone screens upright; landscape apps lying)
+    spots = ((shots[1], 610, 40, 209), (shots[0], 548, 196, 243)) if land else ((shots[1], 778, 34, 420), (shots[0], 628, 64, 412))
+    for p, x, top, h in spots:
         if not p: continue
         sh = Image.open(p).convert('RGB'); w = round(sh.size[0] * h / sh.size[1]); sh = rounded(sh.resize((w, h), Image.LANCZOS), 22)
         shadow = Image.new('RGBA', (W, H), (0, 0, 0, 0)); ImageDraw.Draw(shadow).rounded_rectangle((x + 6, top + 10, x + w + 6, top + h + 10), 24, fill=(0, 0, 0, 110))
