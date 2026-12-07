@@ -11,6 +11,7 @@
 //   s5  a wrong code typed with no internet gives a message, not an error
 //   s6  no page errors in the whole run
 //   s7  the DUET STEM Challenge practice (3 tasks, checked on the device) opens in the free demo, offline
+//   s8  the student's own page has no DUET Jugnu web link inside the Android app (the web keeps it)
 // env: ASSETS (the APK's assets folder), WORK (browser profiles)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -19,7 +20,7 @@ const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'te
 const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 400) : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-async function serve(ctx, unlock) {
+async function serve(ctx, unlock, web) {
   await ctx.route('**/*', async (route) => {
     const u = new URL(route.request().url());
     if (u.host !== HOST) return route.abort('internetdisconnected');
@@ -27,15 +28,15 @@ async function serve(ctx, unlock) {
     const f = path.join(A, p); if (!f.startsWith(A) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: 'not found' });
     return route.fulfill({ status: 200, contentType: MIME[(f.split('.').pop() || '').toLowerCase()] || 'application/octet-stream', body: fs.readFileSync(f), headers: { 'Cache-Control': 'no-store' } });
   });
-  await ctx.addInitScript((unlock) => {
-    window.DuetNative = { platform: () => 'android', version: () => '1.1.0', vrMode() {}, deviceId: () => '0123456789abcdef0123456789abcdef', deviceName: () => 'Test Phone', openChrome(u) { window.__opened = u; }, openExternal(u) { window.__opened = u; } };
+  await ctx.addInitScript(([unlock, web]) => {
+    if (!web) window.DuetNative = { platform: () => 'android', version: () => '1.1.0', vrMode() {}, deviceId: () => '0123456789abcdef0123456789abcdef', deviceName: () => 'Test Phone', openChrome(u) { window.__opened = u; }, openExternal(u) { window.__opened = u; } };
     if (unlock) setInterval(() => { const g = window.DuetGate; if (g && !g.__u) { g.__u = 1; g.allow = () => true; g.licensedFor = () => true; } if (g) g.state = 'ok'; }, 50);   // screenshots only: the full version without a code
-  }, !!unlock);
+  }, [!!unlock, !!web]);
 }
 async function open(lang, q, o = {}) {
   const dir = path.join(W, 'rob-' + (o.name || 'smoke')); fs.rmSync(dir, { recursive: true, force: true });
   const ctx = await chromium.launchPersistentContext(dir, { viewport: o.vp || { width: 960, height: 540 }, deviceScaleFactor: o.dsf || 1, isMobile: true, hasTouch: true, args: ARGS, locale: lang === 'hi' ? 'hi-IN' : 'en-IN' });
-  await serve(ctx, o.unlock); const p = ctx.pages()[0] || await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
+  await serve(ctx, o.unlock, o.web); /* (o.web: the same files without the app bridge, as on the web) */ const p = ctx.pages()[0] || await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
   await p.goto(`https://${HOST}/app/index.html?lang=${lang}${q ? '&' + q : ''}`, { waitUntil: 'load' });
   for (let i = 0; i < 120 && !(await p.evaluate(() => !!(window.app && window.app.lab)).catch(() => false)); i++) await sleep(500);
   await sleep(o.settle || 2500);
@@ -93,6 +94,16 @@ if (require.main === module) (async () => {
     const g = await gate(p);
     ok('s7 the Challenge practice (3 tasks) opens in the free demo, offline', r.shown && !g.active && r.mode === 'dc' && ['Nova', 'Orbit', 'Zenith'].every((t) => r.text.includes(t)) && !p.errs.length, r.text.replace(/\s+/g, ' ').slice(0, 200));
     errs.push(...p.errs); await ctx.close(); }
+  // s8: the DUET Jugnu web link: not inside the Android app (window.DuetNative), still on the web
+  { const has = {};
+    for (const web of [false, true]) {
+      const { ctx, p } = await open('en', 'lesson=meet', { name: 'smoke-me' + (web ? 'w' : ''), web, settle: 3000 });
+      if ((await gate(p)).active) await toDemo(p);
+      await p.click('#b-me'); await sleep(700); await p.fill('#sk-n', 'Test Student'); await p.click('#sk-go'); await sleep(1200);
+      has[web ? 'web' : 'android'] = await p.evaluate(() => ({ blox: !!document.querySelector('a[href*="duetblox"]'), teacher: !!document.querySelector('a[href="teacher.html"]') }));
+      errs.push(...p.errs); await ctx.close();
+    }
+    ok('s8 no DUET Jugnu web link inside the Android app (the web keeps it)', has.android.teacher && !has.android.blox && has.web.teacher && has.web.blox, JSON.stringify(has)); }
   ok('s6 no page errors', !errs.length, errs.slice(0, 5).join(' / '));
   const n = res.filter(Boolean).length; console.log(`${n} passed, ${res.length - n} failed  [rob-smoke]`);
 })().catch((e) => { console.log('ERR', e.stack || e.message); process.exit(1); });

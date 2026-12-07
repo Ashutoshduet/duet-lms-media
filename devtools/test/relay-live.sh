@@ -11,6 +11,7 @@ c=$(curl -s -m 20 -o /tmp/rl.json -w '%{http_code}' "$U?ping=1"); t "ping: $c $(
 c=$(curl -s -m 20 -o /tmp/rl.json -w '%{http_code}' "$U"); t "GET without ping and without our origin refused: $c" '[ $c = 403 ] || [ $c = 404 ]'
 c=$(post '{"a":"open","code":"'$CODE'","tk":"'$TK'"}' https://evil.example); t "another site is refused: $c $(cat /tmp/rl.json)" '[ $c = 403 ] && has origin'
 c=$(post '{"a":"open","code":"'$CODE'","tk":"'$TK'"}' https://duetpower.in); t "duetpower.in origin allowed: $c" '[ $c = 200 ]'
+c=$(curl -s -m 20 -o /tmp/rl.json -w '%{http_code}' -H "Origin: https://appassets.androidplatform.net" "$U?ping=1"); t "the DUET Android apps' origin (appassets.androidplatform.net) allowed (Dec 2026 relay.php): $c" '[ $c = 200 ] && has "\"relay\":1"'
 c=$(post '{"a":"open","code":"'$CODE'","tk":"'$TK'"}'); t "teacher (GitHub Pages) opens class $CODE again (same key): $c $(cat /tmp/rl.json)" '[ $c = 200 ] && has "\"ok\":1"'
 c=$(post '{"a":"open","code":"'$CODE'","tk":"other_key_0123456789abcdef"}'); t "another teacher key cannot take the code: $c" '[ $c = 409 ] && has inuse'
 c=$(post '{"a":"join","code":"'$CODE'","roll":"Ravi","app":"science","sid":"'$SID'"}'); t "a name as roll number is refused: $c" '[ $c = 400 ]'
