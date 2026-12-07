@@ -3,13 +3,14 @@
 // app's bridge (window.DuetNative) stubbed, and NO internet (every other request is refused), as on a phone offline:
 //   s1  the app opens in English, हिन्दी and Hinglish on its first screen (enter a code, or try the free demo), and
 //       "Try the free demo" leaves free lesson 1 open
-//   s2  the free demo lessons (meet, blink, ledres) open without the code screen
+//   s2  the free demo lessons (meet, blink, ledres, and Meet the micro:bit) open without the code screen
 //   s3  locked lessons (a robot car, the robot arm, an ESP32 and a Raspberry Pi lesson) show the code screen, not an
 //       error, and "Back to the free demo" closes it; Free build shows it too
 //   s4  the code screen's words in 3 languages: who gives the code, an e-mail for help (a mailto: link inside the app);
 //       no price, buy, pay, renew or subscription words, no link to any web page
 //   s5  a wrong code typed with no internet gives a message, not an error
 //   s6  no page errors in the whole run
+//   s7  the DUET STEM Challenge practice (3 tasks, checked on the device) opens in the free demo, offline
 // env: ASSETS (the APK's assets folder), WORK (browser profiles)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -57,8 +58,8 @@ if (require.main === module) (async () => {
     ok(`s1 [${lang}] the app opens on its first screen (code or free demo); "Try the free demo" leaves free lesson 1 open`, g0.active && g0.shown && g0.mode === 'start' && !g1.active && st.mode === 'lesson' && st.id === 'meet' && st.lang === lang, JSON.stringify([g0.mode, g0.shown, st]));
     if (lang === 'en') {
       const free = [];
-      for (const id of ['blink', 'ledres']) { await p.evaluate((i) => app.openLesson(i), id); await sleep(2500); const g = await gate(p); free.push([id, await p.evaluate(() => app.lessonId), g.active]); }
-      ok('s2 the free demo lessons open without the code screen (meet, blink, ledres)', free.every(([id, got, act]) => id === got && !act), JSON.stringify(free));
+      for (const id of ['blink', 'ledres', 'mbmeet']) { await p.evaluate((i) => app.openLesson(i), id); await sleep(2500); const g = await gate(p); free.push([id, await p.evaluate(() => app.lessonId), g.active]); }
+      ok('s2 the free demo lessons open without the code screen (meet, blink, ledres, mbmeet)', free.every(([id, got, act]) => id === got && !act), JSON.stringify(free));
     }
     const locked = [];
     for (const id of ['linecar', 'arm4', 'esp_meet', 'pi_linecar']) {
@@ -84,6 +85,13 @@ if (require.main === module) (async () => {
     const inp = p.locator('#duet-gate input').first(); await inp.fill('DUET-ABCD-EFGH-JKMN'); await p.locator('#duet-gate button.go').first().click(); await sleep(4000);
     const msg = (await p.locator('#duet-gate .m').first().innerText().catch(() => '')).trim();
     ok('s5 a wrong code with no internet gives a message, not an error', /No internet|not valid/i.test(msg) && !p.errs.length, msg + ' ' + p.errs.join(' / '));
+    errs.push(...p.errs); await ctx.close(); }
+  // s7: Challenge practice in the free demo
+  { const { ctx, p } = await open('en', 'dc=practice', { name: 'smoke-dc', settle: 4000 });
+    if ((await gate(p)).active) await toDemo(p); await sleep(1500);
+    const r = await p.evaluate(() => { const e = document.getElementById('dcp'); const b = e && e.getBoundingClientRect(); return { shown: !!(b && b.width > 0 && b.height > 0), text: e ? e.innerText : '', mode: window.app && app.mode }; });
+    const g = await gate(p);
+    ok('s7 the Challenge practice (3 tasks) opens in the free demo, offline', r.shown && !g.active && r.mode === 'dc' && ['Nova', 'Orbit', 'Zenith'].every((t) => r.text.includes(t)) && !p.errs.length, r.text.replace(/\s+/g, ' ').slice(0, 200));
     errs.push(...p.errs); await ctx.close(); }
   ok('s6 no page errors', !errs.length, errs.slice(0, 5).join(' / '));
   const n = res.filter(Boolean).length; console.log(`${n} passed, ${res.length - n} failed  [rob-smoke]`);
