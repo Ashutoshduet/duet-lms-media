@@ -330,6 +330,8 @@ class App {
   renderAll() {
     for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
     for (const el of document.querySelectorAll('[data-ph]')) el.placeholder = t(el.dataset.ph);
+    // screen-reader names of the icon buttons in the chosen language too (Build 12)
+    for (const el of document.querySelectorAll('[data-ta]')) { const v = t(el.dataset.ta); el.setAttribute('aria-label', v); if (el.hasAttribute('title')) el.title = v; }
     this.renderTop(); this.renderStrip(); this.renderDrawer(); this.renderCard(); this.renderStatus();
     if (this.sel) this.renderCallout();
     if (!this.serText) this.clearSerial();

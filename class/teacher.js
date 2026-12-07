@@ -33,7 +33,7 @@ const W = {
   joined: t3('{n} joined', '{n} जुड़े', '{n} jude'),
   eyes: t3('Eyes on me', 'मेरी ओर देखो', 'Meri taraf dekho'), resume: t3('Resume', 'फिर शुरू', 'Phir shuru'),
   send: t3('Send to activity', 'गतिविधि पर भेजें', 'Activity par bhejo'), quiz: t3('Start quiz', 'क्विज़ शुरू करें', 'Quiz shuru karo'),
-  msg: t3('Message', 'संदेश', 'Message'), lang: t3('Language', 'भाषा', 'Language'),
+  msg: t3('Message', 'संदेश', 'Message'), lang: t3('Language', 'भाषा', 'Bhasha'),
   screens: t3('Live screens', 'लाइव स्क्रीन', 'Live screens'), lock: t3('Lock joining', 'जुड़ना बंद', 'Joining lock'), end: t3('End class', 'क्लास ख़त्म', 'Class khatam'),
   live: t3('Live', 'लाइव', 'Live'), results: t3('Results', 'नतीजे', 'Results'), att: t3('Attendance', 'हाज़िरी', 'Attendance'),
   none: t3('No students yet. Tell them the class code.', 'अभी कोई विद्यार्थी नहीं। उन्हें क्लास कोड बताइए।', 'Abhi koi student nahi. Unhe class code bataiye.'),
@@ -299,7 +299,7 @@ function beep() { try { const a = new AudioContext(), o = a.createOscillator(), 
 function render() {
   document.documentElement.lang = D.lang === 'hg' ? 'en' : D.lang; document.body.classList.toggle('bigtext', !!D.big);
   document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.l === D.lang));
-  $('#b-classes').textContent = '☰ ' + t('classes'); const bb = $('#b-big'); bb.textContent = 'A+'; bb.title = t('big'); bb.setAttribute('aria-label', t('big')); const dx = $('#dlg-x'); dx.title = t('close'); dx.setAttribute('aria-label', t('close')); bb.classList.toggle('on', !!D.big); bb.setAttribute('aria-pressed', String(!!D.big));
+  $('#b-classes').textContent = '☰ ' + t('classes'); const bb = $('#b-big'); bb.textContent = 'A+'; bb.title = t('big'); bb.setAttribute('aria-label', t('big')); const dx = $('#dlg-x'); dx.title = t('close'); dx.setAttribute('aria-label', t('close')); bb.classList.toggle('on', !!D.big); bb.setAttribute('aria-pressed', String(!!D.big)); const lg = $('#langs'); if (lg) lg.setAttribute('aria-label', t('lang')); // (Build 12: the language group's screen-reader name too)
   const C = cls(); $('#cname').textContent = C ? (C.name || '') : '';
   const app = $('#app');
   if (!C) { app.innerHTML = setupHTML(); $('#c-name') && $('#c-name').focus(); return; }

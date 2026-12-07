@@ -297,16 +297,16 @@ body.in-vr #home{display:none}
 <body>
 <div id="stage"></div>
 <header id="top">
-  <div id="brand" class="panel"><button id="b-home" class="ib" aria-label="Home" title="Home">🏠</button><button id="b-menu" class="ib" aria-label="Lessons">☰</button><img id="logo" src="brand/duet-stem-logo-light.png" alt="DUET STEM"><span id="title" data-t="title">Robotics Lab 360</span></div>
+  <div id="brand" class="panel"><button id="b-home" class="ib" aria-label="Home" title="Home" data-ta="a11yHome">🏠</button><button id="b-menu" class="ib" aria-label="Lessons" data-ta="lessons">☰</button><img id="logo" src="brand/duet-stem-logo-light.png" alt="DUET STEM"><span id="title" data-t="title">Robotics Lab 360</span></div>
   <div id="modes" class="panel seg" role="tablist"><button id="m-lessons" data-t="lessons">Lessons</button><button id="m-free" data-t="free">Free build</button></div>
   <div class="sp"></div>
-  <div id="tools" class="panel"><div id="langs" class="seg" role="group" aria-label="Language"><button data-l="en">EN</button><button data-l="hi">हिंदी</button><button data-l="hg">Hinglish</button></div>
-    <button id="b-sound" class="ib" aria-label="Sound">🔊</button><button id="b-code" class="ib" aria-label="Code">{ }</button><button id="b-vr" class="xr" hidden data-t="vr">Enter VR</button><button id="b-ar" class="xr" hidden data-t="ar">Enter AR</button></div>
+  <div id="tools" class="panel"><div id="langs" class="seg" role="group" aria-label="Language" data-ta="a11yLang"><button data-l="en">EN</button><button data-l="hi">हिंदी</button><button data-l="hg">Hinglish</button></div>
+    <button id="b-sound" class="ib" aria-label="Sound" data-ta="a11ySound">🔊</button><button id="b-code" class="ib" aria-label="Code" data-ta="code">{ }</button><button id="b-vr" class="xr" hidden data-t="vr">Enter VR</button><button id="b-ar" class="xr" hidden data-t="ar">Enter AR</button></div>
 <div id="aroverlay"><div id="ar-hint" hidden data-t="arHint">Point the phone at a table, then tap to put the bench there.</div><button id="ar-exit" data-t="arExit">Exit AR</button></div>
 </header>
-<nav id="strip" class="panel" aria-label="Lessons"></nav>
+<nav id="strip" class="panel" aria-label="Lessons" data-ta="lessons"></nav>
 <aside id="drawer" class="panel"><h3 data-t="parts">Parts</h3><p class="hint" data-t="partsHint"></p><div id="plist"></div></aside>
-<aside id="world" class="panel"><div class="wh"><b id="w-t"></b><button id="w-min" class="ib" aria-label="Fold">▾</button></div><div id="w-rows"></div><div id="w-ctl"></div></aside>
+<aside id="world" class="panel"><div class="wh"><b id="w-t"></b><button id="w-min" class="ib" aria-label="Fold" data-ta="a11yFold">▾</button></div><div id="w-rows"></div><div id="w-ctl"></div></aside>
 <div id="wlabels" aria-hidden="true"></div>
 <div id="bar" class="panel">
   <button class="tb on" data-tool="move">✋ <span class="tl" data-t="tSelect">Move</span></button><button class="tb" data-tool="wire">〰 <span class="tl" data-t="tWire">Wire</span></button><button class="tb" data-tool="probe">⏚ <span class="tl" data-t="tProbe">Multimeter</span></button>
@@ -319,11 +319,11 @@ body.in-vr #home{display:none}
 <section id="card" class="panel" aria-live="polite"><div id="c-k"></div><div id="c-t"></div><div id="c-x"></div><div id="c-d"></div>
   <div id="c-b"><button id="b-back" class="btn" data-t="back">‹ Back</button><button id="b-check" class="btn" data-t="check">Check my circuit</button><span class="sp"></span><button id="b-next" class="btn pri" data-t="next">Next ›</button></div></section>
 <aside id="side" class="panel both">
-  <div id="s-tabs"><button class="tab" data-tab="code" data-t="code">Code</button><button class="tab" data-tab="ser" data-t="serial">Serial Monitor</button><span class="sp"></span><button id="b-side" class="ib" aria-label="Close">›</button></div>
+  <div id="s-tabs"><button class="tab" data-tab="code" data-t="code">Code</button><button class="tab" data-tab="ser" data-t="serial">Serial Monitor</button><span class="sp"></span><button id="b-side" class="ib" aria-label="Close" data-ta="close">›</button></div>
   <div id="codepane"><div id="editor"></div><div id="errs"></div>
     <div id="runbar"><button id="b-run" class="btn go" data-t="run">Run</button><button id="b-stop" class="btn" data-t="stop">Stop</button><button id="b-reset" class="btn" data-t="reset">Reset</button>
-      <select id="s-speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><span class="st" id="st"><i></i><span></span></span></div></div>
-  <div id="serpane"><pre id="serout"></pre><div id="serin"><input id="ser-txt" data-ph="sendPh"><button id="b-send" class="btn" data-t="send">Send</button><select id="ser-baud" aria-label="baud"><option>300</option><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select><button id="b-sclear" class="btn" data-t="clear">Clear</button></div></div>
+      <select id="s-speed" aria-label="Speed" data-ta="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><span class="st" id="st"><i></i><span></span></span></div></div>
+  <div id="serpane"><pre id="serout"></pre><div id="serin"><input id="ser-txt" data-ph="sendPh"><button id="b-send" class="btn" data-t="send">Send</button><select id="ser-baud" aria-label="baud" data-ta="a11yBaud"><option>300</option><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select><button id="b-sclear" class="btn" data-t="clear">Clear</button></div></div>
 </aside>
 <div id="callout" class="panel"></div>
 <div id="meter"><div class="lcd" id="m-lcd">– – –</div><div class="pr"><span><i style="background:#ff3b30"></i><b id="m-r">–</b></span><span><i style="background:#111;border:1px solid #888"></i><b id="m-b">GND</b></span></div><div class="lab" id="m-lab"></div></div>

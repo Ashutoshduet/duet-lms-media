@@ -9,6 +9,8 @@ export function t(key, a) { const o = T[key] || CPP[key]; if (!o) return key; re
 const t3 = (en, hi, hg) => ({ en, hi, hg });
 
 export const T = {
+  // screen-reader names of the top bar's icon buttons (Build 12)
+  a11yHome: t3('Home', 'होम', 'Home'), a11yLang: t3('Language', 'भाषा', 'Bhasha'), a11ySound: t3('Sound', 'आवाज़', 'Awaaz'), a11yFold: t3('Fold', 'छोटा करें', 'Chhota karo'), a11yBaud: t3('Baud rate', 'बॉड रेट', 'Baud rate'),
   title: t3('Robotics Lab 360', 'रोबोटिक्स लैब 360', 'Robotics Lab 360'),
   sub: t3('Arduino step by step · Class 6–12', 'Arduino क़दम-दर-क़दम · कक्षा 6–12', 'Arduino step by step · Class 6–12'),
   loading: t3('Setting up the bench…', 'बेंच तैयार हो रही है…', 'Bench ready ho rahi hai…'),
