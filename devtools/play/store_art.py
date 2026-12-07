@@ -33,7 +33,7 @@ def feature(app, out, lang, shots):
     x0 = 64; bg.alpha_composite(logo, (x0, 120))
     tag, l1, l2 = t[lang]; y = 120 + logo.size[1] + 26
     f0 = font('Medium', 26); tw = d.textlength(tag, font=f0)
-    d.rounded_rectangle((x0, y, x0 + tw + 34, y + 44), 22, fill='#FE6601'); d.text((x0 + 17, y + 5), tag, font=f0, fill='#ffffff')
+    d.rounded_rectangle((x0, y, x0 + tw + 34, y + 44), 22, fill='#D95200'); d.text((x0 + 17, y + 5), tag, font=f0, fill='#ffffff')
     y += 66; d.text((x0, y), l1, font=font('Medium', 31), fill='#F4F1EA'); y += 50
     d.text((x0, y), l2, font=font('Regular', 21), fill='#C9D3E0')
     # the real app: phone screenshots in plain rounded frames (no device frame)
