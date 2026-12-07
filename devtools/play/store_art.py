@@ -15,14 +15,14 @@ TEXT = {
           'en': ('LMS', 'Lessons, quizzes and class reports', 'Works offline  ·  English  ·  हिन्दी  ·  Hinglish'),
           'hi': ('LMS', 'पाठ, क्विज़ और कक्षा की रिपोर्ट', 'बिना इंटरनेट भी  ·  English  ·  हिन्दी  ·  Hinglish')},
   'robotics': {'bg': '#0E3A2F',
-          'en': ('Robotics Lab 360', 'Build circuits, write code and watch them work in 3D', 'Free demo  ·  Works offline  ·  English  ·  हिन्दी  ·  Hinglish'),
-          'hi': ('Robotics Lab 360', 'सर्किट बनाइए, कोड लिखिए और 3D में चलता देखिए', 'मुफ़्त डेमो  ·  बिना इंटरनेट भी  ·  English  ·  हिन्दी  ·  Hinglish')},
+          'en': ('Robotics Lab 360', 'Build circuits, write code and watch them work in 3D', 'Classes 1–12  ·  Works offline  ·  English  ·  हिन्दी  ·  Hinglish'),
+          'hi': ('Robotics Lab 360', 'सर्किट बनाइए, कोड लिखिए और 3D में चलता देखिए', 'कक्षा 1–12  ·  बिना इंटरनेट भी  ·  English  ·  हिन्दी  ·  Hinglish')},
 }
 def wrap(d, text, f, width):
     if d.textlength(text, font=f) <= width: return [text]   # as written (keeps the wide gaps around the dots)
-    lines = []
-    for w in text.split():
-        t = (lines[-1] + ' ' + w) if lines else w
+    lines = []; sep = '  ·  ' if '  ·  ' in text else ' '   # a list "a  ·  b  ·  c" breaks only between its items
+    for w in text.split(sep):
+        t = (lines[-1] + sep + w) if lines else w
         if lines and d.textlength(t, font=f) <= width: lines[-1] = t
         else: lines.append(w)
     return lines
