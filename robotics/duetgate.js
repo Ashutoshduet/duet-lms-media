@@ -86,7 +86,8 @@
     short: { en: 'Type all 12 letters and numbers of the code.', hi: 'कोड के सभी 12 अक्षर और अंक लिखिए।', hg: 'Code ke saare 12 letters aur numbers likhiye.' },
     bad: { en: 'This code is not valid. Please check it and try again.', hi: 'यह कोड मान्य नहीं है। कृपया जाँचकर फिर से डालिए।', hg: 'Yeh code valid nahi hai. Check karke dobara daaliye.' },
     app: { en: 'This code does not include this app.', hi: 'यह कोड इस ऐप के लिए नहीं है।', hg: 'Yeh code is app ke liye nahi hai.' },
-    exp: { en: 'This subscription ended on {d}. Please renew it with DUET STEM.', hi: 'यह सदस्यता {d} को समाप्त हो गई। कृपया DUET STEM से नवीनीकरण कराइए।', hg: 'Yeh subscription {d} ko khatam ho gaya. DUET STEM se renew karaiye.' },
+    // Google Play (Dec 2026): no words about buying or renewing inside the app – only who gives the code
+    exp: { en: 'This school code ended on {d}. Ask your school or DUET STEM for a new code.', hi: 'यह विद्यालय कोड {d} को समाप्त हो गया। नए कोड के लिए अपने विद्यालय या DUET STEM से पूछिए।', hg: 'Yeh school code {d} ko khatam ho gaya. Naye code ke liye apne school ya DUET STEM se poochiye.' },
     used: { en: 'This code is already in use on another device. Each code works on {m} device(s) only. For this device, ask DUET STEM for its own code: info@duetpower.in', hi: 'यह कोड पहले से किसी दूसरे डिवाइस पर चल रहा है। हर कोड सिर्फ़ {m} डिवाइस पर चलता है। इस डिवाइस के लिए DUET STEM से अलग कोड लीजिए: info@duetpower.in', hg: 'Yeh code pehle se kisi doosre device par chal raha hai. Har code sirf {m} device par chalta hai. Is device ke liye DUET STEM se alag code lijiye: info@duetpower.in' },
     net: { en: 'No internet. Connect to Wi-Fi once to activate the code.', hi: 'इंटरनेट नहीं है। कोड चालू करने के लिए एक बार Wi-Fi से जुड़िए।', hg: 'Internet nahi hai. Code chalu karne ke liye ek baar Wi-Fi se judiye.' },
     ok: { en: 'Activated{n} · valid until {d}', hi: 'चालू हो गया{n} · {d} तक मान्य', hg: 'Activate ho gaya{n} · {d} tak valid' },

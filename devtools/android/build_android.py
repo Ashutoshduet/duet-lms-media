@@ -16,7 +16,9 @@ APPS = {
   # Maths Lab 360 runs the Science Lab's code: inside the app the files sit at app/science/ and app/maths/ as on the website
   # Robotics Lab 360 is signed with the same upload key as every other DUET app (Nov 2026: a build of 20 Nov used a separate
   # key, which made 1.0.8 unable to replace 1.0.11 on panels and phones; 1.0.12 returns to the common key)
-  'robotics': dict(id='in.duetpower.stem.roboticslab', name='Robotics Lab 360', icon=REPO + '/robotics/icons/maskable-512.png', fit=1.0, bg='#0b0f17'),
+  # Google Play (Dec 2026): the launcher icon is the official logo's emblem on the app's own colour (emblem=True,
+  # icon_bg), the same as the Play Store icon; the app's background colour (bg) is unchanged
+  'robotics': dict(id='in.duetpower.stem.roboticslab', name='Robotics Lab 360', icon=REPO + '/robotics/icons/maskable-512.png', fit=1.0, bg='#0b0f17', emblem=True, icon_bg='#0E3A2F'),
   'maths':   dict(id='in.duetpower.stem.mathslab', name='Maths Lab 360', icon=REPO + '/maths/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
   # the one-subject labs run the Science Lab's code too (their pages have <base href="../science/">), laid out like Maths
   'physics':   dict(id='in.duetpower.stem.physicslab', name='Physics Lab 360', icon=REPO + '/physics/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
@@ -60,7 +62,7 @@ def emblem():
     return em
 
 def lms_icon(path, frac=0.60):
-    # the LMS icon: the official logo's emblem, scaled evenly, inside the adaptive-icon safe zone (66 of 108 dp) of a
+    # the LMS icon (and every app with emblem=True): the official logo's emblem, scaled evenly, inside the adaptive-icon safe zone (66 of 108 dp) of a
     # transparent square; icons() puts it on the app's background colour
     n = 1024; im = Image.new('RGBA', (n, n), (0, 0, 0, 0)); s = int(n * frac)
     im.alpha_composite(emblem().resize((s, s), Image.LANCZOS), ((n - s) // 2, (n - s) // 2))
@@ -107,7 +109,7 @@ def icons(c):
         if d.startswith('mipmap'): shutil.rmtree(os.path.join(res, d))
     src = Image.open(c['icon']).convert('RGBA')
     for d, k in DENS.items():
-        n = int(108 * k); bg = Image.new('RGBA', (n, n), c['bg'])
+        n = int(108 * k); bg = Image.new('RGBA', (n, n), c.get('icon_bg', c['bg']))
         s = int(n * c['fit']); im = src.resize((s, s), Image.LANCZOS)
         if c['fit'] < 1:  # a picture with text: rounded tile inside the safe zone
             m = Image.new('L', (s, s), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, s - 1, s - 1), radius=int(s * 0.12), fill=255); im.putalpha(m)
@@ -120,7 +122,7 @@ def icons(c):
 def banner(c):
     # 320 x 180 TV banner: the icon on the left, the app's name on the right
     res = os.path.join(R, 'app/src/main/res/drawable-xhdpi'); os.makedirs(res, exist_ok=True)
-    b = Image.new('RGBA', (320, 180), c['bg']); im = Image.open(c['icon']).convert('RGBA').resize((120, 120), Image.LANCZOS)
+    b = Image.new('RGBA', (320, 180), c.get('icon_bg', c['bg'])); im = Image.open(c['icon']).convert('RGBA').resize((120, 120), Image.LANCZOS)
     b.alpha_composite(im, (20, 30)); d = ImageDraw.Draw(b)
     try: f1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 22); f2 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 15)
     except Exception: f1 = f2 = ImageFont.load_default()
@@ -163,8 +165,8 @@ def content_maths(dst, sub='maths'):
 
 def main():
     app = sys.argv[1]; vc = sys.argv[2] if len(sys.argv) > 2 else '1'; vn = sys.argv[3] if len(sys.argv) > 3 else '1.0.0'; c = APPS[app]
-    if c.get('lms'): c['icon'] = lms_icon(os.path.join(OUT, 'lms', 'icon-1024.png'))
-    else: subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
+    if c.get('lms') or c.get('emblem'): c['icon'] = lms_icon(os.path.join(OUT, app, 'icon-1024.png'))
+    if not c.get('lms'): subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
     man = content(app); icons(c); banner(c)
     extra = 'lms=true\nremoteBase=https://duetpower.in/\n' if c.get('lms') else ''
     open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation={'fullUser' if c.get('lms') else 'sensorLandscape'}\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + extra + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
