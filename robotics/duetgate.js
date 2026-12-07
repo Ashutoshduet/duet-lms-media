@@ -21,7 +21,9 @@
   const LIST = new URL('../licences.json', SRC).href;
   const SCHOOL = new URL('../school.json', SRC).href; // served by a DUET STEM pen drive's launcher
   const LOGO = new URL('brand/duet-stem-logo-light.png', SRC).href;
-  const HELP = new URL('../support.html', SRC).href;
+  // the help link: the support page next to the app on the web; inside the Android app (window.DuetNative) that page is
+  // not part of the app, so the link writes an e-mail instead (the phone's mail app opens)
+  const HELP = (typeof window !== 'undefined' && window.DuetNative) ? 'mailto:info@duetpower.in?subject=' + encodeURIComponent('DUET STEM app – help') : new URL('../support.html', SRC).href;
   const KEY = 'duet.lic.v1';
   const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: no I, L, O, U
   // "DUET" typed again in front of a 12-letter code: on the headset keypad (no U) it comes out as DET + the code
@@ -78,7 +80,7 @@
   const S = {
     title: { en: 'Enter your DUET STEM school code', hi: 'अपना DUET STEM विद्यालय कोड डालिए', hg: 'Apna DUET STEM school code daaliye' },
     sub: { en: 'Your school gets this code from DUET STEM. The internet is needed once, to activate it.', hi: 'यह कोड आपके विद्यालय को DUET STEM से मिलता है। चालू करने के लिए केवल एक बार इंटरनेट चाहिए।', hg: 'Yeh code aapke school ko DUET STEM se milta hai. Chalu karne ke liye sirf ek baar internet chahiye.' },
-    locked: { en: "This part is in the full version. Enter your school's code to open it, or go back to the free demo.", hi: 'यह भाग पूरे संस्करण में है। इसे खोलने के लिए विद्यालय का कोड डालिए, या मुफ़्त डेमो पर लौटिए।', hg: 'Yeh hissa full version mein hai. Kholne ke liye school ka code daaliye, ya free demo par wapas jaaiye.' },
+    locked: { en: "This part is in the full version. Enter your school's DUET STEM code to open it (ask your school or DUET STEM for it), or go back to the free demo.", hi: 'यह भाग पूरे संस्करण में है। इसे खोलने के लिए विद्यालय का DUET STEM कोड डालिए (यह कोड अपने विद्यालय या DUET STEM से पूछिए), या मुफ़्त डेमो पर लौटिए।', hg: 'Yeh hissa full version mein hai. Kholne ke liye school ka DUET STEM code daaliye (yeh code apne school ya DUET STEM se poochiye), ya free demo par wapas jaaiye.' },
     btn: { en: 'Activate', hi: 'चालू करें', hg: 'Activate karein' },
     del: { en: 'Delete', hi: 'मिटाएँ', hg: 'Delete' },
     clr: { en: 'Clear', hi: 'साफ़ करें', hg: 'Clear' },
