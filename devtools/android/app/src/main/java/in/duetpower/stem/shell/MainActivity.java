@@ -81,10 +81,10 @@ public class MainActivity extends ComponentActivity {
                 return null;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                Uri u = r.getUrl();
-                if (ContentServer.HOST.equals(u.getHost())) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) { /* no browser */ }
-                return true; // other web pages (privacy, support) open in the phone's browser
+                String u = r.getUrl().toString();
+                if (Links.kind(u, ContentServer.HOST) == Links.IN_APP) return false;
+                openOutside(u);
+                return true; // never inside the web view: mail, phone, other web pages and app links go to the phone (Links)
             }
         });
         setContentView(web);
@@ -97,6 +97,30 @@ public class MainActivity extends ComponentActivity {
         // first the folders of older updates go (never one the app reads), then, once the app has started, the check
         Thread t = new Thread(() -> { Updater.cleanup(getApplicationContext()); if (!BuildConfig.UPDATES) return; try { Thread.sleep(20000); } catch (InterruptedException e) { return; } Updater.run(getApplicationContext()); }, "duet-update");
         t.setPriority(Thread.MIN_PRIORITY); t.start();
+    }
+
+    /** a link that leaves the app (Links.java says which kind): the phone's mail app, dialler, browser or another app */
+    private void openOutside(String url) {
+        int k = Links.kind(url, ContentServer.HOST);
+        try {
+            Intent i;
+            switch (k) {
+                case Links.MAIL: i = new Intent(Intent.ACTION_SENDTO, Uri.parse(url)); break;   // e.g. the code screen's help e-mail
+                case Links.PHONE: i = new Intent(Intent.ACTION_DIAL, Uri.parse(url)); break;    // the number is shown, never called by itself
+                case Links.WEB: i = new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE); break;
+                case Links.INTENT: // as a browser does: only an app that may be opened from a browser, never a named part of an app, no rights to files
+                    i = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                    i.addCategory(Intent.CATEGORY_BROWSABLE); i.setComponent(null); i.setSelector(null);
+                    i.setFlags(i.getFlags() & ~(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION));
+                    break;
+                default: return; // javascript:, file:, content:, data:, blob:, market: … are ignored
+            }
+            startActivity(i);
+        } catch (ActivityNotFoundException | java.net.URISyntaxException | SecurityException e) {
+            String f = k == Links.INTENT ? Links.intentFallback(url) : null; // no such app: its web page, if it has one
+            if (f != null) try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(f)).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (Exception ignored) { /* no browser */ }
+        }
     }
 
     private void hideBars() {
@@ -151,7 +175,8 @@ public class MainActivity extends ComponentActivity {
             });
         }
         @JavascriptInterface public void openExternal(String url) {
-            runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { /* none */ } });
+            if (Links.kind(url, ContentServer.HOST) == Links.IN_APP) return; // (the app's own pages are opened by the page itself)
+            runOnUiThread(() -> openOutside(url));
         }
     }
 }
