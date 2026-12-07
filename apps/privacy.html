@@ -30,14 +30,14 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 
 <article data-lang="en" lang="en" class="on">
 <h1>Privacy Policy — DUET STEM apps</h1>
-<p class="m">Effective date: 7 December 2026 · Publisher: DUET STEM, a unit of Duet Power Private Limited, India</p>
+<p class="m">Effective date: 8 December 2026 · Publisher: DUET STEM, a unit of Duet Power Private Limited, India</p>
 
 <p>This policy covers the DUET STEM learning apps for Android phones, tablets and classroom panels, as published on Google Play: <b>Robotics Lab 360</b>, <b>Science Lab 360</b>, <b>Physics Lab 360</b>, <b>Chemistry Lab 360</b>, <b>Biology Lab 360</b>, <b>Maths Lab 360</b>, <b>Human Body 360</b>, <b>Solar System 360</b> and <b>Drone Simulator</b>. It also applies to the same apps on the web, on Meta Quest headsets and on DUET STEM pen drives. The DUET STEM LMS app has its own policy at <a href="https://duetpower.in/lms/privacy.html">duetpower.in/lms/privacy.html</a>.</p>
 
 <h2>In short</h2>
 <ul>
 <li>No sign-up, no email, no password. The apps work without the internet once they are installed.</li>
-<li>No advertising, no analytics, no tracking tools and no third-party data-collecting software. Nothing is sold inside the apps.</li>
+<li>No advertising, no analytics, no tracking tools and no third-party data-collecting software. The apps do not track or monitor children's behaviour or build profiles of them. Nothing is sold inside the apps.</li>
 <li>Each app opens as a free demo with a part of it open. A school code from DUET STEM opens the full app.</li>
 <li>Information leaves the device only in the cases listed below: activating a school code, a live class the student chooses to join, and Robotics Lab 360's online classes.</li>
 </ul>
@@ -62,7 +62,7 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <h2>School codes (full version)</h2>
 <p>To check a code, the app downloads a list of scrambled code fingerprints from our website on GitHub Pages and compares them on the device. The code itself is never sent.</p>
 <p>A code is sold for a set number of devices. When a code is activated, and when the app later checks it again online, the app tells the <b>DUET STEM device register</b> (a small service we run on Google Apps Script, with its data in a Google Sheet in DUET STEM's Google account): the scrambled fingerprint of the code, its last 4 characters, the app's name, the school's name, the device model (for example “Samsung SM-T225”) and a <b>device number</b>. In the Android apps the device number is made on the phone from the identifier Android gives to this app (Android ID), scrambled one way so that the original cannot be read back; it stays the same if the app is reinstalled, so that a reinstall does not use up another place. On the web and on headsets it is a random number made by the app. The device number is not the advertising ID and is used for nothing else.</p>
-<p>We use this only to count the devices on each code, keep it while the code is valid, and never sell or share it. A school can ask us to remove one device or all of its entries by writing to info@duetpower.in.</p>
+<p>We use this only to count the devices on each code and never sell or share it. We keep it while the code is valid and delete a code's device entries within 3 months after the code ends or is withdrawn. A school can ask us to remove one device or all of its entries by writing to info@duetpower.in.</p>
 
 <h2>Live class with a teacher (optional, all apps)</h2>
 <p>A teacher can run a lesson from the DUET class page. A student who joins types the 4-digit class code and a roll number; no name is asked for or sent (the teacher types names on their own page, where they stay). The app connects directly to the teacher's page over WebRTC, usually over the school's own Wi-Fi; the free public PeerJS server and public STUN servers (Google, Cloudflare) only help the two devices find each other and see their IP addresses.</p>
@@ -72,7 +72,7 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p><b>Profiles.</b> On a shared device, students can type their name and, if they like, a roll number, so that each student's lessons, stars and certificates are kept apart. Profiles stay on the device.</p>
 <p><b>Online classes.</b> A teacher can make a class and give students its 6-letter class code. If a student joins with that code, each lesson the student finishes is sent to the <b>DUET STEM class service</b> (Google Apps Script, with its data in a Google Sheet in DUET STEM's Google account): the student's name and roll number as typed, a random student number, a random portfolio key and the lesson's result (stars, score, time, mistakes, hints used and date). The teacher sees these in the class dashboard, and a principal who enters the school's DUET STEM code sees the classes of that school. A class joined with the teacher's QR code, without the internet, sends nothing to us: the student shows a hand-in QR code to the teacher instead.</p>
 <p><b>Portfolio link.</b> A student can share a portfolio link. Anyone who has the link can see that student's name and lesson results, so it should be shared only with parents or teachers.</p>
-<p>We use class data only to show it to the teacher, the school and the student's family, keep it while the school uses the class, and never sell or share it. A teacher or school can ask us to delete a class, a student or all of a school's data by writing to info@duetpower.in. Rounds of the DUET STEM Challenge run on the DUET STEM LMS website under the LMS privacy policy; in the Android app the challenge is practice only, checked on the device.</p>
+<p>We use class data only to show it to the teacher, the school and the student's family, and never sell or share it. We keep it while the school uses the class and delete a class and its results at the latest 12 months after the class was last used. A teacher or school can ask us to delete a class, a student or all of a school's data by writing to info@duetpower.in. Rounds of the DUET STEM Challenge run on the DUET STEM LMS website under the LMS privacy policy; in the Android app the challenge is practice only, checked on the device.</p>
 
 <h2>Ask (questions)</h2>
 <p>In Science, Physics, Chemistry, Biology and Maths Lab 360 and Human Body 360, students can ask questions about the lesson. Answers come from notes built into the app, on the device. Only if a school sets up its own tutor address does the app send the question, the language and the current activity to that address. The Android apps do not use the microphone.</p>
@@ -88,14 +88,20 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p>The apps check our website on GitHub Pages for newer lesson files and for the list of school codes. Like any web host, GitHub may record technical information such as the device's IP address in its server logs (see the GitHub Privacy Statement). Links to other websites, such as a credit or the support page, open in the phone's browser only when tapped.</p>
 
 <h2>Children</h2>
-<p>The apps are made for school students and are used under the supervision of their teachers. They do not ask for a student's email address, phone number, photo or location, and they show no advertising. The only personal information they can hold is a student's name and roll number in Robotics Lab 360, typed by the student or teacher; it is sent only to the online class the student chose to join. Under India's Digital Personal Data Protection Act, 2023, the school, which decides to use online classes, gets the consent of a parent or guardian first. A parent or guardian can ask the school, or write to us, to see or delete a child's information.</p>
+<p>The apps are made for school students and are used under the supervision of their teachers. They do not ask for a student's email address, phone number, photo or location, show no advertising, and do not track or monitor children's behaviour or build profiles of them. What can leave the device is only what is described above:</p>
+<ul>
+<li>when a school code is activated or checked: the app-scoped device number, the device model and the school's name – nothing about the student;</li>
+<li>in a live class: the roll number, what the student is doing and the results; the services that connect the two devices (PeerJS and the STUN servers) see the devices' IP addresses;</li>
+<li>in Robotics Lab 360's online classes: the student's name and roll number as typed, and the lesson results.</li>
+</ul>
+<p>When a school uses the apps, the school decides how its students use them and is the Data Fiduciary for its students' information under India's Digital Personal Data Protection Act, 2023; DUET STEM processes that information only for the school. The school gets the consent of a parent or guardian before it uses a feature that sends a student's name (Robotics Lab 360's online classes). A parent or guardian can ask the school, or write to us, to see or delete a child's information.</p>
 
 <h2>Who receives information</h2>
 <ul>
 <li>GitHub (hosting of the app files and the code list): the ordinary web request.</li>
 <li>Google (Apps Script and Sheets, which we use for the device register and Robotics Lab 360's class service; public STUN servers): only what is described above.</li>
 <li>Cloudflare (public STUN server) and the PeerJS public server: only the information needed to connect the two devices of a live class.</li>
-<li>Our web host for duetpower.in (the class relay).</li>
+<li>Our web host for duetpower.in (the class relay). The relay itself keeps no log of IP addresses; like any website, the web host keeps standard server logs (such as IP addresses and times) and deletes them on its normal schedule.</li>
 </ul>
 <p>We do not share personal information with anyone else, except where the law requires it.</p>
 
@@ -106,19 +112,20 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p>If this policy changes, the new version will be published on this page with a new effective date.</p>
 
 <h2>Contact (privacy and grievances)</h2>
-<p>DUET STEM, a unit of Duet Power Private Limited<br>A-84, 2nd Floor, Sector-65, Noida 201301, Uttar Pradesh, India<br>Email: <a href="mailto:info@duetpower.in">info@duetpower.in</a> · Phone: +91 83830 68030</p>
+<p>Grievance Officer: the Privacy and Grievance Officer, DUET STEM<br>DUET STEM, a unit of Duet Power Private Limited<br>A-84, 2nd Floor, Sector-65, Noida 201301, Uttar Pradesh, India<br>Email: <a href="mailto:info@duetpower.in">info@duetpower.in</a> (please write “Privacy” in the subject) · Phone: +91 83830 68030</p>
+<p>We answer every privacy request and grievance within 15 days.</p>
 </article>
 
 <article data-lang="hi" lang="hi">
 <h1>गोपनीयता नीति — DUET STEM ऐप</h1>
-<p class="m">लागू होने की तारीख़: 7 दिसंबर 2026 · प्रकाशक: DUET STEM, डुएट पावर प्राइवेट लिमिटेड (Duet Power Private Limited), भारत की एक इकाई</p>
+<p class="m">लागू होने की तारीख़: 8 दिसंबर 2026 · प्रकाशक: DUET STEM, डुएट पावर प्राइवेट लिमिटेड (Duet Power Private Limited), भारत की एक इकाई</p>
 
 <p>यह नीति Google Play पर उपलब्ध Android फ़ोन, टैबलेट और कक्षा के पैनल के लिए DUET STEM के पढ़ाई वाले ऐप पर लागू है: <b>Robotics Lab 360</b>, <b>Science Lab 360</b>, <b>Physics Lab 360</b>, <b>Chemistry Lab 360</b>, <b>Biology Lab 360</b>, <b>Maths Lab 360</b>, <b>Human Body 360</b>, <b>Solar System 360</b> और <b>Drone Simulator</b>। यही नीति वेब, Meta Quest हेडसेट और DUET STEM पेन ड्राइव पर इन्हीं ऐप पर भी लागू है। DUET STEM LMS ऐप की अपनी नीति <a href="https://duetpower.in/lms/privacy.html">duetpower.in/lms/privacy.html</a> पर है।</p>
 
 <h2>संक्षेप में</h2>
 <ul>
 <li>कोई साइन-अप, ईमेल या पासवर्ड नहीं। इंस्टॉल होने के बाद ऐप बिना इंटरनेट के चलते हैं।</li>
-<li>कोई विज्ञापन, एनालिटिक्स या ट्रैकिंग टूल नहीं, और कोई बाहरी डेटा इकट्ठा करने वाला सॉफ़्टवेयर नहीं। ऐप के अंदर कुछ भी बेचा नहीं जाता।</li>
+<li>कोई विज्ञापन, एनालिटिक्स या ट्रैकिंग टूल नहीं, और कोई बाहरी डेटा इकट्ठा करने वाला सॉफ़्टवेयर नहीं। ऐप बच्चों के व्यवहार पर नज़र नहीं रखते, उन्हें ट्रैक नहीं करते और उनकी प्रोफ़ाइल नहीं बनाते। ऐप के अंदर कुछ भी बेचा नहीं जाता।</li>
 <li>हर ऐप मुफ़्त डेमो की तरह खुलता है, जिसमें एक हिस्सा खुला रहता है। DUET STEM से मिला स्कूल कोड पूरा ऐप खोल देता है।</li>
 <li>जानकारी डिवाइस से सिर्फ़ नीचे बताए गए मौक़ों पर बाहर जाती है: स्कूल कोड चालू करना, लाइव क्लास जिसमें छात्र ख़ुद जुड़ता है, और Robotics Lab 360 की ऑनलाइन कक्षाएँ।</li>
 </ul>
@@ -143,7 +150,7 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <h2>स्कूल कोड (पूरा ऐप)</h2>
 <p>कोड जाँचने के लिए ऐप GitHub Pages पर हमारी वेबसाइट से कोड की बदली हुई पहचानों (fingerprints) की एक सूची लेता है और डिवाइस पर ही मिलान करता है। कोड ख़ुद कभी नहीं भेजा जाता।</p>
 <p>एक कोड तय संख्या के डिवाइस के लिए बेचा जाता है। जब कोड चालू होता है, और बाद में जब ऐप ऑनलाइन होकर उसे फिर जाँचता है, तब ऐप <b>DUET STEM डिवाइस रजिस्टर</b> (Google Apps Script पर चलने वाली हमारी एक छोटी सेवा, जिसका डेटा DUET STEM के Google खाते की एक Google Sheet में है) को ये बताता है: कोड की बदली हुई पहचान, उसके आख़िरी 4 अक्षर, ऐप का नाम, स्कूल का नाम, डिवाइस का मॉडल (जैसे “Samsung SM-T225”) और एक <b>डिवाइस नंबर</b>। Android ऐप में यह डिवाइस नंबर फ़ोन पर ही उस पहचान (Android ID) से बनता है जो Android इस ऐप को देता है, और इसे एक-तरफ़ा बदला जाता है ताकि असली पहचान वापस न पढ़ी जा सके; ऐप दोबारा इंस्टॉल करने पर भी यह वही रहता है, ताकि दोबारा इंस्टॉल करने से कोड की दूसरी जगह इस्तेमाल न हो। वेब और हेडसेट पर यह ऐप का बनाया एक रैंडम नंबर होता है। डिवाइस नंबर विज्ञापन ID नहीं है और किसी और काम में नहीं लिया जाता।</p>
-<p>हम इसे सिर्फ़ हर कोड पर डिवाइस गिनने के लिए इस्तेमाल करते हैं, कोड चलने तक रखते हैं, और कभी बेचते या साझा नहीं करते। स्कूल info@duetpower.in पर लिखकर एक डिवाइस या अपनी सारी एंट्री हटवा सकता है।</p>
+<p>हम इसे सिर्फ़ हर कोड पर डिवाइस गिनने के लिए इस्तेमाल करते हैं और कभी बेचते या साझा नहीं करते। हम इसे कोड चलने तक रखते हैं, और कोड ख़त्म होने या वापस लिए जाने के 3 महीने के अंदर उस कोड की डिवाइस एंट्री मिटा देते हैं। स्कूल info@duetpower.in पर लिखकर एक डिवाइस या अपनी सारी एंट्री हटवा सकता है।</p>
 
 <h2>शिक्षक के साथ लाइव क्लास (अपनी मर्ज़ी से, सभी ऐप)</h2>
 <p>शिक्षक DUET क्लास पेज से पाठ चला सकते हैं। जुड़ने वाला छात्र 4 अंकों का क्लास कोड और रोल नंबर लिखता है; नाम न पूछा जाता है, न भेजा जाता है (शिक्षक नाम अपने पेज पर लिखते हैं, जहाँ वे वहीं रहते हैं)। ऐप WebRTC से सीधे शिक्षक के पेज से जुड़ता है, आमतौर पर स्कूल के अपने Wi-Fi पर; मुफ़्त सार्वजनिक PeerJS सर्वर और सार्वजनिक STUN सर्वर (Google, Cloudflare) सिर्फ़ दोनों डिवाइस को एक-दूसरे को ढूँढने में मदद करते हैं और उनके IP पते देखते हैं।</p>
@@ -153,7 +160,7 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p><b>प्रोफ़ाइल।</b> साझा डिवाइस पर छात्र अपना नाम और चाहें तो रोल नंबर लिख सकते हैं, ताकि हर छात्र के पाठ, सितारे और प्रमाण-पत्र अलग रहें। प्रोफ़ाइल डिवाइस पर ही रहती हैं।</p>
 <p><b>ऑनलाइन कक्षाएँ।</b> शिक्षक एक कक्षा बनाकर छात्रों को उसका 6 अक्षरों का क्लास कोड दे सकते हैं। अगर छात्र उस कोड से जुड़ता है, तो उसका हर पूरा किया पाठ <b>DUET STEM क्लास सेवा</b> (Google Apps Script, जिसका डेटा DUET STEM के Google खाते की एक Google Sheet में है) को भेजा जाता है: लिखा हुआ नाम और रोल नंबर, एक रैंडम छात्र नंबर, एक रैंडम पोर्टफ़ोलियो कुंजी और पाठ का नतीजा (सितारे, अंक, समय, ग़लतियाँ, ली गई मदद और तारीख़)। शिक्षक इन्हें कक्षा डैशबोर्ड में देखते हैं, और स्कूल का DUET STEM कोड डालने वाले प्रिंसिपल उस स्कूल की कक्षाएँ देखते हैं। बिना इंटरनेट के शिक्षक के QR कोड से जुड़ी कक्षा हमें कुछ नहीं भेजती: छात्र शिक्षक को एक जमा करने वाला QR कोड दिखाता है।</p>
 <p><b>पोर्टफ़ोलियो लिंक।</b> छात्र अपना पोर्टफ़ोलियो लिंक साझा कर सकता है। जिसके पास लिंक है वह उस छात्र का नाम और पाठों के नतीजे देख सकता है, इसलिए इसे सिर्फ़ माता-पिता या शिक्षक को भेजें।</p>
-<p>हम कक्षा का डेटा सिर्फ़ शिक्षक, स्कूल और छात्र के परिवार को दिखाने के लिए इस्तेमाल करते हैं, कक्षा चलने तक रखते हैं, और कभी बेचते या साझा नहीं करते। शिक्षक या स्कूल info@duetpower.in पर लिखकर कक्षा, किसी छात्र या स्कूल का सारा डेटा मिटवा सकते हैं। DUET STEM Challenge के राउंड DUET STEM LMS वेबसाइट पर LMS की गोपनीयता नीति के तहत चलते हैं; Android ऐप में चैलेंज सिर्फ़ अभ्यास है, जो डिवाइस पर ही जाँचा जाता है।</p>
+<p>हम कक्षा का डेटा सिर्फ़ शिक्षक, स्कूल और छात्र के परिवार को दिखाने के लिए इस्तेमाल करते हैं, और कभी बेचते या साझा नहीं करते। हम इसे कक्षा चलने तक रखते हैं, और कक्षा के आख़िरी इस्तेमाल के ज़्यादा से ज़्यादा 12 महीने बाद कक्षा और उसके नतीजे मिटा देते हैं। शिक्षक या स्कूल info@duetpower.in पर लिखकर कक्षा, किसी छात्र या स्कूल का सारा डेटा मिटवा सकते हैं। DUET STEM Challenge के राउंड DUET STEM LMS वेबसाइट पर LMS की गोपनीयता नीति के तहत चलते हैं; Android ऐप में चैलेंज सिर्फ़ अभ्यास है, जो डिवाइस पर ही जाँचा जाता है।</p>
 
 <h2>सवाल पूछना (Ask)</h2>
 <p>Science, Physics, Chemistry, Biology और Maths Lab 360 और Human Body 360 में छात्र पाठ के बारे में सवाल पूछ सकते हैं। जवाब डिवाइस पर ही ऐप में बने नोट्स से आते हैं। सिर्फ़ अगर कोई स्कूल अपना ट्यूटर पता सेट करे, तभी ऐप सवाल, भाषा और चल रही गतिविधि उस पते पर भेजता है। Android ऐप माइक्रोफ़ोन इस्तेमाल नहीं करते।</p>
@@ -169,14 +176,20 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p>ऐप GitHub Pages पर हमारी वेबसाइट से पाठ की नई फ़ाइलें और स्कूल कोड की सूची देखते हैं। किसी भी वेब होस्ट की तरह GitHub अपने सर्वर लॉग में डिवाइस के IP पते जैसी तकनीकी जानकारी दर्ज कर सकता है (GitHub की Privacy Statement देखें)। दूसरी वेबसाइटों के लिंक, जैसे किसी क्रेडिट या सहायता पेज के, सिर्फ़ दबाने पर फ़ोन के ब्राउज़र में खुलते हैं।</p>
 
 <h2>बच्चे</h2>
-<p>ये ऐप स्कूल के छात्रों के लिए बने हैं और उनके शिक्षकों की देखरेख में इस्तेमाल होते हैं। ये छात्र का ईमेल, फ़ोन नंबर, फ़ोटो या लोकेशन नहीं माँगते, और कोई विज्ञापन नहीं दिखाते। इनमें रहने वाली अकेली निजी जानकारी Robotics Lab 360 में छात्र का नाम और रोल नंबर है, जो छात्र या शिक्षक लिखते हैं; यह सिर्फ़ उसी ऑनलाइन कक्षा को भेजी जाती है जिससे छात्र ख़ुद जुड़ा। भारत के डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम (Digital Personal Data Protection Act), 2023 के अनुसार, ऑनलाइन कक्षाएँ इस्तेमाल करने का फ़ैसला करने वाला स्कूल पहले माता-पिता या अभिभावक की सहमति लेता है। माता-पिता या अभिभावक स्कूल से, या हमें लिखकर, बच्चे की जानकारी देखने या मिटाने को कह सकते हैं।</p>
+<p>ये ऐप स्कूल के छात्रों के लिए बने हैं और उनके शिक्षकों की देखरेख में इस्तेमाल होते हैं। ये छात्र का ईमेल, फ़ोन नंबर, फ़ोटो या लोकेशन नहीं माँगते, कोई विज्ञापन नहीं दिखाते, और बच्चों के व्यवहार पर नज़र नहीं रखते, उन्हें ट्रैक नहीं करते और उनकी प्रोफ़ाइल नहीं बनाते। डिवाइस से सिर्फ़ वही जा सकता है जो ऊपर बताया गया है:</p>
+<ul>
+<li>स्कूल कोड चालू करते या जाँचते समय: इस ऐप का डिवाइस नंबर, डिवाइस का मॉडल और स्कूल का नाम – छात्र के बारे में कुछ नहीं;</li>
+<li>लाइव क्लास में: रोल नंबर, छात्र क्या कर रहा है और नतीजे; दोनों डिवाइस को जोड़ने वाली सेवाएँ (PeerJS और STUN सर्वर) डिवाइस के IP पते देखती हैं;</li>
+<li>Robotics Lab 360 की ऑनलाइन कक्षाओं में: छात्र का लिखा हुआ नाम और रोल नंबर, और पाठों के नतीजे।</li>
+</ul>
+<p>जब कोई स्कूल ये ऐप इस्तेमाल करता है, तो स्कूल तय करता है कि उसके छात्र इन्हें कैसे इस्तेमाल करेंगे, और भारत के डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम (Digital Personal Data Protection Act), 2023 के तहत अपने छात्रों की जानकारी का डेटा फ़िड्यूशियरी (Data Fiduciary) स्कूल होता है; DUET STEM यह जानकारी सिर्फ़ स्कूल के लिए इस्तेमाल करता है। छात्र का नाम भेजने वाला फ़ीचर (Robotics Lab 360 की ऑनलाइन कक्षाएँ) इस्तेमाल करने से पहले स्कूल माता-पिता या अभिभावक की सहमति लेता है। माता-पिता या अभिभावक स्कूल से, या हमें लिखकर, बच्चे की जानकारी देखने या मिटाने को कह सकते हैं।</p>
 
 <h2>जानकारी किसे मिलती है</h2>
 <ul>
 <li>GitHub (ऐप की फ़ाइलें और कोड की सूची रखने वाला होस्ट): सामान्य वेब अनुरोध।</li>
 <li>Google (Apps Script और Sheets, जिन्हें हम डिवाइस रजिस्टर और Robotics Lab 360 की क्लास सेवा के लिए इस्तेमाल करते हैं; सार्वजनिक STUN सर्वर): सिर्फ़ ऊपर बताई गई जानकारी।</li>
 <li>Cloudflare (सार्वजनिक STUN सर्वर) और PeerJS का सार्वजनिक सर्वर: सिर्फ़ लाइव क्लास के दो डिवाइस जोड़ने के लिए ज़रूरी जानकारी।</li>
-<li>duetpower.in की हमारी वेब होस्टिंग कंपनी (क्लास रिले)।</li>
+<li>duetpower.in की हमारी वेब होस्टिंग कंपनी (क्लास रिले)। रिले ख़ुद IP पतों का कोई रिकॉर्ड नहीं रखता; किसी भी वेबसाइट की तरह वेब होस्टिंग कंपनी सामान्य सर्वर लॉग (जैसे IP पते और समय) रखती है और उन्हें अपने सामान्य समय पर मिटाती है।</li>
 </ul>
 <p>क़ानून की ज़रूरत के अलावा, हम निजी जानकारी किसी और के साथ साझा नहीं करते।</p>
 
@@ -187,19 +200,20 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p>अगर यह नीति बदलती है, तो नया रूप नई तारीख़ के साथ इसी पेज पर डाला जाएगा।</p>
 
 <h2>संपर्क (गोपनीयता और शिकायत)</h2>
-<p>DUET STEM, डुएट पावर प्राइवेट लिमिटेड की एक इकाई<br>A-84, दूसरी मंज़िल, सेक्टर-65, नोएडा 201301, उत्तर प्रदेश, भारत<br>ईमेल: <a href="mailto:info@duetpower.in">info@duetpower.in</a> · फ़ोन: +91 83830 68030</p>
+<p>शिकायत अधिकारी (Grievance Officer): गोपनीयता और शिकायत अधिकारी, DUET STEM<br>DUET STEM, डुएट पावर प्राइवेट लिमिटेड की एक इकाई<br>A-84, दूसरी मंज़िल, सेक्टर-65, नोएडा 201301, उत्तर प्रदेश, भारत<br>ईमेल: <a href="mailto:info@duetpower.in">info@duetpower.in</a> (विषय में “Privacy” लिखें) · फ़ोन: +91 83830 68030</p>
+<p>हम गोपनीयता से जुड़े हर अनुरोध और शिकायत का जवाब 15 दिन के अंदर देते हैं।</p>
 </article>
 
 <article data-lang="hng" lang="hi-Latn">
 <h1>Privacy Policy — DUET STEM apps</h1>
-<p class="m">Laagu hone ki taareekh: 7 December 2026 · Publisher: DUET STEM, Duet Power Private Limited, India ki ek unit</p>
+<p class="m">Laagu hone ki taareekh: 8 December 2026 · Publisher: DUET STEM, Duet Power Private Limited, India ki ek unit</p>
 
 <p>Yeh policy Google Play par diye gaye Android phone, tablet aur classroom panel ke DUET STEM learning apps par laagu hai: <b>Robotics Lab 360</b>, <b>Science Lab 360</b>, <b>Physics Lab 360</b>, <b>Chemistry Lab 360</b>, <b>Biology Lab 360</b>, <b>Maths Lab 360</b>, <b>Human Body 360</b>, <b>Solar System 360</b> aur <b>Drone Simulator</b>. Yahi policy web, Meta Quest headset aur DUET STEM pen drive par in apps par bhi laagu hai. DUET STEM LMS app ki apni policy <a href="https://duetpower.in/lms/privacy.html">duetpower.in/lms/privacy.html</a> par hai.</p>
 
 <h2>Short mein</h2>
 <ul>
 <li>Koi sign-up, email ya password nahi. Install hone ke baad apps bina internet ke chalte hain.</li>
-<li>Koi advertising, analytics ya tracking tool nahi, aur koi bahar ka data collect karne wala software nahi. App ke andar kuch bhi becha nahi jaata.</li>
+<li>Koi advertising, analytics ya tracking tool nahi, aur koi bahar ka data collect karne wala software nahi. Apps bachchon ke behaviour par nazar nahi rakhte, unhe track nahi karte aur unki profile nahi banate. App ke andar kuch bhi becha nahi jaata.</li>
 <li>Har app free demo ki tarah khulta hai, jismein ek hissa khula rehta hai. DUET STEM se mila school code poora app khol deta hai.</li>
 <li>Jaankari device se sirf neeche bataye mauko par bahar jaati hai: school code chalu karna, live class jismein student khud judta hai, aur Robotics Lab 360 ki online classes.</li>
 </ul>
@@ -224,7 +238,7 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <h2>School code (poora app)</h2>
 <p>Code check karne ke liye app GitHub Pages par hamari website se code ki badli hui pehchaano (fingerprints) ki ek list leta hai aur device par hi match karta hai. Code khud kabhi nahi bheja jaata.</p>
 <p>Ek code tay sankhya ke devices ke liye becha jaata hai. Jab code chalu hota hai, aur baad mein jab app online hokar use phir check karta hai, tab app <b>DUET STEM device register</b> (Google Apps Script par chalne wali hamari ek chhoti service, jiska data DUET STEM ke Google account ki ek Google Sheet mein hai) ko yeh batata hai: code ki badli hui pehchaan, uske aakhri 4 akshar, app ka naam, school ka naam, device ka model (jaise “Samsung SM-T225”) aur ek <b>device number</b>. Android apps mein yeh device number phone par hi us pehchaan (Android ID) se banta hai jo Android is app ko deta hai, aur ise ek-taraf badla jaata hai taaki asli pehchaan wapas na padhi ja sake; app dobara install karne par bhi yeh wahi rehta hai, taaki reinstall se code ki doosri jagah use na ho. Web aur headset par yeh app ka banaya ek random number hota hai. Device number advertising ID nahi hai aur kisi aur kaam mein nahi liya jaata.</p>
-<p>Hum ise sirf har code par devices ginne ke liye use karte hain, code chalne tak rakhte hain, aur kabhi bechte ya share nahi karte. School info@duetpower.in par likhkar ek device ya apni saari entries hatwa sakta hai.</p>
+<p>Hum ise sirf har code par devices ginne ke liye use karte hain aur kabhi bechte ya share nahi karte. Hum ise code chalne tak rakhte hain, aur code khatam hone ya wapas liye jaane ke 3 mahine ke andar us code ki device entries mita dete hain. School info@duetpower.in par likhkar ek device ya apni saari entries hatwa sakta hai.</p>
 
 <h2>Teacher ke saath live class (apni marzi se, sabhi apps)</h2>
 <p>Teacher DUET class page se lesson chala sakte hain. Judne wala student 4 ankon ka class code aur roll number likhta hai; naam na poocha jaata hai, na bheja jaata hai (teacher naam apne page par likhte hain, jahan woh wahin rehte hain). App WebRTC se seedhe teacher ke page se judta hai, aamtaur par school ke apne Wi-Fi par; free public PeerJS server aur public STUN servers (Google, Cloudflare) sirf dono devices ko ek-doosre ko dhoondhne mein madad karte hain aur unke IP address dekhte hain.</p>
@@ -234,7 +248,7 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p><b>Profiles.</b> Shared device par students apna naam aur chahein to roll number likh sakte hain, taaki har student ke lessons, stars aur certificates alag rahein. Profiles device par hi rehti hain.</p>
 <p><b>Online classes.</b> Teacher ek class banakar students ko uska 6 akshar ka class code de sakte hain. Agar student us code se judta hai, to uska har poora kiya lesson <b>DUET STEM class service</b> (Google Apps Script, jiska data DUET STEM ke Google account ki ek Google Sheet mein hai) ko bheja jaata hai: likha hua naam aur roll number, ek random student number, ek random portfolio key aur lesson ka result (stars, score, time, galtiyan, li gayi hints aur date). Teacher inhe class dashboard mein dekhte hain, aur school ka DUET STEM code daalne wale principal us school ki classes dekhte hain. Bina internet ke teacher ke QR code se judi class humein kuch nahi bhejti: student teacher ko ek hand-in QR code dikhata hai.</p>
 <p><b>Portfolio link.</b> Student apna portfolio link share kar sakta hai. Jiske paas link hai woh us student ka naam aur lessons ke result dekh sakta hai, isliye ise sirf parents ya teacher ko bhejiye.</p>
-<p>Hum class ka data sirf teacher, school aur student ke parivaar ko dikhane ke liye use karte hain, class chalne tak rakhte hain, aur kabhi bechte ya share nahi karte. Teacher ya school info@duetpower.in par likhkar class, kisi student ya school ka saara data mitwa sakte hain. DUET STEM Challenge ke rounds DUET STEM LMS website par LMS ki privacy policy ke tahat chalte hain; Android app mein challenge sirf practice hai, jo device par hi check hota hai.</p>
+<p>Hum class ka data sirf teacher, school aur student ke parivaar ko dikhane ke liye use karte hain, aur kabhi bechte ya share nahi karte. Hum ise class chalne tak rakhte hain, aur class ke aakhri use ke zyada se zyada 12 mahine baad class aur uske results mita dete hain. Teacher ya school info@duetpower.in par likhkar class, kisi student ya school ka saara data mitwa sakte hain. DUET STEM Challenge ke rounds DUET STEM LMS website par LMS ki privacy policy ke tahat chalte hain; Android app mein challenge sirf practice hai, jo device par hi check hota hai.</p>
 
 <h2>Sawaal poochna (Ask)</h2>
 <p>Science, Physics, Chemistry, Biology aur Maths Lab 360 aur Human Body 360 mein students lesson ke baare mein sawaal pooch sakte hain. Jawaab device par hi app mein bane notes se aate hain. Sirf agar koi school apna tutor address set kare, tabhi app sawaal, bhasha aur chal rahi activity us address par bhejta hai. Android apps microphone use nahi karte.</p>
@@ -250,14 +264,20 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p>Apps GitHub Pages par hamari website se lesson ki nayi files aur school codes ki list dekhte hain. Kisi bhi web host ki tarah GitHub apne server logs mein device ke IP address jaisi technical jaankari record kar sakta hai (GitHub Privacy Statement dekhiye). Doosri websites ke links, jaise kisi credit ya support page ke, sirf dabane par phone ke browser mein khulte hain.</p>
 
 <h2>Bachche</h2>
-<p>Yeh apps school ke students ke liye bane hain aur unke teachers ki dekhrekh mein use hote hain. Yeh student ka email, phone number, photo ya location nahi maangte, aur koi advertising nahi dikhate. Inmein rehne wali akeli niji jaankari Robotics Lab 360 mein student ka naam aur roll number hai, jo student ya teacher likhte hain; yeh sirf usi online class ko bheji jaati hai jisse student khud juda. Bharat ke Digital Personal Data Protection Act, 2023 ke hisaab se, online classes use karne ka faisla karne wala school pehle parents ya guardian ki sehmati leta hai. Parents ya guardian school se, ya humein likhkar, bachche ki jaankari dekhne ya mitane ko keh sakte hain.</p>
+<p>Yeh apps school ke students ke liye bane hain aur unke teachers ki dekhrekh mein use hote hain. Yeh student ka email, phone number, photo ya location nahi maangte, koi advertising nahi dikhate, aur bachchon ke behaviour par nazar nahi rakhte, unhe track nahi karte aur unki profile nahi banate. Device se sirf wahi ja sakta hai jo upar bataya gaya hai:</p>
+<ul>
+<li>school code chalu ya check karte samay: is app ka device number, device ka model aur school ka naam – student ke baare mein kuch nahi;</li>
+<li>live class mein: roll number, student kya kar raha hai aur results; dono devices ko jodne wali services (PeerJS aur STUN servers) devices ke IP address dekhti hain;</li>
+<li>Robotics Lab 360 ki online classes mein: student ka likha hua naam aur roll number, aur lessons ke results.</li>
+</ul>
+<p>Jab koi school yeh apps use karta hai, to school tay karta hai ki uske students inhe kaise use karenge, aur Bharat ke Digital Personal Data Protection Act, 2023 ke tahat apne students ki jaankari ka Data Fiduciary school hota hai; DUET STEM yeh jaankari sirf school ke liye use karta hai. Student ka naam bhejne wala feature (Robotics Lab 360 ki online classes) use karne se pehle school parents ya guardian ki sehmati leta hai. Parents ya guardian school se, ya humein likhkar, bachche ki jaankari dekhne ya mitane ko keh sakte hain.</p>
 
 <h2>Jaankari kise milti hai</h2>
 <ul>
 <li>GitHub (app ki files aur code list rakhne wala host): normal web request.</li>
 <li>Google (Apps Script aur Sheets, jinhe hum device register aur Robotics Lab 360 ki class service ke liye use karte hain; public STUN servers): sirf upar batayi gayi jaankari.</li>
 <li>Cloudflare (public STUN server) aur PeerJS ka public server: sirf live class ke do devices jodne ke liye zaroori jaankari.</li>
-<li>duetpower.in ki hamari web hosting company (class relay).</li>
+<li>duetpower.in ki hamari web hosting company (class relay). Relay khud IP address ka koi record nahi rakhta; kisi bhi website ki tarah web hosting company normal server logs (jaise IP address aur time) rakhti hai aur unhe apne normal samay par mitati hai.</li>
 </ul>
 <p>Kanoon ki zaroorat ke alawa, hum niji jaankari kisi aur ke saath share nahi karte.</p>
 
@@ -268,7 +288,8 @@ article[data-lang]+article[data-lang]{border-top:1px solid var(--line);margin-to
 <p>Agar yeh policy badalti hai, to naya roop nayi date ke saath isi page par daala jayega.</p>
 
 <h2>Contact (privacy aur grievance)</h2>
-<p>DUET STEM, Duet Power Private Limited ki ek unit<br>A-84, 2nd Floor, Sector-65, Noida 201301, Uttar Pradesh, India<br>Email: <a href="mailto:info@duetpower.in">info@duetpower.in</a> · Phone: +91 83830 68030</p>
+<p>Grievance Officer: Privacy aur Grievance Officer, DUET STEM<br>DUET STEM, Duet Power Private Limited ki ek unit<br>A-84, 2nd Floor, Sector-65, Noida 201301, Uttar Pradesh, India<br>Email: <a href="mailto:info@duetpower.in">info@duetpower.in</a> (subject mein “Privacy” likhiye) · Phone: +91 83830 68030</p>
+<p>Hum privacy se jude har request aur shikayat ka jawaab 15 din ke andar dete hain.</p>
 </article>
 </main>
 <script>
