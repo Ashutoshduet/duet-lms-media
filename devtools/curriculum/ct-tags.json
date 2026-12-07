@@ -1,0 +1,13 @@
+{
+  "about": "Build 13 (DUET Sopaan, the CBSE CT & AI year planner of the DUET STEM LMS): how the Robotics Lab 360 lessons map to CBSE's Computational Thinking & AI strands for Classes 3-8. Each live session in curriculum.json already has a strand; 'strands' turns it into CBSE's strand code (abs = Abstract Thinking, pat = Pattern Recognition, dec = Decomposition, alg = Algorithmic Thinking - CBSE's names, quoted as mapping labels). A lesson used in several classes gets every class and every strand. 'ai' adds CBSE AI units (Classes 6-8) and 'prj' adds the Interdisciplinary Projects strand for the term-end build lessons of Classes 6-8. 'kit' tags the lab lessons that only the LMS kit courses link to (classes = the kit course's grades inside 3-8). Idea pages without a live lesson (kind I, Classes 11-12) are outside Classes 3-8 and are not tagged. duet-lms-source tools/ctai/build-map.mjs merges this with every other app's tags.",
+  "minutes": 40,
+  "strands": {"Abstraction": "abs", "Pattern recognition": "pat", "Decomposition": "dec", "Algorithmic thinking": "alg"},
+  "ai": {"mbgestureai": ["ai8-1", "ai8-2"]},
+  "prj": ["dice", "countdown", "mega_bar", "u_simon", "reaction", "hydarm", "blinds", "f_garage_servo", "theremin", "radar", "speedgun", "f_gasleak_lcd", "f_binfull_web_esp", "f_tankfull_web_esp"],
+  "kit": {
+    "f_dronelimit_buzzer": ["8", "alg dec"], "f_dronelimit_rgb": ["8", "alg dec"], "f_dronelimit_web_esp": ["8", "alg dec"], "jsdrive": ["8", "alg"],
+    "f_motorfan_relay": ["8", "alg dec"],
+    "f_panelshade_buzzer": ["6-8", "dec alg"], "f_solarpanel_servo": ["6-8", "alg dec"], "f_solarpump_pump": ["6-8", "dec alg"],
+    "f_pumprelay_pump": ["6-8", "alg dec"], "f_thirst_lcd": ["6-8", "dec alg"], "f_thirst_led": ["6-8", "alg"], "f_valve_servo": ["6-8", "alg dec"], "f_waterplant_pump": ["6-8", "dec alg"]
+  }
+}
