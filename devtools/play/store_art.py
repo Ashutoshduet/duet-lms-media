@@ -30,6 +30,8 @@ def font(w, s): return ImageFont.truetype(FONT % w, s, layout_engine=ImageFont.L
 def icon(app, out):
     t = TEXT[app]; n = 512; im = Image.new('RGBA', (n, n), t['bg'])
     s = int(n * 0.74); em = B.emblem().resize((s, s), Image.LANCZOS); im.alpha_composite(em, ((n - s) // 2, (n - s) // 2))
+    # Play: a 32-bit PNG, full-bleed and fully opaque (Play rounds the corners itself): every pixel's alpha is 255
+    assert im.getchannel('A').getextrema() == (255, 255), 'the store icon must be fully opaque'
     im.save(os.path.join(out, 'icon-512.png'))
 def rounded(img, r):
     m = Image.new('L', img.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, img.size[0] - 1, img.size[1] - 1), r, fill=255)
