@@ -28,7 +28,7 @@
   // this run's key, given only to this page (never to a frame of another site): every request to the app carries it
   const KEY = String(window.__duetKey || ''); try { delete window.__duetKey; } catch (e) { window.__duetKey = undefined; }
 
-  const VER = 'a2';
+  const VER = 'a3';
   const PRIVACY = 'https://duetpower.in/lms/privacy.html';    // the DUET STEM LMS privacy policy (also the Play Store link)
   const NET_MS = 15000;                                       // no request to the LMS waits longer (lie-fi, captive portals)
   const LMS = new URL('./', location.href).href;           // https://duetpower.in/lms/
@@ -37,6 +37,8 @@
   /* ---------------- words (English, Hindi, Hinglish) ---------------- */
   const S = {
     en: {
+      // the app's own few words (toasts, the hand-in chooser), sent to the app in the LMS language (Build 12)
+      nBack: 'Press back again to close DUET STEM LMS', nChoose: 'Hand in a photo or a file', nNoBrowser: 'No browser on this device to open the link', nNoApp: 'No app on this device opens this file', nSaved: 'Saved', nNotSaved: 'The file was not saved',
       offBar: 'No internet – downloaded lessons work, your work is saved here', toSend: ' ({n} to send)',
       lastSync: 'Last synced {t}', never: 'not yet', retry: 'Retry', downloads: 'Downloads', offline: 'Offline',
       sending: 'Sending {n} saved changes…', allSent: 'All your offline work is sent ✓', signInAgain: 'Sign in again to send {n} saved changes',
@@ -62,6 +64,7 @@
       adultQ: 'Grown-up check: {a} × {b} =', adultNo: 'Not right – ask a grown-up.', cancel: 'Cancel', goOn: 'Open',
     },
     hi: {
+      nBack: 'DUET STEM LMS बंद करने के लिए फिर से back दबाएँ', nChoose: 'फ़ोटो या फ़ाइल जमा करें', nNoBrowser: 'लिंक खोलने के लिए इस डिवाइस में कोई ब्राउज़र नहीं है', nNoApp: 'यह फ़ाइल खोलने वाला कोई ऐप इस डिवाइस में नहीं है', nSaved: 'सेव हो गया', nNotSaved: 'फ़ाइल सेव नहीं हुई',
       offBar: 'इंटरनेट नहीं है – डाउनलोड किए लेसन चलेंगे, आपका काम यहीं सेव है', toSend: ' ({n} भेजना बाकी)',
       lastSync: 'आख़िरी sync {t}', never: 'अभी नहीं', retry: 'फिर कोशिश करें', downloads: 'डाउनलोड', offline: 'ऑफ़लाइन',
       sending: '{n} सेव बदलाव भेज रहे हैं…', allSent: 'आपका सारा ऑफ़लाइन काम भेज दिया ✓', signInAgain: '{n} सेव बदलाव भेजने के लिए फिर से sign in करें',
@@ -87,6 +90,7 @@
       adultQ: 'बड़ों के लिए: {a} × {b} =', adultNo: 'सही नहीं – किसी बड़े से पूछें।', cancel: 'रद्द करें', goOn: 'खोलें',
     },
     hng: {
+      nBack: 'DUET STEM LMS band karne ke liye phir se back dabao', nChoose: 'Photo ya file jama karo', nNoBrowser: 'Link kholne ke liye is device mein koi browser nahi hai', nNoApp: 'Is device mein yeh file kholne wala koi app nahi hai', nSaved: 'Save ho gaya', nNotSaved: 'File save nahi hui',
       offBar: 'Internet nahi hai – download kiye lessons chalenge, aapka kaam yahin save hai', toSend: ' ({n} bhejna baaki)',
       lastSync: 'Last sync {t}', never: 'abhi nahi', retry: 'Dobara try karo', downloads: 'Downloads', offline: 'Offline',
       sending: '{n} saved changes bhej rahe hain…', allSent: 'Aapka saara offline kaam bhej diya ✓', signInAgain: '{n} saved changes bhejne ke liye dobara sign in karo',
@@ -1067,6 +1071,17 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   window.print = function () { call('print', { title: document.title }).catch(() => {}); };
 
   /* ---------------- start ---------------- */
+  // the app's toasts and the "hand in" chooser speak the LMS language (Hinglish too): the words go to the app now, and
+  // again whenever the LMS changes its language (it sets <html lang>) – the app keeps them for its next start
+  let wordsSent = '';
+  const sendWords = () => {
+    const l = lang(); if (l === wordsSent) return; wordsSent = l;
+    const w = {}; for (const k of ['nBack', 'nChoose', 'nNoBrowser', 'nNoApp', 'nSaved', 'nNotSaved']) w[k] = T(k);
+    call('set', { lang: l, words: w }).catch(() => { wordsSent = ''; });
+  };
+  sendWords();
+  new MutationObserver(sendWords).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  addEventListener('storage', (e) => { if (e.key === 'duetlms.lang' || e.key === null) sendWords(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   new MutationObserver(() => iframes()).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener('online', () => { if (info().online !== false) { st.online = true; render(); soon(flush, 500); } });

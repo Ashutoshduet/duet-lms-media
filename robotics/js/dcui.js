@@ -18,6 +18,43 @@ import { checkSoon } from './dcrun.js';
 
 const Q = new URLSearchParams(location.search);
 const t3 = (en, hi, hg) => ({ en, hi, hg });
+// Server answers of challenge.php in English, हिन्दी and Hinglish (Build 12): the server sends a short stable code beside
+// its English text; a code not listed here shows the server's text as it is (same words as the LMS challenge page).
+const E = {
+  csrf: t3("Session expired – please reload the page", "सत्र ख़त्म हो गया – कृपया पेज दोबारा खोलें", "Session khatam ho gaya – page reload karo"),
+  login: t3("Login required", "पहले साइन इन करें", "Pehle sign in karo"),
+  profile: t3("Please tell us who you are first", "पहले बताइए कि आप कौन हैं", "Pehle batao ki aap kaun ho"),
+  server: t3("Server error", "सर्वर में गड़बड़ी", "Server mein gadbad"),
+  school: t3("Your account has no school. Ask the admin to add your school to your account.", "आपके अकाउंट में कोई स्कूल नहीं है। एडमिन से अपना स्कूल जुड़वाएँ।", "Aapke account mein koi school nahi hai. Admin se apna school judwao."),
+  round: t3("No such round", "ऐसा कोई राउंड नहीं है", "Aisa koi round nahi hai"),
+  student: t3("Students take part; teachers see their school's results", "हिस्सा छात्र लेते हैं; टीचर अपने स्कूल के नतीजे देखते हैं", "Hissa students lete hain; teachers apne school ke results dekhte hain"),
+  closed: t3("This round has closed", "यह राउंड बंद हो चुका है", "Yeh round band ho chuka hai"),
+  soon: t3("This round has not opened yet", "यह राउंड अभी खुला नहीं है", "Yeh round abhi khula nahi hai"),
+  band: t3("Which band? Chingari (Class 3-5), Jwala (6-8) or Mashaal (9-12)", "कौन-सा बैंड? चिंगारी (कक्षा 3-5), ज्वाला (6-8) या मशाल (9-12)", "Kaun sa band? Chingari (Class 3-5), Jwala (6-8) ya Mashaal (9-12)"),
+  band_empty: t3("This round has no tasks for that band", "इस राउंड में उस बैंड के लिए कोई काम नहीं है", "Is round mein us band ke liye koi task nahi hai"),
+  task: t3("No such task", "ऐसा कोई काम नहीं है", "Aisa koi task nahi hai"),
+  join: t3("Join the round first", "पहले राउंड में शामिल हों", "Pehle round join karo"),
+  task_band: t3("This task is not in your band of the round", "यह काम इस राउंड में आपके बैंड का नहीं है", "Yeh task is round mein aapke band ka nahi hai"),
+  tries: t3("No tries left for this task", "इस काम के लिए कोई मौक़ा नहीं बचा", "Is task ke liye koi chance nahi bacha"),
+  data_empty: t3("Nothing to submit", "भेजने को कुछ नहीं है", "Bhejne ko kuch nahi hai"),
+  code_long: t3("The code is too long", "कोड बहुत लंबा है", "Code bahut lamba hai"),
+  circuit_bad: t3("Bad circuit", "सर्किट ठीक नहीं है", "Circuit theek nahi hai"),
+  data: t3("This submission is too big", "भेजा गया काम बहुत बड़ा है", "Bheja gaya kaam bahut bada hai"),
+  who: t3("This work belongs to another student: it is sent when they sign in", "यह किसी दूसरे छात्र का काम है: उनके साइन इन करने पर भेजा जाएगा", "Yeh kisi doosre student ka kaam hai: unke sign in karne par bheja jayega"),
+  score: t3("Bad score", "स्कोर ठीक नहीं है", "Score theek nahi hai"),
+  rate_day: t3("Too many submissions today", "आज बहुत बार भेजा जा चुका है", "Aaj bahut baar bheja ja chuka hai"),
+  start: t3("Start this task from the challenge page first (it needs the internet to start)", "पहले चैलेंज पेज से यह काम शुरू करें (शुरू करने के लिए इंटरनेट चाहिए)", "Pehle challenge page se yeh task shuru karo (shuru karne ke liye internet chahiye)"),
+  started_late: t3("This task was started after the round closed", "यह काम राउंड बंद होने के बाद शुरू हुआ था", "Yeh task round band hone ke baad shuru hua tha"),
+  certs: t3("The certificates of this round have been made: work sent now cannot count", "इस राउंड के सर्टिफ़िकेट बन चुके हैं: अब भेजा गया काम नहीं गिना जाएगा", "Is round ke certificates ban chuke hain: ab bheja gaya kaam nahi gina jayega"),
+  rate: t3("Please wait a moment before sending again", "दोबारा भेजने से पहले थोड़ा रुकें", "Dobara bhejne se pehle thoda ruko"),
+  sub: t3("No such submission", "ऐसा कोई भेजा गया काम नहीं है", "Aisa koi bheja gaya kaam nahi hai"),
+  not_allowed: t3("Not allowed", "इसकी अनुमति नहीं है", "Iski permission nahi hai"),
+  open_after: t3("A student's work can be opened by their teacher once the round has closed", "राउंड बंद होने के बाद ही टीचर छात्र का काम खोल सकते हैं", "Round band hone ke baad hi teacher student ka kaam khol sakte hain"),
+  rate_lookup: t3("Too many look-ups – try again in a few minutes", "बहुत बार खोजा गया – कुछ मिनट बाद फिर कोशिश करें", "Bahut baar search hua – kuch minute baad phir try karo"),
+  teachers_only: t3("Teachers only", "यह सिर्फ़ टीचर के लिए है", "Yeh sirf teacher ke liye hai"),
+  admins_only: t3("Admins only", "यह सिर्फ़ एडमिन के लिए है", "Yeh sirf admin ke liye hai"),
+  named: t3("Only teacher accounts created by the admin can see the school's results", "स्कूल के नतीजे सिर्फ़ एडमिन के बनाए टीचर अकाउंट देख सकते हैं", "School ke results sirf admin ke banaye teacher account dekh sakte hain")
+};
 const W = {
   name: t3('DUET STEM Challenge', 'DUET STEM चैलेंज', 'DUET STEM Challenge'),
   band: { J: t3('Chingari · Class 3–5', 'चिंगारी · कक्षा 3–5', 'Chingari · Class 3–5'), M: t3('Jwala · Class 6–8', 'ज्वाला · कक्षा 6–8', 'Jwala · Class 6–8'), S: t3('Mashaal · Class 9–12', 'मशाल · कक्षा 9–12', 'Mashaal · Class 9–12') },   // Build 11: our own band names (spark / flame / torch); codes J / M / S stay
@@ -95,7 +132,7 @@ async function api(a, body, file = 'challenge.php', again = true) {
   catch (e) { throw Object.assign(new Error('offline'), { net: true }); }
   let j = null; try { j = await r.json(); } catch (e) { /* not JSON: a captive portal, a proxy page */ }
   if (again && file === 'challenge.php' && j && j.code === 'csrf') { tok = null; return api(a, body, file, false); } // (a new session since the token was read)
-  if (!r.ok || !j) throw Object.assign(new Error((j && j.error) || 'HTTP ' + r.status), { status: r.status, code: j && j.code, net: !j && r.status >= 500 });
+  if (!r.ok || !j) throw Object.assign(new Error((j && j.error) || 'HTTP ' + r.status), { status: r.status, code: j && j.code, txt: j && E[j.code], args: j && j.args, net: !j && r.status >= 500 });
   return j;
 }
 /** sends the queued submissions of the account signed in now (oldest first) and leaves everyone else's waiting;
@@ -119,6 +156,7 @@ const startOf = (uid, rid, task) => (uid ? jget(STARTS, {})[uid + '|' + rid + '|
 /* ---------------------------------------------------------------- the challenge on the bench */
 export function installDC(app) {
   const tx = (o, a) => { const s = (o && (o[app.lang] || o.en)) || ''; return a ? s.replace(/\{(\w+)\}/g, (m, k) => (a[k] == null ? '' : typeof a[k] === 'object' ? (a[k][app.lang] || a[k].en || '') : a[k])) : s; };
+  const em = (e) => (e && e.txt ? tx(e.txt, e.args || {}) : e && e.message) || ''; // a server answer in the lab's language
   const S = { task: null, rid: Q.get('dr') || '', uid: '', view: null, start: null, hints: 0, res: null, busy: false, msg: null, list: false, timer: 0, others: 0 };
   const practice = LAB_TASKS.filter((x) => x.practice);
   const origDrawer = app.drawerList.bind(app);
@@ -207,7 +245,7 @@ body.in-vr #dcp{display:none}`;
       // no internet: a task this account started before keeps its clock, and its submission waits on the device
       const kept = e.net ? startOf(S.uid, S.rid, S.task.id) : null;
       if (kept) { S.start = kept; S.msg = { bad: true, text: tx(W.offWork) }; }
-      else S.msg = { bad: true, text: e.net ? tx(W.offStart) : e.code === 'login' || e.code === 'csrf' || e.code === 'profile' ? tx(W.signIn) : tx(W.err, { e: e.message }) };
+      else S.msg = { bad: true, text: e.net ? tx(W.offStart) : e.code === 'login' || e.code === 'csrf' || e.code === 'profile' ? tx(W.signIn) : tx(W.err, { e: em(e) }) };
     }
     if (S.start) { clearInterval(S.timer); S.timer = setInterval(tick, 1000); tick(); }
     render();
@@ -245,7 +283,7 @@ body.in-vr #dcp{display:none}`;
       if (S.start) { S.start.left = r.left; keepStart(S.uid, S.rid, S.task.id, S.start); }
     } catch (e) {
       if (e.net) { const q = jget(QKEY, []); q.push({ uid: S.uid, qid: id, body, at: Date.now() }); ls.set(QKEY, JSON.stringify(q.slice(-100))); S.msg = { bad: true, text: tx(W.queued) }; }
-      else S.msg = { bad: true, text: e.code === 'login' || e.code === 'csrf' ? tx(W.signIn) : e.message };
+      else S.msg = { bad: true, text: e.code === 'login' || e.code === 'csrf' ? tx(W.signIn) : em(e) };
     }
     S.busy = false; render();
   }
@@ -304,7 +342,7 @@ body.in-vr #dcp{display:none}`;
       S.task = T; S.view = s; S.rid = '';
       bench(s.data && s.data.circuit, s.data && typeof s.data.code === 'string' ? s.data.code : '');
       render();
-    }).catch((e) => { S.msg = { bad: true, text: e.code === 'login' || e.code === 'csrf' ? tx(W.signIn) : tx(W.err, { e: e.message }) }; render(); });
+    }).catch((e) => { S.msg = { bad: true, text: e.code === 'login' || e.code === 'csrf' ? tx(W.signIn) : tx(W.err, { e: em(e) }) }; render(); });
     render();
     return;
   }

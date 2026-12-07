@@ -271,6 +271,20 @@ const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
     await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel');
     await p.locator('#duet-panel [data-k=wifi]').click(); await p.locator('#duet-panel [data-k=zoom][data-z="130"]').click(); await p.waitForTimeout(500);
     ok('e5 Wi-Fi only and big text are saved by the app', emu.wifiOnly === false && emu.zoom === 130, JSON.stringify(emu.calls.filter((c) => c.cmd === 'set')));
+    // Build 12: the app's toasts and the "hand in" chooser title follow the LMS language, Hinglish too (words from duet-app.js)
+    const wSets = () => emu.calls.filter((c) => c.cmd === 'set' && c.a.words);
+    const w0 = wSets().pop();
+    await p.evaluate(() => { localStorage.setItem('duetlms.lang', 'hng'); document.documentElement.setAttribute('lang', 'en-IN'); });
+    const gotHng = await waitFor(async () => { const w = wSets().pop(); return !!w && w.a.lang === 'hng'; }, 5000, 100);
+    const w1 = wSets().pop();
+    await p.evaluate(() => { localStorage.setItem('duetlms.lang', 'hi'); document.documentElement.setAttribute('lang', 'hi'); });
+    await waitFor(async () => { const w = wSets().pop(); return !!w && w.a.lang === 'hi'; }, 5000, 100);
+    const w2 = wSets().pop();
+    await p.evaluate(() => { localStorage.setItem('duetlms.lang', 'en'); document.documentElement.setAttribute('lang', 'en'); });
+    await waitFor(async () => { const w = wSets().pop(); return !!w && w.a.lang === 'en'; }, 5000, 100);
+    ok('e5b [Build 12] the app gets its toast and chooser words in the LMS language: on start, then Hinglish, हिन्दी and English when the LMS switches',
+      !!w0 && gotHng && /dabao/.test(w1.a.words.nBack) && /jama karo/i.test(w1.a.words.nChoose) && /जमा करें/.test(w2.a.words.nChoose) && /Hand in a photo/.test(wSets().pop().a.words.nChoose) && Object.keys(w1.a.words).length === 6,
+      JSON.stringify([w1 && w1.a, w2 && w2.a.words.nChoose]));
     // delete the course's downloads from the panel
     const nBefore = Object.keys(emu.idx.files).length;
     await p.locator('#duet-panel [data-k=delc]').first().click(); await p.locator('#duet-ask [data-v="1"]').click(); await p.waitForTimeout(1500);

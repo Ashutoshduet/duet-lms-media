@@ -63,7 +63,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -96,6 +99,8 @@ public class LmsActivity extends ComponentActivity {
     private LmsStore store;
     private LmsStore.Listener dlListener;
     private SharedPreferences prefs;
+    // the toasts and the chooser title in the LMS language (sent by duet-app.js; until then the phone's language)
+    private volatile Map<String, String> words = new HashMap<>();
     private ConnectivityManager cm;
     private ConnectivityManager.NetworkCallback netCb;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -131,6 +136,7 @@ public class LmsActivity extends ComponentActivity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = getSharedPreferences("lms", MODE_PRIVATE);
+        words = LmsCore.wordsDecode(prefs.getString("words", ""));
         cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         readNet();
         store = LmsStore.shared(new File(getApplicationContext().getFilesDir(), "offline"), NET, LmsCore.storeAgent(BuildConfig.VERSION_NAME));
@@ -244,7 +250,7 @@ public class LmsActivity extends ComponentActivity {
             if (web != null && web.canGoBack()) { web.goBack(); return; }
             long now = System.currentTimeMillis();
             if (now - lastBack < 2500) { finish(); return; }
-            lastBack = now; Toast.makeText(this, getString(R.string.lms_back_again), Toast.LENGTH_SHORT).show();
+            lastBack = now; Toast.makeText(this, w("nBack", R.string.lms_back_again), Toast.LENGTH_SHORT).show();
         });
     }
     private void showFull(View v, WebChromeClient.CustomViewCallback cb) {
@@ -281,7 +287,7 @@ public class LmsActivity extends ComponentActivity {
             get.setType(mimes.size() == 1 ? mimes.get(0) : "*/*");
             if (mimes.size() > 1 && !mimes.contains("*/*")) get.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0]));
             if (p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) get.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-            Intent ch = Intent.createChooser(get, getString(R.string.lms_choose));
+            Intent ch = Intent.createChooser(get, w("nChoose", R.string.lms_choose));
             if (camera != null) ch.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camera});
             pick.launch(ch);
             return true;
@@ -315,7 +321,7 @@ public class LmsActivity extends ComponentActivity {
             if (launch != null) { try { startActivity(launch.putExtra("duet.url", url)); return; } catch (Exception ignored) { /* the browser then */ } }
         }
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)); }
-        catch (ActivityNotFoundException e) { Toast.makeText(this, getString(R.string.lms_no_browser), Toast.LENGTH_SHORT).show(); }
+        catch (ActivityNotFoundException e) { Toast.makeText(this, w("nNoBrowser", R.string.lms_no_browser), Toast.LENGTH_SHORT).show(); }
     }
 
     /* ---------------- network ---------------- */
@@ -363,6 +369,8 @@ public class LmsActivity extends ComponentActivity {
             });
         }
     }
+    /** one of the app's own words in the LMS language, or the phone-language resource until the page has sent them */
+    private String w(String key, int res) { String v = words.get(key); return v != null ? v : getString(res); }
     private boolean isTv() { return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION || !getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN); }
 
     private void handle(String id, String cmd, JSONObject a) throws Exception {
@@ -386,6 +394,11 @@ public class LmsActivity extends ComponentActivity {
             case "set": {
                 SharedPreferences.Editor e = prefs.edit();
                 if (a.has("wifiOnly")) { store.wifiOnly = a.optBoolean("wifiOnly", true); e.putBoolean("wifiOnly", store.wifiOnly); store.kick(); }
+                if (a.has("words")) {
+                    JSONObject j = a.optJSONObject("words"); Map<String, String> m = new HashMap<>();
+                    if (j != null) for (Iterator<String> it = j.keys(); it.hasNext(); ) { String k = it.next(); m.put(k, j.optString(k)); }
+                    words = LmsCore.words(m); e.putString("words", LmsCore.wordsEncode(words));
+                }
                 if (a.has("zoom")) { int z = Math.max(80, Math.min(200, a.optInt("zoom", 100))); e.putInt("zoom", z); ui.post(() -> { if (web != null) web.getSettings().setTextZoom(z); }); }
                 e.apply(); reply(id, "{\"ok\":true}"); return;
             }
@@ -402,7 +415,7 @@ public class LmsActivity extends ComponentActivity {
             case "openFile": {
                 String u = a.optString("uri");
                 if (!u.startsWith("content://")) { reply(id, "{\"ok\":false}"); return; }
-                ui.post(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(u), getContentResolver().getType(Uri.parse(u))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (Exception ex) { Toast.makeText(this, getString(R.string.lms_no_app), Toast.LENGTH_SHORT).show(); } });
+                ui.post(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(u), getContentResolver().getType(Uri.parse(u))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (Exception ex) { Toast.makeText(this, w("nNoApp", R.string.lms_no_app), Toast.LENGTH_SHORT).show(); } });
                 reply(id, "{\"ok\":true}"); return;
             }
             case "print": {
@@ -523,7 +536,7 @@ public class LmsActivity extends ComponentActivity {
             f.delete();
             if (asked) reply(h.id, ok ? "{\"ok\":true,\"name\":" + LmsCore.q(h.name) + ",\"uri\":" + LmsCore.q(u.toString()) + "}" : "{\"ok\":false,\"err\":\"write\"}");
             boolean done = ok;
-            ui.post(() -> { if (!asked) Toast.makeText(this, getString(done ? R.string.lms_saved : R.string.lms_not_saved), Toast.LENGTH_SHORT).show(); nextPicker(); });
+            ui.post(() -> { if (!asked) Toast.makeText(this, (done ? w("nSaved", R.string.lms_saved) : w("nNotSaved", R.string.lms_not_saved)), Toast.LENGTH_SHORT).show(); nextPicker(); });
         };
         try { bg.execute(job); } catch (Exception e) { new Thread(job, "duet-save").start(); }
     }
@@ -557,7 +570,7 @@ public class LmsActivity extends ComponentActivity {
         String t = type;
         ui.post(() -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, t).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); }
-            catch (ActivityNotFoundException x) { Toast.makeText(this, getString(R.string.lms_no_app), Toast.LENGTH_SHORT).show(); }
+            catch (ActivityNotFoundException x) { Toast.makeText(this, w("nNoApp", R.string.lms_no_app), Toast.LENGTH_SHORT).show(); }
         });
         reply(id, "{\"ok\":true,\"how\":" + LmsCore.q(e != null ? "device" : "net") + "}");
     }

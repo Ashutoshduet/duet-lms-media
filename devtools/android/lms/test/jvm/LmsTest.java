@@ -120,6 +120,16 @@ public class LmsTest {
         ok("c17 [#17] viewer libraries: only three.js / Pannellum on their CDNs count", LmsCore.isViewerLib("https://cdnjs.cloudflare.com/ajax/libs/three.js/r150/three.min.js") && LmsCore.isViewerLib("https://cdn.jsdelivr.net/npm/three@0.150.1/examples/js/loaders/GLTFLoader.js")
             && LmsCore.isViewerLib("https://cdnjs.cloudflare.com/ajax/libs/pannellum/2.5.6/pannellum.css") && !LmsCore.isViewerLib("https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js") && !LmsCore.isViewerLib("https://evil.example/ajax/libs/three.js/r1/three.min.js")
             && !LmsCore.isViewerLib("https://cdnjs.cloudflare.com/ajax/libs/three.js/r1/../../x.js"));
+        // Build 12: the app's toasts and the "hand in" chooser title follow the LMS language (words sent by duet-app.js)
+        java.util.Map<String, String> wIn = new java.util.HashMap<>();
+        wIn.put("nBack", "DUET STEM LMS band karne ke liye phir se back dabao"); wIn.put("nChoose", "फ़ोटो या फ़ाइल\tजमा करें\n");
+        wIn.put("nSaved", "   "); wIn.put("evil", "x"); wIn.put("nNoApp", new String(new char[300]).replace('\0', 'a'));
+        java.util.Map<String, String> wOut = LmsCore.words(wIn);
+        ok("c40 [Build 12] app words: only the six known keys, one line each, at most 160 characters, empty ones dropped",
+            wOut.size() == 3 && "DUET STEM LMS band karne ke liye phir se back dabao".equals(wOut.get("nBack")) && "फ़ोटो या फ़ाइल जमा करें".equals(wOut.get("nChoose"))
+            && !wOut.containsKey("evil") && !wOut.containsKey("nSaved") && wOut.get("nNoApp").length() == 160, wOut);
+        java.util.Map<String, String> wBack = LmsCore.wordsDecode(LmsCore.wordsEncode(wOut));
+        ok("c41 [Build 12] app words kept between starts (Hindi and Hinglish survive the settings round trip)", wBack.equals(wOut) && LmsCore.wordsDecode("").isEmpty() && LmsCore.wordsDecode(null).isEmpty(), wBack);
         ok("c18 [#17] the bridge key: compared as UTF-8, nothing without it", LmsCore.keyOk("kéy-12", "kéy-12") && !LmsCore.keyOk("kéy-13", "kéy-12") && !LmsCore.keyOk(null, "k") && !LmsCore.keyOk("", "k"));
         ok("c19 [#17] a saved file's type: \"application/octet-stream\" or nothing -> the type of its name (so \"Open\" finds an app)", LmsCore.saveMime("application/octet-stream", "Report.PDF").equals("application/pdf") && LmsCore.saveMime("", "a.csv").equals("text/csv")
             && LmsCore.saveMime("text/csv; charset=utf-8", "x.bin").equals("text/csv") && LmsCore.saveMime("image/png", "x.pdf").equals("image/png") && LmsCore.saveMime("garbage", "x.zip").equals("application/zip"));

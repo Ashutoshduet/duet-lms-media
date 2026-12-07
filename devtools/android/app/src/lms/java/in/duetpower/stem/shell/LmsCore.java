@@ -132,6 +132,33 @@ final class LmsCore {
     }
 
     /** the bridge key check (constant time, UTF-8) */
+    /** The app's own few words (back-press toast, the "hand in" chooser title, saved / not saved, no browser / no app) in
+     *  the LMS language, English, हिन्दी or Hinglish, as the page layer (duet-app.js) sends them (Build 12). Only these keys,
+     *  one line each, at most 160 characters; anything else is dropped, so a page cannot fill the app's messages. */
+    static final String[] WORD_KEYS = {"nBack", "nChoose", "nNoBrowser", "nNoApp", "nSaved", "nNotSaved"};
+    static Map<String, String> words(Map<String, String> in) {
+        Map<String, String> out = new HashMap<>();
+        if (in == null) return out;
+        for (String k : WORD_KEYS) {
+            String v = in.get(k); if (v == null) continue;
+            v = v.replaceAll("\\p{Cntrl}", " ").trim(); if (v.isEmpty()) continue;
+            if (v.length() > 160) v = v.substring(0, 160);
+            out.put(k, v);
+        }
+        return out;
+    }
+    /** the words as kept in the app's settings between starts (key TAB text, one per line) */
+    static String wordsEncode(Map<String, String> w) {
+        StringBuilder b = new StringBuilder();
+        if (w != null) for (String k : WORD_KEYS) if (w.containsKey(k)) b.append(k).append('\t').append(w.get(k)).append('\n');
+        return b.toString();
+    }
+    static Map<String, String> wordsDecode(String s) {
+        Map<String, String> m = new HashMap<>();
+        if (s != null) for (String line : s.split("\n")) { int t = line.indexOf('\t'); if (t > 0) m.put(line.substring(0, t), line.substring(t + 1)); }
+        return words(m);
+    }
+
     static boolean keyOk(String given, String want) {
         return given != null && want != null && java.security.MessageDigest.isEqual(given.getBytes(java.nio.charset.StandardCharsets.UTF_8), want.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
