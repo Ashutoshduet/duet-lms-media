@@ -75,24 +75,25 @@ async function schoolCode() { // (no time limit: the drive's own server answers 
 const devOf = (s) => { const d = String((s && s.dev) || '').toLowerCase().replace(/[^0-9a-z]/g, ''); return d.length >= 8 ? 'p' + d.slice(0, 40) : ''; };
 
 const S = {
-  title: { en: 'Enter your DUET STEM subscription code', hi: 'अपना DUET STEM सब्सक्रिप्शन कोड डालिए', hg: 'Apna DUET STEM subscription code daaliye' },
+  title: { en: 'Enter your DUET STEM school code', hi: 'अपना DUET STEM विद्यालय कोड डालिए', hg: 'Apna DUET STEM school code daaliye' },
   sub: { en: 'Your school receives this code from DUET STEM. You need the internet only once, to activate it.', hi: 'यह कोड आपके स्कूल को DUET STEM से मिलता है। इसे चालू करने के लिए सिर्फ़ एक बार इंटरनेट चाहिए।', hg: 'Yeh code aapke school ko DUET STEM se milta hai. Ise chalu karne ke liye sirf ek baar internet chahiye.' },
   btn: { en: 'Activate', hi: 'चालू कीजिए', hg: 'Activate kijiye' },
   wait: { en: 'Checking the code…', hi: 'कोड चेक हो रहा है…', hg: 'Code check ho raha hai…' },
   bad: { en: 'This code is not valid. Please check it and try again.', hi: 'यह कोड सही नहीं है। कृपया देखकर दोबारा डालिए।', hg: 'Yeh code sahi nahi hai. Check karke dobara daaliye.' },
   app: { en: 'This code does not include this app.', hi: 'यह कोड इस ऐप के लिए नहीं है।', hg: 'Yeh code is app ke liye nahi hai.' },
-  exp: { en: 'This subscription ended on {d}. Please renew it with DUET STEM.', hi: 'यह सब्सक्रिप्शन {d} को ख़त्म हो गया। कृपया DUET STEM से इसे रिन्यू करवाइए।', hg: 'Yeh subscription {d} ko khatam ho gaya. DUET STEM se renew karwaiye.' },
+  exp: { en: 'This school code ended on {d}. Ask your school or DUET STEM for a new code.', hi: 'यह विद्यालय कोड {d} को ख़त्म हो गया। नए कोड के लिए अपने विद्यालय या DUET STEM से पूछिए।', hg: 'Yeh school code {d} ko khatam ho gaya. Naye code ke liye apne school ya DUET STEM se poochiye.' },
   used: { en: 'This code is already in use on another device. Each code works on {m} device(s) only. For this device, ask DUET STEM for its own code: info@duetpower.in', hi: 'यह कोड पहले से किसी दूसरे डिवाइस पर चल रहा है। हर कोड सिर्फ़ {m} डिवाइस पर चलता है। इस डिवाइस के लिए DUET STEM से अलग कोड लीजिए: info@duetpower.in', hg: 'Yeh code pehle se kisi doosre device par chal raha hai. Har code sirf {m} device par chalta hai. Is device ke liye DUET STEM se alag code lijiye: info@duetpower.in' },
   net: { en: 'No internet. Connect to Wi-Fi once to activate the code.', hi: 'इंटरनेट नहीं है। कोड चालू करने के लिए एक बार वाई-फ़ाई से जुड़िए।', hg: 'Internet nahi hai. Code chalu karne ke liye ek baar Wi-Fi se judiye.' },
-  gone: { en: 'This code is no longer active. Please contact DUET STEM.', hi: 'यह कोड अब चालू नहीं है। कृपया DUET STEM से संपर्क कीजिए।', hg: 'Yeh code ab active nahi hai. DUET STEM se contact kijiye.' },
+  gone: { en: 'This code is no longer active. Ask your school or DUET STEM for a new code.', hi: 'यह कोड अब चालू नहीं है। नए कोड के लिए अपने विद्यालय या DUET STEM से पूछिए।', hg: 'Yeh code ab active nahi hai. Naye code ke liye apne school ya DUET STEM se poochiye.' },
   ok: { en: 'Activated{n} · valid until {d}', hi: 'चालू हो गया{n} · {d} तक चलेगा', hg: 'Activate ho gaya{n} · {d} tak valid' },
   demo: { en: 'Try the free demo', hi: 'मुफ़्त डेमो चलाकर देखिए', hg: 'Free demo try kijiye' },
   demoSub: { en: 'Free without a code: the Open Labs and the first experiment of every class.', hi: 'बिना कोड के मुफ़्त: ओपन लैब और हर कक्षा का पहला प्रयोग।', hg: 'Bina code ke free: Open Labs aur har class ka pehla experiment.' },
-  locked: { en: 'This experiment is part of the DUET STEM subscription. Enter your school\'s code to open it.', hi: 'यह प्रयोग DUET STEM सब्सक्रिप्शन का हिस्सा है। इसे खोलने के लिए अपने स्कूल का कोड डालिए।', hg: 'Yeh experiment DUET STEM subscription ka hissa hai. Ise kholne ke liye apne school ka code daaliye.' },
-  back: { en: 'Back', hi: 'वापस', hg: 'Wapas' },
+  locked: { en: 'This experiment is in the full version. Enter your school\'s DUET STEM code to open it (ask your school or DUET STEM for it), or go back to the free demo.', hi: 'यह प्रयोग पूरे संस्करण में है। इसे खोलने के लिए अपने विद्यालय का DUET STEM कोड डालिए (यह कोड अपने विद्यालय या DUET STEM से पूछिए), या मुफ़्त डेमो पर लौटिए।', hg: 'Yeh experiment full version mein hai. Ise kholne ke liye apne school ka DUET STEM code daaliye (yeh code apne school ya DUET STEM se poochiye), ya free demo par wapas jaaiye.' },
+  back: { en: 'Back to the free demo', hi: 'मुफ़्त डेमो पर लौटिए', hg: 'Free demo par wapas' },
   key: { en: 'Point at the letters to type the code', hi: 'कोड लिखने के लिए अक्षरों पर पॉइंट कीजिए', hg: 'Code likhne ke liye letters par point kijiye' },
+  help: { en: 'Help or a complaint? Write to info@duetpower.in', hi: 'सहायता या शिकायत? info@duetpower.in पर लिखिए', hg: 'Help ya complaint? info@duetpower.in par likhiye' },
   enter: { en: 'Enter your DUET STEM code', hi: 'अपना DUET STEM कोड डालिए', hg: 'Apna DUET STEM code daaliye' },
-  soon: { en: 'Your DUET STEM subscription ends on {d}. Please renew it in time.', hi: 'आपका DUET STEM सब्सक्रिप्शन {d} को ख़त्म होगा। कृपया समय पर रिन्यू करवा लीजिए।', hg: 'Aapka DUET STEM subscription {d} ko khatam hoga. Time par renew karwa lijiye.' },
+  soon: { en: 'Your school\'s DUET STEM code ends on {d}. Ask your school or DUET STEM for a new code in time.', hi: 'आपके विद्यालय का DUET STEM कोड {d} को ख़त्म होगा। समय रहते नए कोड के लिए अपने विद्यालय या DUET STEM से पूछिए।', hg: 'Aapke school ka DUET STEM code {d} ko khatam hoga. Time rehte naye code ke liye apne school ya DUET STEM se poochiye.' },
 };
 const fmt = (d, L) => { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(L === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
 
@@ -153,14 +154,16 @@ export function licenceGate(app, getLang, onMsg, opt = {}) { // opt.demo: offer 
 #lic .go:disabled{opacity:.6}#lic .m{min-height:22px;margin-top:14px;font-size:14.5px;font-weight:600}#lic .m.e{color:#ff9b8a}#lic .m.k{color:#9fd17a}
 #lic .alt{margin-top:10px;width:100%;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#e6ecf5;font-size:15.5px;font-weight:700;cursor:pointer}#lic .alt small{display:block;font-weight:500;color:#9aa6b8;font-size:12.5px;margin-top:3px}
 #lic .lg{margin-top:16px;display:flex;gap:6px;justify-content:center}#lic .lg button{background:rgba(255,255,255,.07);border:0;color:#cfd7e4;padding:6px 12px;border-radius:9px;cursor:pointer;font-size:13px}
-@media (max-height:540px) and (min-width:600px){#lic{padding:10px 16px}#lic .bx{width:min(820px,100%);display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:dense;column-gap:24px;align-items:center;text-align:left;padding:16px 22px;border-radius:18px}#lic .bx>img,#lic h1,#lic .bx>p,#lic .lg{grid-column:1}#lic input,#lic .go,#lic .m,#lic .alt{grid-column:2}#lic .lg{justify-content:flex-start;margin-top:8px}#lic img{height:28px;margin-bottom:2px}#lic h1{font-size:19px;margin:4px 0}#lic .bx>p{font-size:13px;margin:0}#lic input{font-size:19px;padding:10px}#lic .go{margin-top:8px;padding:10px;font-size:16px}#lic .m{min-height:0;margin-top:4px}#lic .alt{margin-top:6px;padding:9px}}
+@media (max-height:540px) and (min-width:600px){#lic{padding:10px 16px}#lic .bx{width:min(820px,100%);display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:dense;column-gap:24px;align-items:center;text-align:left;padding:16px 22px;border-radius:18px}#lic .bx>img,#lic h1,#lic .bx>p,#lic .lg,#lic .hp{grid-column:1}#lic input,#lic .go,#lic .m,#lic .alt{grid-column:2}#lic .lg{justify-content:flex-start;margin-top:8px}#lic img{height:28px;margin-bottom:2px}#lic h1{font-size:19px;margin:4px 0}#lic .bx>p{font-size:13px;margin:0}#lic input{font-size:19px;padding:10px}#lic .go{margin-top:8px;padding:10px;font-size:16px}#lic .m{min-height:0;margin-top:4px}#lic .alt{margin-top:6px;padding:9px}}
+#lic .hp{display:block;margin-top:12px;color:#9aa6b8;font-size:13px;text-decoration:underline}
 @media (max-height:540px) and (max-width:599px){#lic .bx{padding:16px}#lic h1{font-size:19px}#lic input{font-size:19px;padding:10px}}
 </style><div class="bx"><img src="brand/duet-stem-logo-light.png" alt="DUET STEM"><h1></h1><p></p>
 <input id="lic-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DUET-XXXX-XXXX-XXXX" maxlength="24"><button class="go"></button><div class="m"></div>${opt.demo || opt.locked ? '<button class="alt"></button>' : ''}
+<a class="hp" href="mailto:info@duetpower.in?subject=${encodeURIComponent('DUET STEM app – help')}"></a>
 <div class="lg"><button data-l="en">English</button><button data-l="hi">हिंदी</button><button data-l="hg">Hinglish</button></div></div>`;
     document.body.appendChild(el);
     const $ = (s) => el.querySelector(s); const msg = (t, c) => { $('.m').textContent = t; $('.m').className = 'm ' + (c || ''); };
-    let lang = L(); const paint = () => { const o = (x) => x[lang] || x.en; $('h1').textContent = o(S.title); $('p').textContent = opt.locked ? o(S.locked) : o(S.sub); $('.go').textContent = o(S.btn);
+    let lang = L(); const paint = () => { const o = (x) => x[lang] || x.en; $('h1').textContent = o(S.title); $('p').textContent = opt.locked ? o(S.locked) : o(S.sub); $('.go').textContent = o(S.btn); $('.hp').textContent = o(S.help); // (an e-mail: in the Android app the shell hands it to a mail app)
       const alt = $('.alt'); if (alt) alt.innerHTML = opt.locked ? '‹ ' + o(S.back) : `${o(S.demo)}<small>${o(S.demoSub)}</small>`; };
     const tl = (o, d = {}) => (o[lang] || o.en).replace('{d}', d.d || '').replace('{n}', d.n || '');
     paint(); $('.lg').onclick = (e) => { const b = e.target.closest('button'); if (b) { lang = b.dataset.l; paint(); } };

@@ -56,7 +56,8 @@ export class UI {
     $('#notebook').onclick = (e) => { const b = e.target.closest('.ans'); if (b) b.classList.add('show'); };
     this.renderAll();
   }
-  renderSubjects() { $('#subjects').innerHTML = SUBJECTS.map((s) => { const ok = hasSubject(s); return `<button data-sub="${s}" class="${s === this.subj ? 'on' : ok ? '' : 'off'}" ${ok ? '' : 'aria-disabled="true"'}>${esc(this.t(s))}</button>`; }).join(''); }
+  // (inside the Android app only the subjects that are there: no "coming soon" buttons)
+  renderSubjects() { $('#subjects').innerHTML = SUBJECTS.filter((s) => hasSubject(s) || !window.DuetNative).map((s) => { const ok = hasSubject(s); return `<button data-sub="${s}" class="${s === this.subj ? 'on' : ok ? '' : 'off'}" ${ok ? '' : 'aria-disabled="true"'}>${esc(this.t(s))}</button>`; }).join(''); }
   // the subject (chemistry, physics …) whose experiments are listed
   setSubject(s) { if (!hasSubject(s)) return; this.subj = s; store.set('subj', s); this.page = 0; this.topic = null; this.renderSubjects(); this.renderPicker(); this.renderList(); this.renderStory(); this.dirty = true; const e = this.app.runner.exp; if (e && subjOf(e) !== s) { const f = this.classLeft(this.cls)[0] || classOrder(this.cls, s)[0]; if (f) this.app.openExp(f.id); } }
   toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(this._tt); this._tt = setTimeout(() => { t.classList.remove('show'); this.dirty = true; }, ms);
@@ -82,7 +83,7 @@ export class UI {
   fill(k, c, n) { return this.t(k).replace('{c}', c).replace('{n}', n ?? '').replace('{s}', this.t(this.subj)); }
   renderPicker() {
     $('#cp-h').textContent = this.t('pickClass'); $('#cp-sub').textContent = this.fill('pickClassSub', ''); $('#cp-all').textContent = this.t('allClasses'); $('#cp-top').textContent = this.t('byTopic');
-    const li = licenceInfo('science'); const L = this.L(); $('#cp-lic').textContent = li ? `${{ en: 'DUET STEM subscription', hi: 'DUET STEM सब्सक्रिप्शन', hg: 'DUET STEM subscription' }[L]}${li.name ? ' · ' + li.name : ''} · ${((d) => ({ en: `valid until ${d}`, hi: `${d} तक मान्य`, hg: `${d} tak valid` }[L]))(new Date(li.until).toLocaleDateString(L === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}` : '';
+    const li = licenceInfo('science'); const L = this.L(); $('#cp-lic').textContent = li ? `${{ en: 'DUET STEM school code', hi: 'DUET STEM विद्यालय कोड', hg: 'DUET STEM school code' }[L]}${li.name ? ' · ' + li.name : ''} · ${((d) => ({ en: `valid until ${d}`, hi: `${d} तक मान्य`, hg: `${d} tak valid` }[L]))(new Date(li.until).toLocaleDateString(L === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}` : '';
     $('#cp-btns').innerHTML = classesOf(this.subj).map((c) => { const n = classOrder(c, this.subj).length, d = n - this.classLeft(c).length; return `<button data-c="${c}">${c}<small>${esc(this.t('cls'))} ${c} · ${d ? `${d}/${n} ✓` : `${n}`}</small></button>`; }).join('');
   }
   renderTop() {

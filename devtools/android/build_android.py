@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 REPO = os.environ.get('DUET_REPO', '/home/claude/duet-lms-media');  # DUET_REPO: build from a clean copy of the published site
 R = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('DUET_OUT', '/root/work/android-out')
 APPS = {
-  'science': dict(id='in.duetpower.stem.sciencelab', name='Science Lab 360', icon=(('/root/work/sci_art/DUET-ScienceLab360-icon.png') if os.path.exists('/root/work/sci_art/DUET-ScienceLab360-icon.png') else REPO + '/science/icons/icon-512.png'), fit=0.70, bg='#0d1118'),
+  'science': dict(id='in.duetpower.stem.sciencelab', name='Science Lab 360', icon=(('/root/work/sci_art/DUET-ScienceLab360-icon.png') if os.path.exists('/root/work/sci_art/DUET-ScienceLab360-icon.png') else REPO + '/science/icons/icon-512.png'), fit=0.70, bg='#0d1118', emblem=True, icon_bg='#0F3460'),  # Google Play (Dec 2026): the official emblem on the app's blue
   'body':    dict(id='in.duetpower.stem.humanbody', name='Human Body 360', icon=REPO + '/body/icons/icon-512.png', fit=1.0, bg='#0b0f17'),
   'space':   dict(id='in.duetpower.stem.solarsystem', name='Solar System 360', icon=REPO + '/space/icons/maskable-512.png', fit=1.0, bg='#05060c'),
   'drone':   dict(id='in.duetpower.stem.dronesim', name='Drone Simulator', icon=REPO + '/drone/icons/maskable-512.png', fit=1.0, bg='#0b0f17'),

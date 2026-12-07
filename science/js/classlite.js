@@ -143,7 +143,7 @@ export class ClassLite {
     if (typeof document === 'undefined') return;
     let el = document.querySelector('.dq-msg'); if (!el) { el = document.createElement('div'); el.className = 'dq-msg'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     if (appLink && !APPS.includes(appLink)) appLink = null; const an = appLink ? tx(APP_NAMES[appLink], this.L()) : '';
-    el.innerHTML = `${fromTeacher ? `<small>${esc(this.t('fromT'))}</small>` : ''}${esc(icon)} ${esc(text)}${appLink ? `<a href="${esc(APP_URL[appLink])}">${esc(this.t('openApp').replace('{a}', an))} ›</a>` : ''}`; el.style.display = '';
+    el.innerHTML = `${fromTeacher ? `<small>${esc(this.t('fromT'))}</small>` : ''}${esc(icon)} ${esc(text)}${appLink && !RELAY_ONLY() ? `<a href="${esc(APP_URL[appLink])}">${esc(this.t('openApp').replace('{a}', an))} ›</a>` : ''}`; el.style.display = '';
     clearTimeout(this._mt); this._mt = setTimeout(() => { el.style.display = 'none'; }, ms); this.dirty();
   }
   renderFreeze() {

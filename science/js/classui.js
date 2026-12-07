@@ -175,7 +175,8 @@ export class ClassUI {
     if (!text) return; this.note = { text, icon, from: fromTeacher, until: performance.now() + (fromTeacher ? 12000 : 6000) }; this.noteDirty = true;
     if (typeof document === 'undefined') return;
     let el = document.querySelector('.dc-msg'); if (!el) { el = document.createElement('div'); el.className = 'dc-msg'; document.body.appendChild(el); }
-    const link = appLink && APPS.includes(appLink) ? `<a href="${esc(APP_URL[appLink])}">${esc(this.t('openApp').replace('{a}', tx(APP_NAMES[appLink], this.L())))} ›</a>` : '';
+    // (inside the Android app another DUET app's page cannot open: the teacher's words are shown without a link)
+    const link = appLink && APPS.includes(appLink) && !RELAY_ONLY() ? `<a href="${esc(APP_URL[appLink])}">${esc(this.t('openApp').replace('{a}', tx(APP_NAMES[appLink], this.L())))} ›</a>` : '';
     el.innerHTML = `${fromTeacher ? `<small>${esc(this.t('fromT'))}</small>` : ''}${esc(icon)} ${esc(text)}${link}`; el.style.display = '';
     clearTimeout(this._mt); this._mt = setTimeout(() => { el.style.display = 'none'; }, fromTeacher ? 12000 : 6000);
   }
@@ -295,7 +296,8 @@ export class ClassUI {
     let doc = docId ? this.docById(docId) : null, hits = [], AL = L; // AL: the language of the answer (that of the question)
     if (!doc) { hits = this.index().search(q, L, { here, n: 5 }); const top = hits[0]; if (top && top.score > 1.2 && top.cover >= 0.4) { doc = top.doc; AL = top.lang || L; } }
     let ans = null;
-    const url = cstore.get('tutorUrl', '') || this.tutorUrl || '';
+    // (the Android apps never send a question out: their answers always come from the notes inside the app)
+    const url = typeof window !== 'undefined' && window.DuetNative ? '' : cstore.get('tutorUrl', '') || this.tutorUrl || '';
     if (url && navigator.onLine !== false) {
       this.chat.push({ wait: true }); this.renderPage(); this.ad.dirty && this.ad.dirty();
       try { const ctx = (doc ? [doc] : []).concat(hits.map((h) => h.doc)).filter((d, i, a) => a.indexOf(d) === i).slice(0, 4).map((d) => `${pick(d.title, 'en')}: ${pick(d.ans, 'en')}`);
@@ -321,7 +323,7 @@ export class ClassUI {
     try { r.start(); } catch (e) { this.rec = null; } this.renderPage();
   }
   askHTML(L) {
-    const sg = this.suggestions(); const canMic = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    const sg = this.suggestions(); const canMic = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && !window.DuetNative; // (the Android apps do not use the microphone)
     const msgs = this.chat.map((c) => c.me ? `<div class="me">${esc(c.text)}</div>` : c.wait ? `<div class="tu">…</div>` : `<div class="tu">${esc(c.text)}${c.src ? `<small>${esc(this.t('fromAct'))}: ${esc(c.src)}</small>` : ''}${c.ref ? `<button data-a="goto" data-ref="${esc(c.ref)}">${esc(this.t('openIt'))} ›</button>` : ''}</div>`).join('');
     return `<h2>🤖 ${esc(this.t('askT'))}</h2>${this.chat.length ? '' : `<p class="sub">${esc(this.t('askSub'))}</p>`}
       <div class="dc-chat">${msgs}</div>
