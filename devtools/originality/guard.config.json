@@ -1,7 +1,7 @@
 {
   "about": "duet-lms-media (public): what the originality guard reads – every app's own pages and scripts (not vendored libraries, models, media or devtools). Run from the repository root: node devtools/originality/originality-guard.mjs",
   "scan": ["robotics", "class", "science", "body", "drone", "maths", "physics", "chemistry", "biology", "space", "ar", "m3d", "index.html", "404.html", "support.html", "README.md"],
-  "ext": [".js", ".html", ".json", ".webmanifest", ".txt"],
+  "ext": [".js", ".html", ".json", ".webmanifest", ".txt", ".md"],
   "skip": ["node_modules", "lib", "libs", "models", "media", "env", "fonts", "tex", "icons", "brand", "store-art", "vendor", "draco", "basis"],
   "skipPaths": ["\\.min\\.js$", "^robotics/offline\\.json$", "offline\\.json$", "voices\\.json$", "/tts/"],
   "challenge": ["^robotics/js/dc[a-z]*\\.js$"],
