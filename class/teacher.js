@@ -297,7 +297,7 @@ function relayMsg(roll, m) { let s = S.students.get(roll); if (!s || s.via !== '
 let tt = 0; function toast(m) { const el = $('#toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 4200); }
 function beep() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.18); setTimeout(() => a.close(), 400); } catch (e) {} }
 function render() {
-  document.documentElement.lang = D.lang === 'hg' ? 'en' : D.lang; document.body.classList.toggle('bigtext', !!D.big);
+  document.documentElement.lang = D.lang === 'hg' ? 'hi-Latn' : D.lang; /* Hinglish: Hindi in Latin letters (Build 12) */ document.body.classList.toggle('bigtext', !!D.big);
   document.querySelectorAll('#langs button').forEach((b) => b.classList.toggle('on', b.dataset.l === D.lang));
   $('#b-classes').textContent = '☰ ' + t('classes'); const bb = $('#b-big'); bb.textContent = 'A+'; bb.title = t('big'); bb.setAttribute('aria-label', t('big')); const dx = $('#dlg-x'); dx.title = t('close'); dx.setAttribute('aria-label', t('close')); bb.classList.toggle('on', !!D.big); bb.setAttribute('aria-pressed', String(!!D.big)); const lg = $('#langs'); if (lg) lg.setAttribute('aria-label', t('lang')); // (Build 12: the language group's screen-reader name too)
   const C = cls(); $('#cname').textContent = C ? (C.name || '') : '';

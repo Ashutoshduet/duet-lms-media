@@ -396,7 +396,7 @@ public class LmsActivity extends ComponentActivity {
                 if (a.has("wifiOnly")) { store.wifiOnly = a.optBoolean("wifiOnly", true); e.putBoolean("wifiOnly", store.wifiOnly); store.kick(); }
                 if (a.has("words")) {
                     JSONObject j = a.optJSONObject("words"); Map<String, String> m = new HashMap<>();
-                    if (j != null) for (Iterator<String> it = j.keys(); it.hasNext(); ) { String k = it.next(); m.put(k, j.optString(k)); }
+                    if (j != null) for (Iterator<String> it = j.keys(); it.hasNext(); ) { String k = it.next(); if (!j.isNull(k)) m.put(k, j.optString(k)); }   // a JSON null is no word (never the text "null")
                     words = LmsCore.words(m); e.putString("words", LmsCore.wordsEncode(words));
                 }
                 if (a.has("zoom")) { int z = Math.max(80, Math.min(200, a.optInt("zoom", 100))); e.putInt("zoom", z); ui.post(() -> { if (web != null) web.getSettings().setTextZoom(z); }); }

@@ -47,13 +47,18 @@ test('every t3() text of Robotics Lab 360 and the Quest class pages has English,
   assert.deepEqual(problems, []);
 });
 
-test('the challenge server answers in Robotics Lab 360 (dcui.js E) are in all three languages', () => {
+test('the challenge server answers in Robotics Lab 360 (dcui.js E): every code and key, in all three languages', () => {
   const src = read('robotics/js/dcui.js');
   const start = src.indexOf('const E = {'), end = src.indexOf('\n};', start);
   assert.ok(start > 0 && end > start);
   const E = new Function('t3', `return ${src.slice(start + 10, end + 2)};`)((en, hi, hg) => ({en, hi, hg}));
   const problems = [];
-  for (const code of ['csrf', 'login', 'profile', 'closed', 'soon', 'tries', 'join', 'start', 'rate', 'who', 'certs']) if (!E[code]) problems.push(`dcui.js E: no words for "${code}"`);
+  // the codes challenge.php sends (the same as before Build 12), the server's own answers, and the keys beside the codes
+  const codes = ['csrf', 'login', 'profile', 'server', 'db', 'json', 'method', 'origin', 'perm', 'unknown', 'not_installed', 'bad_op', 'forbidden', 'school', 'round', 'student', 'closed', 'soon', 'band', 'task', 'join', 'tries', 'data', 'who', 'score', 'start', 'certs', 'rate', 'sub', 'open', 'late', 'decided', 'named', 'entry', 'name', 'dates', 'tasks', 'type'];
+  const keys = ['teachers_only', 'admins_only', 'not_allowed', 'no_school', 'which_school', 'band_pick', 'band_empty', 'task_none', 'task_band', 'tries_left', 'tries_range', 'data_empty', 'code_long', 'circuit_bad', 'data_big', 'rate_day', 'rate_wait', 'rate_lookup', 'started_late', 'certs_sent', 'certs_late', 'certs_after', 'open_after', 'late_list', 'late_wait', 'tasks_max', 'tasks_pick', 'tasks_used', 'json_only'];
+  for (const code of [...codes, ...keys]) if (!E[code]) problems.push(`dcui.js E: no words for "${code}"`);
+  // the key first, then the code, then the server's own text
+  assert.match(src, /txt: j && \(\(j\.key && E\[j\.key\]\) \|\| E\[j\.code\]\)/);
   for (const [code, r] of Object.entries(E)) checkRow(`dcui.js E.${code}`, r.en, r.hi, r.hg, problems);
   assert.deepEqual(problems, []);
 });
