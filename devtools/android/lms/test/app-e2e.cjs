@@ -292,7 +292,8 @@ const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
     await p.evaluate(() => DuetApp.back());
     // the class report: "Download for Excel" saves a CSV in Downloads; "Print / save as PDF" goes to Android printing
     await p.evaluate(() => { location.hash = '#/teacher'; }); await p.waitForTimeout(2000);
-    const rep = p.locator('button, a', { hasText: /School report|स्कूल रिपोर्ट|School report/i }).first();
+    // the report opens from the Teacher Panel's button (Build 11 named it Class Pulse; [data-ds-btn] in every language)
+    const rep = p.locator('[data-ds-btn]').first();
     if (await rep.isVisible().catch(() => false)) { await rep.click(); await p.waitForTimeout(2500); }
     const csvBtn = p.locator('[data-act=csv]').first();
     if (await csvBtn.isVisible().catch(() => false)) { await csvBtn.click(); await p.waitForTimeout(2000); }
@@ -303,7 +304,8 @@ const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
     await p.evaluate(() => DuetApp.back()); await p.waitForTimeout(500);
     // links out: the Robotics Lab opens in its app or the browser, never inside the LMS page
     await p.goto(LMS + '#/lesson/kc-arm-01'); await p.waitForTimeout(2000);
-    const labTab = p.locator('main nav button.subtab', { hasText: /virtual|Virtual/i }).first(); if (await labTab.isVisible().catch(() => false)) await labTab.click();
+    // the lesson's lab tab (Build 11/12: "Test on the 360 bench" / "360 बेंच पर आज़माएँ" / "360 bench par aazmao")
+    const labTab = p.locator('main nav button.subtab', { hasText: /virtual|360/i }).first(); if (await labTab.isVisible().catch(() => false)) await labTab.click();
     await p.waitForTimeout(800);
     const lab = p.locator('main a[href*="robotics/lab"]').first();
     if (await lab.isVisible().catch(() => false)) await lab.click();

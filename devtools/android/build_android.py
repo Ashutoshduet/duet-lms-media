@@ -40,23 +40,31 @@ def viewer_libs(front):
                 found.update(VIEWER_LIB.findall(open(os.path.join(root, n), encoding='utf-8', errors='replace').read()))
     return sorted(u for u in found if '..' not in u)
 
-def lms_icon(path):
-    # the LMS icon: an open book with the DUET STEM spark, white on DUET orange (drawn here, nothing copied)
-    n = 1024; im = Image.new('RGBA', (n, n), '#e2601b'); d = ImageDraw.Draw(im)
-    cx, top, bot = n // 2, 330, 760
-    d.polygon([(cx, top + 40), (cx - 330, top), (cx - 330, bot - 40), (cx, bot)], fill='#ffffff')
-    d.polygon([(cx, top + 40), (cx + 330, top), (cx + 330, bot - 40), (cx, bot)], fill='#fde7da')
-    d.line([(cx, top + 40), (cx, bot)], fill='#e2601b', width=14)
-    for i in range(4):
-        y = top + 120 + i * 85
-        d.line([(cx - 270, y - 18), (cx - 60, y)], fill='#f2b28f', width=16); d.line([(cx + 60, y), (cx + 270, y - 18)], fill='#f2b28f', width=16)
-    sx, sy, r = cx, 215, 62   # the spark
-    d.ellipse((sx - r, sy - r, sx + r, sy + r), fill='#ffffff')
-    for k in range(8):
-        import math
-        a = k * math.pi / 4; d.line([(sx + math.cos(a) * (r + 22), sy + math.sin(a) * (r + 22)), (sx + math.cos(a) * (r + 62), sy + math.sin(a) * (r + 62))], fill='#ffffff', width=22)
-    d.ellipse((sx - 26, sy - 26, sx + 26, sy + 26), fill='#e2601b')
-    os.makedirs(os.path.dirname(path), exist_ok=True); im.convert('RGB').save(path)
+# the official DUET STEM logo exactly as supplied ("DUET" + the orange circle with flask, DNA and atoms + "STEM"; light text)
+LOGO = REPO + '/robotics/brand/duet-stem-logo-light.png'
+
+def emblem():
+    """the emblem of the official logo (the orange circle with flask, DNA and atoms), cut out of the supplied file as it is:
+    not redrawn, not recoloured; only the square around the circle is kept (the guard below fails the build if any
+    lettering would come with it)"""
+    im = Image.open(LOGO).convert('RGBA'); W, H = im.size; px = im.load()
+    orange = lambda p: p[3] > 100 and p[0] > 200 and 60 < p[1] < 170 and p[2] < 90
+    pts = [(x, y) for y in range(H) for x in range(W) if orange(px[x, y])]
+    if not pts: sys.exit('no orange emblem in ' + LOGO)
+    x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts); y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
+    cx, cy, r = (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) / 2 + 6
+    box = (round(cx - r), round(cy - r), round(cx + r), round(cy + r)); em = im.crop(box)
+    b = em.tobytes()
+    for p in (b[i:i + 4] for i in range(0, len(b), 4)):   # the lettering is cream (r, g, b nearly equal); the emblem is only orange (and its soft edge)
+        if p[3] > 16 and not (p[0] > 150 and p[0] - p[2] > 90): sys.exit('the emblem crop %s would take lettering with it' % (box,))
+    return em
+
+def lms_icon(path, frac=0.60):
+    # the LMS icon: the official logo's emblem, scaled evenly, inside the adaptive-icon safe zone (66 of 108 dp) of a
+    # transparent square; icons() puts it on the app's background colour
+    n = 1024; im = Image.new('RGBA', (n, n), (0, 0, 0, 0)); s = int(n * frac)
+    im.alpha_composite(emblem().resize((s, s), Image.LANCZOS), ((n - s) // 2, (n - s) // 2))
+    os.makedirs(os.path.dirname(path), exist_ok=True); im.save(path)
     return path
 
 def content_lms(dst):
