@@ -21,7 +21,7 @@ APPS = {
   'robotics': dict(id='in.duetpower.stem.roboticslab', name='Robotics Lab 360', icon=REPO + '/robotics/icons/maskable-512.png', fit=1.0, bg='#0b0f17', emblem=True, icon_bg='#0E3A2F'),
   'maths':   dict(id='in.duetpower.stem.mathslab', name='Maths Lab 360', icon=REPO + '/maths/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
   # the one-subject labs run the Science Lab's code too (their pages have <base href="../science/">), laid out like Maths
-  'physics':   dict(id='in.duetpower.stem.physicslab', name='Physics Lab 360', icon=REPO + '/physics/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
+  'physics':   dict(id='in.duetpower.stem.physicslab', name='Physics Lab 360', icon=REPO + '/physics/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False, emblem=True, icon_bg='#3B1E5E'),  # Play: the emblem on Physics purple
   'chemistry': dict(id='in.duetpower.stem.chemistrylab', name='Chemistry Lab 360', icon=REPO + '/chemistry/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
   'biology':   dict(id='in.duetpower.stem.biologylab', name='Biology Lab 360', icon=REPO + '/biology/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
   # the DUET STEM LMS: the live LMS (duetpower.in/lms) with offline lessons; portrait on phones, landscape on panels

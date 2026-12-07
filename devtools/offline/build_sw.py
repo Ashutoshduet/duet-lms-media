@@ -44,7 +44,8 @@ SUBJECT_APPS = {
   'biology': dict(title='DUET Biology Lab 360', h1='Biology Lab 360', tag='Biology · Class 6–10', voices='subject_voices.mjs',
                   desc='Biology in 3D and VR: cells under a real microscope, plants, food chains and ecosystems in real places. NCERT Class 6–10, in English, Hindi and Hinglish.'),
 }
-FROM_SCIENCE = ('js/', 'lib/', 'fonts/', 'brand/', 'tex/', 'duetoffline.js', 'duetperf.js', 'duetboard.js', 'voice/manifest.json')
+# (credits.html: the lab's "3D models, photos and their licences" link opens it – inside the Android apps too, Dec 2026)
+FROM_SCIENCE = ('js/', 'lib/', 'fonts/', 'brand/', 'tex/', 'duetoffline.js', 'duetperf.js', 'duetboard.js', 'voice/manifest.json', 'credits.html')
 MATHS_FROM_SCIENCE = FROM_SCIENCE  # (kept for older scripts)
 # Physics, Chemistry and Biology Lab also need the lab's light, the languages, the shared models, the product photos and
 # the microscope plates. Only Biology Lab carries the ecosystem and plant models.
