@@ -1492,7 +1492,7 @@ class App {
     });
     el.addEventListener('pointerleave', () => this.setHover(null));
     for (const l of MAIN_LANGS) $('#lang-' + l).onclick = () => { this.audio.unlock(); this.setLang(l); };
-    if ($('#lang-more')) $('#lang-more').onclick = (e) => { this.audio.unlock(); langMenu(e.currentTarget, this.lang, LANG_LABEL, (l) => this.setLang(l), { en: 'The 8 other Indian languages are machine translated.', hi: 'बाकी 8 भारतीय भाषाएँ मशीन से अनुवादित हैं।', hg: 'Baaki 8 Indian languages machine se translate hui hain.' }[this.lang] || 'The 8 other Indian languages are machine translated.'); };
+    if ($('#lang-more')) $('#lang-more').onclick = (e) => { this.audio.unlock(); langMenu(e.currentTarget, this.lang, LANG_LABEL, (l) => this.setLang(l), window.DuetNative ? null : { en: 'The 8 other Indian languages are machine translated.', hi: 'बाकी 8 भारतीय भाषाएँ मशीन से अनुवादित हैं।', hg: 'Baaki 8 Indian languages machine se translate hui hain.' }[this.lang] || 'The 8 other Indian languages are machine translated.'); };
     $('#btn-sfx').onclick = () => { this.audio.unlock(); this.action('sfx'); };
     $('#btn-organs').onclick = () => document.body.classList.toggle('organs-open');
     $('#psearch').oninput = () => this.buildPartList();

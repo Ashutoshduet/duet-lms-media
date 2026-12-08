@@ -13,8 +13,12 @@ APPS = {
   # Google Play (Dec 2026): Human Body 360, Solar System 360 and Drone Simulator take no lab files from the website
   # (updates=False: what is in the AAB is what reviewers and users get); the Drone Simulator has no camera permission at
   # all (camera=False, owner's rule: it never uses the camera)
-  'body':    dict(id='in.duetpower.stem.humanbody', name='Human Body 360', icon=REPO + '/body/icons/icon-512.png', fit=1.0, bg='#0b0f17', updates=False),
-  'space':   dict(id='in.duetpower.stem.solarsystem', name='Solar System 360', icon=REPO + '/space/icons/maskable-512.png', fit=1.0, bg='#05060c', updates=False),
+  # exclude: files of the website that are not put into the Android app – Human Body 360's eight machine-translated
+  # languages (the app offers English, हिंदी and Hinglish), and ten landing photos of Solar System 360 whose licences do
+  # not allow commercial use (JAXA, ESA Standard Licence, Soviet mission data; space/index.html leaves them out too)
+  'body':    dict(id='in.duetpower.stem.humanbody', name='Human Body 360', icon=REPO + '/body/icons/icon-512.png', fit=1.0, bg='#0b0f17', updates=False, exclude=('i18n/',)),
+  'space':   dict(id='in.duetpower.stem.solarsystem', name='Solar System 360', icon=REPO + '/space/icons/maskable-512.png', fit=1.0, bg='#05060c', updates=False,
+                  exclude=tuple(f'img/land/{n}.jpg' for n in ('hayabusa2-2', 'hayabusa2-3', 'hayabusa2-4', 'slim-3', 'philae-1', 'philae-2', 'venera-9-1', 'venera-9-1-t', 'venera-9-2', 'venera-9-2-t', 'venera-13-1', 'venera-13-1-t', 'venera-13-2', 'venera-13-2-t'))),
   'drone':   dict(id='in.duetpower.stem.dronesim', name='Drone Simulator', icon=REPO + '/drone/icons/maskable-512.png', fit=1.0, bg='#0b0f17', updates=False, camera=False),
   # Maths Lab 360 runs the Science Lab's code: inside the app the files sit at app/science/ and app/maths/ as on the website
   # Robotics Lab 360 is signed with the same upload key as every other DUET app (Nov 2026: a build of 20 Nov used a separate
@@ -157,10 +161,13 @@ def content(app):
     dst = os.path.join(R, 'webcontent/src/main/assets'); shutil.rmtree(dst, ignore_errors=True); os.makedirs(dst + '/app')
     if APPS[app].get('lms'): shutil.rmtree(dst + '/app'); return content_lms(dst)
     if app in ('maths', 'physics', 'chemistry', 'biology'): return content_maths(dst, app)
-    man = json.load(open(f'{REPO}/{app}/offline.json'))
+    man = json.load(open(f'{REPO}/{app}/offline.json')); ex = APPS[app].get('exclude', ())
+    if ex: man['files'] = {p: v for p, v in man['files'].items() if not any(p == e or (e.endswith('/') and p.startswith(e)) for e in ex)}
     for p in man['files']:
         os.makedirs(os.path.dirname(f'{dst}/app/{p}'), exist_ok=True); shutil.copy2(f'{REPO}/{app}/{p}', f'{dst}/app/{p}')
-    shutil.copy2(f'{REPO}/{app}/offline.json', f'{dst}/app/offline.json'); shutil.copy2(f'{REPO}/licences.json', f'{dst}/licences.json')
+    if ex: json.dump(man, open(f'{dst}/app/offline.json', 'w'), separators=(',', ':'))  # the app's own list: only what it carries
+    else: shutil.copy2(f'{REPO}/{app}/offline.json', f'{dst}/app/offline.json')
+    shutil.copy2(f'{REPO}/licences.json', f'{dst}/licences.json')
     return man
 
 def content_maths(dst, sub='maths'):

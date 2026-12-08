@@ -3,8 +3,11 @@ import { JOURNEYS, PARTS as BASE, SYSTEMS, T } from './data.js';
 
 import { XLANGS, XLABEL } from './xlang.js';
 export const MAIN_LANGS = ['en', 'hi', 'hg']; // with their own buttons; the 8 other Indian languages are in the language menu
-export const LANGS = [...MAIN_LANGS, ...XLANGS];
-export const LANG_LABEL = { en: 'English', hi: 'हिंदी', hg: 'Hinglish', ...XLABEL };
+// the Android app (Google Play, Dec 2026) offers only English, हिंदी and Hinglish: the eight machine-translated languages
+// stay on the website (their texts are not inside the app)
+const ANDROID = typeof window !== 'undefined' && !!window.DuetNative;
+export const LANGS = ANDROID ? [...MAIN_LANGS] : [...MAIN_LANGS, ...XLANGS];
+export const LANG_LABEL = { en: 'English', hi: 'हिंदी', hg: 'Hinglish', ...(ANDROID ? {} : XLABEL) };
 export const LANG_SHORT = { en: 'EN', hi: 'हिं', hg: 'HG', ...XLABEL };
 
 // UI words (merged with content.json "ui")
