@@ -38,6 +38,17 @@ const SCENES = {
     ['7-ask', async (p) => { await run(p, "app.cls.openAsk(); await new Promise((r) => setTimeout(r, 400)); await app.cls.ask('What does the heart do?'); return true"); await sleep(1500); }, 'en'],
     ['8-code-screen', async (p) => { await run(p, "DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }, 'hi'],
   ],
+  // Solar System 360 (its screens are English; the code screen follows the narration language)
+  space: [
+    ['1-solar-system', async (p) => { await run(p, "location.hash = '#home'; return true"); await sleep(6000); }],
+    ['2-jupiter', async (p) => { await run(p, "location.hash = '#jupiter'; return true"); await sleep(6000); }],
+    ['3-spacecraft', async (p) => { await run(p, "location.hash = '#craft-jwst'; return true"); await sleep(9000); }],
+    ['4-chandrayaan3-landing', async (p) => { await run(p, "location.hash = '#land-chandrayaan3'; return true"); await sleep(5000); }],
+    ['5-milky-way', async (p) => { await run(p, "location.hash = '#sky'; return true"); await sleep(8000); }],
+    ['6-ar-vr', async (p) => { await run(p, "location.hash = '#xr'; return true"); await sleep(6000); }],
+    ['7-space-lab-box', async (p) => { await run(p, "location.hash = '#xr'; await new Promise((r) => setTimeout(r, 2500)); const b = [...document.querySelectorAll('#xrModes button, #xrModes a')].find((x) => /VR box/i.test(x.textContent)); if (b) b.click(); return !!b"); await sleep(9000); }],
+    ['8-code-screen', async (p) => { await run(p, "try { localStorage.setItem('ss360-narr', 'hi'); } catch (e) {} DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }, 'hi'],
+  ],
 };
 (async () => {
   const GOOD = 'DUET-TEST-ZZZZ-0007', h = codeHash(GOOD);
