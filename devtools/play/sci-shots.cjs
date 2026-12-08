@@ -33,7 +33,7 @@ const PLANS = {
             ['5-stomata-en', 'en', 'bio10_stomata', 9, 3], ['6-list-hi', 'hi', '#list'], ['7-ask-en', 'en', '#ask'], ['8-code-screen-en', 'en', '#code']],
     tab7: [['1-onion-cells-en', 'en', 'bio8_onion_peel', 7, 4], ['2-desert-en', 'en', 'bw6_desert', 9, 3], ['3-coral-reef-en', 'en', 'bw9_reef_phyla', 2, 3], ['6-list-en', 'en', '#list']],
     tab10: [['1-onion-cells-en', 'en', 'bio8_onion_peel', 7, 4], ['4-lotus-pond-en', 'en', 'bw6_pond_adapt', 9, 3], ['5-stomata-en', 'en', 'bio10_stomata', 9, 3], ['6-list-en', 'en', '#list']],
-    ask: ['bio8_onion_peel', 'Why do onion cells have a cell wall?'], code: null, listClass: 7 }, // (Class 7: every title in Hindi; the 13 microscope experiments of Classes 8–10 are in English only)
+    ask: ['bio8_onion_peel', 'Why do onion cells have a cell wall?'], code: null }, // (the list shows Class 8: its microscope experiments are in Hindi and Hinglish too since 1.1.1)
 };
 const APPN = process.env.APP || 'science'; const PLAN = PLANS[APPN];
 async function waitExp(p, id) { for (let i = 0; i < 40; i++) { await sleep(500); if (await p.evaluate(() => app.runner.exp && app.runner.exp.id).catch(() => null) === id) return true; } return false; }
