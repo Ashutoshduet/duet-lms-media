@@ -1,7 +1,7 @@
 // DUET Science Lab 360 – Google Play screenshots from the app's content as inside the APK (sci-smoke.cjs serves it at the
 // Android app's address, offline). Experiments outside the free demo are opened with the full version switched on in the
 // test browser only (no school code is used or needed). SIZES=phone|tab7|tab10, ONLY=<name prefixes>, SHOTS=<out dir>,
-// APP=science|physics (with PAGE and SUBJS for sci-smoke.cjs's open())
+// APP=science|physics|chemistry (with PAGE and SUBJS for sci-smoke.cjs's open())
 const path = require('path'), fs = require('fs');
 const { open, toDemo, sleep } = require('./sci-smoke.cjs');
 const OUT = process.env.SHOTS; fs.mkdirSync(OUT, { recursive: true });
@@ -22,6 +22,12 @@ const PLANS = {
     tab7: [['1-torch-en', 'en', 'p7_torch', 9, 3], ['2-compass-en', 'en', 'p8_compass_wire', 9, 3], ['3-freefall-en', 'en', 'pw9_free_fall', 9, 3], ['6-list-en', 'en', '#list']],
     tab10: [['1-torch-en', 'en', 'p7_torch', 9, 3], ['4-magnets-en', 'en', 'p6_magnetic_materials', 9, 3], ['5-reflection-en', 'en', 'p10_reflection', 3, 3], ['6-list-en', 'en', '#list']],
     ask: ['p7_torch', 'Why does a torch need two cells the right way round?'], code: null },
+  chemistry: {
+    phone: [['1-magnesium-en', 'en', 'mg_burn', 2, 4], ['2-tyndall-hi', 'hi', 'tyndall', 1, 4], ['3-iron-nail-hg', 'hg', 'fe_cuso4', 9, 3], ['4-turmeric-en', 'en', 'turmeric', 9, 3],
+            ['5-electrolysis-en', 'en', 'electrolysis10', 9, 3], ['6-list-hi', 'hi', '#list'], ['7-ask-en', 'en', '#ask'], ['8-code-screen-en', 'en', '#code']],
+    tab7: [['1-magnesium-en', 'en', 'mg_burn', 2, 4], ['2-tyndall-en', 'en', 'tyndall', 1, 4], ['3-iron-nail-en', 'en', 'fe_cuso4', 9, 3], ['6-list-en', 'en', '#list']],
+    tab10: [['1-magnesium-en', 'en', 'mg_burn', 2, 4], ['4-turmeric-en', 'en', 'turmeric', 9, 3], ['5-electrolysis-en', 'en', 'electrolysis10', 9, 3], ['6-list-en', 'en', '#list']],
+    ask: ['mg_burn', 'Why does magnesium burn with a bright white light?'], code: null },
 };
 const APPN = process.env.APP || 'science'; const PLAN = PLANS[APPN];
 async function waitExp(p, id) { for (let i = 0; i < 40; i++) { await sleep(500); if (await p.evaluate(() => app.runner.exp && app.runner.exp.id).catch(() => null) === id) return true; } return false; }
