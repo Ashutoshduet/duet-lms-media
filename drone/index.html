@@ -85,7 +85,7 @@ kbd{font-family:var(--f-mono);font-size:.72em;padding:1px 5px;border:1px solid v
 #toast.ok{border-color:rgba(63,214,139,.6)}
 
 /* lesson panel */
-#lesson{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 62px);width:270px;max-width:calc(100vw - 28px);
+#lesson{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:max(calc(env(safe-area-inset-top,0px) + 62px),calc(var(--barB,0px) + 6px));width:270px;max-width:calc(100vw - 28px);
   background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;z-index:4;backdrop-filter:blur(6px)}
 #lesson h3{margin:0 0 8px;font-family:var(--f-display);font-size:15px;letter-spacing:.03em}
 #lesson ol{margin:0;padding:0;list-style:none;display:grid;gap:6px;counter-reset:t}
@@ -3627,6 +3627,8 @@ function resize() {
   remoteUI.dirty = true;
 }
 addEventListener('resize', resize);
+// the task list starts below the top bar, also when its buttons wrap onto a second row (longer Hindi words)
+if (window.ResizeObserver) new ResizeObserver(() => { const b = $('#bar'); if (b) document.documentElement.style.setProperty('--barB', Math.round(b.getBoundingClientRect().bottom) + 'px'); }).observe($('#bar'));
 const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
 let _barB = 0, _barT = 0;
 function barBottom() { const n = performance.now(); if (n - _barT > 500) { _barT = n; const r = $('#bar').getBoundingClientRect(); _barB = r.bottom; } return _barB; }
