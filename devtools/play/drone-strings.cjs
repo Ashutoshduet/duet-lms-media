@@ -7,6 +7,7 @@ const fs = require('fs');
   const h = codeHash('DUET-TEST-ZZZZ-0007');
   const store = { 'duet.lic.v1': JSON.stringify({ h, u: '2099-12-31', a: ['drone'], n: '', k: '0007', t: Date.now() }) };
   const route = (ctx) => ctx.route(/^https:\/\/appassets\.androidplatform\.net\/licences\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ codes: { [h]: { u: '2099-12-31', a: ['drone'], n: 0 } } }) }));
+  const PH = process.env.PHASE || 'menus';
   const { ctx, p } = await open({ name: 'strings', store, route, vp: { width: 800, height: 450 }, dsf: 1, settle: 1500 });
   await p.evaluate(() => {
     const S = window.__seen = new Map(); const add = (t, where) => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t && /[A-Za-z]{2}/.test(t)) S.set(t, S.get(t) || where); };
@@ -17,7 +18,7 @@ const fs = require('fs');
   });
   const D = (code) => run(p, code);
   const key = async (k, ms = 120) => { await p.keyboard.down(k); await sleep(ms); await p.keyboard.up(k); await sleep(250); };
-  for (const m of ['village', 'solar', 'valley']) {
+  if (PH === 'menus') for (const m of ['village', 'solar', 'valley']) {
     await D(`DUET_SIM.loadMap('${m}'); return true`); await sleep(800);
     for (const d of ['racer', 'camera', 'whoop']) {
       await D(`DUET_SIM.selectDrone('${d}'); document.getElementById('menu').hidden = false; return true`);
@@ -29,18 +30,21 @@ const fs = require('fs');
       await p.evaluate(() => { document.getElementById('bSet2').click(); }); await sleep(400); await p.evaluate(() => document.getElementById('bSetClose').click());
     }
   }
-  await p.evaluate(() => { document.getElementById('bHelp').click(); }); await sleep(300); await p.evaluate(() => document.getElementById('bHelpClose').click());
-  await p.evaluate(() => { document.getElementById('bGal').click(); }); await sleep(300); await p.evaluate(() => document.getElementById('bGalClose').click());
+  if (PH === 'menus') { await p.evaluate(() => { document.getElementById('bHelp').click(); }); await sleep(300); await p.evaluate(() => document.getElementById('bHelpClose').click());
+  await p.evaluate(() => { document.getElementById('bGal').click(); }); await sleep(300); await p.evaluate(() => document.getElementById('bGalClose').click()); }
   // flights: every mission with the camera drone and the racer, and the key commands
-  for (const [m, x, d] of [['village', 'free', 'camera'], ['village', 'lesson', 'camera'], ['village', 'race', 'racer'], ['solar', 'inspect', 'camera'], ['valley', 'rescue', 'camera'], ['village', 'free', 'racer'], ['village', 'free', 'whoop']]) {
+  const FL = [['village', 'free', 'camera'], ['village', 'lesson', 'camera'], ['village', 'race', 'racer'], ['solar', 'inspect', 'camera'], ['valley', 'rescue', 'camera'], ['village', 'free', 'racer'], ['village', 'free', 'whoop']];
+  for (const [m, x, d] of PH.startsWith('fly:') ? [FL[+PH.slice(4)]] : []) {
     await D(`DUET_SIM.loadMap('${m}'); DUET_SIM.selectDrone('${d}'); DUET_SIM.S.mission = '${x}'; DUET_SIM.mission.start('${x}'); document.getElementById('bFly').click(); return true`); await sleep(1500);
     for (const k of ['Enter', 'KeyT', 'KeyW', 'KeyC', 'KeyC', 'KeyC', 'KeyC', 'KeyK', 'KeyJ', 'KeyJ', 'Space', 'KeyH', 'KeyL', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyB', 'KeyB', 'KeyI', 'KeyI', 'KeyG', 'KeyG', 'KeyN', 'KeyN', 'KeyO', 'KeyO', 'KeyZ', 'KeyZ', 'BracketLeft', 'BracketRight', 'KeyM', 'KeyM', 'KeyP', 'KeyP', 'KeyX', 'KeyV', 'KeyV', 'KeyR', 'KeyE']) await key(k, k === 'KeyW' ? 1500 : 120);
     await sleep(600); await p.evaluate(() => { document.getElementById('bMenu').click(); }); await sleep(500);
   }
   // the class sheet and the code screen
-  await p.evaluate(() => { const c = window.DUET_SIM.cls; if (c) c.openPage('join'); }); await sleep(400); await p.evaluate(() => { const c = window.DUET_SIM.cls; if (c) c.closePage(); });
-  await p.evaluate(() => { DuetGate.state = 'need'; DuetGate.open('locked'); }); await sleep(300);
+  if (PH === 'menus') await p.evaluate(() => { const c = window.DUET_SIM.cls; if (c) c.openPage('join'); }); await sleep(400); await p.evaluate(() => { const c = window.DUET_SIM.cls; if (c) c.closePage(); });
+  if (PH === 'menus') { await p.evaluate(() => { DuetGate.state = 'need'; DuetGate.open('locked'); }); await sleep(300); }
+  let prev = []; try { prev = JSON.parse(fs.readFileSync(process.env.OUT, 'utf8')); } catch (e) {}
   const out = await p.evaluate(() => [...window.__seen.entries()]);
-  fs.writeFileSync(process.env.OUT, JSON.stringify(out, null, 0)); console.log('strings', out.length, 'errors', p.errs.length, p.errs.slice(0, 3).join(' / '));
+  const all = new Map(prev); for (const [k, v] of out) if (!all.has(k)) all.set(k, v);
+  fs.writeFileSync(process.env.OUT, JSON.stringify([...all.entries()], null, 0)); console.log(PH, 'strings', out.length, 'total', all.size, 'errors', p.errs.length, p.errs.slice(0, 3).join(' / '));
   await ctx.close();
 })().catch((e) => { console.log('ERR', e.stack || e.message); process.exit(1); });
