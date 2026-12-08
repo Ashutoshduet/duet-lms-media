@@ -43,10 +43,10 @@ const SCENES = {
     ['1-solar-system', async (p) => { await run(p, "location.hash = '#home'; return true"); await sleep(6000); }],
     ['2-jupiter', async (p) => { await run(p, "location.hash = '#jupiter'; return true"); await sleep(6000); }],
     ['3-spacecraft', async (p) => { await run(p, "location.hash = '#craft-jwst'; return true"); await sleep(9000); }],
-    ['4-chandrayaan3-landing', async (p) => { await run(p, "location.hash = '#land-chandrayaan3'; return true"); await sleep(5000); }],
+    ['4-chandrayaan3-landing', async (p) => { await run(p, "location.hash = '#land-chandrayaan3'; await new Promise((r) => setTimeout(r, 2500)); document.querySelector('#landDetail').scrollIntoView({ block: 'start' }); return true"); await sleep(3000); }],
     ['5-milky-way', async (p) => { await run(p, "location.hash = '#sky'; return true"); await sleep(8000); }],
     ['6-ar-vr', async (p) => { await run(p, "location.hash = '#xr'; return true"); await sleep(6000); }],
-    ['7-space-lab-box', async (p) => { await run(p, "location.hash = '#xr'; await new Promise((r) => setTimeout(r, 2500)); const b = [...document.querySelectorAll('#xrModes button, #xrModes a')].find((x) => /VR box/i.test(x.textContent)); if (b) b.click(); return !!b"); await sleep(9000); }],
+    ['7-gallery', async (p) => { await run(p, "location.hash = '#gallery'; return true"); await sleep(5000); }],
     ['8-code-screen', async (p) => { await run(p, "try { localStorage.setItem('ss360-narr', 'hi'); } catch (e) {} DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }, 'hi'],
   ],
 };
