@@ -234,25 +234,38 @@ def cmd_run(max_chars, apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
     c = sum(chars(j) for j in todo)
     print(f'{len(todo)} clips, {c:,} characters with {VOICE} ({", ".join(apps)})', flush=True)
     if c > max_chars: sys.exit(f'stopped before any call: {c:,} characters is over --max-chars {max_chars:,} (split the run with --app)')
-    key = api_key(); lock = threading.Lock(); n = [0]; t0 = time.time()
+    first, copies = [j for j in todo if not j.get('copyOf')], [j for j in todo if j.get('copyOf')]
+    key = api_key() if first else None  # a run of copies only makes no call and does not read the key
+    lock = threading.Lock(); n = [0]; t0 = time.time(); failed = []; stop = threading.Event()
     for j in todo: os.makedirs(os.path.dirname(j['out']), exist_ok=True)
 
     def one(j):
-        voice_one(key, j)
+        if stop.is_set() and not j.get('copyOf'): return  # after a failed call the rest of the voicing is left for the next run
+        try: voice_one(key, j)
+        except Exception as e: failed.append((j['key'], str(e)[:200])); stop.set(); return  # (a copy: its file could not be copied)
+        except SystemExit as e: failed.append((j['key'], str(e)[:200])); stop.set(); return  # call() gives up with SystemExit
         with lock:
             done[j['key']] = done_mark(j); n[0] += 1
             if n[0] % 50 == 0: save_done(done); print(f'{n[0]}/{len(todo)} in {time.time() - t0:.0f}s', flush=True)
 
-    # copies of a Hindi clip are made after that clip
-    first, copies = [j for j in todo if not j.get('copyOf')], [j for j in todo if j.get('copyOf')]
-    ex = cf.ThreadPoolExecutor(4)
+    # every new voice first, the copies last; a copy is made only if its Hindi clip has the new voice NOW (checked right
+    # before the copy), so a Hindi clip whose call failed can never let its old Piper clip be copied into Hinglish
+    waiting = 0; ex = cf.ThreadPoolExecutor(4)
     try:
         for f in cf.as_completed([ex.submit(one, j) for j in first]): f.result()
-        for j in copies: one(j)
+        ex.shutdown(wait=True)
+        for j in copies:
+            if done.get(j['src_key']) != j['src_mark']: waiting += 1; continue
+            one(j)
     except BaseException:
         ex.shutdown(wait=True, cancel_futures=True); raise
     finally: ex.shutdown(wait=True); save_done(done)
-    print(f'ALL DONE {n[0]} clips in {time.time() - t0:.0f}s' + ('; now run: python3 manifest.py' if 'science' in apps else ''), flush=True)
+    left = len(first) - sum(1 for j in first if done.get(j['key']) == done_mark(j))
+    print(f'{n[0]} clips made in {time.time() - t0:.0f}s; {len(failed)} failed, {left} voices not made, {waiting} Hinglish copies waiting for their Hindi clips', flush=True)
+    if failed:
+        for k, e in failed[:5]: print(f'  failed: {k}: {e}', flush=True)
+        sys.exit('stopped after a failed call: start the same run again to finish (what is done is kept)')
+    print('ALL DONE' + ('; now run: python3 manifest.py' if 'science' in apps else ''), flush=True)
 
 
 if __name__ == '__main__':
