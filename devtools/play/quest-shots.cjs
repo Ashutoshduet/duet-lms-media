@@ -40,14 +40,15 @@ const SCENES = {
     ['8-code-screen', async (p) => { await run(p, "DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }, 'hi'],
   ],
   // Solar System 360 (its screens are English; the code screen follows the narration language)
+  // Solar System 360: [name, what to do, UI language] (English, हिन्दी and Hinglish across the set)
   space: [
-    ['1-solar-system', async (p) => { await run(p, "location.hash = '#home'; return true"); await sleep(6000); }],
-    ['2-jupiter', async (p) => { await run(p, "location.hash = '#jupiter'; return true"); await sleep(6000); }],
-    ['3-spacecraft', async (p) => { await run(p, "location.hash = '#craft-jwst'; return true"); await sleep(9000); }],
-    ['4-chandrayaan3-landing', async (p) => { await run(p, "location.hash = '#land-chandrayaan3'; await new Promise((r) => setTimeout(r, 2500)); document.querySelector('#landDetail').scrollIntoView({ block: 'start' }); return true"); await sleep(3000); }],
-    ['5-milky-way', async (p) => { await run(p, "location.hash = '#sky'; return true"); await sleep(8000); }],
-    ['6-ar-vr', async (p) => { await run(p, "location.hash = '#xr'; return true"); await sleep(6000); }],
-    ['7-gallery', async (p) => { await run(p, "location.hash = '#gallery'; return true"); await sleep(5000); }],
+    ['1-solar-system', async (p) => { await run(p, "location.hash = '#home'; return true"); await sleep(6000); }, 'en'],
+    ['2-jupiter', async (p) => { await run(p, "location.hash = '#jupiter'; return true"); await sleep(6000); }, 'hi'],
+    ['3-spacecraft', async (p) => { await run(p, "location.hash = '#craft-jwst'; return true"); await sleep(9000); }, 'hg'],
+    ['4-chandrayaan3-landing', async (p) => { await run(p, "location.hash = '#land-chandrayaan3'; await new Promise((r) => setTimeout(r, 2500)); document.querySelector('#landDetail').scrollIntoView({ block: 'start' }); return true"); await sleep(3000); }, 'en'],
+    ['5-milky-way', async (p) => { await run(p, "location.hash = '#sky'; return true"); await sleep(8000); }, 'hi'],
+    ['6-ar-vr', async (p) => { await run(p, "location.hash = '#xr'; return true"); await sleep(6000); }, 'hg'],
+    ['7-gallery', async (p) => { await run(p, "location.hash = '#gallery'; return true"); await sleep(5000); }, 'en'],
     ['8-code-screen', async (p) => { await run(p, "try { localStorage.setItem('ss360-narr', 'hi'); } catch (e) {} DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }, 'hi'],
   ],
 };
