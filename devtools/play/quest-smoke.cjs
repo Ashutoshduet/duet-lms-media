@@ -121,7 +121,7 @@ if (require.main === module) (async () => {
       const msg = (await p.locator('#duet-gate .m').innerText().catch(() => '')).trim();
       ok('s5 a wrong code with no internet gives a message, not an error', /No internet|not valid/i.test(msg) && !p.errs.length, msg + ' ' + p.errs.join(' / '));
       errs.push(...p.errs); await ctx.close(); }
-    { const urls = []; const { ctx, p } = await open({ name: 'android', urls }); await toDemo(p);
+    { const urls = []; const { ctx, p } = await open({ name: 'android', urls, store: { 'duet.class.tutorUrl': JSON.stringify('https://tutor.example.org/ask') } }); await toDemo(p);
       const r = await p.evaluate(async () => {
         const hrefs = [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
         const abs = hrefs.map((h) => { try { return new URL(h, location.href).href; } catch (e) { return h; } });
@@ -133,10 +133,15 @@ if (require.main === module) (async () => {
       const cls = await p.evaluate(async () => { const c = window.DUETCL || (window.DUET_SIM && window.DUET_SIM.cls) || (window.app && window.app.cls);
         if (!c) return { none: true }; try { if (c.openJoin) c.openJoin(); else if (c.openPage) c.openPage('join'); else if (c.open) c.open(); } catch (e) { return { err: e.message }; }
         await new Promise((s) => setTimeout(s, 500)); const t = [...document.querySelectorAll('.dq-small, .dc-modal, .dq')].map((e) => e.innerText).join(' '); return { t: t.slice(0, 400), relay: /through the DUET STEM relay|DUET STEM relay/i.test(t) }; });
+      // Ask (Human Body 360): no microphone button, an answer from the notes inside the app, and no question sent out even
+      // with a tutor address saved
+      const ask = await p.evaluate(async () => { const c = window.app && window.app.cls; if (!c || !c.openAsk) return null; c.openAsk(); await new Promise((s) => setTimeout(s, 400));
+        const mic = !!document.querySelector('.dc-modal [data-a="mic"]'); await c.ask('What does the heart do?'); await new Promise((s) => setTimeout(s, 700)); const a = (c.chat || []).slice(-1)[0] || {}; c.closePage(); return { mic, ans: (a.text || '').slice(0, 90) }; });
+      if (ask) cls.ask = ask;
       const other = urls.filter((u) => !u.startsWith('https://' + HOST + '/') && !/^(data|blob):/.test(u));
       const camOk = CFG.camera || r.cam === 0;
-      ok(`s7 inside the Android app: links only to https pages (phone's browser), mailto: or tel: (none to DUET Jugnu or another app); the class goes only through the DUET STEM relay; ${CFG.camera ? '' : 'the camera is never asked for; '}no request leaves the app`,
-        !r.bad.length && cls.relay && camOk && !other.length, JSON.stringify({ links: r.n, outside: r.out, bad: r.bad, cls, cam: r.cam, other: [...new Set(other.map((u) => u.slice(0, 90)))].slice(0, 8) }));
+      ok(`s7 inside the Android app: links only to https pages (phone's browser), mailto: or tel: (none to DUET Jugnu or another app); the class goes only through the DUET STEM relay; ${CFG.camera ? '' : 'the camera is never asked for; '}Ask (where the app has it) has no microphone and answers on the device; no request leaves the app`,
+        !r.bad.length && cls.relay && camOk && !other.length && (!ask || (!ask.mic && !!ask.ans)), JSON.stringify({ links: r.n, outside: r.out, bad: r.bad, cls, cam: r.cam, other: [...new Set(other.map((u) => u.slice(0, 90)))].slice(0, 8) }));
       errs.push(...p.errs); await ctx.close(); }
     // s8: every screen in each UI language, with the full version switched on in this browser only (a made-up code's
     // activation in local storage and a test code list that lists it; no real code)
