@@ -24,7 +24,7 @@
     <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
     <intent><action android:name="android.intent.action.GET_CONTENT" /><data android:mimeType="*/*" /></intent>
   </queries>
-  <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:banner="@drawable/tv_banner"
+  <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:banner="@drawable/tv_banner"
       android:allowBackup="false" android:fullBackupContent="@xml/lms_backup" android:dataExtractionRules="@xml/lms_data_rules"
       android:theme="@style/DuetTheme" android:hardwareAccelerated="true" android:largeHeap="true" android:usesCleartextTraffic="false"
       android:supportsRtl="true">
