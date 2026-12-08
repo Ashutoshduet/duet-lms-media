@@ -6,7 +6,8 @@ Human Body 360 (body/audio/hi and hg) and Solar System 360 (space/audio/hi and h
   node quest_jobs.mjs                            and quest-jobs.json (Human Body 360 and Solar System 360)
   python3 gen_gcloud.py count [--app A] [--lang L] [--body-hg-copy]   characters a full run would bill (no API call, no charge)
   python3 gen_gcloud.py voices                   the hi-IN voices this key can use (no charge)
-  python3 gen_gcloud.py pilot [N] [--app A] [--lang L]   N sample lines (default 24) to listen to, next to the old Piper clips
+  python3 gen_gcloud.py pilot [N] [--app A] [--lang L] [--keys K1,K2]   N sample lines (default 24) to listen to, next to the
+                                                 old Piper clips (--keys: just those lines; DUET_PILOT_DIR: where)
   python3 gen_gcloud.py run [--max-chars M] [--app A] [--lang L] [--body-hg-copy]   every line not re-voiced yet, over the old clip
 --app: science, body or space (several with commas; default all three). --lang: hi or hg (default both; the labs have hi
 only). A run can be split by app or language (for example the labs one month and body + space the next, to stay inside
@@ -29,13 +30,15 @@ to be spoken (numbers as words) and are sent as they are.
 A Human Body 360 Hinglish clip whose words are the Hindi clip's (same text, or a Devanagari Hinglish text, or the same
 mp3 today) is a copy of the Hindi clip (no characters); a copy is made only after its Hindi clip has the new voice. Solar System 360's
 ui-countdown is said word by word and each word is put on the launch pad's beat (as devtools/tts/space_narrate.py did)."""
-import base64, concurrent.futures as cf, hashlib, json, os, shutil, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import base64, concurrent.futures as cf, hashlib, json, os, re, shutil, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(REPO, 'science', 'voice', 'hi')
 DONE = os.path.join(HERE, 'hi-gcloud-done.json')
 VOICE = os.environ.get('DUET_HI_VOICE', 'hi-IN-Chirp3-HD-Kore')
 BITRATE = os.environ.get('DUET_HI_BITRATE', '24k')
+RATE = float(os.environ.get('DUET_HI_RATE', '0.92'))  # a little slower than Google's normal pace, for class 1-8 (review 9 Dec)
+LUFS, PEAK = -16.0, -1.5  # every clip is made this loud (integrated loudness, ITU-R BS.1770) with peaks under -1.5 dBFS
 KEYFILE = os.path.expanduser(os.environ.get('DUET_GCLOUD_KEY_FILE', '~/.duet/gcloud-tts.key'))
 PILOT = os.path.expanduser(os.environ.get('DUET_PILOT_DIR', '~/Downloads/DUET-Quest/voice-pilot'))
 API = 'https://texttospeech.googleapis.com/v1'
@@ -49,6 +52,33 @@ APPS = ('science', 'body', 'space')
 ONSETS = [0.15 + i for i in range(11)] + [11.4]; TOTAL = 12.617  # Solar System 360's launch pad: a word on each beat
 
 
+DEVA = '\u0900-\u097F'
+MATHS_WORDS = ('प्लस', 'माइनस', 'गुणा', 'बटा', 'बराबर', 'वर्ग', 'घन', 'अनुपात')
+# said badly by the voice (review 9 Dec): said with a pause; the screen text is unchanged
+SAY_FIX = [('जबकि आयो ', 'जबकि आयो, '), ('कैलिस्टो, बृहस्पति', 'कैलिस्टो। बृहस्पति')]
+# Human Body 360's Hinglish, written in Devanagari for the voice (Hindi words in Roman letters are said badly): id -> text
+BODY_HG_DEVA = os.path.join(HERE, 'body_hg_deva.json')
+
+
+def gloss(m):
+    """a word explained in brackets, "अस्थि मज्जा (बोन मैरो) में", is said with a pause on both sides; brackets in maths,
+    numbers, lists and single letters stay as they are"""
+    x = m.group(1).strip()
+    if not x or len(x) > 60 or any(c.isdigit() or c in '+,=/' for c in x) or any(w in x for w in MATHS_WORDS) or len(x.replace(' ', '')) < 3: return m.group(0)
+    return f', {x},'
+
+
+def say_fix(t):
+    """the last touches to what is sent (every line but the countdown): "10-10" is "10 10" (not "10 minus 10"), a word
+    explained in brackets gets pauses, a full stop after Hindi is "।", and the SAY_FIX words"""
+    t = re.sub(r'(?<![\d.,])(\d+)-\1(?!\d)', r'\1 \1', t)
+    t = re.sub(r'\s*\(([^()]*)\)', gloss, t)
+    for a, b in SAY_FIX: t = t.replace(a, b)
+    t = re.sub(r',\s*,', ',', t); t = re.sub(r',\s*([।.!?:;])', r'\1', t); t = re.sub(r'^\s*,\s*', '', t)
+    t = re.sub(rf'([{DEVA}])\.(?=\s|$)', r'\1।', t)
+    return re.sub(r'\s+', ' ', t).strip()
+
+
 def hindi_jobs(apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
     """every line to voice: {app, key (the done-list key), say (what is sent), out (the clip), lang, ...}; a copy's say
     is what its Hindi clip says"""
@@ -58,10 +88,11 @@ def hindi_jobs(apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
         if not os.path.exists(p): sys.exit('jobs.json is missing: run "node jobs.mjs" in this folder first')
         for j in json.load(open(p, encoding='utf-8')):
             if j['lang'] != 'hi': continue
-            j.update(app='science', say=speak(j['text'], 'hi'), out=os.path.join(OUT, j['key'] + '.mp3'), bitrate=BITRATE); jobs.append(j)
+            j.update(app='science', say=say_fix(speak(j['text'], 'hi')), out=os.path.join(OUT, j['key'] + '.mp3'), bitrate=BITRATE); jobs.append(j)
     if set(apps) & {'body', 'space'}:
         p = os.path.join(HERE, 'quest-jobs.json')
         if not os.path.exists(p): sys.exit('quest-jobs.json is missing: run "node quest_jobs.mjs" in this folder first')
+        deva = json.load(open(BODY_HG_DEVA, encoding='utf-8')) if os.path.exists(BODY_HG_DEVA) else {}
         for j in json.load(open(p, encoding='utf-8')):
             if j['app'] not in apps: continue
             if body_hg_copy and j['app'] == 'body' and j['lang'] == 'hg': j['copyOf'] = 'hi'
@@ -69,7 +100,8 @@ def hindi_jobs(apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
             # Human Body 360's Hindi goes through speak.py like the labs' (formulas, units, single letters as words);
             # Solar System 360's texts were written to be spoken (numbers as words) and its Hinglish in Body is Roman: as they are
             if j.get('words'): j['words_say'] = list(j['words']); j['say'] = ' '.join(j['words_say'])
-            else: j['say'] = speak(j['text'], 'hi') if j['app'] == 'body' and j['script'] == 'deva' else ' '.join(j['text'].split())
+            elif j['app'] == 'body' and j['lang'] == 'hg' and j['id'] in deva: j['say'] = say_fix(deva[j['id']])
+            else: j['say'] = say_fix(speak(j['text'], 'hi') if j['app'] == 'body' and j['script'] == 'deva' else ' '.join(j['text'].split()))
             jobs.append(j)
         src = {(j['app'], j['id']): j for j in jobs if j['app'] != 'science' and j['lang'] == 'hi'}
         for j in jobs:
@@ -121,31 +153,81 @@ def call(key, path, body=None, tries=6):
             raise SystemExit(f'network: {e.reason}')
 
 
-def synth(key, text, out, bitrate=BITRATE):
+def fetch(key, text, wav, rate=RATE):
+    """one request: the line as Google says it, saved as 24 kHz mono WAV (no other change)"""
     if len(text.encode()) > 4800: raise SystemExit(f'line too long for one request ({len(text.encode())} bytes): {text[:60]}')
     r = call(key, '/text:synthesize', {'input': {'text': text}, 'voice': {'languageCode': 'hi-IN', 'name': VOICE},
-                                       'audioConfig': {'audioEncoding': 'MP3', 'sampleRateHertz': 24000}})
-    with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as tf: tf.write(base64.b64decode(r['audioContent'])); src = tf.name
-    try:
-        tmp = out + '.part.mp3'
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', src, '-af', 'highpass=f=60,afade=t=in:d=0.03', '-ac', '1',
-                        '-ar', '22050', '-b:a', bitrate, tmp], check=True)
-        os.replace(tmp, out)
-    finally: os.unlink(src)
+                                       'audioConfig': {'audioEncoding': 'LINEAR16', 'sampleRateHertz': 24000, 'speakingRate': rate}})
+    open(wav, 'wb').write(base64.b64decode(r['audioContent']))
+
+
+def loudness(src, filters=''):
+    """integrated loudness (LUFS) and true peak (dBTP) of src after filters, measured by ffmpeg's loudnorm"""
+    af = (filters + ',' if filters else '') + 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json'
+    e = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', src, '-af', af, '-f', 'null', '-'], capture_output=True, text=True).stderr
+    m = json.loads(e[e.rindex('{'):e.rindex('}') + 1])
+    return float(m['input_i']), float(m['input_tp'])
+
+
+def gain_to_target(i, tp):
+    """the gain (dB) that brings a clip to LUFS; the limiter after it keeps the peaks under PEAK"""
+    return 0.0 if i < -70 else max(-20.0, min(20.0, LUFS - i))
+
+
+LIMIT = f'alimiter=limit={10 ** (PEAK / 20):.3f}:attack=5:release=60:level=0'
+
+
+def encode(wav, out, bitrate, pre='', gain=None):
+    """WAV -> the app's clip: pre filters, the same loudness for every clip (LUFS, peaks limited), mono 22,050 Hz MP3"""
+    if gain is None: gain = gain_to_target(*loudness(wav, pre))
+    af = (pre + ',' if pre else '') + f'volume={gain:.2f}dB,{LIMIT}'
+    tmp = out + '.part.mp3'
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-af', af, '-ac', '1', '-ar', '22050', '-b:a', bitrate, tmp], check=True)
+    os.replace(tmp, out)
+
+
+def synth(key, text, out, bitrate=BITRATE):
+    with tempfile.TemporaryDirectory() as d:
+        w = os.path.join(d, 'g.wav'); fetch(key, text, w)
+        encode(w, out, bitrate, 'highpass=f=60,afade=t=in:d=0.03')
+
+
+TRIM = ('silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.02,areverse,'
+        'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,areverse')
+
+
+def duration(f):
+    return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.strip() or 0)
 
 
 def countdown(key, j, bitrate):
-    """the countdown, one word per request, each word on its beat (cut 40 ms before the next one, faded out)"""
+    """the countdown, one word per request, each word on its beat. Google puts 0.3-0.9 s of silence before a word, so
+    every word is cut to its speech first (else the beat cuts the word off); a word longer than its beat is said a little
+    faster (never cut); the loudness is measured on the words alone, before the silences between them"""
     with tempfile.TemporaryDirectory() as d:
-        ins, fl = [], []
+        ws = []
         for i, w in enumerate(j['words_say'][:len(ONSETS)]):
-            f = os.path.join(d, f'{i:02d}.mp3'); synth(key, w, f, '64k'); ins += ['-i', f]
-            room = (ONSETS[i + 1] - ONSETS[i] - 0.04) if i + 1 < len(ONSETS) else TOTAL - ONSETS[i]
-            fl.append(f'[{i}:a]atrim=end={room:.3f},afade=t=out:st={max(0, room - 0.025):.3f}:d=0.025,adelay={int(ONSETS[i] * 1000)}:all=1[w{i}]')
-        n = len(fl); fl.append(''.join(f'[w{i}]' for i in range(n)) + f'amix=inputs={n}:normalize=0:duration=longest,apad=whole_dur={TOTAL},atrim=end={TOTAL},highpass=f=60[o]')
-        tmp = j['out'] + '.part.mp3'
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *ins, '-filter_complex', ';'.join(fl), '-map', '[o]', '-ac', '1', '-ar', '22050', '-b:a', bitrate, tmp], check=True)
-        os.replace(tmp, j['out'])
+            g = os.path.join(d, f'{i:02d}.wav'); fetch(key, w, g, 1.0)
+            t = os.path.join(d, f'{i:02d}t.wav')
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', g, '-af', TRIM, t], check=True)
+            room = (ONSETS[i + 1] - ONSETS[i] - 0.10) if i + 1 < len(ONSETS) else TOTAL - ONSETS[i] - 0.10
+            L = duration(t)
+            if L > room:
+                f = os.path.join(d, f'{i:02d}f.wav')
+                subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', t, '-af', f'atempo={min(2.0, L / room):.3f}', f], check=True); t = f
+            ws.append(t)
+        cat = os.path.join(d, 'words.wav')  # the words one after another: their loudness, without the silences
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *sum((['-i', t] for t in ws), []), '-filter_complex',
+                        ''.join(f'[{i}:a]' for i in range(len(ws))) + f'concat=n={len(ws)}:v=0:a=1[o]', '-map', '[o]', cat], check=True)
+        gain = gain_to_target(*loudness(cat, 'highpass=f=60'))
+        ins, fl = [], []
+        for i, t in enumerate(ws):
+            ins += ['-i', t]; room = (ONSETS[i + 1] - ONSETS[i] - 0.04) if i + 1 < len(ONSETS) else TOTAL - ONSETS[i]
+            fl.append(f'[{i}:a]atrim=end={room:.3f},adelay={int(ONSETS[i] * 1000)}:all=1[w{i}]')
+        n = len(fl); fl.append(''.join(f'[w{i}]' for i in range(n)) + f'amix=inputs={n}:normalize=0:duration=longest,apad=whole_dur={TOTAL},atrim=end={TOTAL}[o]')
+        mix = os.path.join(d, 'mix.wav')
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *ins, '-filter_complex', ';'.join(fl), '-map', '[o]', mix], check=True)
+        encode(mix, j['out'], bitrate, 'highpass=f=60', gain)
 
 
 def voice_one(key, j):
@@ -199,13 +281,18 @@ def cmd_voices():
     print(len(v), 'voices;', 'default', VOICE, 'is', 'AVAILABLE' if any(x['name'] == VOICE for x in v) else 'NOT available')
 
 
-def cmd_pilot(n, apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
+def cmd_pilot(n, apps=APPS, langs=('hi', 'hg'), body_hg_copy=False, keys=None):
     """n sample lines, spread over the apps asked for (the labs: half of them lines with formulas or numbers; Human Body
-    360 and Solar System 360: Hindi and Hinglish, and the countdown), each next to the old clip it replaces"""
+    360 and Solar System 360: Hindi and Hinglish, and the countdown), each next to the old clip it replaces; or, with
+    --keys k1,k2,…, just those lines in that order (to hear the same lines again after a change)"""
     key = api_key(); jobs = sorted([j for j in hindi_jobs(apps, langs, body_hg_copy) if not j.get('copyOf')], key=lambda j: j['key'])
+    if keys:
+        by = {j['key']: j for j in jobs}; miss = [k for k in keys if k not in by]
+        if miss: sys.exit(f'no such lines: {", ".join(miss)}')
+        jobs = [by[k] for k in keys]; n = len(jobs)
     groups = [[j for j in jobs if j['app'] == 'science']] + [[j for j in jobs if j['app'] == a and j['lang'] == L] for a in ('body', 'space') for L in ('hi', 'hg')]
-    groups = [g for g in groups if g]; per = max(1, n // len(groups)); pick = []
-    for g in groups:
+    groups = [g for g in groups if g]; per = max(1, n // len(groups)); pick = list(jobs) if keys else []
+    for g in ([] if keys else groups):
         if g[0]['app'] == 'science':
             hard = [j for j in g if any(c in j['text'] for c in '₂π²⁺⁻°×÷=Ω') or any(ch.isdigit() for ch in j['text'])]
             sel = hard[::max(1, len(hard) // max(1, per // 2))][:per // 2]; seen = {j['key'] for j in sel}; rest = [j for j in g if j['key'] not in seen]
@@ -219,7 +306,7 @@ def cmd_pilot(n, apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
         if j.get('words'): voice_one(key, dict(j, out=new))
         else: synth(key, j['say'], new, j.get('bitrate', BITRATE))
         if os.path.exists(j['out']): shutil.copyfile(j['out'], os.path.join(d, f'{i:02d}-old-{name}.mp3'))
-        lines.append(f'{i:02d}  {j["key"]}\n    screen: {j["text"]}\n    said:   {j["say"]}\n')
+        lines.append(f'{i:02d}  {j["key"]}\n    screen: {j["text"]}\n    said:   {j["say"]}\n'); print(f'{i:02d} {j["key"]}', flush=True)
     open(os.path.join(d, 'pilot.txt'), 'w', encoding='utf-8').write(f'voice {VOICE}, {len(pick)} lines, '
         f'{sum(len(j["say"]) for j in pick)} characters\n\n' + '\n'.join(lines))
     print(f'pilot: {len(pick)} lines in {d} (NN-new = Google, NN-old = the clip it replaces, pilot.txt = the texts)')
@@ -272,6 +359,6 @@ if __name__ == '__main__':
     a = sys.argv[1:] or ['count']
     if a[0] == 'count': cmd_count(**sel(a))
     elif a[0] == 'voices': cmd_voices()
-    elif a[0] == 'pilot': cmd_pilot(int(a[1]) if len(a) > 1 and a[1].isdigit() else 24, **sel(a))
+    elif a[0] == 'pilot': cmd_pilot(int(a[1]) if len(a) > 1 and a[1].isdigit() else 24, keys=a[a.index('--keys') + 1].split(',') if '--keys' in a else None, **sel(a))
     elif a[0] == 'run': cmd_run(int(a[a.index('--max-chars') + 1]) if '--max-chars' in a else 950_000, **sel(a))
     else: sys.exit(__doc__)
