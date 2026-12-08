@@ -101,7 +101,7 @@ kbd{font-family:var(--f-mono);font-size:.72em;padding:1px 5px;border:1px solid v
 @media (max-width:640px){ #lesson{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 200px);width:220px;padding:10px} #lesson li{font-size:12px} }
 /* short screens (phones held sideways): a compact task list that stops above the right stick's PITCH · ROLL label
    (the label sits 192 px above the bottom); a long list scrolls */
-@media (max-height:560px) and (min-width:641px){ #lesson{padding:8px 10px;max-height:max(120px,calc(100vh - var(--barB,62px) - 206px));overflow-y:auto} #lesson h3{font-size:13px;margin-bottom:4px} #lesson ol{gap:3px} #lesson li{font-size:12px;line-height:1.25;grid-template-columns:18px 1fr;gap:6px} #lesson li::before{width:16px;height:16px;font-size:10px} #lesson p{margin-top:5px;font-size:11px} }
+@media (max-height:560px) and (min-width:641px){ #lesson{box-sizing:border-box;padding:8px 10px;max-height:max(110px,calc(100vh - var(--barB,62px) - 236px));overflow-y:auto} #lesson h3{font-size:13px;margin-bottom:4px} #lesson ol{gap:3px} #lesson li{font-size:12px;line-height:1.25;grid-template-columns:18px 1fr;gap:6px} #lesson li::before{width:16px;height:16px;font-size:10px} #lesson p{margin-top:5px;font-size:11px} }
 
 /* touch sticks */
 #touch{position:absolute;inset:0;pointer-events:none;z-index:4}
@@ -3315,6 +3315,7 @@ function renderTasks() {
   $('#lesson h3').textContent = title;
   el.innerHTML = items.map(([t, c]) => `<li class="${c}">${t}</li>`).join('');
   $('#lessonMsg').textContent = msg;
+  { const now = el.querySelector('li.now'), box = $('#lesson'); if (now && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, now.offsetTop - 30); } // a short screen: the task to do now stays in view
 }
 const fmtT = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${String(m).padStart(2, '0')}:${r.toFixed(2).padStart(5, '0')}`; };
 
