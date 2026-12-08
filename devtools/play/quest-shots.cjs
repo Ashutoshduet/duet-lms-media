@@ -1,0 +1,43 @@
+// Google Play screenshots of the DUET Quest apps (Drone Simulator, Human Body 360, Solar System 360) from the app's own
+// files as they are inside the APK (quest-smoke.cjs serves them offline at the Android app's address, bridge stubbed).
+// The full version is switched on in this test browser only: a made-up code's activation in local storage and a
+// test-only code list that lists it (no real school code is used or needed).
+// env: ASSETS, WORK, APP, OUT (folder for the PNGs), SIZE (phone 1920×1080 | tab7 1920×1200 | tab10 2560×1600),
+// SCENES (comma list of scene names, default all of the app's), LANG (UI language where the app has one)
+const { open, gate, sleep, run, setLang, codeHash } = require('./quest-smoke.cjs');
+const fs = require('fs'), path = require('path');
+const APP = process.env.APP, OUT = process.env.OUT, SIZE = process.env.SIZE || 'phone';
+const VP = { phone: [{ width: 960, height: 540 }, 2], tab7: [{ width: 960, height: 600 }, 2], tab10: [{ width: 1280, height: 800 }, 2] }[SIZE];
+const key = async (p, k, ms = 80) => { await p.keyboard.down(k); await sleep(ms); await p.keyboard.up(k); };
+// the drone: climb by holding the throttle until it is h metres above the ground (camera drone: auto take-off first)
+const climb = async (p, h, maxS = 25) => { for (let i = 0; i < maxS * 5; i++) { const y = await p.evaluate(() => { const D = DUET_SIM; return D.drone.pos.y - D.terrainH(D.drone.pos.x, D.drone.pos.z); }); if (y >= h) break; await p.keyboard.down('KeyW'); await sleep(200); } await p.keyboard.up('KeyW'); };
+const fly = async (p, map, drone, mission, view) => {
+  await run(p, `DUET_SIM.loadMap('${map}'); DUET_SIM.selectDrone('${drone}'); DUET_SIM.mission.start('${mission}'); DUET_SIM.S.mission = '${mission}'; document.getElementById('bFly').click(); return true`); await sleep(2500);
+};
+const SCENES = {
+  drone: [
+    ['1-village-chase', async (p) => { await fly(p, 'village', 'camera', 'free'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 14); await p.keyboard.down('ArrowUp'); await sleep(1800); await p.keyboard.up('ArrowUp'); await sleep(2500); }],
+    ['2-camera-screen', async (p) => { await fly(p, 'village', 'camera', 'free'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 22); await run(p, "DUET_SIM.S.view = 'fpv'; return true"); await p.keyboard.down('ArrowUp'); await sleep(1500); await p.keyboard.up('ArrowUp'); await sleep(2500); }],
+    ['3-solar-inspection', async (p) => { await fly(p, 'solar', 'camera', 'inspect'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 18); await p.keyboard.down('ArrowUp'); await sleep(2500); await p.keyboard.up('ArrowUp'); await sleep(2500); }],
+    ['4-fpv-race', async (p) => { await fly(p, 'village', 'racer', 'race'); await sleep(1500); }],
+    ['5-valley-rescue', async (p) => { await fly(p, 'valley', 'camera', 'rescue'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 25); await sleep(2000); }],
+    ['6-menu', async (p) => { await run(p, "DUET_SIM.loadMap('solar'); DUET_SIM.selectDrone('camera'); DUET_SIM.S.mission = 'inspect'; DUET_SIM.mission.start('inspect'); document.getElementById('menu').hidden = false; document.getElementById('bMenu') && 0; return true"); await sleep(2500); await run(p, "document.getElementById('menu').hidden = false; window.scrollTo(0, 0); return true"); await sleep(800); }],
+    ['7-lesson', async (p) => { await fly(p, 'village', 'camera', 'lesson'); await sleep(2500); }],
+    ['8-code-screen', async (p) => { await run(p, "DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }],
+  ],
+};
+(async () => {
+  const GOOD = 'DUET-TEST-ZZZZ-0007', h = codeHash(GOOD);
+  const store = { 'duet.lic.v1': JSON.stringify({ h, u: '2099-12-31', a: [APP], n: '', k: '0007', t: Date.now() }) };
+  const route = (ctx) => ctx.route(/^https:\/\/appassets\.androidplatform\.net\/licences\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ codes: { [h]: { u: '2099-12-31', a: [APP], n: 0 } } }) }));
+  const want = (process.env.SCENES || '').split(',').filter(Boolean); fs.mkdirSync(OUT, { recursive: true });
+  for (const [name, fn] of SCENES[APP]) {
+    if (want.length && !want.some((w) => name.startsWith(w))) continue;
+    const t0 = Date.now(); const { ctx, p } = await open({ name: 'shot', store, route, vp: VP[0], dsf: VP[1], settle: 3000 });
+    if (process.env.LANG && process.env.LANG !== 'en') await setLang(p, process.env.LANG);
+    await fn(p); const g = await gate(p);
+    const f = path.join(OUT, `${name}-${process.env.LANG || 'en'}.png`); await p.screenshot({ path: f });
+    console.log(`SHOT ${path.basename(f)} ${SIZE} ${((Date.now() - t0) / 1000).toFixed(0)}s gate=${g.shown} errors=${p.errs.length}${p.errs.length ? ' ' + p.errs[0].slice(0, 120) : ''}`);
+    await ctx.close();
+  }
+})().catch((e) => { console.log('ERR', e.stack || e.message); process.exit(1); });
