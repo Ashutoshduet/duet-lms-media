@@ -4,6 +4,7 @@
 <script src="./duetgate.js"></script>
 <script src="./duetperf.js"></script>
 <script src="./duetboard.js"></script>
+<script src="./js/i18n.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1017">
@@ -283,6 +284,7 @@ kbd{font-family:var(--f-mono);font-size:.72em;padding:1px 5px;border:1px solid v
       <p class="eyebrow">DUET STEM · Flight Lab</p>
       <h1>Drone Simulator</h1>
       <p class="lede">Real quadcopter physics, three places to fly, a camera screen like a real remote, radio signal that drops behind hills and buildings, replays, race ghosts and live pilots. Keyboard, gamepad, touch, a USB RC transmitter or a Meta Quest.</p>
+      <div class="seg sm" id="langSeg" role="group" aria-label="Language · भाषा" data-noi18n style="margin:-6px 0 16px"></div>
       <h2>Map</h2>
       <div class="cards" id="mapCards"></div>
       <h2>Aircraft</h2>
@@ -4531,7 +4533,7 @@ const xrCtl = [0, 1].map(i => {
   c.addEventListener('select', (ev) => { if (onXRSelect(c)) { const g = ev.data && ev.data.gamepad, a = g && g.hapticActuators && g.hapticActuators[0]; try { if (a && a.pulse) a.pulse(0.3, 25); } catch (e) { } } });
   return c;
 });
-if (window.DuetGate) { DuetGate.init({ app: 'drone', title: 'Drone Simulator', demo: { en: 'Village map, camera drone, free flight', hi: 'गाँव का नक्शा, कैमरा ड्रोन, फ़्री फ़्लाइट', hg: 'Village map, camera drone, free flight' } }); DuetGate.attachVR({ THREE, renderer, scene, parent: rig, camera }); }
+if (window.DuetGate) { DuetGate.init({ app: 'drone', title: 'Drone Simulator', lang: () => window.DuetI18n ? DuetI18n.lang : 'en', demo: { en: 'Village map, camera drone, free flight', hi: 'गाँव का नक्शा, कैमरा ड्रोन, फ़्री फ़्लाइट', hg: 'Village map, camera drone, free flight' } }); DuetGate.attachVR({ THREE, renderer, scene, parent: rig, camera }); }
 const _xrRc = new THREE.Raycaster(), _xrRot = new THREE.Matrix4(), _xrE = new THREE.Euler();
 function menuHit(c) {
   if (!xrMenu.visible || !c.visible) return null;
@@ -4702,7 +4704,7 @@ drone.setPreset(PRESETS[S.drone]); drone.mode = PD().mode; buildModel(PRESETS[S.
 mission.start(S.mission);
 resize(); uiChips(); renderMenu();
 $('#loading').hidden = true; window.__duetReady = true;
-if (ANDROID_APP) { $('#mpBox').parentElement.hidden = true; const gn = $('#gallery .note'); if (gn) gn.textContent = "Photos come from the drone's own camera. Videos record the 3D view as you see it. They stay in the gallery until you close the app."; }
+if (ANDROID_APP) { $('#mpBox').parentElement.hidden = true; const ld = $('#menu .lede'); if (ld) ld.textContent = 'Real quadcopter physics, three places to fly, a camera screen like a real remote, radio signal that drops behind hills and buildings, replays and race ghosts.'; const gn = $('#gallery .note'); if (gn) gn.textContent = "Photos come from the drone's own camera. Videos record the 3D view as you see it. They stay in the gallery until you close the app."; }
 net.init();
 let last = performance.now(), beepT = 0;
 const PHYS_DT = 1 / 500;
@@ -4764,6 +4766,7 @@ function classOpen(id) {
 }
 import('./js/classlite.js').then(({ ClassLite }) => {
   CL.lite = new ClassLite({ app: 'drone', THREE, renderer, scene, camera, mount: document.querySelector('#bar .tools'),
+    lang: () => window.DuetI18n ? DuetI18n.lang : 'en', setLang: (l) => { if (window.DuetI18n) DuetI18n.set(l); },
     status: classStatus, open: classOpen, titleOf: (id) => { const [mp, ms] = String(id).split(':'); return MISSIONS[ms] && MAPS[mp] ? `${MISSIONS[ms][0]} · ${MAPS[mp].short}` : id; },
     freeze: (on) => { CL.frozen = !!on; }, dirty: () => { if (XRM.menuOpen) drawXRMenu(); } });
   window.DUET_SIM.cls = CL.lite; if (XRM.menuOpen) drawXRMenu();
