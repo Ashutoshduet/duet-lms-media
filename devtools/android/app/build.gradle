@@ -2,6 +2,9 @@ plugins { id 'com.android.application' }
 def cfg = new Properties(); file('../app.properties').withInputStream { cfg.load(it) }
 // the DUET STEM LMS app (app.properties lms=true) adds its own activity, manifest and resources (src/lms); the other apps are unchanged
 def lms = cfg.getProperty('lms', 'false') == 'true'
+// an app without the camera (app.properties camera=false: the Drone Simulator) drops the CAMERA permission and the camera
+// features from the merged manifest (src/nocamera/AndroidManifest.xml, tools:node="remove")
+def camera = cfg.getProperty('camera', 'true') == 'true'
 def keys = new Properties(); def kf = file(cfg.getProperty('keyProps', '/root/work/android-keys/upload.properties')); if (kf.exists()) kf.withInputStream { keys.load(it) }
 android {
   namespace 'in.duetpower.stem.shell'
@@ -24,6 +27,7 @@ android {
   buildFeatures { buildConfig true; resValues true }
   assetPacks = [':webcontent']
   if (lms) sourceSets { main { manifest.srcFile 'src/lms/AndroidManifest.xml'; java.srcDirs += 'src/lms/java'; res.srcDirs += 'src/lms/res' } }
+  if (!camera) sourceSets { release { manifest.srcFile 'src/nocamera/AndroidManifest.xml' } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   androidResources { noCompress += ['mp3', 'mp4', 'webm', 'glb', 'png', 'jpg', 'webp', 'woff2', 'hdr', 'wasm', 'ogg'] }
 }

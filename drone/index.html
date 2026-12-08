@@ -427,6 +427,9 @@ const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
    ========================================================= */
 const isTouch = matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
 const IS_QUEST = /OculusBrowser|Quest|Pacific/i.test(navigator.userAgent);
+// inside the Android app (Google Play): no live multiplayer or shared boards (they need claude.ai), and the gallery is for
+// looking only (a web view cannot save files)
+const ANDROID_APP = !!window.DuetNative;
 const IS_PHONE = !IS_QUEST && !!(window.DuetPerf && DuetPerf.phone); // phones and tablets: the light graphics and no picture-in-picture by default
 const PER_DEF = {
   racer: { mode: 'angle', tilt: 25, fov: 118, rc: 200, rm: 670, re: 0.54, maxA: 55, video: 'digital' },
@@ -3485,7 +3488,7 @@ function closeGallery() { $('#gallery').hidden = true; }
 function renderGallery() {
   const g = $('#galGrid');
   if (!capture.items.length) { g.innerHTML = '<p class="hint">No photos or videos yet. Press K (or the shutter button) for a photo and J to record video.</p>'; return; }
-  g.innerHTML = capture.items.map((it, i) => `<figure class="gi">${it.kind === 'photo' ? `<img src="${it.url}" alt="Photo ${i + 1}">` : `<video src="${it.url}" controls muted playsinline></video>`}<figcaption><span>${new Date(it.at).toLocaleTimeString()}</span><button class="btn" data-i="${i}">Save</button></figcaption></figure>`).join('');
+  g.innerHTML = capture.items.map((it, i) => `<figure class="gi">${it.kind === 'photo' ? `<img src="${it.url}" alt="Photo ${i + 1}">` : `<video src="${it.url}" controls muted playsinline></video>`}<figcaption><span>${new Date(it.at).toLocaleTimeString()}</span><button class="btn" data-i="${i}"${ANDROID_APP ? ' hidden' : ''}>Save</button></figcaption></figure>`).join('');
   g.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => saveItem(capture.items[+b.dataset.i])));
 }
 
@@ -4182,7 +4185,7 @@ async function renderBoard() {
   const el = $('#board'); if (!el || $('#menu').hidden) return;
   const key = boardKey(S.mission), mine = S.best[key];
   if (S.mission === 'free') { el.innerHTML = '<p>Pick a race, lesson, inspection or rescue mission to compete on time.</p>'; return; }
-  if (!net.db) { el.innerHTML = `<p>${mine ? 'Your best: <b>' + fmtT(mine) + '</b>. ' : ''}Shared leaderboards appear when the simulator is open inside claude.ai.</p>`; return; }
+  if (!net.db) { el.innerHTML = ANDROID_APP ? `<p>${mine ? 'Your best time on this device: <b>' + fmtT(mine) + '</b>.' : 'Fly this mission to set your best time on this device.'}</p>` : `<p>${mine ? 'Your best: <b>' + fmtT(mine) + '</b>. ' : ''}Shared leaderboards appear when the simulator is open inside claude.ai.</p>`; return; }
   const rows = net.board(key);
   if (!rows.length) { el.innerHTML = `<p>No times yet for ${MISSIONS[S.mission][0].toLowerCase()} with the ${PRESETS[S.drone].short.toLowerCase()} here. Be the first.</p>`; return; }
   let ps = {}; if (net.user) { try { ps = await net.user.profiles(rows.map(r => r.id)); } catch (e) { } }
@@ -4279,7 +4282,7 @@ const FIELDS = () => {
     { id: 'wDir', label: 'Wind from', unit: '°', type: 'range', min: 0, max: 355, step: 5, get: () => S.windDir, set: v => S.windDir = v },
     { id: 'wGust', label: 'Gusts and turbulence', type: 'range', min: 0, max: 1, step: 0.05, get: () => S.gust, set: v => S.gust = v },
     { id: 'wTod', label: 'Time of day', type: 'select', opts: Object.entries(TOD).map(([k, v]) => [k, v.name]), get: () => S.tod, set: v => { S.tod = v; applyTOD(); } },
-    { id: 'wMp', label: 'Show other pilots (multiplayer)', type: 'check', get: () => S.mp, set: v => { S.mp = v; net.joinMap(); } },
+    ...(ANDROID_APP ? [] : [{ id: 'wMp', label: 'Show other pilots (multiplayer)', type: 'check', get: () => S.mp, set: v => { S.mp = v; net.joinMap(); } }]),
     { id: 'wGhost', label: 'Race ghost', type: 'check', get: () => S.ghost, set: v => { S.ghost = v; if (mission.race) ghost.prepare(); } },
     { sec: 'Display and sound' },
     { id: 'dQual', label: 'Graphics quality (reload to apply)', type: 'select', opts: [['high', 'High (PC)'], ['low', 'Medium (laptops, tablets)'], ['phone', 'Light (phones)'], ['quest', 'Meta Quest']], get: () => S.quality, set: v => S.quality = v },
@@ -4699,6 +4702,7 @@ drone.setPreset(PRESETS[S.drone]); drone.mode = PD().mode; buildModel(PRESETS[S.
 mission.start(S.mission);
 resize(); uiChips(); renderMenu();
 $('#loading').hidden = true; window.__duetReady = true;
+if (ANDROID_APP) { $('#mpBox').parentElement.hidden = true; const gn = $('#gallery .note'); if (gn) gn.textContent = "Photos come from the drone's own camera. Videos record the 3D view as you see it. They stay in the gallery until you close the app."; }
 net.init();
 let last = performance.now(), beepT = 0;
 const PHYS_DT = 1 / 500;

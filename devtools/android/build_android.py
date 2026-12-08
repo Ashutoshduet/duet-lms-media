@@ -10,9 +10,12 @@ REPO = os.environ.get('DUET_REPO', '/home/claude/duet-lms-media');  # DUET_REPO:
 R = os.path.dirname(os.path.abspath(__file__)); OUT = os.environ.get('DUET_OUT', '/root/work/android-out')
 APPS = {
   'science': dict(id='in.duetpower.stem.sciencelab', name='Science Lab 360', icon=(('/root/work/sci_art/DUET-ScienceLab360-icon.png') if os.path.exists('/root/work/sci_art/DUET-ScienceLab360-icon.png') else REPO + '/science/icons/icon-512.png'), fit=0.70, bg='#0d1118', emblem=True, icon_bg='#0F3460'),  # Google Play (Dec 2026): the official emblem on the app's blue
-  'body':    dict(id='in.duetpower.stem.humanbody', name='Human Body 360', icon=REPO + '/body/icons/icon-512.png', fit=1.0, bg='#0b0f17'),
-  'space':   dict(id='in.duetpower.stem.solarsystem', name='Solar System 360', icon=REPO + '/space/icons/maskable-512.png', fit=1.0, bg='#05060c'),
-  'drone':   dict(id='in.duetpower.stem.dronesim', name='Drone Simulator', icon=REPO + '/drone/icons/maskable-512.png', fit=1.0, bg='#0b0f17'),
+  # Google Play (Dec 2026): Human Body 360, Solar System 360 and Drone Simulator take no lab files from the website
+  # (updates=False: what is in the AAB is what reviewers and users get); the Drone Simulator has no camera permission at
+  # all (camera=False, owner's rule: it never uses the camera)
+  'body':    dict(id='in.duetpower.stem.humanbody', name='Human Body 360', icon=REPO + '/body/icons/icon-512.png', fit=1.0, bg='#0b0f17', updates=False),
+  'space':   dict(id='in.duetpower.stem.solarsystem', name='Solar System 360', icon=REPO + '/space/icons/maskable-512.png', fit=1.0, bg='#05060c', updates=False),
+  'drone':   dict(id='in.duetpower.stem.dronesim', name='Drone Simulator', icon=REPO + '/drone/icons/maskable-512.png', fit=1.0, bg='#0b0f17', updates=False, camera=False),
   # Maths Lab 360 runs the Science Lab's code: inside the app the files sit at app/science/ and app/maths/ as on the website
   # Robotics Lab 360 is signed with the same upload key as every other DUET app (Nov 2026: a build of 20 Nov used a separate
   # key, which made 1.0.8 unable to replace 1.0.11 on panels and phones; 1.0.12 returns to the common key)
@@ -197,7 +200,7 @@ def main():
     if not c.get('lms') and not src_aab: subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
     man = content_from(src_aab) if src_aab else content(app); icons(c); banner(c)
     extra = 'lms=true\nremoteBase=https://duetpower.in/\n' if c.get('lms') else ''
-    open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation={'fullUser' if c.get('lms') else 'sensorLandscape'}\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + extra + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
+    open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation={'fullUser' if c.get('lms') else 'sensorLandscape'}\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + ('camera=false\n' if c.get('camera') is False else '') + extra + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
     subprocess.run(['/opt/gradle/bin/gradle', '-q', '--no-daemon', ':app:bundleRelease'], cwd=R, check=True)
     od = f'{OUT}/{app}'; os.makedirs(od, exist_ok=True)
     aab = f'{od}/{c["id"]}-{vn}-{vc}.aab'; shutil.copy2(os.path.join(R, 'app/build/outputs/bundle/release/app-release.aab'), aab)

@@ -3,7 +3,7 @@
    (the app asks DuetGate.allow(isFree) before opening anything; a locked part brings up the code screen).
    Codes are checked once online against ../licences.json (SHA-256 hashes, end date, the apps a code opens and
    the school's name encrypted with the code), then the app works offline until the end date. Online, it looks
-   again, so a renewed, changed or withdrawn code takes effect.
+   again, so a code that was extended, changed or withdrawn takes effect.
    A pen-drive code (o: 1 in the list) also activates without the internet: the first device it is used on keeps it
    and takes the code's place in the DUET STEM register the first time it is online. On a DUET STEM pen drive the
    drive's launcher hands its code to the app (../school.json, only on the computer the drive belongs to).
@@ -21,7 +21,8 @@
   const LIST = new URL('../licences.json', SRC).href;
   const SCHOOL = new URL('../school.json', SRC).href; // served by a DUET STEM pen drive's launcher
   const LOGO = new URL('brand/duet-stem-logo-light.png', SRC).href;
-  const HELP = new URL('../support.html', SRC).href;
+  // help: an e-mail only (in the Android app the shell hands it to a mail app; ../support.html is not inside the app)
+  const HELP = 'mailto:info@duetpower.in?subject=' + encodeURIComponent('DUET STEM app – help');
   const KEY = 'duet.lic.v1';
   const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: no I, L, O, U
   // "DUET" typed again in front of a 12-letter code: on the headset keypad (no U) it comes out as DET + the code
@@ -56,7 +57,7 @@
     return 'w' + v;
   }
   const model = () => { try { if (window.DuetNative && DuetNative.deviceName) return String(DuetNative.deviceName()); } catch (e) {} const u = navigator.userAgent || ''; if (/OculusBrowser|Quest/i.test(u)) return 'Meta Quest'; const m = u.match(/Android[^;)]*;\s*([^;)]+)/); return m ? m[1].trim() : /iPhone|iPad/.test(u) ? 'iPhone/iPad' : 'Computer'; };
-  // a code sold for a number of devices: ask the register for a place for this device ({ ok } or { ok: false, err: 'used', max })
+  // a code made for a number of devices: ask the register for a place for this device ({ ok } or { ok: false, err: 'used', max })
   async function claim(h, app, k, name, dev) { // dev: the pen drive's computer (from its launcher), else this browser or app
     const q = new URLSearchParams({ h, a: app, d: dev || deviceId(), m: model().slice(0, 60), k: k || '', s: (name || '').slice(0, 80) });
     const ac = typeof AbortController !== 'undefined' ? new AbortController() : null; const tm = ac && setTimeout(() => ac.abort(), 20000);
@@ -86,7 +87,7 @@
     short: { en: 'Type all 12 letters and numbers of the code.', hi: 'कोड के सभी 12 अक्षर और अंक लिखिए।', hg: 'Code ke saare 12 letters aur numbers likhiye.' },
     bad: { en: 'This code is not valid. Please check it and try again.', hi: 'यह कोड मान्य नहीं है। कृपया जाँचकर फिर से डालिए।', hg: 'Yeh code valid nahi hai. Check karke dobara daaliye.' },
     app: { en: 'This code does not include this app.', hi: 'यह कोड इस ऐप के लिए नहीं है।', hg: 'Yeh code is app ke liye nahi hai.' },
-    exp: { en: 'This subscription ended on {d}. Please renew it with DUET STEM.', hi: 'यह सदस्यता {d} को समाप्त हो गई। कृपया DUET STEM से नवीनीकरण कराइए।', hg: 'Yeh subscription {d} ko khatam ho gaya. DUET STEM se renew karaiye.' },
+    exp: { en: 'This school code ended on {d}. Ask your school or DUET STEM for a new code.', hi: 'यह विद्यालय कोड {d} को ख़त्म हो गया। नए कोड के लिए अपने विद्यालय या DUET STEM से पूछिए।', hg: 'Yeh school code {d} ko khatam ho gaya. Naye code ke liye apne school ya DUET STEM se poochiye.' },
     used: { en: 'This code is already in use on another device. Each code works on {m} device(s) only. For this device, ask DUET STEM for its own code: info@duetpower.in', hi: 'यह कोड पहले से किसी दूसरे डिवाइस पर चल रहा है। हर कोड सिर्फ़ {m} डिवाइस पर चलता है। इस डिवाइस के लिए DUET STEM से अलग कोड लीजिए: info@duetpower.in', hg: 'Yeh code pehle se kisi doosre device par chal raha hai. Har code sirf {m} device par chalta hai. Is device ke liye DUET STEM se alag code lijiye: info@duetpower.in' },
     net: { en: 'No internet. Connect to Wi-Fi once to activate the code.', hi: 'इंटरनेट नहीं है। कोड चालू करने के लिए एक बार Wi-Fi से जुड़िए।', hg: 'Internet nahi hai. Code chalu karne ke liye ek baar Wi-Fi se judiye.' },
     ok: { en: 'Activated{n} · valid until {d}', hi: 'चालू हो गया{n} · {d} तक मान्य', hg: 'Activate ho gaya{n} · {d} tak valid' },
@@ -119,7 +120,7 @@
       if (this.active && this.mode === 'start') return false; // the first screen is already up
       this.open('locked'); return false;
     },
-    // online, a saved code is looked at again (renewed, changed or withdrawn); offline the app carries on
+    // online, a saved code is looked at again (extended, changed or withdrawn); offline the app carries on
     recheck() {
       const have = get(KEY); if (!have) return;
       fetchList().then(async (list) => {
@@ -194,7 +195,7 @@
 @media (max-height:540px) and (min-width:600px){#duet-gate{padding:10px 16px}#duet-gate .bx{width:min(820px,100%);display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:dense;column-gap:24px;align-items:center;text-align:left;padding:16px 22px;border-radius:18px}#duet-gate .bx>img,#duet-gate .ap,#duet-gate h1,#duet-gate .bx>p,#duet-gate .hp{grid-column:1}#duet-gate input,#duet-gate .go,#duet-gate .m,#duet-gate .alt{grid-column:2}#duet-gate img{height:28px;margin-bottom:2px}#duet-gate h1{font-size:19px;margin:4px 0}#duet-gate .bx>p{font-size:13px;margin:0}#duet-gate input{font-size:19px;padding:10px}#duet-gate .go{margin-top:8px;padding:10px;font-size:16px}#duet-gate .m{min-height:0;margin-top:4px}#duet-gate .alt{margin-top:6px;padding:9px}#duet-gate .hp{margin-top:8px}}
 @media (max-height:540px) and (max-width:599px){#duet-gate .bx{padding:16px 16px}#duet-gate h1{font-size:19px}#duet-gate input{font-size:19px;padding:10px}}
 </style><div class="bx"><img src="${LOGO}" alt="DUET STEM"><div class="ap"></div><h1></h1><p></p>
-<input autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DUET-XXXX-XXXX-XXXX" maxlength="24"><button class="go"></button><div class="m"></div><button class="alt"></button><a class="hp" target="_blank" rel="noopener" href="${HELP}"></a></div>`;
+<input autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DUET-XXXX-XXXX-XXXX" maxlength="24"><button class="go"></button><div class="m"></div><button class="alt"></button><a class="hp" href="${HELP}"></a></div>`;
         document.body.appendChild(el);
         const $ = (s) => el.querySelector(s);
         const go = async () => {

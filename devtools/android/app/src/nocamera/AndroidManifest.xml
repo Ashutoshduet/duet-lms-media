@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app that never uses the camera (app.properties camera=false, the Drone Simulator): the CAMERA permission and the
+     camera features of src/main/AndroidManifest.xml are removed from the merged manifest. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+  <uses-feature android:name="android.hardware.camera" tools:node="remove" />
+  <uses-feature android:name="android.hardware.camera.autofocus" tools:node="remove" />
+</manifest>
