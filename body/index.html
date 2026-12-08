@@ -178,6 +178,12 @@ body.in-xr #xrdock,body.pxr-on #xrdock{display:none!important}
   #story{max-height:46vh;overflow-y:auto}
 }
 @media (max-width:400px){#title{display:none}}
+/* phones held sideways and small tablets (Google Play, Dec 2026): the top bar never runs off the screen – first the zoom
+   and turn buttons go (pinch and drag do the same), then the title next to the logo, then the three language buttons
+   (the 🌐 menu keeps every language) */
+@media (max-width:1100px){#btn-zout,#btn-zin,#btn-spin{display:none}}
+@media (max-height:520px) and (max-width:900px){#title{display:none}}
+@media (max-width:820px){#tools .seg button:not(#lang-more){display:none}#lang-more{white-space:nowrap}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 html.duet-phone{--panel:rgba(13,17,25,.9)} /* phones: solid panels instead of the blur (duetperf.js) */

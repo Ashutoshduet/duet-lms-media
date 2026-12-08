@@ -1362,7 +1362,7 @@ class App {
     document.documentElement.lang = L;
     $('#title').textContent = tx(T.title, L);
     for (const l of MAIN_LANGS) $('#lang-' + l).classList.toggle('on', L === l);
-    { const mb = $('#lang-more'); if (mb) { mb.classList.toggle('on', isX(L)); mb.textContent = isX(L) ? `${XLABEL[L]} ▾` : innerWidth <= 640 ? `🌐 ${L === 'en' ? 'EN' : LANG_LABEL[L]} ▾` : '🌐 ▾'; } }
+    { const mb = $('#lang-more'); if (mb) { mb.classList.toggle('on', isX(L)); mb.textContent = isX(L) ? `${XLABEL[L]} ▾` : innerWidth <= 820 ? `🌐 ${L === 'en' ? 'EN' : LANG_LABEL[L]} ▾` : '🌐 ▾'; } }
     const narrow = innerWidth < 520; $('#btn-vr').textContent = narrow ? 'VR' : tx(T.enterVR, L); $('#btn-ar').textContent = narrow ? 'AR' : tx(T.enterAR, L);
     $('#jlabel').textContent = tx(T.journeys, L); $('#llabel').textContent = tx(T.layers, L);
     $('#lablabel').textContent = tx(T.labs, L); $('#dislabel').textContent = tx(T.dismantle, L); $('#gamelabel').textContent = tx(T.assemble, L);
