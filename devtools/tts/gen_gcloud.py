@@ -187,9 +187,15 @@ def encode(wav, out, bitrate, pre='', gain=None):
 
 
 def synth(key, text, out, bitrate=BITRATE):
+    """one narration line; Google now and then sends back silence: asked again (3 tries), never saved silent"""
+    pre = 'highpass=f=60,afade=t=in:d=0.03'
     with tempfile.TemporaryDirectory() as d:
-        w = os.path.join(d, 'g.wav'); fetch(key, text, w)
-        encode(w, out, bitrate, 'highpass=f=60,afade=t=in:d=0.03')
+        w = os.path.join(d, 'g.wav')
+        for n in range(3):
+            fetch(key, text, w); i, tp = loudness(w, pre)
+            if i > -60: break
+        else: raise SystemExit(f'Google sent silence 3 times for: {text[:60]}')
+        encode(w, out, bitrate, pre, gain_to_target(i, tp))
 
 
 TRIM = ('silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.02,areverse,'
@@ -197,19 +203,25 @@ TRIM = ('silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.02,
 
 
 def duration(f):
-    return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.strip() or 0)
+    """seconds of audio in f (0 if none)"""
+    try: return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], capture_output=True, text=True).stdout.strip())
+    except ValueError: return 0.0
 
 
 def countdown(key, j, bitrate):
     """the countdown, one word per request, each word on its beat. Google puts 0.3-0.9 s of silence before a word, so
-    every word is cut to its speech first (else the beat cuts the word off); a word longer than its beat is said a little
+    every word is cut to its speech first (else the beat cuts the word off; a word that comes back silent is asked for
+    again); a word longer than its beat is said a little
     faster (never cut); the loudness is measured on the words alone, before the silences between them"""
     with tempfile.TemporaryDirectory() as d:
         ws = []
         for i, w in enumerate(j['words_say'][:len(ONSETS)]):
-            g = os.path.join(d, f'{i:02d}.wav'); fetch(key, w, g, 1.0)
-            t = os.path.join(d, f'{i:02d}t.wav')
-            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', g, '-af', TRIM, t], check=True)
+            g = os.path.join(d, f'{i:02d}.wav'); t = os.path.join(d, f'{i:02d}t.wav')
+            for n in range(6):  # Google now and then sends back silence for one short word: ask again (every other time with "!")
+                fetch(key, w if n % 2 == 0 else w.rstrip('!।') + '!', g, 1.0)
+                subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', g, '-af', TRIM, t], check=True)
+                if duration(t) >= 0.12: break
+            else: raise SystemExit(f'Google sent silence 6 times for the countdown word {w}')
             room = (ONSETS[i + 1] - ONSETS[i] - 0.10) if i + 1 < len(ONSETS) else TOTAL - ONSETS[i] - 0.10
             L = duration(t)
             if L > room:
