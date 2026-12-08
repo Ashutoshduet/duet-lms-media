@@ -15,7 +15,7 @@ export function lmsOrigin(loc = location) {
   return PROD_LMS;
 }
 /** a file name the LMS keeps (letters, numbers, spaces, . _ ( ) -) */
-export function safeName(s, ext) { const b = String(s || '').replace(/[^\p{L}\p{N} ._()-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'robotics-lab'; return `${b}.${ext}`; }
+export function safeName(s, ext) { const b = String(s || '').replace(/[^\p{L}\p{M}\p{N} ._()-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'robotics-lab'; return `${b}.${ext}`; }
 /** a picture of the bench as the student sees it now (drawn once more, read at once – before the browser shows the frame) */
 function benchPicture(app) {
   try {
