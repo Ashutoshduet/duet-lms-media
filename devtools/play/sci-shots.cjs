@@ -33,7 +33,7 @@ const PLANS = {
             ['5-stomata-en', 'en', 'bio10_stomata', 9, 3], ['6-list-hi', 'hi', '#list'], ['7-ask-en', 'en', '#ask'], ['8-code-screen-en', 'en', '#code']],
     tab7: [['1-onion-cells-en', 'en', 'bio8_onion_peel', 7, 4], ['2-desert-en', 'en', 'bw6_desert', 9, 3], ['3-coral-reef-en', 'en', 'bw9_reef_phyla', 2, 3], ['6-list-en', 'en', '#list']],
     tab10: [['1-onion-cells-en', 'en', 'bio8_onion_peel', 7, 4], ['4-lotus-pond-en', 'en', 'bw6_pond_adapt', 9, 3], ['5-stomata-en', 'en', 'bio10_stomata', 9, 3], ['6-list-en', 'en', '#list']],
-    ask: ['bio8_onion_peel', 'Why do onion cells have a cell wall?'], code: null },
+    ask: ['bio8_onion_peel', 'Why do onion cells have a cell wall?'], code: null, listClass: 7 }, // (Class 7: every title in Hindi; the 13 microscope experiments of Classes 8–10 are in English only)
 };
 const APPN = process.env.APP || 'science'; const PLAN = PLANS[APPN];
 async function waitExp(p, id) { for (let i = 0; i < 40; i++) { await sleep(500); if (await p.evaluate(() => app.runner.exp && app.runner.exp.id).catch(() => null) === id) return true; } return false; }
@@ -45,7 +45,7 @@ async function waitExp(p, id) { for (let i = 0; i < 40; i++) { await sleep(500);
       const code = what === '#code';
       const { ctx, p } = await open(lang, 'mute&speed=4', { name: 'shot', vp: s.vp, dsf: s.dsf, unlock: !code, settle: 4000 });
       if (code) { await toDemo(p); await p.evaluate(async (c) => { const { BY_ID, subjOf } = await import('./js/experiments.js'); const id = c || Object.values(BY_ID).find((x) => x.cls === 10 && app.isLocked(x.id) && (!window.DUET_APP || subjOf(x) === window.DUET_APP)).id; app.openExp(id); }, PLAN.code); await sleep(1500); }
-      else if (what === '#list') { await p.evaluate(() => { app.ui.setClass(8); app.ui.renderAll(); document.body.classList.add('list-open'); }); await sleep(2500); }
+      else if (what === '#list') { await p.evaluate((c) => { app.ui.setClass(c); app.ui.renderAll(); document.body.classList.add('list-open'); }, PLAN.listClass || 8); await sleep(2500); }
       else if (what === '#ask') { await p.evaluate((i) => app.openExp(i), PLAN.ask[0]); await waitExp(p, PLAN.ask[0]); await p.evaluate(async (q) => { app.cls.openAsk(); await app.cls.ask(q); }, PLAN.ask[1]); await sleep(2000); }
       else { await p.evaluate((i) => app.openExp(i), what); await waitExp(p, what); await sleep(2500); await p.evaluate(() => app.runner.play());
         const last = await p.evaluate((n) => Math.min(n, app.runner.exp.steps.length - 1), upTo); for (let k = 0; k < 120 && (await p.evaluate(() => app.runner.i)) < last; k++) await sleep(500); await sleep(secs * 1000); }
