@@ -7,7 +7,9 @@
 const { open, gate, sleep, run, setLang, codeHash } = require('./quest-smoke.cjs');
 const fs = require('fs'), path = require('path');
 const APP = process.env.APP, OUT = process.env.OUT, SIZE = process.env.SIZE || 'phone';
-const VP = { phone: [{ width: 960, height: 540 }, 2], tab7: [{ width: 960, height: 600 }, 2], tab10: [{ width: 1280, height: 800 }, 2] }[SIZE];
+// phone: 960 × 540 CSS px (the earlier DUET packs); phone2: 800 × 450 CSS px, the size of a real phone held sideways
+// (apps that switch to their phone layout below 520 px of height, such as Human Body 360, show it)
+const VP = { phone: [{ width: 960, height: 540 }, 2], phone2: [{ width: 800, height: 450 }, 2.4], tab7: [{ width: 960, height: 600 }, 2], tab10: [{ width: 1280, height: 800 }, 2] }[SIZE];
 const key = async (p, k, ms = 80) => { await p.keyboard.down(k); await sleep(ms); await p.keyboard.up(k); };
 // the drone: climb by holding the throttle until it is h metres above the ground (camera drone: auto take-off first)
 const climb = async (p, h, maxS = 25) => { for (let i = 0; i < maxS * 5; i++) { const y = await p.evaluate(() => { const D = DUET_SIM; return D.drone.pos.y - D.terrainH(D.drone.pos.x, D.drone.pos.z); }); if (y >= h) break; await p.keyboard.down('KeyW'); await sleep(200); } await p.keyboard.up('KeyW'); };
