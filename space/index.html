@@ -25,7 +25,7 @@ window.duetMergeStatic=function(g){const T=THREE;g.updateMatrixWorld(true);const
       mg.computeBoundingSphere();const m=new T.Mesh(mg,list[0].material);m.castShadow=list[0].castShadow;m.receiveShadow=list[0].receiveShadow;m.renderOrder=list[0].renderOrder;g.add(m);
       list.forEach(o=>o.parent.remove(o))}};
 </script>
-<script src="duetgate.js"></script><script>DuetGate.init({app:"space",title:"Solar System 360",noStart:/[?&]app=mr\b/.test(location.search),demo:{en:"The 3D Solar System, Earth and the Moon",hi:"3D सौरमंडल, पृथ्वी और चंद्रमा",hg:"3D Solar System, Earth aur Moon"}})</script>
+<script src="duetgate.js"></script><script>DuetGate.init({app:"space",title:"Solar System 360",lang:()=>{let m="en";try{m=localStorage.getItem("ss360-narr")||"en"}catch(e){}return m==="off"?"en":m},noStart:/[?&]app=mr\b/.test(location.search),demo:{en:"The 3D Solar System, Earth and the Moon",hi:"3D सौरमंडल, पृथ्वी और चंद्रमा",hg:"3D Solar System, Earth aur Moon"}})</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
@@ -2779,6 +2779,7 @@ function openXRApp(kind,go){const pkg="in.duetpower.solarsystem360."+(kind==="mr
 const XR_APP_HANDOFF=/OculusBrowser|Quest/i.test(navigator.userAgent)&&window.isSecureContext;
 /* the Android app (a web view) has no WebXR: AR on the floor opens this page in Chrome, which has it (ARCore) */
 const ANDROID_APP=!!(window.DuetNative&&DuetNative.openExternal);
+if(ANDROID_APP)document.querySelectorAll('a[href="#sources"]').forEach(a=>{(a.closest("li")||a).hidden=true}); // (no "Original sources" page inside the Android app)
 function openInChromeAR(){const u="https://ashutoshduet.github.io/duet-lms-media/space/?app=ar";try{if(DuetNative.openChrome)DuetNative.openChrome(u);else DuetNative.openExternal(u)}catch(e){location.href=u}}
 function SaurXR(stage,menuEl,opt){
   opt=opt||{};
@@ -8020,6 +8021,9 @@ const METHODS=[
 function photosL(m){return m.photos.map(p=>({file:p.file,thumb:p.thumb,w:p.w,h:p.h,title:p.shows,caption:p.license?("Licence: "+p.license):"",credit:p.credit,body:"land"}))}
 const ytThumb=id=>`https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 function playerHTML(v,auto){
+  // inside the Android app (Google Play, Dec 2026): no YouTube player, no thumbnail and no request to YouTube; the card
+  // names the film and says where it is
+  if(!v.src&&ANDROID_APP)return `<div class="ld-novid"><p><b>${esc(v.title||"")}</b></p><p>Real footage on YouTube${v.channel?" ("+esc(v.channel)+")":""}. YouTube videos are not shown inside this app.</p></div>`;
   if(v.src)return `<video controls playsinline preload="metadata" poster="${v.poster}" ${v.loop?"loop muted":""} ${auto?"autoplay":""}><source src="${v.src}" type="video/mp4">Your browser cannot play this video.</video>`;
   return `<button type="button" class="ytf" data-yt="${v.yt}" aria-label="Play ${esc(v.title)} (YouTube)"><img src="${ytThumb(v.yt)}" alt="" loading="lazy" onerror="this.remove()"><span class="ytplay" aria-hidden="true"></span><span class="ytlab">YouTube · ${esc(v.channel)}${v.dur?" · "+esc(v.dur):""}</span></button>`;
 }
@@ -8077,6 +8081,7 @@ function renderLandStatic(){
   const have=f=>!!f;
   $("#landMethods").innerHTML=METHODS.map(x=>`<article class="lm"><figure><button type="button" class="lmimg" data-lm="${x.img}" aria-label="Enlarge: ${esc(x.cap)}"><img src="${x.img}" alt="${esc(x.cap)}" loading="lazy" onerror="this.closest('figure').hidden=true"></button><figcaption>${esc(x.cap)}</figcaption></figure><h3>${esc(x.t)}</h3><p>${esc(x.x)}</p><p class="lmms">${x.ms.filter(id=>LBY[id]).map(id=>`<a href="#land-${id}">${esc(LBY[id].short)}</a>`).join("")}</p></article>`).join("");
   $("#landMethods").onclick=e=>{const b=e.target.closest("[data-lm]");if(!b)return;const x=METHODS.find(q=>q.img===b.dataset.lm);openLB([{file:x.img,title:x.t,caption:x.cap,credit:x.cap.split("Credit: ")[1]||"",body:"land"}],0)};
+  if(ANDROID_APP){const w=$("#v360");if(w){w.hidden=true;let e=w.previousElementSibling;for(let k=0;k<2&&e;k++){e.hidden=true;e=e.previousElementSibling}}}else
   $("#v360").innerHTML=V360.map(v=>`<figure class="v3">${playerHTML({yt:v.yt,channel:v.channel,dur:v.dur||"",title:v.title})}<figcaption><b>${esc(v.title)}</b>${esc(v.shows)}</figcaption></figure>`).join("");
   $("#landTabs").onclick=e=>{const b=e.target.closest("[data-w]");if(!b)return;LAND.world=b.dataset.w;const first=LANDINGS.find(m=>m.world===LAND.world);if(first)location.hash="land-"+first.id};
   $("#landDetail").addEventListener("click",e=>{const b=e.target.closest(".ld-v");if(b)pickVideo(+b.dataset.vi)});
@@ -8574,6 +8579,7 @@ function route(){
   if(!location.hash&&/OculusBrowser|Quest/i.test(navigator.userAgent)&&matchMedia("(display-mode: standalone)").matches){history.replaceState(null,"","#xr")}
   let h=decodeURIComponent(location.hash.slice(1))||"home";
   // free demo (no school code): the home page with the 3D Solar System, Earth and the Moon
+  if(ANDROID_APP&&h==="sources"){history.replaceState(null,"",location.pathname+location.search);h="home"} // (the working list of sources is not inside the Android app)
   if(window.DuetGate&&!DuetGate.allow(["home","planets","earth","moon","sources"].includes(h)||(APPXR&&h==="xr"))){history.replaceState(null,"",location.pathname+location.search);h="home"}
   let target=null;
   if(h==="planets"){h="home";target="planets"}
