@@ -17,15 +17,16 @@ const fly = async (p, map, drone, mission, view) => {
   await run(p, `DUET_SIM.loadMap('${map}'); DUET_SIM.selectDrone('${drone}'); DUET_SIM.mission.start('${mission}'); DUET_SIM.S.mission = '${mission}'; document.getElementById('bFly').click(); return true`); await sleep(2500);
 };
 const SCENES = {
+  // Drone Simulator: [name, what to do, UI language] (English, हिन्दी and Hinglish across the set)
   drone: [
-    ['1-village-chase', async (p) => { await fly(p, 'village', 'camera', 'free'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 14); await p.keyboard.down('ArrowUp'); await sleep(1800); await p.keyboard.up('ArrowUp'); await sleep(2500); }],
-    ['2-camera-screen', async (p) => { await fly(p, 'village', 'camera', 'free'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 22); await run(p, "DUET_SIM.S.view = 'fpv'; return true"); await p.keyboard.down('ArrowUp'); await sleep(1500); await p.keyboard.up('ArrowUp'); await sleep(2500); }],
-    ['3-solar-inspection', async (p) => { await fly(p, 'solar', 'camera', 'inspect'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 18); await p.keyboard.down('ArrowUp'); await sleep(2500); await p.keyboard.up('ArrowUp'); await sleep(2500); }],
-    ['4-fpv-race', async (p) => { await fly(p, 'village', 'racer', 'race'); await sleep(7000); }],
-    ['5-valley-rescue', async (p) => { await fly(p, 'valley', 'camera', 'rescue'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 25); await sleep(2000); }],
-    ['6-menu', async (p) => { await run(p, "DUET_SIM.loadMap('solar'); DUET_SIM.selectDrone('camera'); DUET_SIM.S.mission = 'inspect'; DUET_SIM.mission.start('inspect'); document.getElementById('menu').hidden = false; document.getElementById('bMenu') && 0; return true"); await sleep(2500); await run(p, "document.getElementById('menu').hidden = false; window.scrollTo(0, 0); return true"); await sleep(800); }],
-    ['7-lesson', async (p) => { await fly(p, 'village', 'camera', 'lesson'); await sleep(2500); }],
-    ['8-code-screen', async (p) => { await run(p, "DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }],
+    ['1-village-chase', async (p) => { await fly(p, 'village', 'camera', 'free'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 14); await p.keyboard.down('ArrowUp'); await sleep(1800); await p.keyboard.up('ArrowUp'); await sleep(2500); }, 'en'],
+    ['2-camera-screen', async (p) => { await fly(p, 'village', 'camera', 'free'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 22); await run(p, "DUET_SIM.S.view = 'fpv'; return true"); await p.keyboard.down('ArrowUp'); await sleep(1500); await p.keyboard.up('ArrowUp'); await sleep(2500); }, 'hi'],
+    ['3-solar-inspection', async (p) => { await fly(p, 'solar', 'camera', 'inspect'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 18); await p.keyboard.down('ArrowUp'); await sleep(2500); await p.keyboard.up('ArrowUp'); await sleep(2500); }, 'hg'],
+    ['4-fpv-race', async (p) => { await fly(p, 'village', 'racer', 'race'); await sleep(7000); }, 'en'],
+    ['5-valley-rescue', async (p) => { await fly(p, 'valley', 'camera', 'rescue'); await key(p, 'KeyT'); await sleep(3000); await climb(p, 25); await sleep(2000); }, 'hi'],
+    ['6-menu', async (p) => { await run(p, "DUET_SIM.loadMap('solar'); DUET_SIM.selectDrone('camera'); DUET_SIM.S.mission = 'inspect'; DUET_SIM.mission.start('inspect'); document.getElementById('menu').hidden = false; document.getElementById('bMenu') && 0; return true"); await sleep(2500); await run(p, "document.getElementById('menu').hidden = false; window.scrollTo(0, 0); return true"); await sleep(800); }, 'hi'],
+    ['7-lesson', async (p) => { await fly(p, 'village', 'camera', 'lesson'); await sleep(2500); }, 'hg'],
+    ['8-code-screen', async (p) => { await run(p, "DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }, 'hi'],
   ],
   // Human Body 360: [name, what to do, UI language]
   body: [

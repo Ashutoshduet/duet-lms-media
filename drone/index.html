@@ -211,6 +211,8 @@ kbd{font-family:var(--f-mono);font-size:.72em;padding:1px 5px;border:1px solid v
 @media (max-width:640px){ .tbtns{max-width:calc(100vw - 24px)} }
 #loading{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-display);font-size:18px;letter-spacing:.06em;color:var(--muted);background:var(--bg);z-index:20}
 @media (prefers-reduced-motion:reduce){ #toast{transition:none} }
+/* हिन्दी: no letter-spacing, it breaks the joined letters (न क्शा) */
+html[lang="hi"] body,html[lang="hi"] body *{letter-spacing:normal!important}
 </style>
 </head>
 <body>
@@ -4770,6 +4772,7 @@ import('./js/classlite.js').then(({ ClassLite }) => {
     status: classStatus, open: classOpen, titleOf: (id) => { const [mp, ms] = String(id).split(':'); return MISSIONS[ms] && MAPS[mp] ? `${MISSIONS[ms][0]} · ${MAPS[mp].short}` : id; },
     freeze: (on) => { CL.frozen = !!on; }, dirty: () => { if (XRM.menuOpen) drawXRMenu(); } });
   window.DUET_SIM.cls = CL.lite; if (XRM.menuOpen) drawXRMenu();
+  if (window.DuetI18n) DuetI18n.onChange(() => { try { CL.lite.refresh(); } catch (e) { } });
 }).catch(() => { });
 </script>
 
