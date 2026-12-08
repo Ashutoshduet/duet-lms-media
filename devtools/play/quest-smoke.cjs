@@ -53,7 +53,11 @@ const CFG = {
     ready: "document.readyState === 'complete' && typeof route === 'function' && !!document.querySelector('#orreryCanvas')",
     free: [['3D Solar System (home)', "location.hash = '#home'; await new Promise((r) => setTimeout(r, 900)); return view === 'home'"], ['Earth', "location.hash = '#earth'; await new Promise((r) => setTimeout(r, 900)); return view === 'body'"], ['the Moon', "location.hash = '#moon'; await new Promise((r) => setTimeout(r, 900)); return view === 'body'"]],
     locked: [['Mars', "location.hash = '#mars'; await new Promise((r) => setTimeout(r, 900)); return view === 'body' && location.hash === '#mars'"], ['Spacecraft 3D', "location.hash = '#craft'; await new Promise((r) => setTimeout(r, 900)); return view === 'craft'"], ['Landings', "location.hash = '#land'; await new Promise((r) => setTimeout(r, 900)); return view === 'land'"], ['Astronomy gallery', "location.hash = '#gallery'; await new Promise((r) => setTimeout(r, 900)); return view === 'gallery'"]],
-    access: [['Mars (planet page)', "location.hash = '#mars'; await new Promise((r) => setTimeout(r, 1200)); return view === 'body' && location.hash === '#mars'"], ['Spacecraft 3D', "location.hash = '#craft'; await new Promise((r) => setTimeout(r, 1500)); return view === 'craft'"]] },
+    access: [['Mars (planet page)', "location.hash = '#mars'; await new Promise((r) => setTimeout(r, 1200)); return view === 'body' && location.hash === '#mars'"], ['Spacecraft 3D', "location.hash = '#craft'; await new Promise((r) => setTimeout(r, 1500)); return view === 'craft'"]],
+    // every page of the site; a landing with YouTube films (Chandrayaan-3) shows cards, not players; "Original sources" is
+    // not inside the Android app (it opens the home page)
+    screens: [['home', 'home'], ['jupiter', 'body'], ['moons', 'moons'], ['sky', 'sky'], ['craft', 'craft'], ['land', 'land'], ['land-chandrayaan3', 'land', "!document.querySelector('.ytf, iframe[src*=youtube]') && !!document.querySelector('#landDetail .ld-novid')"], ['land-apollo11', 'land'], ['compare', 'compare'], ['gallery', 'gallery'], ['missions', 'missions'], ['tools', 'tools'], ['xr', 'xr'], ['sources', 'home', "!document.querySelector('a[href=\"#sources\"]:not([hidden])') || [...document.querySelectorAll('a[href=\"#sources\"]')].every((a) => a.closest('[hidden]'))"]]
+      .map(([h, v, extra]) => [h, `location.hash = '#${h}'; await new Promise((r) => setTimeout(r, 1500)); return view === '${v}'${extra ? ' && ' + extra : ''}`]) },
 }[APP];
 const run = (p, code) => p.evaluate(`(async () => { ${code} })()`).catch((e) => 'ERR ' + e.message);
 
@@ -148,11 +152,12 @@ if (require.main === module) (async () => {
     { const GOOD = 'DUET-TEST-ZZZZ-0007', h = codeHash(GOOD);
       const store = { 'duet.lic.v1': JSON.stringify({ h, u: '2099-12-31', a: [APP], n: 'Test school', k: '0007', t: Date.now() }) };
       const route = (ctx) => ctx.route(/^https:\/\/appassets\.androidplatform\.net\/licences\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ codes: { [h]: { u: '2099-12-31', a: [APP], n: 0 } } }) }));
-      const { ctx, p } = await open({ name: 'screens', store, route });
+      const urls = []; const { ctx, p } = await open({ name: 'screens', store, route, urls });
       const langs = (process.env.LANGS || CFG.langs.join(',')).split(','); const out = [];
       for (const l of langs) { await setLang(p, l); const shots = CFG.screens || CFG.access.concat(CFG.locked).concat(CFG.free);
         for (const [n, code] of shots) { const r = await run(p, code); await sleep(900); const g = await gate(p); out.push([l, n, r === true && !g.shown]); } }
-      ok(`s8 every screen opens in ${langs.join(', ')} with the full version (no code screen, no error): ${out.length} checks`, out.every((x) => x[2]) && !p.errs.length, JSON.stringify(out.filter((x) => !x[2]).concat(p.errs.slice(0, 3))));
+      const other = [...new Set(urls.filter((u) => !u.startsWith('https://' + HOST + '/') && !/^(data|blob):/.test(u)).map((u) => u.slice(0, 80)))];
+      ok(`s8 every screen opens in ${langs.join(', ')} with the full version (no code screen, no error, no request out of the app): ${out.length} checks`, out.every((x) => x[2]) && !p.errs.length && !other.length, JSON.stringify(out.filter((x) => !x[2]).concat(p.errs.slice(0, 3)).concat(other.slice(0, 5))));
       errs.push(...p.errs); await ctx.close(); }
   }
   if (has('codes')) {
