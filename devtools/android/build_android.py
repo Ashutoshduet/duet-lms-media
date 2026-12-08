@@ -19,7 +19,7 @@ APPS = {
   # Google Play (Dec 2026): the launcher icon is the official logo's emblem on the app's own colour (emblem=True,
   # icon_bg), the same as the Play Store icon; the app's background colour (bg) is unchanged
   'robotics': dict(id='in.duetpower.stem.roboticslab', name='Robotics Lab 360', icon=REPO + '/robotics/icons/maskable-512.png', fit=1.0, bg='#0b0f17', emblem=True, icon_bg='#0E3A2F'),
-  'maths':   dict(id='in.duetpower.stem.mathslab', name='Maths Lab 360', icon=REPO + '/maths/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False),
+  'maths':   dict(id='in.duetpower.stem.mathslab', name='Maths Lab 360', icon=REPO + '/maths/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False, emblem=True, icon_bg='#5C1F33'),  # Play: the emblem on Maths maroon
   # the one-subject labs run the Science Lab's code too (their pages have <base href="../science/">), laid out like Maths
   'physics':   dict(id='in.duetpower.stem.physicslab', name='Physics Lab 360', icon=REPO + '/physics/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False, emblem=True, icon_bg='#3B1E5E'),  # Play: the emblem on Physics purple
   'chemistry': dict(id='in.duetpower.stem.chemistrylab', name='Chemistry Lab 360', icon=REPO + '/chemistry/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False, emblem=True, icon_bg='#0B4A57'),  # Play: the emblem on Chemistry teal

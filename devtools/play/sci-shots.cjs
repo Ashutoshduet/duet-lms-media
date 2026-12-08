@@ -1,7 +1,7 @@
 // DUET Science Lab 360 – Google Play screenshots from the app's content as inside the APK (sci-smoke.cjs serves it at the
 // Android app's address, offline). Experiments outside the free demo are opened with the full version switched on in the
 // test browser only (no school code is used or needed). SIZES=phone|tab7|tab10, ONLY=<name prefixes>, SHOTS=<out dir>,
-// APP=science|physics|chemistry|biology (with PAGE and SUBJS for sci-smoke.cjs's open())
+// APP=science|physics|chemistry|biology|maths (with PAGE and SUBJS for sci-smoke.cjs's open())
 const path = require('path'), fs = require('fs');
 const { open, toDemo, sleep } = require('./sci-smoke.cjs');
 const OUT = process.env.SHOTS; fs.mkdirSync(OUT, { recursive: true });
@@ -34,6 +34,12 @@ const PLANS = {
     tab7: [['1-onion-cells-en', 'en', 'bio8_onion_peel', 7, 4], ['2-desert-en', 'en', 'bw6_desert', 9, 3], ['3-coral-reef-en', 'en', 'bw9_reef_phyla', 2, 3], ['6-list-en', 'en', '#list']],
     tab10: [['1-onion-cells-en', 'en', 'bio8_onion_peel', 7, 4], ['4-lotus-pond-en', 'en', 'bw6_pond_adapt', 9, 3], ['5-stomata-en', 'en', 'bio10_stomata', 9, 3], ['6-list-en', 'en', '#list']],
     ask: ['bio8_onion_peel', 'Why do onion cells have a cell wall?'], code: null }, // (the list shows Class 8: its microscope experiments are in Hindi and Hinglish too since 1.1.1)
+  maths: {
+    phone: [['1-circle-area-en', 'en', 'w10_circle_rings', 9, 3], ['2-railway-hi', 'hi', 'w7_rail_lines', 9, 3], ['3-train-speed-hg', 'hg', 'w8_train_speed', 9, 3], ['4-flagpole-en', 'en', 'w10_flagpole', 9, 3],
+            ['5-mangoes-en', 'en', 'w3_mango_tally', 9, 3], ['6-list-hi', 'hi', '#list'], ['7-ask-en', 'en', '#ask'], ['8-code-screen-en', 'en', '#code']],
+    tab7: [['1-circle-area-en', 'en', 'w10_circle_rings', 9, 3], ['2-railway-en', 'en', 'w7_rail_lines', 9, 3], ['3-train-speed-en', 'en', 'w8_train_speed', 9, 3], ['6-list-en', 'en', '#list']],
+    tab10: [['1-circle-area-en', 'en', 'w10_circle_rings', 9, 3], ['4-flagpole-en', 'en', 'w10_flagpole', 9, 3], ['5-mangoes-en', 'en', 'w3_mango_tally', 9, 3], ['6-list-en', 'en', '#list']],
+    ask: ['w10_circle_rings', 'Why is the area of a circle πr²?'], code: null },
 };
 const APPN = process.env.APP || 'science'; const PLAN = PLANS[APPN];
 async function waitExp(p, id) { for (let i = 0; i < 40; i++) { await sleep(500); if (await p.evaluate(() => app.runner.exp && app.runner.exp.id).catch(() => null) === id) return true; } return false; }

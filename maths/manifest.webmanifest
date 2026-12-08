@@ -1,7 +1,7 @@
 {
   "name": "DUET Maths Lab 360",
   "short_name": "Maths Lab 360",
-  "description": "Maths in real places, in 3D and VR: NCERT Class 6–10 activities in English, Hindi and Hinglish.",
+  "description": "Maths in real places, in 3D and VR: NCERT Class 3–10 activities (Class 6–10 in a headset) in English, Hindi and Hinglish.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

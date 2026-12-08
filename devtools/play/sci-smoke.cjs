@@ -108,7 +108,7 @@ if (require.main === module) (async () => {
   // s7: inside the Android app
   if (has('more')) { const urls = []; const { ctx, p } = await open('en', '', { name: 'smoke-android', urls, store: { 'duet.class.tutorUrl': JSON.stringify('https://tutor.example.org/ask') } });
     await toDemo(p);
-    const Q = SUBJS.includes('chemistry') ? 'What is an acid?' : SUBJS.includes('biology') ? 'What do stomata do?' : 'Why does a torch need two cells the right way round?'; // a question of the lab's own subject
+    const Q = SUBJS.includes('chemistry') ? 'What is an acid?' : SUBJS.includes('biology') ? 'What do stomata do?' : SUBJS.includes('physics') ? 'Why does a torch need two cells the right way round?' : 'How do you find the area of a circle?'; // a question of the lab's own subject
     const r = await p.evaluate(async (Q) => {
       const ext = [...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => !h.startsWith('https://appassets.androidplatform.net/'));
       const subs = [...document.querySelectorAll('#subjects button')].map((b) => b.className + ':' + b.textContent);
@@ -130,7 +130,7 @@ if (require.main === module) (async () => {
     let c = null; if (href) { await p.goto(href, { waitUntil: 'load' }); await sleep(1500);
       c = await p.evaluate(() => ({ h1: (document.querySelector('h1') || {}).textContent || '', secs: [...document.querySelectorAll('section[data-k]')].map((s) => ({ k: s.dataset.k, rows: s.querySelector('table') ? s.querySelector('table').rows.length - 1 : -1 })), h2: [...document.querySelectorAll('h2')].map((h) => h.textContent.slice(0, 30)), links: document.querySelectorAll('a[href]').length })); }
     const NAME = { science: 'Science Lab 360', physics: 'Physics Lab 360', chemistry: 'Chemistry Lab 360', biology: 'Biology Lab 360', maths: 'Maths Lab 360' }[app];
-    const want = { science: ['eco', 'micro', 'bio2', 'phys3', 'lab', 'places'], physics: ['phys3', 'lab', 'places'], chemistry: ['lab'], biology: ['eco', 'micro', 'bio2', 'lab', 'places'], maths: ['lab', 'places'] }[app];
+    const want = { science: ['eco', 'micro', 'bio2', 'phys3', 'lab', 'places'], physics: ['phys3', 'lab', 'places'], chemistry: ['lab'], biology: ['eco', 'micro', 'bio2', 'lab', 'places'], maths: ['maths'] }[app];
     ok(`s11 the credits page names ${NAME} and shows only its own parts (${(want || []).join(', ')}), none of them empty`, !!c && c.h1.startsWith(NAME) && JSON.stringify(c.secs.map((x) => x.k)) === JSON.stringify(want) && c.secs.every((x) => x.rows !== 0) && !p.errs.length, JSON.stringify({ href: href && href.replace(/^.*\/app\//, ''), c }));
     errs.push(...p.errs); await ctx.close(); }
   // s9 / s10: a test-only code list (two made-up codes) and a stubbed device register

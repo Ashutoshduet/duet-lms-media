@@ -134,6 +134,7 @@ export function pythagorasBoard(o = {}) {
 // ------------------------------------------------------------------ a coin and a tally board: experimental probability of heads
 export function coinTally(o = {}) {
   const it = new Item('mcoin', { ...o, name: o.name || { en: 'Coin and tally board', hi: 'सिक्का और गिनती का बोर्ड', hg: 'Coin aur tally board' } });
+  const w_ = o.W || ((k) => k); // the board's words in the student's language (the experiment passes W)
   const face = (txt, bg) => canvasTex(128, 128, (x, w, h) => { x.fillStyle = bg; x.beginPath(); x.arc(w / 2, h / 2, w / 2, 0, 7); x.fill(); x.strokeStyle = 'rgba(90,60,10,.6)'; x.lineWidth = 6; x.beginPath(); x.arc(w / 2, h / 2, w / 2 - 8, 0, 7); x.stroke(); x.fillStyle = '#6b4a10'; x.font = '700 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h / 2 + 3); });
   const gold = new THREE.MeshStandardMaterial({ color: 0xd8b24a, metalness: 0.8, roughness: 0.35 });
   const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.0022, 40), [gold, new THREE.MeshStandardMaterial({ map: face('H', '#e3c25d'), metalness: 0.5, roughness: 0.4 }), new THREE.MeshStandardMaterial({ map: face('T', '#e3c25d'), metalness: 0.5, roughness: 0.4 })]);
@@ -143,8 +144,8 @@ export function coinTally(o = {}) {
   const draw = () => {
     const x = cv.getContext('2d'); x.fillStyle = '#1f3d2c'; x.fillRect(0, 0, 768, 512); x.strokeStyle = '#8a6a3a'; x.lineWidth = 18; x.strokeRect(9, 9, 750, 494);
     x.fillStyle = '#f2f2ea'; x.font = '600 44px sans-serif'; x.textAlign = 'left';
-    x.fillText(`Tosses: ${it.n}`, 40, 80); x.fillText(`Heads: ${it.h}`, 40, 140); x.fillText(`Tails: ${it.n - it.h}`, 330, 140);
-    x.fillStyle = '#ffd36b'; x.font = '700 50px sans-serif'; x.fillText(`Heads ÷ Tosses = ${it.n ? (it.h / it.n).toFixed(2) : '–'}`, 40, 215);
+    x.fillText(`${w_('Tosses')}: ${it.n}`, 40, 80); x.fillText(`${w_('Heads')}: ${it.h}`, 40, 140); x.fillText(`${w_('Tails')}: ${it.n - it.h}`, 330, 140);
+    x.fillStyle = '#ffd36b'; x.font = '700 50px sans-serif'; x.fillText(`${w_('Heads ÷ Tosses')} = ${it.n ? (it.h / it.n).toFixed(2) : '–'}`, 40, 215);
     // the fraction after every toss, with the line at 0.5
     const gx = 40, gy = 250, gw = 690, gh = 220; x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 2; x.strokeRect(gx, gy, gw, gh);
     x.setLineDash([10, 8]); x.beginPath(); x.moveTo(gx, gy + gh / 2); x.lineTo(gx + gw, gy + gh / 2); x.stroke(); x.setLineDash([]);

@@ -148,7 +148,7 @@ export const EXPERIMENTS_M1 = [
     id: 'm9_coin_probability', subj: 'maths', cls: 9, ch: C9, title: X('Tossing a coin: experimental probability'),
     aim: X('To toss a coin many times and see what happens to the fraction of heads as the number of tosses grows.'),
     kind: X('Experimental probability'),
-    setup(K) { const coin = K.add(K.MT.coinTally(), 0, -0.58); coin.camView = { p: V(K, 0.0, 0.22, 0.4), t: V(K, 0.02, 0.07, -0.04) }; return { coin }; },
+    setup(K) { const coin = K.add(K.MT.coinTally({ W: (k) => tl(K, X(k)) }), 0, -0.58); coin.camView = { p: V(K, 0.0, 0.22, 0.4), t: V(K, 0.02, 0.07, -0.04) }; return { coin }; },
     steps: [
       { do: X('Toss the coin 10 times. The board counts the tosses and the heads.'), target: 'coin',
         act: async (K, o) => { for (let i = 0; i < 10; i++) { const h = o.coin.next(); await K.tween(0.8, (k) => o.coin.fly(k, h)); o.coin.draw(); } K.lab.emit('toss', { obj: o.coin.id }); }, ev: { type: 'toss' },

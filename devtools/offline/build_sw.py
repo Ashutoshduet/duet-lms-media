@@ -35,8 +35,8 @@ def files_of(root):
 # and window.DUET_APP = '<subject>'. Their workers also save the Science Lab files they use, as ../science/…, with only their
 # own narration (<subject>/voices.json, written by devtools/tts/) and the 360° places their activities use (<subject>/places.json).
 SUBJECT_APPS = {
-  'maths': dict(title='DUET Maths Lab 360', h1='Maths Lab 360', tag='Maths in real places · Class 6–10', voices='maths_voices.mjs',
-                desc='Maths in real places, in 3D and VR: measure a flagpole in a school courtyard, find parallel lines on a railway track, cut a roti to find the area of a circle. NCERT Class 6–10, in English, Hindi and Hinglish.'),
+  'maths': dict(title='DUET Maths Lab 360', h1='Maths Lab 360', tag='Maths in real places · NCERT activities', voices='maths_voices.mjs',
+                desc='Maths in real places, in 3D and VR: measure a flagpole in a school courtyard, find parallel lines on a railway track, cut a roti to find the area of a circle. NCERT Class 3–10 (Class 6–10 in a headset), in English, Hindi and Hinglish.'),
   'physics': dict(title='DUET Physics Lab 360', h1='Physics Lab 360', tag='Physics · Class 6–10', voices='subject_voices.mjs',
                   desc='Physics in 3D and VR: light, sound, force, motion, electricity and magnets, on a real lab bench and in real places. NCERT Class 6–10, in English, Hindi and Hinglish.'),
   'chemistry': dict(title='DUET Chemistry Lab 360', h1='Chemistry Lab 360', tag='Chemistry · Class 6–10', voices='subject_voices.mjs',
@@ -115,13 +115,18 @@ def build(repo, app):
         except Exception: pass
         subject_index(repo, app)
     files = files_of(root)
+    if app == 'maths':  # only the 360° photos its own activities show (maths/places.json, written by maths_voices.mjs);
+        # the folder also holds the photos of the other labs' real places (Play, Dec 2026: about 25 MB less in the app)
+        try: imgs = set(json.load(open(os.path.join(root, 'places.json'))))
+        except Exception: imgs = None
+        if imgs: files = {p: v for p, v in files.items() if not p.startswith('places/') or re.sub(r'(_1k)?\.(jpg|hdr)$', '', p[7:]) in imgs}
     if app == 'science': files.update(science_extra(repo))
     if os.path.exists(os.path.join(root, 'borrow.json')): files.update({p: [hashlib.sha1(open(os.path.join(root, p), 'rb').read()).hexdigest()[:12], os.path.getsize(os.path.join(root, p))] for p in json.load(open(os.path.join(root, 'borrow.json')))})  # files an app uses from its neighbours (ar/borrow.json)
     if app in SUBJECT_APPS:
         files.update(subject_extra(repo, app))
         for g in ('index.html', 'voices.json', 'places.json'):  # written just now: listed even before git has them
             f = os.path.join(root, g)
-            if not os.path.exists(f) or (g == 'places.json' and app == 'maths'): continue
+            if not os.path.exists(f): continue
             d = open(f, 'rb').read(); files[g] = [hashlib.sha1(d).hexdigest()[:12], len(d)]
     ver = APPS[app] + '-' + hashlib.sha1(json.dumps(files, sort_keys=True).encode()).hexdigest()[:10]
     src = open(TEMPLATE).read().replace('__PREFIX__', APPS[app]).replace('__VERSION__', ver).replace('__FILES__', json.dumps(files, separators=(',', ':')))

@@ -179,6 +179,15 @@
   "id": "tex_wood_grain"
  },
  {
+  "name": "Wood Table texture",
+  "authors": {
+   "Dimitrios Savva": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/wood_table",
+  "id": "wood_table"
+ },
+ {
   "name": "Cardboard 004 texture",
   "license": "CC0",
   "url": "https://ambientcg.com/view?id=Cardboard004",

@@ -14,6 +14,8 @@ p{color:#b9b2a6}table{width:100%;border-collapse:collapse;font-size:13.5px}td,th
 </section>
 <section data-k="lab"><h2>Lab and physics models</h2><table id="lab"><tr><th>Model</th><th>By</th><th>Licence</th></tr></table>
 </section>
+<section data-k="maths"><h2>Maths in real places: 360° photos, a football and textures</h2><table id="maths"><tr><th>Photo, model or texture</th><th>By</th><th>Licence</th><th>Our changes</th></tr></table>
+</section>
 <section data-k="places"><p><small><span id="places">360° photos of places for the Maths Lab, physics and biology</span>: Poly Haven (CC0).</small></p></section>
 <h2>Software</h2><p><small>three.js (MIT licence, © three.js authors) draws the 3D scenes. On the web, PeerJS (MIT licence, © Michelle Bu and Eric Zhang) connects the app to the teacher's class page: they talk directly over WebRTC, and the free public PeerJS server only introduces them. In the Android apps the class goes only through DUET STEM's own relay.</small></p></main>
 <script>
@@ -21,9 +23,12 @@ p{color:#b9b2a6}table{width:100%;border-collapse:collapse;font-size:13.5px}td,th
 // 360 shows everything); a part whose list could not be read (its files are not in this app) is hidden too
 const APP = new URLSearchParams(location.search).get('app');
 const NAMES = { physics: 'Physics Lab 360', chemistry: 'Chemistry Lab 360', biology: 'Biology Lab 360', maths: 'Maths Lab 360' };
-const USES = { physics: ['phys3', 'lab', 'places'], chemistry: ['lab'], biology: ['eco', 'micro', 'bio2', 'lab', 'places'], maths: ['lab', 'places'] };
+const USES = { physics: ['phys3', 'lab', 'places'], chemistry: ['lab'], biology: ['eco', 'micro', 'bio2', 'lab', 'places'], maths: ['maths'] };
 if (NAMES[APP]) { document.getElementById('app').textContent = NAMES[APP]; document.title = NAMES[APP] + ' · credits'; document.getElementById('places').textContent = '360° photos of the real places';
   for (const sec of document.querySelectorAll('section[data-k]')) if (!USES[APP].includes(sec.dataset.k)) sec.remove(); }
+// the Maths Lab's own list (its places, the football, the table textures) only in Maths Lab 360: Science Lab 360 credits the
+// same photos in its places line and the textures in the lab list
+if (APP !== 'maths') { const s = document.querySelector('section[data-k="maths"]'); if (s) s.remove(); }
 const hideEmpty = (id) => { const t = document.getElementById(id); if (t && t.rows.length < 2) { const sec = t.closest('section'); if (sec) sec.remove(); } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const row = (c, ch) => `<tr><td><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a></td><td>${esc(Object.keys(c.authors || {}).join(', ') || c.user || '')}</td><td>${esc(c.license)}</td>${ch ? `<td><small>${esc(c.changes || '')}</small></td>` : ''}</tr>`;
@@ -32,4 +37,5 @@ if (document.getElementById('micro')) fetch('micro/credits.json').then((r) => r.
 if (document.getElementById('bio2')) fetch('models/bio2/credits.json').then((r) => r.json()).then((a) => { document.getElementById('bio2').insertAdjacentHTML('beforeend', a.map((c) => row(c, true)).join('')); }).catch(() => {}).finally(() => hideEmpty('bio2'));
 if (document.getElementById('phys3')) fetch('models/phys3/credits.json').then((r) => r.json()).then((a) => { document.getElementById('phys3').insertAdjacentHTML('beforeend', a.map((c) => row(c, true)).join('')); }).catch(() => {}).finally(() => hideEmpty('phys3'));
 if (document.getElementById('lab')) fetch('models/credits.json').then((r) => r.json()).then((a) => { document.getElementById('lab').insertAdjacentHTML('beforeend', a.map((c) => row(c, false)).join('')); }).catch(() => {}).finally(() => hideEmpty('lab'));
+if (document.getElementById('maths')) fetch('../maths/credits.json').then((r) => r.json()).then((a) => { document.getElementById('maths').insertAdjacentHTML('beforeend', a.map((c) => row(c, true)).join('')); }).catch(() => {}).finally(() => hideEmpty('maths'));
 </script></body></html>

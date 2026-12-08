@@ -1,0 +1,95 @@
+[
+ {
+  "name": "Quadrangle Sunny (360° photo)",
+  "authors": {
+   "Savva Zakharov": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/quadrangle_sunny",
+  "id": "quadrangle_sunny",
+  "changes": "Reduced to a 4096 × 2048 photo and a 1k HDR for the light; the ground is projected under the student's feet: the school courtyard (flagpole, coordinates, magic square and more)."
+ },
+ {
+  "name": "Suburban Football Field (360° photo)",
+  "authors": {
+   "Grzegorz Wronkowski": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/suburban_football_field",
+  "id": "suburban_football_field",
+  "changes": "Reduced to a 4096 × 2048 photo and a 1k HDR for the light; the ground is projected under the student's feet: the playground."
+ },
+ {
+  "name": "Citrus Orchard Road (360° photo)",
+  "authors": {
+   "Dimitrios Savva": "Photography",
+   "Jarod Guest": "Processing"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/citrus_orchard_road",
+  "id": "citrus_orchard_road",
+  "changes": "Reduced to a 4096 × 2048 photo and a 1k HDR for the light; the ground is projected under the student's feet: the farm."
+ },
+ {
+  "name": "Farm Field (360° photo)",
+  "authors": {
+   "Dimitrios Savva": "Photography",
+   "Jarod Guest": "Processing"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/farm_field",
+  "id": "farm_field",
+  "changes": "Reduced to a 4096 × 2048 photo and a 1k HDR for the light; the ground is projected under the student's feet: the field (khet)."
+ },
+ {
+  "name": "Bloem Train Track Clear (360° photo)",
+  "authors": {
+   "Jenelle van Heerden": "Photography",
+   "Greg Zaal": "Processing"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/bloem_train_track_clear",
+  "id": "bloem_train_track_clear",
+  "changes": "Reduced to a 4096 × 2048 photo and a 1k HDR for the light; the ground is projected under the student's feet: the railway line."
+ },
+ {
+  "name": "Dirty Football",
+  "authors": {
+   "Rohit Seervi": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/dirty_football",
+  "id": "dirty_football",
+  "changes": "Compressed (meshopt, WebP textures); the football at point A on the playground's coordinate plane."
+ },
+ {
+  "name": "Wood Table (texture)",
+  "authors": {
+   "Dimitrios Savva": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/wood_table",
+  "id": "wood_table",
+  "changes": "Reduced to 1024 px; the table top in the real places and the fence posts."
+ },
+ {
+  "name": "Plywood (texture)",
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/plywood",
+  "id": "plywood",
+  "changes": "Its grain is laid over the wooden things drawn in code (boards, blocks, sticks)."
+ },
+ {
+  "name": "Earth (Blue Marble) photograph",
+  "authors": {
+   "NASA": "All"
+  },
+  "license": "Public domain (NASA)",
+  "url": "https://visibleearth.nasa.gov/",
+  "id": "tex_earth",
+  "changes": "The Earth in \"Fold a paper to the Moon\"."
+ }
+]
