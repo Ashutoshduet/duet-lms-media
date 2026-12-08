@@ -1,11 +1,11 @@
 // DUET Science Lab 360 – every experiment of the full version opens inside the APK's files (offline, the app's own
 // address, the app bridge stubbed; the full version switched on in this test browser only), with no page error.
 // env: ASSETS, WORK, PART (e.g. 2/4: the second quarter of the list) – run the parts one after another
-const { open, sleep } = require('./sci-smoke.cjs');
+const { open, sleep, SUBJS } = require('./sci-smoke.cjs');
 (async () => {
   const [k, n] = (process.env.PART || '1/1').split('/').map(Number);
   const { ctx, p } = await open('en', '', { name: 'all', unlock: true, settle: 2000 });
-  const ids = await p.evaluate(async () => { const { BY_ID } = await import('./js/experiments.js'); return Object.keys(BY_ID); });
+  const ids = await p.evaluate(async (S) => { const { BY_ID, subjOf } = await import('./js/experiments.js'); return Object.keys(BY_ID).filter((i) => S.includes(subjOf(BY_ID[i]))); }, SUBJS); // (a one-subject lab: its own subject's experiments)
   const per = Math.ceil(ids.length / n); const mine = ids.slice((k - 1) * per, k * per); const bad = []; let opened = 0; const t0 = Date.now();
   for (const id of mine) {
     const before = p.errs.length;

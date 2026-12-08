@@ -21,10 +21,13 @@
 //   (s9 and s10 use two made-up test codes in a test-only code list served in this browser, and a stubbed device
 //    register; no real school code is used or needed)
 // env: ASSETS (the APK's assets folder), WORK (browser profiles), APPVER (versionName), PARTS (main = s1–s4, more = s5 and
-// s7, codes = s9 and s10; default all – each call on the owner's computer must stay under 3 minutes)
+// s7, codes = s9 and s10; default all – each call on the owner's computer must stay under 3 minutes).
+// The one-subject labs made from the same code (Physics, Chemistry, Biology, Maths Lab 360): PAGE (physics/index.html),
+// SUBJS (physics), ACCESS (the experiments named in the Play App access text, e.g. p10_lens_images,p8_electromagnet).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const A = process.env.ASSETS, W = process.env.WORK, VER = process.env.APPVER || '1.1.0'; const HOST = 'appassets.androidplatform.net';
+const PAGE = process.env.PAGE || 'index.html', SUBJS = (process.env.SUBJS || 'chemistry,physics,maths,biology').split(','), ACCESS = (process.env.ACCESS || 'fe_cuso4,bio9_spirogyra').split(',');
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream', woff2: 'font/woff2', ktx2: 'image/ktx2', hdr: 'application/octet-stream', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'video/webm', txt: 'text/plain' };
 const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 400) : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,7 +49,7 @@ async function open(lang, q, o = {}) {
   const ctx = await chromium.launchPersistentContext(dir, { viewport: o.vp || { width: 960, height: 540 }, deviceScaleFactor: o.dsf || 1, isMobile: true, hasTouch: true, args: ARGS, locale: lang === 'hi' ? 'hi-IN' : 'en-IN' });
   await serve(ctx, o.unlock, o.web, o.urls); const p = ctx.pages()[0] || await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
   if (o.store) await p.addInitScript((s) => { for (const [k, v] of Object.entries(s)) try { localStorage.setItem(k, v); } catch (e) {} }, o.store);
-  await p.goto(`https://${HOST}/app/index.html?lang=${lang}${q ? '&' + q : ''}`, { waitUntil: 'load' });
+  await p.goto(`https://${HOST}/app/${PAGE}?lang=${lang}${q ? '&' + q : ''}`, { waitUntil: 'load' });
   for (let i = 0; i < 180 && !(await p.evaluate(() => !!(window.app && document.body.classList.contains('ready'))).catch(() => false)); i++) await sleep(500);
   await sleep(o.settle || 2500);
   // tests and screenshots only: the full version without a code (as app.demo = false after a real code; no code is used)
@@ -56,7 +59,7 @@ async function open(lang, q, o = {}) {
 const gate = (p) => p.evaluate(() => { const g = document.getElementById('lic'); const r = g && g.getBoundingClientRect(); return { active: !!g, shown: !!(g && r.width > 0 && r.height > 0 && getComputedStyle(g).display !== 'none'), text: g ? g.innerText : '', alt: g && g.querySelector('.alt') ? g.querySelector('.alt').innerText : '', links: g ? [...g.querySelectorAll('a[href]')].map((a) => a.href) : [] }; });
 // the code screen's second button: "Try the free demo" on the first screen, "‹ Back to the free demo" on a locked one
 async function toDemo(p) { const b = p.locator('#lic button.alt').first(); if (await b.isVisible().catch(() => false)) await b.click(); await sleep(900); if (await p.evaluate(() => document.body.classList.contains('pick'))) { await p.evaluate(() => app.ui.setClass(0)); await sleep(500); } }
-module.exports = { open, gate, toDemo, sleep, HOST };
+module.exports = { open, gate, toDemo, sleep, HOST, SUBJS, PAGE };
 
 if (require.main === module) (async () => {
   const errs = []; const gtext = {}; const PARTS = (process.env.PARTS || 'main,more,codes').split(','); const has = (x) => PARTS.includes(x);
@@ -67,13 +70,13 @@ if (require.main === module) (async () => {
     const st = await p.evaluate(() => ({ demo: app.demo, lang: document.documentElement.lang, ids: app.demoSet.size }));
     ok(`s1 [${lang}] the app opens on its code screen (code or free demo); "Try the free demo" leaves the lab open`, g0.active && g0.shown && /demo|डेमो/i.test(g0.alt) && !g1.active && st.demo, JSON.stringify([g0.alt.replace(/\s+/g, ' ').slice(0, 80), st]));
     if (lang === 'en') {
-      const ids = await p.evaluate(() => [...app.demoSet]); const bad = [];
+      const ids = await p.evaluate(async (S) => { const { BY_ID, subjOf } = await import('./js/experiments.js'); return [...app.demoSet].filter((i) => BY_ID[i] && S.includes(subjOf(BY_ID[i]))); }, SUBJS); const bad = [];
       for (const id of ids) { await p.evaluate((i) => app.openExp(i), id); let cur = null, g = null; for (let k = 0; k < 30; k++) { await sleep(500); g = await gate(p); cur = await p.evaluate(() => app.runner.exp && app.runner.exp.id); if (g.active || cur === id) break; } if (g.active || cur !== id) bad.push([id, cur, g.active]); if (g.active) await toDemo(p); }
-      ok(`s2 every free demo experiment opens without the code screen (${ids.length}: the Open Labs + the first of each class and subject)`, !bad.length && ids.length >= 20, JSON.stringify({ n: ids.length, bad: bad.slice(0, 5) }));
+      ok(`s2 every free demo experiment opens without the code screen (${ids.length}: the Open Labs + the first of each class and subject)`, !bad.length && ids.length >= 2 + 5 * SUBJS.length - 3, JSON.stringify({ n: ids.length, bad: bad.slice(0, 5) }));
     }
     // locked experiments: per subject, one from Class 7 and one from Class 10 that the free demo does not open
-    const LOCKED = await p.evaluate(async () => { const { BY_ID, subjOf } = await import('./js/experiments.js'); const out = [];
-      for (const sub of ['chemistry', 'physics', 'maths', 'biology']) for (const c of [7, 10]) { const e = Object.values(BY_ID).find((x) => subjOf(x) === sub && x.cls === c && app.isLocked(x.id)); if (e) out.push(e.id); } return out; });
+    const LOCKED = await p.evaluate(async (S) => { const { BY_ID, subjOf } = await import('./js/experiments.js'); const out = [];
+      for (const sub of S) for (const c of [7, 10]) { const e = Object.values(BY_ID).find((x) => subjOf(x) === sub && x.cls === c && app.isLocked(x.id)); if (e) out.push(e.id); } return out; }, SUBJS);
     const locked = [];
     for (const id of LOCKED) {
       const before = await p.evaluate(() => app.runner.exp && app.runner.exp.id); await p.evaluate((i) => app.openExp(i), id); await sleep(1200);
@@ -83,7 +86,7 @@ if (require.main === module) (async () => {
       await toDemo(p); locked.push([id + ' closed', !(await gate(p)).active, true]);
     }
     await p.evaluate(() => app.askCode(null)); await sleep(900); const gc = await gate(p); locked.push(['enter-code button', gc.active && gc.shown, true]); await toDemo(p);
-    ok(`s3 [${lang}] locked experiments (${LOCKED.length}: chemistry, physics, maths, biology; Classes 7 and 10) show the code screen (not an error) and it closes back to the demo`, LOCKED.length >= 8 && locked.every(([, a, b]) => a === true && b === true), JSON.stringify(locked));
+    ok(`s3 [${lang}] locked experiments (${LOCKED.length}: ${SUBJS.join(', ')}; Classes 7 and 10) show the code screen (not an error) and it closes back to the demo`, LOCKED.length >= 2 * SUBJS.length && locked.every(([, a, b]) => a === true && b === true), JSON.stringify(locked));
     errs.push(...p.errs.map((e) => lang + ': ' + e)); await ctx.close();
   }
   const BAD = /₹|\bRs\.?\s?\d|price|\bbuy\b|purchase|\bpay\b|payment|renew|subscri|pricing|ख़रीद|खरीद|कीमत|क़ीमत|मूल्य|भुगतान|सदस्यता|सब्सक्रिप्शन|रिन्यू|नवीनीकरण|kharid|keemat/i;
@@ -102,26 +105,28 @@ if (require.main === module) (async () => {
   // s7: inside the Android app
   if (has('more')) { const urls = []; const { ctx, p } = await open('en', '', { name: 'smoke-android', urls, store: { 'duet.class.tutorUrl': JSON.stringify('https://tutor.example.org/ask') } });
     await toDemo(p);
-    const r = await p.evaluate(async () => {
+    const Q = SUBJS.includes('chemistry') ? 'What is an acid?' : 'Why does a torch need two cells the right way round?'; // a question of the lab's own subject
+    const r = await p.evaluate(async (Q) => {
       const ext = [...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => !h.startsWith('https://appassets.androidplatform.net/'));
       const subs = [...document.querySelectorAll('#subjects button')].map((b) => b.className + ':' + b.textContent);
       app.cls.openPage('join'); await new Promise((s) => setTimeout(s, 400)); const join = (document.querySelector('.dc-modal') || {}).innerText || ''; app.cls.closePage();
       app.cls.openAsk(); await new Promise((s) => setTimeout(s, 400)); const mic = !!document.querySelector('.dc-modal [data-a="mic"]');
-      await app.cls.ask('What is an acid?'); await new Promise((s) => setTimeout(s, 600)); const ans = (app.cls.chat || []).slice(-1)[0] || {}; app.cls.closePage();
+      await app.cls.ask(Q); await new Promise((s) => setTimeout(s, 600)); const ans = (app.cls.chat || []).slice(-1)[0] || {}; app.cls.closePage();
       app.cls.say('Open the Maths Lab', '💬', true, 'maths'); await new Promise((s) => setTimeout(s, 300));
       const sayLinks = [...document.querySelectorAll('.dc-say a, #dc-say a, .dc-msg a')].length;
       return { ext, subs, join, mic, ans: (ans.text || '').slice(0, 80), sayLinks };
-    });
+    }, Q);
     const tutorCalls = urls.filter((u) => /tutor\.example\.org/.test(u)); const other = urls.filter((u) => !u.startsWith('https://appassets.androidplatform.net/'));
     ok('s7 inside the Android app: no link to another site, no "coming soon" subjects, the class goes through the DUET STEM relay, Ask has no microphone and sends nothing out, no link to another app',
-      !r.ext.length && r.subs.length >= 4 && !r.subs.some((s) => / off:/.test(' ' + s) || /^off/.test(s)) && /through the DUET STEM relay/.test(r.join) && !r.mic && !tutorCalls.length && !other.length && !r.sayLinks && r.ans,
+      !r.ext.length && r.subs.length === SUBJS.length && !r.subs.some((s) => / off:/.test(' ' + s) || /^off/.test(s)) && /through the DUET STEM relay/.test(r.join) && !r.mic && !tutorCalls.length && !other.length && !r.sayLinks && r.ans,
       JSON.stringify({ ext: r.ext.slice(0, 3), subs: r.subs, relay: /through the DUET STEM relay/.test(r.join), mic: r.mic, ans: r.ans, tutorCalls: tutorCalls.length, other: other.slice(0, 3), sayLinks: r.sayLinks }));
     errs.push(...p.errs); await ctx.close(); }
   // s9 / s10: a test-only code list (two made-up codes) and a stubbed device register
   if (has('codes')) { const { ctx, p } = await open('en', '', { name: 'smoke-codes' });
     const USED = 'DUET-TEST-ZZZZ-0003', GOOD = 'DUET-TEST-ZZZZ-0007';
     const [hu, hg] = await p.evaluate(async (c) => { const L = await import('./js/licence.js'); return [await L.codeHash(c[0]), await L.codeHash(c[1])]; }, [USED, GOOD]);
-    await ctx.route(`https://${HOST}/licences.json**`, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' },
+    // (the one-subject labs read the list as app/licences.json)
+    await ctx.route(/^https:\/\/appassets\.androidplatform\.net\/(app\/)?licences\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' },
       body: JSON.stringify({ claim: 'https://register.test/claim', codes: { [hu]: { u: '2099-12-31', a: ['science'], n: 3 }, [hg]: { u: '2099-12-31', a: ['science'], n: 0 } } }) }));
     await ctx.route('https://register.test/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, err: 'used', max: 3 }) }));
     const used = {};
@@ -133,11 +138,14 @@ if (require.main === module) (async () => {
     const want = { en: /works on 3 device\(s\) only/, hi: /सिर्फ़ 3 डिवाइस/, hg: /sirf 3 device/ };
     ok('s9 a code used on all its devices: the message names "3" devices in 3 languages (screen and headset text), never a raw {m}',
       ['en', 'hi', 'hg'].every((l, i) => want[l].test(used[l]) && want[l].test(vr[i]) && !/\{m\}/.test(used[l] + vr[i])), JSON.stringify({ en: used.en, hg: used.hg }));
+    // the App access experiments must be ones the free demo does NOT open, so the reviewer sees what the code adds
+    const lockedBefore = await p.evaluate((L) => L.map((i) => !app.demoSet.has(i)), ACCESS);
     await p.locator('#lic .lg button[data-l="en"]').click(); await p.locator('#lic-in').fill(GOOD); await p.locator('#lic .go').click();
     for (let i = 0; i < 20 && (await gate(p)).active; i++) await sleep(400);
-    const after = []; for (const id of ['mg_burn', 'bio8_onion_peel', 'chinarose']) { await p.evaluate((i) => app.openExp(i), id); let cur = null; for (let k = 0; k < 30 && cur !== id; k++) { await sleep(400); cur = await p.evaluate(() => app.runner.exp && app.runner.exp.id); } after.push([id, cur === id, !(await gate(p)).active]); }
+    const lockedOne = await p.evaluate(async (S) => { const { BY_ID, subjOf } = await import('./js/experiments.js'); const e = Object.values(BY_ID).find((x) => S.includes(subjOf(x)) && x.cls === 10 && !app.demoSet.has(x.id)); return e && e.id; }, SUBJS);
+    const after = []; for (const id of [...ACCESS, lockedOne]) { await p.evaluate((i) => app.openExp(i), id); let cur = null; for (let k = 0; k < 30 && cur !== id; k++) { await sleep(400); cur = await p.evaluate(() => app.runner.exp && app.runner.exp.id); } after.push([id, cur === id, !(await gate(p)).active]); }
     const demo = await p.evaluate(() => app.demo);
-    ok('s10 right after a valid code: Burning magnesium ribbon, Onion peel cells and a locked experiment open, no code screen', demo === false && after.every(([, a, b]) => a && b), JSON.stringify({ demo, after }));
+    ok(`s10 right after a valid code: ${ACCESS.join(', ')} (App access; locked in the free demo) and a locked experiment open, no code screen`, demo === false && lockedBefore.every(Boolean) && after.length === ACCESS.length + 1 && after.every(([, a, b]) => a && b), JSON.stringify({ lockedBefore, demo, after }));
     errs.push(...p.errs); await ctx.close(); }
   ok('s6 no page errors', !errs.length, errs.slice(0, 5).join(' / '));
   const n = res.filter(Boolean).length; console.log(`${n} passed, ${res.length - n} failed  [sci-smoke]`);

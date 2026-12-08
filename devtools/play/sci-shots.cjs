@@ -1,6 +1,7 @@
 // DUET Science Lab 360 – Google Play screenshots from the app's content as inside the APK (sci-smoke.cjs serves it at the
 // Android app's address, offline). Experiments outside the free demo are opened with the full version switched on in the
-// test browser only (no school code is used or needed). SIZES=phone|tab7|tab10, ONLY=<name prefixes>, SHOTS=<out dir>
+// test browser only (no school code is used or needed). SIZES=phone|tab7|tab10, ONLY=<name prefixes>, SHOTS=<out dir>,
+// APP=science|physics (with PAGE and SUBJS for sci-smoke.cjs's open())
 const path = require('path'), fs = require('fs');
 const { open, toDemo, sleep } = require('./sci-smoke.cjs');
 const OUT = process.env.SHOTS; fs.mkdirSync(OUT, { recursive: true });
@@ -8,12 +9,21 @@ const OUT = process.env.SHOTS; fs.mkdirSync(OUT, { recursive: true });
 // button) at 2.4× = 1920 × 1080; tablets: 1920 × 1200 and 2560 × 1600
 const SIZES = { phone: { vp: { width: 800, height: 450 }, dsf: 2.4 }, tab7: { vp: { width: 960, height: 600 }, dsf: 2 }, tab10: { vp: { width: 1280, height: 800 }, dsf: 2 } };
 // [name, lang, what, the step to play up to (the experiment runs itself, 4× speed), seconds more]
-const PLAN = {
-  phone: [['1-chem-en', 'en', 'mg_burn', 2, 4], ['2-tyndall-hi', 'hi', 'tyndall', 1, 4], ['3-bio-hg', 'hg', 'bio8_onion_peel', 7, 4], ['4-maths-en', 'en', 'm10_quadratic_tiles', 2, 3],
-          ['5-phys-en', 'en', 'p7_torch', 9, 3], ['6-list-hi', 'hi', '#list'], ['7-ask-en', 'en', '#ask'], ['8-code-screen-en', 'en', '#code']],
-  tab7: [['1-chem-en', 'en', 'mg_burn', 2, 4], ['2-tyndall-en', 'en', 'tyndall', 1, 4], ['3-bio-en', 'en', 'bio8_onion_peel', 7, 4], ['6-list-en', 'en', '#list']],
-  tab10: [['1-chem-en', 'en', 'mg_burn', 2, 4], ['3-bio-en', 'en', 'bio8_onion_peel', 7, 4], ['4-maths-en', 'en', 'm10_quadratic_tiles', 2, 3], ['6-list-en', 'en', '#list']],
+const PLANS = {
+  science: {
+    phone: [['1-chem-en', 'en', 'mg_burn', 2, 4], ['2-tyndall-hi', 'hi', 'tyndall', 1, 4], ['3-bio-hg', 'hg', 'bio8_onion_peel', 7, 4], ['4-maths-en', 'en', 'm10_quadratic_tiles', 2, 3],
+            ['5-phys-en', 'en', 'p7_torch', 9, 3], ['6-list-hi', 'hi', '#list'], ['7-ask-en', 'en', '#ask'], ['8-code-screen-en', 'en', '#code']],
+    tab7: [['1-chem-en', 'en', 'mg_burn', 2, 4], ['2-tyndall-en', 'en', 'tyndall', 1, 4], ['3-bio-en', 'en', 'bio8_onion_peel', 7, 4], ['6-list-en', 'en', '#list']],
+    tab10: [['1-chem-en', 'en', 'mg_burn', 2, 4], ['3-bio-en', 'en', 'bio8_onion_peel', 7, 4], ['4-maths-en', 'en', 'm10_quadratic_tiles', 2, 3], ['6-list-en', 'en', '#list']],
+    ask: ['mg_burn', 'Why does magnesium burn with a bright white light?'], code: 'chinarose' },
+  physics: {
+    phone: [['1-torch-en', 'en', 'p7_torch', 9, 3], ['2-compass-hi', 'hi', 'p8_compass_wire', 9, 3], ['3-freefall-hg', 'hg', 'pw9_free_fall', 9, 3], ['4-magnets-en', 'en', 'p6_magnetic_materials', 9, 3],
+            ['5-reflection-en', 'en', 'p10_reflection', 3, 3], ['6-list-hi', 'hi', '#list'], ['7-ask-en', 'en', '#ask'], ['8-code-screen-en', 'en', '#code']],
+    tab7: [['1-torch-en', 'en', 'p7_torch', 9, 3], ['2-compass-en', 'en', 'p8_compass_wire', 9, 3], ['3-freefall-en', 'en', 'pw9_free_fall', 9, 3], ['6-list-en', 'en', '#list']],
+    tab10: [['1-torch-en', 'en', 'p7_torch', 9, 3], ['4-magnets-en', 'en', 'p6_magnetic_materials', 9, 3], ['5-reflection-en', 'en', 'p10_reflection', 3, 3], ['6-list-en', 'en', '#list']],
+    ask: ['p7_torch', 'Why does a torch need two cells the right way round?'], code: null },
 };
+const APPN = process.env.APP || 'science'; const PLAN = PLANS[APPN];
 async function waitExp(p, id) { for (let i = 0; i < 40; i++) { await sleep(500); if (await p.evaluate(() => app.runner.exp && app.runner.exp.id).catch(() => null) === id) return true; } return false; }
 (async () => {
   for (const size of (process.env.SIZES || 'phone').split(',')) {
@@ -22,9 +32,9 @@ async function waitExp(p, id) { for (let i = 0; i < 40; i++) { await sleep(500);
       if (only && !only.some((o) => name.startsWith(o))) continue;
       const code = what === '#code';
       const { ctx, p } = await open(lang, 'mute&speed=4', { name: 'shot', vp: s.vp, dsf: s.dsf, unlock: !code, settle: 4000 });
-      if (code) { await toDemo(p); await p.evaluate(() => app.openExp('chinarose')); await sleep(1500); }
+      if (code) { await toDemo(p); await p.evaluate(async (c) => { const { BY_ID, subjOf } = await import('./js/experiments.js'); const id = c || Object.values(BY_ID).find((x) => x.cls === 10 && app.isLocked(x.id) && (!window.DUET_APP || subjOf(x) === window.DUET_APP)).id; app.openExp(id); }, PLAN.code); await sleep(1500); }
       else if (what === '#list') { await p.evaluate(() => { app.ui.setClass(8); app.ui.renderAll(); document.body.classList.add('list-open'); }); await sleep(2500); }
-      else if (what === '#ask') { await p.evaluate(() => app.openExp('mg_burn')); await waitExp(p, 'mg_burn'); await p.evaluate(async () => { app.cls.openAsk(); await app.cls.ask('Why does magnesium burn with a bright white light?'); }); await sleep(2000); }
+      else if (what === '#ask') { await p.evaluate((i) => app.openExp(i), PLAN.ask[0]); await waitExp(p, PLAN.ask[0]); await p.evaluate(async (q) => { app.cls.openAsk(); await app.cls.ask(q); }, PLAN.ask[1]); await sleep(2000); }
       else { await p.evaluate((i) => app.openExp(i), what); await waitExp(p, what); await sleep(2500); await p.evaluate(() => app.runner.play());
         const last = await p.evaluate((n) => Math.min(n, app.runner.exp.steps.length - 1), upTo); for (let k = 0; k < 120 && (await p.evaluate(() => app.runner.i)) < last; k++) await sleep(500); await sleep(secs * 1000); }
       const f = path.join(OUT, `${size}-${name}.png`); await p.screenshot({ path: f });
