@@ -158,6 +158,7 @@
     ["Open in the gallery →", "गैलरी में खोलिए →", "Gallery mein kholiye →"],
     ["Milky Way & beyond", "आकाशगंगा और उससे आगे", "Milky Way aur usse aage"],
     ["Real photo", "असली फ़ोटो", "Asli photo"],
+    ["Spacecraft & satellites in 3D", "3D में अंतरिक्ष यान और उपग्रह", "3D mein spacecraft aur satellites"],
     ["3D model", "3D मॉडल", "3D model"],
     ["Loading 3D model…", "3D मॉडल लोड हो रहा है…", "3D model load ho raha hai…"],
     ["Where it is", "यह कहाँ है", "Yeh kahan hai"],

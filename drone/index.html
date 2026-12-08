@@ -99,6 +99,9 @@ kbd{font-family:var(--f-mono);font-size:.72em;padding:1px 5px;border:1px solid v
 #lesson .bar{height:4px;border-radius:2px;background:var(--raise);margin-top:6px;overflow:hidden}
 #lesson .bar i{display:block;height:100%;width:0;background:var(--accent)}
 @media (max-width:640px){ #lesson{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 200px);width:220px;padding:10px} #lesson li{font-size:12px} }
+/* short screens (phones held sideways): a compact task list that stops above the right stick's PITCH · ROLL label
+   (the label sits 192 px above the bottom); a long list scrolls */
+@media (max-height:560px) and (min-width:641px){ #lesson{padding:8px 10px;max-height:max(120px,calc(100vh - var(--barB,62px) - 206px));overflow-y:auto} #lesson h3{font-size:13px;margin-bottom:4px} #lesson ol{gap:3px} #lesson li{font-size:12px;line-height:1.25;grid-template-columns:18px 1fr;gap:6px} #lesson li::before{width:16px;height:16px;font-size:10px} #lesson p{margin-top:5px;font-size:11px} }
 
 /* touch sticks */
 #touch{position:absolute;inset:0;pointer-events:none;z-index:4}
@@ -4537,7 +4540,7 @@ const xrCtl = [0, 1].map(i => {
   c.addEventListener('select', (ev) => { if (onXRSelect(c)) { const g = ev.data && ev.data.gamepad, a = g && g.hapticActuators && g.hapticActuators[0]; try { if (a && a.pulse) a.pulse(0.3, 25); } catch (e) { } } });
   return c;
 });
-if (window.DuetGate) { DuetGate.init({ app: 'drone', title: 'Drone Simulator', lang: () => window.DuetI18n ? DuetI18n.lang : 'en', demo: { en: 'Village map, camera drone, free flight', hi: 'गाँव का नक्शा, कैमरा ड्रोन, फ़्री फ़्लाइट', hg: 'Village map, camera drone, free flight' } }); DuetGate.attachVR({ THREE, renderer, scene, parent: rig, camera }); }
+if (window.DuetGate) { DuetGate.init({ app: 'drone', title: 'Drone Simulator', lang: () => window.DuetI18n ? DuetI18n.lang : 'en', demo: { en: 'Village map, camera drone, free flight', hi: 'गाँव का नक्शा, कैमरा ड्रोन, फ़्री फ़्लाइट', hg: 'Gaon ka map, camera drone, free flight' } }); DuetGate.attachVR({ THREE, renderer, scene, parent: rig, camera }); }
 const _xrRc = new THREE.Raycaster(), _xrRot = new THREE.Matrix4(), _xrE = new THREE.Euler();
 function menuHit(c) {
   if (!xrMenu.visible || !c.visible) return null;

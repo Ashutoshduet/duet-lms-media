@@ -18,7 +18,7 @@ APPS = {
   # not allow commercial use (JAXA, ESA Standard Licence, Soviet mission data; space/index.html leaves them out too)
   'body':    dict(id='in.duetpower.stem.humanbody', name='Human Body 360', icon=REPO + '/body/icons/icon-512.png', fit=1.0, bg='#0b0f17', updates=False, exclude=('i18n/',)),
   'space':   dict(id='in.duetpower.stem.solarsystem', name='Solar System 360', icon=REPO + '/space/icons/maskable-512.png', fit=1.0, bg='#05060c', updates=False,
-                  exclude=tuple(f'img/land/{n}.jpg' for n in ('hayabusa2-2', 'hayabusa2-3', 'hayabusa2-4', 'slim-3', 'philae-1', 'philae-2', 'venera-9-1', 'venera-9-1-t', 'venera-9-2', 'venera-9-2-t', 'venera-13-1', 'venera-13-1-t', 'venera-13-2', 'venera-13-2-t'))),
+                  exclude=tuple(f'img/land/{n}.jpg' for n in ('hayabusa2-2', 'hayabusa2-3', 'hayabusa2-4', 'slim-3', 'philae-1', 'philae-2', 'venera-9-1', 'venera-9-1-t', 'venera-9-2', 'venera-9-2-t', 'venera-13-1', 'venera-13-1-t', 'venera-13-2', 'venera-13-2-t')) + ('img/venus/venera-13-surface.jpg', 'img/venus/thumbs/venera-13-surface.jpg')),
   'drone':   dict(id='in.duetpower.stem.dronesim', name='Drone Simulator', icon=REPO + '/drone/icons/maskable-512.png', fit=1.0, bg='#0b0f17', updates=False, camera=False),
   # Maths Lab 360 runs the Science Lab's code: inside the app the files sit at app/science/ and app/maths/ as on the website
   # Robotics Lab 360 is signed with the same upload key as every other DUET app (Nov 2026: a build of 20 Nov used a separate
