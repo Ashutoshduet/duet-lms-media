@@ -3,7 +3,7 @@
 // The full version is switched on in this test browser only: a made-up code's activation in local storage and a
 // test-only code list that lists it (no real school code is used or needed).
 // env: ASSETS, WORK, APP, OUT (folder for the PNGs), SIZE (phone 1920×1080 | tab7 1920×1200 | tab10 2560×1600),
-// SCENES (comma list of scene names, default all of the app's), LANG (UI language where the app has one)
+// SCENES (comma list of scene names, default all of the app's), UILANG (UI language where the app has one)
 const { open, gate, sleep, run, setLang, codeHash } = require('./quest-smoke.cjs');
 const fs = require('fs'), path = require('path');
 const APP = process.env.APP, OUT = process.env.OUT, SIZE = process.env.SIZE || 'phone';
@@ -34,9 +34,9 @@ const SCENES = {
   for (const [name, fn] of SCENES[APP]) {
     if (want.length && !want.some((w) => name.startsWith(w))) continue;
     const t0 = Date.now(); const { ctx, p } = await open({ name: 'shot', store, route, vp: VP[0], dsf: VP[1], settle: 3000 });
-    if (process.env.LANG && process.env.LANG !== 'en') await setLang(p, process.env.LANG);
+    if (process.env.UILANG && process.env.UILANG !== 'en') await setLang(p, process.env.UILANG);
     await fn(p); const g = await gate(p);
-    const f = path.join(OUT, `${name}-${process.env.LANG || 'en'}.png`); await p.screenshot({ path: f });
+    const f = path.join(OUT, `${name}-${process.env.UILANG || 'en'}.png`); await p.screenshot({ path: f });
     console.log(`SHOT ${path.basename(f)} ${SIZE} ${((Date.now() - t0) / 1000).toFixed(0)}s gate=${g.shown} errors=${p.errs.length}${p.errs.length ? ' ' + p.errs[0].slice(0, 120) : ''}`);
     await ctx.close();
   }
