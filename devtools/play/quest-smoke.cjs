@@ -48,7 +48,9 @@ const CFG = {
     ready: "!!(window.app && document.querySelector('#loader.done'))", setLang: (l) => `app.setLang('${l}'); return app.lang === '${l}'`,
     free: [['Heart: Organ Lab', "await app.openLab('heart'); return app.mode === 'lab' && app.labId === 'heart'"], ['Heart: journey', "app.startJourney('heart'); return app.mode === 'journey' && app.journey && app.journey.id === 'heart'"], ['Heart: a part', "app.explore && app.explore(); app.selectPart('left_ventricle', { from: 'list' }); return !!app.sel"]],
     locked: [['Brain: Organ Lab', "await app.openLab('brain'); return app.mode === 'lab' && app.labId === 'brain'"], ['Digestion: journey', "app.startJourney('digestion'); return app.mode === 'journey' && app.journey && app.journey.id === 'digestion'"], ['Take apart', "app.startDismantle('organs'); return app.mode === 'dismantle'"], ['Put back game', "app.startGame('organs'); return app.mode === 'game'"]],
-    access: [['Brain: Organ Lab', "await app.openLab('brain'); return app.mode === 'lab' && app.labId === 'brain'"], ['Digestion: food from mouth to energy (journey)', "app.startJourney('digestion'); return app.mode === 'journey' && app.journey && app.journey.id === 'digestion'"]] },
+    access: [['Brain: Organ Lab', "await app.openLab('brain'); return app.mode === 'lab' && app.labId === 'brain'"], ['Digestion: food from mouth to energy (journey)', "app.startJourney('digestion'); return app.mode === 'journey' && app.journey && app.journey.id === 'digestion'"]],
+    // the Android app offers only English, हिंदी and Hinglish (the 🌐 menu lists three, a machine-translated language is refused)
+    check7: ['only English, हिंदी and Hinglish', "const b = document.getElementById('lang-more'); b.click(); await new Promise((r) => setTimeout(r, 300)); const n = document.querySelectorAll('.dl-menu button').length; b.click(); app.setLang('ta'); await new Promise((r) => setTimeout(r, 800)); return n === 3 && app.lang !== 'ta' && !document.querySelector('.dl-menu p')"] },
   space: { page: 'index.html', langs: ['en'], camera: true,
     ready: "document.readyState === 'complete' && typeof route === 'function' && !!document.querySelector('#orreryCanvas')",
     free: [['3D Solar System (home)', "location.hash = '#home'; await new Promise((r) => setTimeout(r, 900)); return view === 'home'"], ['Earth', "location.hash = '#earth'; await new Promise((r) => setTimeout(r, 900)); return view === 'body'"], ['the Moon', "location.hash = '#moon'; await new Promise((r) => setTimeout(r, 900)); return view === 'body'"]],
@@ -142,10 +144,11 @@ if (require.main === module) (async () => {
       const ask = await p.evaluate(async () => { const c = window.app && window.app.cls; if (!c || !c.openAsk) return null; c.openAsk(); await new Promise((s) => setTimeout(s, 400));
         const mic = !!document.querySelector('.dc-modal [data-a="mic"]'); await c.ask('What does the heart do?'); await new Promise((s) => setTimeout(s, 700)); const a = (c.chat || []).slice(-1)[0] || {}; c.closePage(); return { mic, ans: (a.text || '').slice(0, 90) }; });
       if (ask) cls.ask = ask;
+      const c7 = CFG.check7 ? await run(p, CFG.check7[1]) : true; if (CFG.check7) cls[CFG.check7[0]] = c7;
       const other = urls.filter((u) => !u.startsWith('https://' + HOST + '/') && !/^(data|blob):/.test(u));
       const camOk = CFG.camera || r.cam === 0;
-      ok(`s7 inside the Android app: links only to https pages (phone's browser), mailto: or tel: (none to DUET Jugnu or another app); the class goes only through the DUET STEM relay; ${CFG.camera ? '' : 'the camera is never asked for; '}Ask (where the app has it) has no microphone and answers on the device; no request leaves the app`,
-        !r.bad.length && cls.relay && camOk && !other.length && (!ask || (!ask.mic && !!ask.ans)), JSON.stringify({ links: r.n, outside: r.out, bad: r.bad, cls, cam: r.cam, other: [...new Set(other.map((u) => u.slice(0, 90)))].slice(0, 8) }));
+      ok(`s7 inside the Android app: links only to https pages (phone's browser), mailto: or tel: (none to DUET Jugnu or another app); the class goes only through the DUET STEM relay; ${CFG.camera ? '' : 'the camera is never asked for; '}Ask (where the app has it) has no microphone and answers on the device; ${CFG.check7 ? CFG.check7[0] + '; ' : ''}no request leaves the app`,
+        !r.bad.length && cls.relay && camOk && !other.length && (!ask || (!ask.mic && !!ask.ans)) && c7 === true, JSON.stringify({ links: r.n, outside: r.out, bad: r.bad, cls, cam: r.cam, other: [...new Set(other.map((u) => u.slice(0, 90)))].slice(0, 8) }));
       errs.push(...p.errs); await ctx.close(); }
     // s8: every screen in each UI language, with the full version switched on in this browser only (a made-up code's
     // activation in local storage and a test code list that lists it; no real code)
