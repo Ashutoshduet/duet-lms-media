@@ -12,7 +12,7 @@
   <!-- classroom panels and TV boxes: no touch screen needed (a remote or a mouse works), and a TV launcher entry with a banner -->
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <uses-feature android:name="android.software.leanback" android:required="false" />
-  <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:banner="@drawable/tv_banner" android:roundIcon="@mipmap/ic_launcher"
+  <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:banner="@drawable/tv_banner" android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false" android:hardwareAccelerated="true" android:theme="@style/DuetTheme"
       android:largeHeap="true" android:usesCleartextTraffic="false" android:dataExtractionRules="@xml/data_rules">
     <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="${orientation}"

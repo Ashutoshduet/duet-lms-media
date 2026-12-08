@@ -61,6 +61,17 @@ def emblem():
         if p[3] > 16 and not (p[0] > 150 and p[0] - p[2] > 90): sys.exit('the emblem crop %s would take lettering with it' % (box,))
     return em
 
+# the official DUET STEM logo with dark letters, exactly as on duetstem.com (brand/SOURCE.txt). Google Play, owner's
+# decision 8 Dec 2026: every DUET app icon is this full logo on white (not the emblem on the app's colour)
+LOGO_DARK = REPO + '/brand/duet-stem-logo-dark.png'
+
+def logo_icon(n, frac):
+    """an n × n white square with the whole dark-letter logo in the middle, frac of the width wide (scaled evenly only)"""
+    im = Image.new('RGBA', (n, n), (255, 255, 255, 255)); lg = Image.open(LOGO_DARK).convert('RGBA')
+    w = round(n * frac); h = round(lg.size[1] * w / lg.size[0])
+    im.alpha_composite(lg.resize((w, h), Image.LANCZOS), ((n - w) // 2, (n - h) // 2))
+    return im
+
 def lms_icon(path, frac=0.60):
     # the LMS icon (and every app with emblem=True): the official logo's emblem, scaled evenly, inside the adaptive-icon safe zone (66 of 108 dp) of a
     # transparent square; icons() puts it on the app's background colour
@@ -104,20 +115,23 @@ def content_lms(dst):
 DENS = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 
 def icons(c):
+    """the launcher icon of every app: the full DUET STEM logo, dark letters on white (logo_icon), 43 % of the 108 dp
+    canvas = about 64 % of the round icon a launcher shows (72 dp), as in the owner's approved preview, well inside the
+    adaptive icon's safe zone (a circle of 66 dp); the legacy square icon and, cut round, the legacy round icon show the
+    logo at 64 % of their width, the same look. No monochrome (themed) layer. (c['icon'] and the app's colour are only for the TV
+    banner now.)"""
     res = os.path.join(R, 'app/src/main/res')
     for d in os.listdir(res):
         if d.startswith('mipmap'): shutil.rmtree(os.path.join(res, d))
-    src = Image.open(c['icon']).convert('RGBA')
     for d, k in DENS.items():
-        n = int(108 * k); bg = Image.new('RGBA', (n, n), c.get('icon_bg', c['bg']))
-        s = int(n * c['fit']); im = src.resize((s, s), Image.LANCZOS)
-        if c['fit'] < 1:  # a picture with text: rounded tile inside the safe zone
-            m = Image.new('L', (s, s), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, s - 1, s - 1), radius=int(s * 0.12), fill=255); im.putalpha(m)
-        bg.alpha_composite(im, ((n - s) // 2, (n - s) // 2))
+        n = int(108 * k); bg = logo_icon(n, 0.43); m = int(48 * k)
         os.makedirs(f'{res}/mipmap-{d}', exist_ok=True); bg.convert('RGB').save(f'{res}/mipmap-{d}/ic_launcher_bg.png')
-        leg = bg.resize((int(48 * k), int(48 * k)), Image.LANCZOS); leg.convert('RGB').save(f'{res}/mipmap-{d}/ic_launcher.png')
+        leg = logo_icon(m, 0.64); leg.convert('RGB').save(f'{res}/mipmap-{d}/ic_launcher.png')  # legacy icons show all of it: the same look
+        mask = Image.new('L', (m, m), 0); ImageDraw.Draw(mask).ellipse((0, 0, m - 1, m - 1), fill=255)
+        rd = leg.copy(); rd.putalpha(mask); rd.save(f'{res}/mipmap-{d}/ic_launcher_round.png')
     os.makedirs(f'{res}/mipmap-anydpi-v26', exist_ok=True)
-    open(f'{res}/mipmap-anydpi-v26/ic_launcher.xml', 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n  <background android:drawable="@mipmap/ic_launcher_bg" />\n  <foreground android:drawable="@android:color/transparent" />\n</adaptive-icon>\n')
+    for nm in ('ic_launcher', 'ic_launcher_round'):
+        open(f'{res}/mipmap-anydpi-v26/{nm}.xml', 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n  <background android:drawable="@mipmap/ic_launcher_bg" />\n  <foreground android:drawable="@android:color/transparent" />\n</adaptive-icon>\n')
 
 def banner(c):
     # 320 x 180 TV banner: the icon on the left, the app's name on the right
@@ -163,11 +177,25 @@ def content_maths(dst, sub='maths'):
     json.dump(out, open(f'{dst}/app/offline.json', 'w')); shutil.copy2(f'{REPO}/licences.json', f'{dst}/licences.json')
     return out
 
+def content_from(aab):
+    """DUET_ASSETS_FROM=<an earlier .aab>: the web files of that build, byte for byte (an icon-only rebuild keeps the
+    reviewed content: Google Play, Dec 2026)"""
+    import zipfile
+    dst = os.path.join(R, 'webcontent/src/main/assets'); shutil.rmtree(dst, ignore_errors=True)
+    with zipfile.ZipFile(aab) as z:
+        for n in z.namelist():
+            if not n.startswith('webcontent/assets/') or n.endswith('/'): continue
+            p = os.path.join(dst, n[len('webcontent/assets/'):]); os.makedirs(os.path.dirname(p), exist_ok=True)
+            with z.open(n) as i, open(p, 'wb') as o: shutil.copyfileobj(i, o)
+    try: return json.load(open(os.path.join(dst, 'app', 'offline.json')))
+    except Exception: return {'files': {}}
+
 def main():
     app = sys.argv[1]; vc = sys.argv[2] if len(sys.argv) > 2 else '1'; vn = sys.argv[3] if len(sys.argv) > 3 else '1.0.0'; c = APPS[app]
     if c.get('lms') or c.get('emblem'): c['icon'] = lms_icon(os.path.join(OUT, app, 'icon-1024.png'))
-    if not c.get('lms'): subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
-    man = content(app); icons(c); banner(c)
+    src_aab = os.environ.get('DUET_ASSETS_FROM')
+    if not c.get('lms') and not src_aab: subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
+    man = content_from(src_aab) if src_aab else content(app); icons(c); banner(c)
     extra = 'lms=true\nremoteBase=https://duetpower.in/\n' if c.get('lms') else ''
     open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation={'fullUser' if c.get('lms') else 'sensorLandscape'}\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + extra + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
     subprocess.run(['/opt/gradle/bin/gradle', '-q', '--no-daemon', ':app:bundleRelease'], cwd=R, check=True)

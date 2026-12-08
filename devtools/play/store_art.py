@@ -3,7 +3,7 @@
 (robotics/brand/duet-stem-logo-light.png: light letters for dark backgrounds) – never redrawn, recoloured or stretched;
 only scaled evenly. The emblem (the orange circle with flask, DNA and atoms) is cut out of that same file.
 usage: store_art.py <app> <out dir> [front, back phone screenshots for English] [front, back for Hindi]
-Writes icon-512.png (32-bit PNG), feature-1024x500-en.png and feature-1024x500-hi.png (24-bit PNG, no alpha)."""
+Writes icon-512.png (32-bit PNG: the dark-letter logo on white), feature-1024x500-en.png and feature-1024x500-hi.png (24-bit PNG, no alpha)."""
 import os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'android'))
@@ -43,8 +43,9 @@ def wrap(d, text, f, width):
     return lines
 def font(w, s): return ImageFont.truetype(FONT % w, s, layout_engine=ImageFont.Layout.RAQM)
 def icon(app, out):
-    t = TEXT[app]; n = 512; im = Image.new('RGBA', (n, n), t['bg'])
-    s = int(n * 0.74); em = B.emblem().resize((s, s), Image.LANCZOS); im.alpha_composite(em, ((n - s) // 2, (n - s) // 2))
+    # owner's decision, 8 Dec 2026: the full DUET STEM logo with dark letters (brand/duet-stem-logo-dark.png, as on
+    # duetstem.com) about 440 px wide on white, the same for every app; the feature graphics keep the app's colour
+    n = 512; im = B.logo_icon(n, 440 / n)
     # Play: a 32-bit PNG, full-bleed and fully opaque (Play rounds the corners itself): every pixel's alpha is 255
     assert im.getchannel('A').getextrema() == (255, 255), 'the store icon must be fully opaque'
     im.save(os.path.join(out, 'icon-512.png'))
