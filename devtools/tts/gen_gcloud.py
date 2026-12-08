@@ -1,11 +1,15 @@
-"""Hindi narration of the DUET labs (Science, Physics, Chemistry, Biology, Maths) with Google Cloud Text-to-Speech, which
-replaces the old Piper Hindi voice (priyamvada, CC BY-NC-SA 4.0 = non-commercial). Run on the owner's computer only.
+"""Hindi (and Hinglish) narration of the DUET apps with Google Cloud Text-to-Speech, which replaces the old Piper Hindi voice
+(priyamvada, CC BY-NC-SA 4.0 = non-commercial): the labs (Science, Physics, Chemistry, Biology, Maths: science/voice/hi),
+Human Body 360 (body/audio/hi and hg) and Solar System 360 (space/audio/hi and hg). Run on the owner's computer only.
 
   node jobs.mjs                                  first: writes jobs.json (every line the labs can say)
-  python3 gen_gcloud.py count                    characters a full run would bill (no API call, no charge)
+  node quest_jobs.mjs                            and quest-jobs.json (Human Body 360 and Solar System 360)
+  python3 gen_gcloud.py count [--app A]          characters a full run would bill (no API call, no charge)
   python3 gen_gcloud.py voices                   the hi-IN voices this key can use (no charge)
-  python3 gen_gcloud.py pilot [N]                N sample lines (default 24) to listen to, next to the old Piper clips
-  python3 gen_gcloud.py run [--max-chars M]      every Hindi line not re-voiced yet -> science/voice/hi/<key>.mp3
+  python3 gen_gcloud.py pilot [N] [--app A]      N sample lines (default 24) to listen to, next to the old Piper clips
+  python3 gen_gcloud.py run [--max-chars M] [--app A]   every line not re-voiced yet, over the old clip of the same name
+--app: science, body or space (several with commas; default all three). A run can be split by app (for example the labs
+one month and body + space the next, to stay inside each month's free characters).
 
 The API key is read from the file DUET_GCLOUD_KEY_FILE (default ~/.duet/gcloud-tts.key; it must not be readable by
 others) and is sent only in the X-Goog-Api-Key header. It is never printed, logged or written anywhere else.
@@ -13,8 +17,14 @@ The voice is DUET_HI_VOICE (default hi-IN-Chirp3-HD-Kore; check it with "voices"
 if it would bill more than --max-chars (default 950,000: inside the 1 million free characters a month of Chirp 3 HD
 voices). Re-voiced keys are kept in hi-gcloud-done.json (key -> voice), so a stopped run can simply be started again.
 The clips keep the same names (a hash of the screen text) and the same format as before (mono, 22,050 Hz, 24 kbit/s
-MP3, DUET_HI_BITRATE to change), so no app code and no voices.json / manifest.json changes."""
-import base64, concurrent.futures as cf, json, os, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+MP3, DUET_HI_BITRATE to change), so no app code and no voices.json / manifest.json changes.
+Human Body 360 and Solar System 360 keep their clip names (<id>.mp3) and formats (body 24 kbit/s, space 40 kbit/s, mono
+22,050 Hz). Human Body 360's Hindi goes through speak.py like the labs'; its Hinglish is the app's own Roman-letter
+Hinglish, sent as it is (listen to it in the pilot); Solar System 360's Hindi and Hinglish texts were written in Devanagari
+to be spoken (numbers as words) and are sent as they are.
+A Human Body 360 Hinglish clip that was a copy of the Hindi clip stays a copy (no characters). Solar System 360's
+ui-countdown is said word by word and each word is put on the launch pad's beat (as devtools/tts/space_narrate.py did)."""
+import base64, concurrent.futures as cf, hashlib, json, os, shutil, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(REPO, 'science', 'voice', 'hi')
@@ -30,12 +40,41 @@ sys.path.insert(0, HERE)
 from speak import speak  # noqa: E402
 
 
-def hindi_jobs():
-    p = os.path.join(HERE, 'jobs.json')
-    if not os.path.exists(p): sys.exit('jobs.json is missing: run "node jobs.mjs" in this folder first')
-    jobs = [j for j in json.load(open(p, encoding='utf-8')) if j['lang'] == 'hi']
-    for j in jobs: j['say'] = speak(j['text'], 'hi')
+APPS = ('science', 'body', 'space')
+ONSETS = [0.15 + i for i in range(11)] + [11.4]; TOTAL = 12.617  # Solar System 360's launch pad: a word on each beat
+
+
+def hindi_jobs(apps=APPS):
+    """every line to voice: {app, key (the done-list key), say (what is sent), out (the clip), lang, ...}"""
+    jobs = []
+    if 'science' in apps:
+        p = os.path.join(HERE, 'jobs.json')
+        if not os.path.exists(p): sys.exit('jobs.json is missing: run "node jobs.mjs" in this folder first')
+        for j in json.load(open(p, encoding='utf-8')):
+            if j['lang'] != 'hi': continue
+            j.update(app='science', say=speak(j['text'], 'hi'), out=os.path.join(OUT, j['key'] + '.mp3'), bitrate=BITRATE); jobs.append(j)
+    if set(apps) & {'body', 'space'}:
+        p = os.path.join(HERE, 'quest-jobs.json')
+        if not os.path.exists(p): sys.exit('quest-jobs.json is missing: run "node quest_jobs.mjs" in this folder first')
+        for j in json.load(open(p, encoding='utf-8')):
+            if j['app'] not in apps: continue
+            j['key'] = f"{j['app']}/{j['lang']}/{j['id']}"; j['out'] = os.path.join(REPO, j['out'])
+            # Human Body 360's Hindi goes through speak.py like the labs' (formulas, units, single letters as words);
+            # Solar System 360's texts were written to be spoken (numbers as words) and its Hinglish in Body is Roman: as they are
+            if j.get('words'): j['words_say'] = list(j['words']); j['say'] = ' '.join(j['words_say'])
+            else: j['say'] = speak(j['text'], 'hi') if j['app'] == 'body' and j['script'] == 'deva' else ' '.join(j['text'].split())
+            jobs.append(j)
     return jobs
+
+
+def done_mark(j):
+    """what the done list records for a line: the voice (labs: the key is already a hash of the text), or for Human Body 360
+    and Solar System 360 the voice and a hash of what was said, so a changed text is voiced again"""
+    if j['app'] == 'science': return VOICE
+    return VOICE + ' ' + ('copy' if j.get('copyOf') else hashlib.sha1(j['say'].encode('utf-8')).hexdigest()[:10])
+
+
+def chars(j): return 0 if j.get('copyOf') else len(j['say'])
 
 
 def load_done():
@@ -70,7 +109,7 @@ def call(key, path, body=None, tries=6):
             raise SystemExit(f'network: {e.reason}')
 
 
-def synth(key, text, out):
+def synth(key, text, out, bitrate=BITRATE):
     if len(text.encode()) > 4800: raise SystemExit(f'line too long for one request ({len(text.encode())} bytes): {text[:60]}')
     r = call(key, '/text:synthesize', {'input': {'text': text}, 'voice': {'languageCode': 'hi-IN', 'name': VOICE},
                                        'audioConfig': {'audioEncoding': 'MP3', 'sampleRateHertz': 24000}})
@@ -78,16 +117,52 @@ def synth(key, text, out):
     try:
         tmp = out + '.part.mp3'
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', src, '-af', 'highpass=f=60,afade=t=in:d=0.03', '-ac', '1',
-                        '-ar', '22050', '-b:a', BITRATE, tmp], check=True)
+                        '-ar', '22050', '-b:a', bitrate, tmp], check=True)
         os.replace(tmp, out)
     finally: os.unlink(src)
 
 
-def cmd_count():
-    jobs = hindi_jobs(); done = load_done()
-    todo = [j for j in jobs if done.get(j['key']) != VOICE]
-    c = sum(len(j['say']) for j in todo); allc = sum(len(j['say']) for j in jobs)
-    print(f'{len(jobs)} Hindi lines, {allc:,} characters in all; still to do with {VOICE}: {len(todo)} lines, {c:,} characters')
+def countdown(key, j, bitrate):
+    """the countdown, one word per request, each word on its beat (cut 40 ms before the next one, faded out)"""
+    with tempfile.TemporaryDirectory() as d:
+        ins, fl = [], []
+        for i, w in enumerate(j['words_say'][:len(ONSETS)]):
+            f = os.path.join(d, f'{i:02d}.mp3'); synth(key, w, f, '64k'); ins += ['-i', f]
+            room = (ONSETS[i + 1] - ONSETS[i] - 0.04) if i + 1 < len(ONSETS) else TOTAL - ONSETS[i]
+            fl.append(f'[{i}:a]atrim=end={room:.3f},afade=t=out:st={max(0, room - 0.025):.3f}:d=0.025,adelay={int(ONSETS[i] * 1000)}:all=1[w{i}]')
+        n = len(fl); fl.append(''.join(f'[w{i}]' for i in range(n)) + f'amix=inputs={n}:normalize=0:duration=longest,apad=whole_dur={TOTAL},atrim=end={TOTAL},highpass=f=60[o]')
+        tmp = j['out'] + '.part.mp3'
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *ins, '-filter_complex', ';'.join(fl), '-map', '[o]', '-ac', '1', '-ar', '22050', '-b:a', bitrate, tmp], check=True)
+        os.replace(tmp, j['out'])
+
+
+def voice_one(key, j):
+    """makes one clip: a copy of the Hindi clip, the countdown, or one request"""
+    if j.get('copyOf'):
+        src = os.path.join(os.path.dirname(os.path.dirname(j['out'])), j['copyOf'], os.path.basename(j['out']))
+        shutil.copyfile(src, j['out'] + '.part'); os.replace(j['out'] + '.part', j['out'])
+    elif j.get('words'): countdown(key, j, j.get('bitrate', BITRATE))
+    else: synth(key, j['say'], j['out'], j.get('bitrate', BITRATE))
+
+
+def apps_arg(a):
+    v = a[a.index('--app') + 1].split(',') if '--app' in a else list(APPS)
+    if not v or any(x not in APPS for x in v): sys.exit(f'--app takes {", ".join(APPS)} (several with commas)')
+    return v
+
+
+def cmd_count(apps=APPS):
+    jobs = hindi_jobs(apps); done = load_done()
+    todo = [j for j in jobs if done.get(j['key']) != done_mark(j)]
+    print(f'voice {VOICE}')
+    for a in apps:
+        for L in ('hi', 'hg'):
+            js = [j for j in jobs if j['app'] == a and j['lang'] == L]
+            if not js: continue
+            cp = sum(1 for j in js if j.get('copyOf')); td = [j for j in todo if j['app'] == a and j['lang'] == L]
+            print(f'  {a:8s} {L}: {len(js):5d} clips ({cp} copies of the Hindi clip), {sum(chars(j) for j in js):9,} characters; still to do: {len(td)} clips, {sum(chars(j) for j in td):,} characters')
+    c = sum(chars(j) for j in todo); allc = sum(chars(j) for j in jobs)
+    print(f'{len(jobs)} clips, {allc:,} characters in all; still to do with {VOICE}: {len(todo)} clips, {c:,} characters')
     print(f'estimated cost: US${max(0, c - FREE_CHARS) * PRICE_PER_M / 1e6:.2f} if nothing else used the free {FREE_CHARS:,} this month')
 
 
@@ -97,50 +172,63 @@ def cmd_voices():
     print(len(v), 'voices;', 'default', VOICE, 'is', 'AVAILABLE' if any(x['name'] == VOICE for x in v) else 'NOT available')
 
 
-def cmd_pilot(n):
-    key = api_key(); jobs = sorted(hindi_jobs(), key=lambda j: j['key'])
-    hard = [j for j in jobs if any(c in j['text'] for c in '₂π²⁺⁻°×÷=Ω') or any(ch.isdigit() for ch in j['text'])]
-    pick = hard[::max(1, len(hard) // max(1, n // 2))][:n // 2]; seen = {j['key'] for j in pick}
-    rest = [j for j in jobs if j['key'] not in seen]
-    pick += rest[::max(1, len(rest) // max(1, n - len(pick)))][:n - len(pick)]
+def cmd_pilot(n, apps=APPS):
+    """n sample lines, spread over the apps asked for (the labs: half of them lines with formulas or numbers; Human Body
+    360 and Solar System 360: Hindi and Hinglish, and the countdown), each next to the old clip it replaces"""
+    key = api_key(); jobs = sorted([j for j in hindi_jobs(apps) if not j.get('copyOf')], key=lambda j: j['key'])
+    groups = [[j for j in jobs if j['app'] == 'science']] + [[j for j in jobs if j['app'] == a and j['lang'] == L] for a in ('body', 'space') for L in ('hi', 'hg')]
+    groups = [g for g in groups if g]; per = max(1, n // len(groups)); pick = []
+    for g in groups:
+        if g[0]['app'] == 'science':
+            hard = [j for j in g if any(c in j['text'] for c in '₂π²⁺⁻°×÷=Ω') or any(ch.isdigit() for ch in j['text'])]
+            sel = hard[::max(1, len(hard) // max(1, per // 2))][:per // 2]; seen = {j['key'] for j in sel}; rest = [j for j in g if j['key'] not in seen]
+            sel += rest[::max(1, len(rest) // max(1, per - len(sel)))][:per - len(sel)]
+        else:
+            sel = [j for j in g if j.get('words')][:1]; rest = [j for j in g if not j.get('words')]; sel += rest[::max(1, len(rest) // max(1, per - len(sel)))][:per - len(sel)]
+        pick += sel
     d = os.path.join(PILOT, VOICE); os.makedirs(d, exist_ok=True); lines = []
     for i, j in enumerate(pick, 1):
-        synth(key, j['say'], os.path.join(d, f'{i:02d}-new-{j["key"]}.mp3'))
-        old = os.path.join(OUT, j['key'] + '.mp3')
-        if os.path.exists(old): subprocess.run(['cp', old, os.path.join(d, f'{i:02d}-old-{j["key"]}.mp3')], check=True)
+        name = j['key'].replace('/', '-'); new = os.path.join(d, f'{i:02d}-new-{name}.mp3')
+        if j.get('words'): voice_one(key, dict(j, out=new))
+        else: synth(key, j['say'], new, j.get('bitrate', BITRATE))
+        if os.path.exists(j['out']): shutil.copyfile(j['out'], os.path.join(d, f'{i:02d}-old-{name}.mp3'))
         lines.append(f'{i:02d}  {j["key"]}\n    screen: {j["text"]}\n    said:   {j["say"]}\n')
     open(os.path.join(d, 'pilot.txt'), 'w', encoding='utf-8').write(f'voice {VOICE}, {len(pick)} lines, '
         f'{sum(len(j["say"]) for j in pick)} characters\n\n' + '\n'.join(lines))
-    print(f'pilot: {len(pick)} lines in {d} (NN-new = Google, NN-old = the Piper clip it replaces, pilot.txt = the texts)')
+    print(f'pilot: {len(pick)} lines in {d} (NN-new = Google, NN-old = the clip it replaces, pilot.txt = the texts)')
 
 
-def cmd_run(max_chars):
-    jobs = hindi_jobs(); done = load_done()
-    todo = [j for j in jobs if done.get(j['key']) != VOICE]
-    c = sum(len(j['say']) for j in todo)
-    print(f'{len(todo)} lines, {c:,} characters with {VOICE}', flush=True)
-    if c > max_chars: sys.exit(f'stopped before any call: {c:,} characters is over --max-chars {max_chars:,}')
-    key = api_key(); os.makedirs(OUT, exist_ok=True); lock = threading.Lock(); n = [0]; t0 = time.time()
+def cmd_run(max_chars, apps=APPS):
+    jobs = hindi_jobs(apps); done = load_done()
+    todo = [j for j in jobs if done.get(j['key']) != done_mark(j)]
+    c = sum(chars(j) for j in todo)
+    print(f'{len(todo)} clips, {c:,} characters with {VOICE} ({", ".join(apps)})', flush=True)
+    if c > max_chars: sys.exit(f'stopped before any call: {c:,} characters is over --max-chars {max_chars:,} (split the run with --app)')
+    key = api_key(); lock = threading.Lock(); n = [0]; t0 = time.time()
+    for j in todo: os.makedirs(os.path.dirname(j['out']), exist_ok=True)
 
     def one(j):
-        synth(key, j['say'], os.path.join(OUT, j['key'] + '.mp3'))
+        voice_one(key, j)
         with lock:
-            done[j['key']] = VOICE; n[0] += 1
+            done[j['key']] = done_mark(j); n[0] += 1
             if n[0] % 50 == 0: save_done(done); print(f'{n[0]}/{len(todo)} in {time.time() - t0:.0f}s', flush=True)
 
+    # copies of a Hindi clip are made after that clip
+    first, copies = [j for j in todo if not j.get('copyOf')], [j for j in todo if j.get('copyOf')]
     ex = cf.ThreadPoolExecutor(4)
     try:
-        for f in cf.as_completed([ex.submit(one, j) for j in todo]): f.result()
+        for f in cf.as_completed([ex.submit(one, j) for j in first]): f.result()
+        for j in copies: one(j)
     except BaseException:
         ex.shutdown(wait=True, cancel_futures=True); raise
     finally: ex.shutdown(wait=True); save_done(done)
-    print(f'ALL DONE {n[0]} lines in {time.time() - t0:.0f}s; now run: python3 manifest.py', flush=True)
+    print(f'ALL DONE {n[0]} clips in {time.time() - t0:.0f}s' + ('; now run: python3 manifest.py' if 'science' in apps else ''), flush=True)
 
 
 if __name__ == '__main__':
     a = sys.argv[1:] or ['count']
-    if a[0] == 'count': cmd_count()
+    if a[0] == 'count': cmd_count(apps_arg(a))
     elif a[0] == 'voices': cmd_voices()
-    elif a[0] == 'pilot': cmd_pilot(int(a[1]) if len(a) > 1 else 24)
-    elif a[0] == 'run': cmd_run(int(a[a.index('--max-chars') + 1]) if '--max-chars' in a else 950_000)
+    elif a[0] == 'pilot': cmd_pilot(int(a[1]) if len(a) > 1 and a[1].isdigit() else 24, apps_arg(a))
+    elif a[0] == 'run': cmd_run(int(a[a.index('--max-chars') + 1]) if '--max-chars' in a else 950_000, apps_arg(a))
     else: sys.exit(__doc__)
