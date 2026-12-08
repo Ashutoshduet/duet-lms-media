@@ -330,6 +330,7 @@
     [/^\/ (.+)$/, m => T.has(m[1]) ? '/ ' + sub(m[1]) : null],
     [/^Open (.+) full size$/, m => isHi() ? `${m[1]}: पूरे आकार में खोलिए` : `${m[1]}: full size mein kholiye`],
     [/^Credit: (.+)$/, m => isHi() ? `श्रेय: ${m[1]}` : null],
+    [/^Axial tilt ([\d.]+)° shown to scale$/, m => isHi() ? `अक्ष का झुकाव ${m[1]}°, सही अनुपात में` : `Axial tilt ${m[1]}°, scale par`],
   ];
   // on the drawn screen (OSD) only the words in CANVAS change, plus these labels of the mission markers
   const PATC = [
