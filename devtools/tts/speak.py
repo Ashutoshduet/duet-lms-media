@@ -26,20 +26,29 @@ MATH = {'en': [(r'(\d) :: (\d)', r'\1, as, \2'), (r'(\d) : (\d)', r'\1 to \2'), 
         'hi': [(r'(\d) :: (\d)', r'\1, वैसे ही जैसे, \2'), (r'(\d) : (\d)', r'\1 अनुपात \2'), (r'⅔', 'दो-तिहाई'), (r'4/3', 'चार-तिहाई'), (r'(\d)ab\b', r'\1 ए बी'), (r'\bab\b', 'ए बी'), (r'θ', 'थीटा'), (r'\btan\b', 'टैन'), (r'⅓ πr²h', 'एक-तिहाई पाई आर वर्ग एच'), (r'πr²h', 'पाई आर वर्ग एच'), (r'πr²', 'पाई आर वर्ग'), (r'πr', 'पाई आर'), (r'π', 'पाई'), (r'⅓', 'एक-तिहाई'), (r'½', 'एक बटा दो'), (r'¾', 'तीन बटा चार'), (r'¼', 'एक बटा चार'), (r'⅛', 'एक बटा आठ'), (r'\)/\(', ') बटा ('), (r'(\d+)/(\d+)', r'\1 बटा \2'),
                (r'(\d)\s*cm²', r'\1 वर्ग सेंटीमीटर'), (r' \+ ', ' प्लस '), (r' = ', ' बराबर '), (r'…\s*', ', इसी तरह आगे। ')]}
 LETTERS_HI = {'a': 'ए', 'b': 'बी', 'c': 'सी', 'd': 'डी', 'x': 'एक्स', 'y': 'वाई', 'h': 'एच', 'l': 'एल', 'm': 'एम', 'n': 'एन', 'r': 'आर', 't': 'टी', 'A': 'ए', 'B': 'बी', 'C': 'सी', 'D': 'डी', 'H': 'एच', 'O': 'ओ', 'P': 'पी', 'Q': 'क्यू', 'V': 'वी'}
+W = r'[\w\u0900-\u097F]'
+# a formula said as its name right after that name ("लेड आयोडाइड PbI₂", "ज़िंक Zn²⁺" -> "ज़िंक आयन"): the name is said once.
+# The names put in are marked (\x01 … \x02) so only words right before them are dropped, never a word said twice on purpose.
+NAMED = re.compile(rf'(?<!{W})({W}+(?: {W}+)?) \x01(?=\1(?!{W}))')
+def unmark(t): return NAMED.sub('\x01', t).replace('\x01', '').replace('\x02', '')
+
+
 def speak(t, L):
     MULT = '×' in t
     t = FORMULA_IN_PARENS.sub('', t)  # "oxygen molecules (O₂)" -> "oxygen molecules"
-    for a, b in IONS[L]: t = t.replace(a, b)
+    for a, b in IONS[L]: t = t.replace(a, '\x01' + b + '\x02')
+    t = unmark(t)
     for a, b in MATH[L]: t = re.sub(a, b, t)
     t = re.sub(r'10⁻([⁰¹²³⁴⁵⁶⁷⁸⁹]+)', lambda m: ('10 to the power minus ' if L == 'en' else '10 की घात माइनस ') + m.group(1).translate(str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹', '0123456789')), t)
     for a, b in PHYS[L]: t = re.sub(a, b, t)
     t = re.sub(r'\s+', ' ', t).strip()
     for a, b in FIX[L]: t = t.replace(a, b)
     if L == 'hi': t = re.sub(r'(?<![A-Za-z])ABC(?![A-Za-z])', 'ए बी सी', t); t = re.sub(r'(?<![A-Za-z])([abcdxyhlmnrtABCDHOPQV])(?![A-Za-z])', lambda m: LETTERS_HI[m.group(1)], t)
-    if L == 'en': t = re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca|[OHCIKSN])(?![A-Za-z₀-₉])', lambda m: ATOMS[L][m.group(1)], t) if re.search(r'\b(?:atoms?|ions?|molecules?)\b', t) else t
-    else: t = re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca|[OHCIKSN])(?![A-Za-z₀-₉])', lambda m: ATOMS[L][m.group(1)], t) if re.search(r'(परमाणु|आयन|अणु|एटम|मॉलिक्यूल|आयनों)', t) else re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca)(?![A-Za-z₀-₉])', lambda m: ATOMS[L][m.group(1)], t) # single letters (I, N, O, S, C …) are physics symbols unless atoms are being talked about
+    AT = lambda m: '\x01' + ATOMS[L][m.group(1)] + '\x02'
+    if L == 'en': t = re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca|[OHCIKSN])(?![A-Za-z₀-₉])', AT, t) if re.search(r'\b(?:atoms?|ions?|molecules?)\b', t) else t
+    else: t = re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca|[OHCIKSN])(?![A-Za-z₀-₉])', AT, t) if re.search(r'(परमाणु|आयन|अणु|एटम|मॉलिक्यूल|आयनों)', t) else re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca)(?![A-Za-z₀-₉])', AT, t) # single letters (I, N, O, S, C …) are physics symbols unless atoms are being talked about
+    t = unmark(t)
     t = re.sub(r'\bion (ions?)\b', r'\1', t); t = t.replace('आयन आयनों', 'आयनों').replace('आयन आयन', 'आयन')
-    W = r'[\w\u0900-\u097F]'
     # "lead iodide, lead iodide" -> once; only a repeat after a comma and a space is joined: words said twice on purpose
     # (धीरे-धीरे, अलग अलग, छोटे छोटे, साथ साथ, बार बार, एक एक, "smaller and smaller") and Indian numbers (1,00,00,000)
     # stay as they are; not in sums like 3 × 3 × 8
