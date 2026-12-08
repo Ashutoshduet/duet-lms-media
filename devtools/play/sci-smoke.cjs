@@ -20,8 +20,8 @@
 //       a locked experiment open, with no code screen (the App access instructions for Google's reviewers)
 //   (s9 and s10 use two made-up test codes in a test-only code list served in this browser, and a stubbed device
 //    register; no real school code is used or needed)
-// env: ASSETS (the APK's assets folder), WORK (browser profiles), APPVER (versionName), PARTS (main = s1–s4, more = s5 and
-// s7, codes = s9 and s10; default all – each call on the owner's computer must stay under 3 minutes).
+// env: ASSETS (the APK's assets folder), WORK (browser profiles), APPVER (versionName), PARTS (main = s1–s4, more = s5,
+// s7 and s11 (the credits page), codes = s9 and s10; default all – each call on the owner's computer must stay under 3 minutes).
 // The one-subject labs made from the same code (Physics, Chemistry, Biology, Maths Lab 360): PAGE (physics/index.html),
 // SUBJS (physics), ACCESS (the experiments named in the Play App access text, e.g. p10_lens_images,p8_electromagnet).
 const { chromium } = require('playwright');
@@ -123,6 +123,15 @@ if (require.main === module) (async () => {
     ok('s7 inside the Android app: no link to another site, no "coming soon" subjects, the class goes through the DUET STEM relay, Ask has no microphone and sends nothing out, no link to another app',
       !r.ext.length && r.subs.length === SUBJS.length && !r.subs.some((s) => / off:/.test(' ' + s) || /^off/.test(s)) && /through the DUET STEM relay/.test(r.join) && !r.mic && !tutorCalls.length && !other.length && !r.sayLinks && r.ans,
       JSON.stringify({ ext: r.ext.slice(0, 3), subs: r.subs, relay: /through the DUET STEM relay/.test(r.join), mic: r.mic, ans: r.ans, tutorCalls: tutorCalls.length, other: other.slice(0, 3), sayLinks: r.sayLinks }));
+    errs.push(...p.errs); await ctx.close(); }
+  // s11: the lab's "3D models, photos and their licences" page names this lab and shows only its own parts, each with entries
+  if (has('more')) { const { ctx, p } = await open('en', '', { name: 'smoke-credits' }); await toDemo(p);
+    const app = await p.evaluate(() => window.DUET_APP || 'science'); const href = await p.evaluate(() => { const a = document.querySelector('a[href*="credits.html"]'); return a ? a.href : null; });
+    let c = null; if (href) { await p.goto(href, { waitUntil: 'load' }); await sleep(1500);
+      c = await p.evaluate(() => ({ h1: (document.querySelector('h1') || {}).textContent || '', secs: [...document.querySelectorAll('section[data-k]')].map((s) => ({ k: s.dataset.k, rows: s.querySelector('table') ? s.querySelector('table').rows.length - 1 : -1 })), h2: [...document.querySelectorAll('h2')].map((h) => h.textContent.slice(0, 30)), links: document.querySelectorAll('a[href]').length })); }
+    const NAME = { science: 'Science Lab 360', physics: 'Physics Lab 360', chemistry: 'Chemistry Lab 360', biology: 'Biology Lab 360', maths: 'Maths Lab 360' }[app];
+    const want = { science: ['eco', 'micro', 'bio2', 'phys3', 'lab', 'places'], physics: ['phys3', 'lab', 'places'], chemistry: ['lab'], biology: ['eco', 'micro', 'bio2', 'lab', 'places'], maths: ['lab', 'places'] }[app];
+    ok(`s11 the credits page names ${NAME} and shows only its own parts (${(want || []).join(', ')}), none of them empty`, !!c && c.h1.startsWith(NAME) && JSON.stringify(c.secs.map((x) => x.k)) === JSON.stringify(want) && c.secs.every((x) => x.rows !== 0) && !p.errs.length, JSON.stringify({ href: href && href.replace(/^.*\/app\//, ''), c }));
     errs.push(...p.errs); await ctx.close(); }
   // s9 / s10: a test-only code list (two made-up codes) and a stubbed device register
   if (has('codes')) { const { ctx, p } = await open('en', '', { name: 'smoke-codes' });

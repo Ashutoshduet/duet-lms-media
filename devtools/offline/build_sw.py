@@ -69,6 +69,7 @@ def subject_index(repo, app):
     t = t.replace('<link rel="manifest" href="manifest.webmanifest">', f'<link rel="manifest" href="../{app}/manifest.webmanifest">', 1)
     t = t.replace('<h1>Science Lab 360</h1><p>Chemistry · Class 6–10</p>', f'<h1>{c["h1"]}</h1><p>{c["tag"]}</p>', 1)
     t = t.replace('</style>', '#subjects{display:none!important}\n</style>', 1)
+    t = t.replace('<a href="credits.html" target="_blank"', f'<a href="credits.html?app={app}" target="_blank"', 1)  # the credits page names this lab and shows only its parts
     out = os.path.join(repo, app, 'index.html')
     if not os.path.exists(out) or open(out, encoding='utf-8').read() != t: open(out, 'w', encoding='utf-8').write(t)
 
