@@ -5,9 +5,11 @@
 // passes to its narrator for that id (body/js/main.js narrate(): a journey or Organ Lab step = its title + ". " + its text;
 // a part = its name + ". Function: " + its job + " How it works: " + its process, with the labels in that language; the
 // ui-… clips = the hint texts of body/js/content.js), taken from the app's own content files through its own content.js.
-// Hindi is in Devanagari; Hinglish is the app's Roman-letter Hinglish. A Hinglish clip that was a byte-for-byte copy of
-// the Hindi clip (the Organ Lab steps and parts added by devtools/labs2 and labs3, where "Hinglish plays the Hindi
-// recording") stays a copy: its job is { copyOf: 'hi' } and costs no characters.
+// Hindi is in Devanagari; Hinglish is the app's Roman-letter Hinglish. A Hinglish clip is a copy of the Hindi clip
+// ({ copyOf: 'hi' }, no characters) when the app gives the same words for both, when its Hinglish text is in Devanagari
+// (the Organ Lab steps and parts added by devtools/labs2 and labs3, where "Hinglish plays the Hindi recording"), or when
+// the two mp3 files are the same today. (The texts decide first: after a partial run the files may differ.)
+// gen_gcloud.py --body-hg-copy makes every Human Body 360 Hinglish clip a copy, if the pilot says Roman Hinglish sounds poor.
 // Solar System 360: the 140 narration texts of space/audio/<lang>/<id>.mp3 in space_narration.json (Hindi and Hinglish in
 // Devanagari, numbers written as words: the texts the clips were narrated from; they were kept in the Nov 2026 working
 // snapshot db32671f, not in the app) and ui-countdown, a "Ten … Liftoff!" countdown put on the launch pad's beats.
@@ -22,17 +24,20 @@ const jobs = [];
   if (!(await C.loadContent(new URL('models/content.json', ROOT).href))) throw new Error('body/models/content.json not read');
   const tx = C.tx; const HINT = { 'ui-dismantle': 'dismantleHint', 'ui-together': 'togetherHint', 'ui-assemble': 'assembleHint', 'ui-museum': 'museumHint', 'ui-welldone': 'wellDone' };
   const same = (a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch (e) { return false; } };
+  const textOf = (id, L) => {
+    if (id.startsWith('part-')) { const p = C.partInfo(id.slice(5), L); return p && `${p.name}. ${tx(T.fnLabel, L)}: ${p.job} ${tx(T.howLabel, L)}: ${p.process}`; }
+    if (HINT[id]) return tx(T[HINT[id]], L);
+    const s = C.C.steps[id]; return s && tx(s.title, L) + '. ' + tx(s.text, L);
+  };
   for (const [id, langs] of Object.entries(C.C.audio)) {
+    const hiText = langs.includes('hi') ? textOf(id, 'hi') : null;
     for (const L of ['hi', 'hg']) {
       if (!langs.includes(L)) continue;
-      let text;
-      if (id.startsWith('part-')) { const p = C.partInfo(id.slice(5), L); text = p && `${p.name}. ${tx(T.fnLabel, L)}: ${p.job} ${tx(T.howLabel, L)}: ${p.process}`; }
-      else if (HINT[id]) text = tx(T[HINT[id]], L);
-      else { const s = C.C.steps[id]; text = s && tx(s.title, L) + '. ' + tx(s.text, L); }
+      const text = L === 'hi' ? hiText : textOf(id, L);
       if (!text) throw new Error('no text for body ' + id + ' ' + L);
-      const out = `body/audio/${L}/${id}.mp3`;
-      const copy = L === 'hg' && same(new URL(`body/audio/hg/${id}.mp3`, REPO), new URL(`body/audio/hi/${id}.mp3`, REPO));
-      jobs.push({ app: 'body', lang: L, id, text, out, script: L === 'hg' && !/[ऀ-ॿ]/.test(text) ? 'roman' : 'deva', ...(copy ? { copyOf: 'hi' } : {}), bitrate: '24k' });
+      const out = `body/audio/${L}/${id}.mp3`, deva = /[ऀ-ॿ]/.test(text);
+      const copy = L === 'hg' && hiText !== null && (text === hiText || deva || same(new URL(`body/audio/hg/${id}.mp3`, REPO), new URL(`body/audio/hi/${id}.mp3`, REPO)));
+      jobs.push({ app: 'body', lang: L, id, text, out, script: L === 'hg' && !deva ? 'roman' : 'deva', ...(copy ? { copyOf: 'hi' } : {}), bitrate: '24k' });
     }
   }
 }
@@ -44,6 +49,14 @@ const jobs = [];
     jobs.push({ app: 'space', lang: L, id: 'ui-countdown', words: S.countdown[L], text: S.countdown[L].join(' '), out: `space/audio/${L}/ui-countdown.mp3`, script: 'deva', bitrate: '40k' });
   }
 }
+// every clip the apps carry today must have a job, so no old Piper clip is left behind
+{
+  const have = new Set(jobs.map((j) => j.out)), left = [];
+  for (const d of ['body/audio/hi', 'body/audio/hg', 'space/audio/hi', 'space/audio/hg']) {
+    for (const f of fs.readdirSync(new URL(d + '/', REPO))) if (f.endsWith('.mp3') && !have.has(`${d}/${f}`)) left.push(`${d}/${f}`);
+  }
+  if (left.length) throw new Error(`${left.length} Hindi / Hinglish clips have no job (they would keep the old voice): ${left.slice(0, 12).join(', ')}`);
+}
 fs.writeFileSync(new URL('quest-jobs.json', HERE), JSON.stringify(jobs));
 const n = (a, l, f = () => true) => jobs.filter((j) => j.app === a && j.lang === l && f(j)).length;
-console.log(`quest-jobs.json: ${jobs.length} clips – body hi ${n('body', 'hi')}, body hg ${n('body', 'hg')} (${n('body', 'hg', (j) => j.copyOf)} stay copies of the Hindi clip), space hi ${n('space', 'hi')}, space hg ${n('space', 'hg')}`);
+console.log(`quest-jobs.json: ${jobs.length} clips – body hi ${n('body', 'hi')}, body hg ${n('body', 'hg')} (${n('body', 'hg', (j) => j.copyOf)} copies of the Hindi clip), space hi ${n('space', 'hi')}, space hg ${n('space', 'hg')}; every clip in body/audio and space/audio (hi, hg) has a job`);

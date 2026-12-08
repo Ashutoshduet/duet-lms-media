@@ -4,12 +4,16 @@ Human Body 360 (body/audio/hi and hg) and Solar System 360 (space/audio/hi and h
 
   node jobs.mjs                                  first: writes jobs.json (every line the labs can say)
   node quest_jobs.mjs                            and quest-jobs.json (Human Body 360 and Solar System 360)
-  python3 gen_gcloud.py count [--app A]          characters a full run would bill (no API call, no charge)
+  python3 gen_gcloud.py count [--app A] [--lang L] [--body-hg-copy]   characters a full run would bill (no API call, no charge)
   python3 gen_gcloud.py voices                   the hi-IN voices this key can use (no charge)
-  python3 gen_gcloud.py pilot [N] [--app A]      N sample lines (default 24) to listen to, next to the old Piper clips
-  python3 gen_gcloud.py run [--max-chars M] [--app A]   every line not re-voiced yet, over the old clip of the same name
---app: science, body or space (several with commas; default all three). A run can be split by app (for example the labs
-one month and body + space the next, to stay inside each month's free characters).
+  python3 gen_gcloud.py pilot [N] [--app A] [--lang L]   N sample lines (default 24) to listen to, next to the old Piper clips
+  python3 gen_gcloud.py run [--max-chars M] [--app A] [--lang L] [--body-hg-copy]   every line not re-voiced yet, over the old clip
+--app: science, body or space (several with commas; default all three). --lang: hi or hg (default both; the labs have hi
+only). A run can be split by app or language (for example the labs one month and body + space the next, to stay inside
+each month's free characters).
+--body-hg-copy: every Human Body 360 Hinglish clip becomes a copy of its Hindi clip (no characters), as the labs do. Choose
+it after the pilot if the Roman-letter Hinglish sounds poor in the Hindi voice, and give it to every later count and run
+(a run without it voices the Roman Hinglish again over the copies, and the other way round).
 
 The API key is read from the file DUET_GCLOUD_KEY_FILE (default ~/.duet/gcloud-tts.key; it must not be readable by
 others) and is sent only in the X-Goog-Api-Key header. It is never printed, logged or written anywhere else.
@@ -22,7 +26,8 @@ Human Body 360 and Solar System 360 keep their clip names (<id>.mp3) and formats
 22,050 Hz). Human Body 360's Hindi goes through speak.py like the labs'; its Hinglish is the app's own Roman-letter
 Hinglish, sent as it is (listen to it in the pilot); Solar System 360's Hindi and Hinglish texts were written in Devanagari
 to be spoken (numbers as words) and are sent as they are.
-A Human Body 360 Hinglish clip that was a copy of the Hindi clip stays a copy (no characters). Solar System 360's
+A Human Body 360 Hinglish clip whose words are the Hindi clip's (same text, or a Devanagari Hinglish text, or the same
+mp3 today) is a copy of the Hindi clip (no characters); a copy is made only after its Hindi clip has the new voice. Solar System 360's
 ui-countdown is said word by word and each word is put on the launch pad's beat (as devtools/tts/space_narrate.py did)."""
 import base64, concurrent.futures as cf, hashlib, json, os, shutil, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
@@ -44,10 +49,11 @@ APPS = ('science', 'body', 'space')
 ONSETS = [0.15 + i for i in range(11)] + [11.4]; TOTAL = 12.617  # Solar System 360's launch pad: a word on each beat
 
 
-def hindi_jobs(apps=APPS):
-    """every line to voice: {app, key (the done-list key), say (what is sent), out (the clip), lang, ...}"""
+def hindi_jobs(apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
+    """every line to voice: {app, key (the done-list key), say (what is sent), out (the clip), lang, ...}; a copy's say
+    is what its Hindi clip says"""
     jobs = []
-    if 'science' in apps:
+    if 'science' in apps and 'hi' in langs:
         p = os.path.join(HERE, 'jobs.json')
         if not os.path.exists(p): sys.exit('jobs.json is missing: run "node jobs.mjs" in this folder first')
         for j in json.load(open(p, encoding='utf-8')):
@@ -58,20 +64,26 @@ def hindi_jobs(apps=APPS):
         if not os.path.exists(p): sys.exit('quest-jobs.json is missing: run "node quest_jobs.mjs" in this folder first')
         for j in json.load(open(p, encoding='utf-8')):
             if j['app'] not in apps: continue
+            if body_hg_copy and j['app'] == 'body' and j['lang'] == 'hg': j['copyOf'] = 'hi'
             j['key'] = f"{j['app']}/{j['lang']}/{j['id']}"; j['out'] = os.path.join(REPO, j['out'])
             # Human Body 360's Hindi goes through speak.py like the labs' (formulas, units, single letters as words);
             # Solar System 360's texts were written to be spoken (numbers as words) and its Hinglish in Body is Roman: as they are
             if j.get('words'): j['words_say'] = list(j['words']); j['say'] = ' '.join(j['words_say'])
             else: j['say'] = speak(j['text'], 'hi') if j['app'] == 'body' and j['script'] == 'deva' else ' '.join(j['text'].split())
             jobs.append(j)
+        src = {(j['app'], j['id']): j for j in jobs if j['app'] != 'science' and j['lang'] == 'hi'}
+        for j in jobs:
+            if j.get('copyOf'): h = src[(j['app'], j['id'])]; j['say'] = h['say']; j['src_key'] = h['key']; j['src_mark'] = done_mark(h)
+        jobs = [j for j in jobs if j['lang'] in langs]
     return jobs
 
 
 def done_mark(j):
     """what the done list records for a line: the voice (labs: the key is already a hash of the text), or for Human Body 360
-    and Solar System 360 the voice and a hash of what was said, so a changed text is voiced again"""
+    and Solar System 360 the voice and a hash of what was said (for a copy: what its Hindi clip says), so a changed text
+    is voiced again and an edited Hindi text is copied again"""
     if j['app'] == 'science': return VOICE
-    return VOICE + ' ' + ('copy' if j.get('copyOf') else hashlib.sha1(j['say'].encode('utf-8')).hexdigest()[:10])
+    return VOICE + (' copy-' if j.get('copyOf') else ' ') + hashlib.sha1(j['say'].encode('utf-8')).hexdigest()[:10]
 
 
 def chars(j): return 0 if j.get('copyOf') else len(j['say'])
@@ -151,10 +163,21 @@ def apps_arg(a):
     return v
 
 
-def cmd_count(apps=APPS):
-    jobs = hindi_jobs(apps); done = load_done()
+def langs_arg(a):
+    v = a[a.index('--lang') + 1].split(',') if '--lang' in a else ['hi', 'hg']
+    if not v or any(x not in ('hi', 'hg') for x in v): sys.exit('--lang takes hi or hg (or hi,hg)')
+    return v
+
+
+def sel(a):
+    """the job filters of the command line"""
+    return dict(apps=apps_arg(a), langs=langs_arg(a), body_hg_copy='--body-hg-copy' in a)
+
+
+def cmd_count(apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
+    jobs = hindi_jobs(apps, langs, body_hg_copy); done = load_done()
     todo = [j for j in jobs if done.get(j['key']) != done_mark(j)]
-    print(f'voice {VOICE}')
+    print(f'voice {VOICE}' + (' · Human Body 360 Hinglish: copies of the Hindi clips (--body-hg-copy)' if body_hg_copy and 'body' in apps else ''))
     for a in apps:
         for L in ('hi', 'hg'):
             js = [j for j in jobs if j['app'] == a and j['lang'] == L]
@@ -164,6 +187,10 @@ def cmd_count(apps=APPS):
     c = sum(chars(j) for j in todo); allc = sum(chars(j) for j in jobs)
     print(f'{len(jobs)} clips, {allc:,} characters in all; still to do with {VOICE}: {len(todo)} clips, {c:,} characters')
     print(f'estimated cost: US${max(0, c - FREE_CHARS) * PRICE_PER_M / 1e6:.2f} if nothing else used the free {FREE_CHARS:,} this month')
+    if 'body' in apps and 'hg' in langs:  # both ways for Human Body 360's Hinglish, to choose after the pilot
+        for way, cp in (('Roman Hinglish voiced', False), ('--body-hg-copy (all copies)', True)):
+            js = hindi_jobs(apps, langs, cp); bh = [j for j in js if j['app'] == 'body' and j['lang'] == 'hg']
+            print(f'  if {way}: body hg {sum(chars(j) for j in bh):,} characters ({sum(1 for j in bh if j.get("copyOf"))} copies); all asked for: {sum(chars(j) for j in js):,} characters')
 
 
 def cmd_voices():
@@ -172,10 +199,10 @@ def cmd_voices():
     print(len(v), 'voices;', 'default', VOICE, 'is', 'AVAILABLE' if any(x['name'] == VOICE for x in v) else 'NOT available')
 
 
-def cmd_pilot(n, apps=APPS):
+def cmd_pilot(n, apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
     """n sample lines, spread over the apps asked for (the labs: half of them lines with formulas or numbers; Human Body
     360 and Solar System 360: Hindi and Hinglish, and the countdown), each next to the old clip it replaces"""
-    key = api_key(); jobs = sorted([j for j in hindi_jobs(apps) if not j.get('copyOf')], key=lambda j: j['key'])
+    key = api_key(); jobs = sorted([j for j in hindi_jobs(apps, langs, body_hg_copy) if not j.get('copyOf')], key=lambda j: j['key'])
     groups = [[j for j in jobs if j['app'] == 'science']] + [[j for j in jobs if j['app'] == a and j['lang'] == L] for a in ('body', 'space') for L in ('hi', 'hg')]
     groups = [g for g in groups if g]; per = max(1, n // len(groups)); pick = []
     for g in groups:
@@ -198,9 +225,12 @@ def cmd_pilot(n, apps=APPS):
     print(f'pilot: {len(pick)} lines in {d} (NN-new = Google, NN-old = the clip it replaces, pilot.txt = the texts)')
 
 
-def cmd_run(max_chars, apps=APPS):
-    jobs = hindi_jobs(apps); done = load_done()
+def cmd_run(max_chars, apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
+    jobs = hindi_jobs(apps, langs, body_hg_copy); done = load_done()
     todo = [j for j in jobs if done.get(j['key']) != done_mark(j)]
+    # a copy is made only from a Hindi clip that has the new voice (done, or voiced in this run); never from an old Piper clip
+    keys = {j['key'] for j in todo}; wait = [j for j in todo if j.get('copyOf') and done.get(j['src_key']) != j['src_mark'] and j['src_key'] not in keys]
+    if wait: print(f'{len(wait)} Hinglish copies wait for their Hindi clips (run --lang hi for them first)', flush=True); todo = [j for j in todo if j not in wait]
     c = sum(chars(j) for j in todo)
     print(f'{len(todo)} clips, {c:,} characters with {VOICE} ({", ".join(apps)})', flush=True)
     if c > max_chars: sys.exit(f'stopped before any call: {c:,} characters is over --max-chars {max_chars:,} (split the run with --app)')
@@ -227,8 +257,8 @@ def cmd_run(max_chars, apps=APPS):
 
 if __name__ == '__main__':
     a = sys.argv[1:] or ['count']
-    if a[0] == 'count': cmd_count(apps_arg(a))
+    if a[0] == 'count': cmd_count(**sel(a))
     elif a[0] == 'voices': cmd_voices()
-    elif a[0] == 'pilot': cmd_pilot(int(a[1]) if len(a) > 1 and a[1].isdigit() else 24, apps_arg(a))
-    elif a[0] == 'run': cmd_run(int(a[a.index('--max-chars') + 1]) if '--max-chars' in a else 950_000, apps_arg(a))
+    elif a[0] == 'pilot': cmd_pilot(int(a[1]) if len(a) > 1 and a[1].isdigit() else 24, **sel(a))
+    elif a[0] == 'run': cmd_run(int(a[a.index('--max-chars') + 1]) if '--max-chars' in a else 950_000, **sel(a))
     else: sys.exit(__doc__)

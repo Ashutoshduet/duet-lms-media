@@ -40,5 +40,7 @@ def speak(t, L):
     else: t = re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca|[OHCIKSN])(?![A-Za-z₀-₉])', lambda m: ATOMS[L][m.group(1)], t) if re.search(r'(परमाणु|आयन|अणु|एटम|मॉलिक्यूल|आयनों)', t) else re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca)(?![A-Za-z₀-₉])', lambda m: ATOMS[L][m.group(1)], t) # single letters (I, N, O, S, C …) are physics symbols unless atoms are being talked about
     t = re.sub(r'\bion (ions?)\b', r'\1', t); t = t.replace('आयन आयनों', 'आयनों').replace('आयन आयन', 'आयन')
     W = r'[\w\u0900-\u097F]'
-    if not MULT: t = re.sub(rf'(?<!{W})({W}+(?: {W}+)?),? \1(?!{W})', r'\1', t)  # (not in sums like 3 × 3 × 8)  # "lead iodide, lead iodide" -> once
+    # "lead iodide, lead iodide" -> once; only a repeat after a comma is joined: words said twice on purpose (धीरे-धीरे,
+    # अलग अलग, छोटे छोटे, साथ साथ, बार बार, एक एक) stay as they are; not in sums like 3 × 3 × 8
+    if not MULT: t = re.sub(rf'(?<!{W})({W}+(?: {W}+)?),\s*\1(?!{W})', r'\1', t)
     return t
