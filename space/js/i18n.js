@@ -303,7 +303,11 @@
     ["Enlarge the sky-crane photo", "स्काई क्रेन की फ़ोटो बड़ी कीजिए", "Sky crane ki photo badi kijiye"],
     ["Open the Milky Way map full size", "आकाशगंगा का नक्शा पूरे आकार में खोलिए", "Milky Way ka map full size mein kholiye"],
   ];
-  const BLOCKS = [];
+  const BLOCKS = [
+    ["<b>Films of this landing are on YouTube.</b> YouTube is not shown inside this app; the real photos and the story of the landing are below.",
+     "<b>इस लैंडिंग की फ़िल्में YouTube पर हैं।</b> इस ऐप के अंदर YouTube नहीं दिखाया जाता; लैंडिंग की असली फ़ोटो और उसकी कहानी नीचे हैं।",
+     "<b>Is landing ki films YouTube par hain.</b> Is app ke andar YouTube nahi dikhaaya jaata; landing ki asli photos aur uski kahani neeche hain."],
+  ];
   // the planets' names drawn on the 3D view (made when a view is built: a new language shows there after a restart)
   const CANVAS = ["SUN", "MERCURY", "VENUS", "EARTH", "MARS", "JUPITER", "SATURN", "URANUS", "NEPTUNE", "PLUTO", "MOON"];
 
