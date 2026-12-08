@@ -54,8 +54,10 @@ ONSETS = [0.15 + i for i in range(11)] + [11.4]; TOTAL = 12.617  # Solar System 
 
 DEVA = '\u0900-\u097F'
 MATHS_WORDS = ('प्लस', 'माइनस', 'गुणा', 'बटा', 'बराबर', 'वर्ग', 'घन', 'अनुपात')
-# said badly by the voice (review 9 Dec): said with a pause; the screen text is unchanged
-SAY_FIX = [('जबकि आयो ', 'जबकि आयो, '), ('कैलिस्टो, बृहस्पति', 'कैलिस्टो। बृहस्पति')]
+# said badly by the voice (reviews 9 Dec): said with a pause; the screen text is unchanged. The voice drops the vowel in
+# एटलस, बोलस, ब्रॉन्कस ("atls", "bowls", "bronks") and says हेलो (halo) as "hello": a hyphen keeps the syllables
+SAY_FIX = [('जबकि आयो ', 'जबकि आयो, '), ('कैलिस्टो, बृहस्पति', 'कैलिस्टो। बृहस्पति'), ('एटलस', 'एट-लस'), ('ऐटलस', 'ऐट-लस'),
+           ('बोलस', 'बो-लस'), ('ब्रॉन्कस', 'ब्रॉन-कस'), ('हेलो कक्षा', 'हे-लो कक्षा'), ('हेलो ऑर्बिट', 'हे-लो ऑर्बिट')]
 # Human Body 360's Hinglish, written in Devanagari for the voice (Hindi words in Roman letters are said badly): id -> text
 BODY_HG_DEVA = os.path.join(HERE, 'body_hg_deva.json')
 
