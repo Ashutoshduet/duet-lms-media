@@ -68,7 +68,10 @@ if (require.main === module) (async () => {
     const g0 = await gate(p); gtext['start-' + lang] = g0;
     await toDemo(p); const g1 = await gate(p);
     const st = await p.evaluate(() => ({ demo: app.demo, lang: document.documentElement.lang, ids: app.demoSet.size }));
-    ok(`s1 [${lang}] the app opens on its code screen (code or free demo); "Try the free demo" leaves the lab open`, g0.active && g0.shown && /demo|डेमो/i.test(g0.alt) && !g1.active && st.demo, JSON.stringify([g0.alt.replace(/\s+/g, ' ').slice(0, 80), st]));
+    // the demo line names the Open Labs this app really has: none, one ("Open Lab") or several ("Open Labs")
+    const nOpen = await p.evaluate(async (S) => { const { BY_ID, subjOf } = await import('./js/experiments.js'); return [...app.demoSet].filter((i) => i.startsWith('open_') && BY_ID[i] && S.includes(subjOf(BY_ID[i]))).length; }, SUBJS);
+    const openOk = lang === 'hi' ? (nOpen ? /ओपन लैब/.test(g0.alt) : !/ओपन लैब/.test(g0.alt)) : nOpen === 0 ? !/Open Lab/i.test(g0.alt) : nOpen === 1 ? /Open Lab\b(?!s)/.test(g0.alt) : /Open Labs/.test(g0.alt);
+    ok(`s1 [${lang}] the app opens on its code screen (code or free demo), its demo line names the Open Labs it really has (${nOpen}); "Try the free demo" leaves the lab open`, g0.active && g0.shown && /demo|डेमो/i.test(g0.alt) && openOk && !g1.active && st.demo, JSON.stringify([g0.alt.replace(/\s+/g, ' ').slice(0, 110), st]));
     if (lang === 'en') {
       const ids = await p.evaluate(async (S) => { const { BY_ID, subjOf } = await import('./js/experiments.js'); return [...app.demoSet].filter((i) => BY_ID[i] && S.includes(subjOf(BY_ID[i]))); }, SUBJS); const bad = [];
       for (const id of ids) { await p.evaluate((i) => app.openExp(i), id); let cur = null, g = null; for (let k = 0; k < 30; k++) { await sleep(500); g = await gate(p); cur = await p.evaluate(() => app.runner.exp && app.runner.exp.id); if (g.active || cur === id) break; } if (g.active || cur !== id) bad.push([id, cur, g.active]); if (g.active) await toDemo(p); }
@@ -105,7 +108,7 @@ if (require.main === module) (async () => {
   // s7: inside the Android app
   if (has('more')) { const urls = []; const { ctx, p } = await open('en', '', { name: 'smoke-android', urls, store: { 'duet.class.tutorUrl': JSON.stringify('https://tutor.example.org/ask') } });
     await toDemo(p);
-    const Q = SUBJS.includes('chemistry') ? 'What is an acid?' : 'Why does a torch need two cells the right way round?'; // a question of the lab's own subject
+    const Q = SUBJS.includes('chemistry') ? 'What is an acid?' : SUBJS.includes('biology') ? 'What do stomata do?' : 'Why does a torch need two cells the right way round?'; // a question of the lab's own subject
     const r = await p.evaluate(async (Q) => {
       const ext = [...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => !h.startsWith('https://appassets.androidplatform.net/'));
       const subs = [...document.querySelectorAll('#subjects button')].map((b) => b.className + ':' + b.textContent);

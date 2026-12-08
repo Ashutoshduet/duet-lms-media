@@ -9,6 +9,9 @@
 const KEY = 'duet.lic.v1';
 const LIST = new URL('../../licences.json', import.meta.url);
 const SCHOOL = new URL('../../school.json', import.meta.url); // served by a DUET STEM pen drive's launcher
+// how many Open Labs the free demo has: Science and Physics Lab 360 several, Chemistry Lab 360 one, Biology and Maths
+// Lab 360 none (the one-subject labs set window.DUET_APP), so the code screen never promises an Open Lab that is not there
+const OPEN_LABS = { chemistry: 1, biology: 0, maths: 0 }[(typeof window !== 'undefined' && window.DUET_APP) || ''] ?? 2;
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: no I, L, O, U
 export function normCode(s) {
   let t = String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
@@ -87,7 +90,9 @@ const S = {
   gone: { en: 'This code is no longer active. Ask your school or DUET STEM for a new code.', hi: 'यह कोड अब चालू नहीं है। नए कोड के लिए अपने विद्यालय या DUET STEM से पूछिए।', hg: 'Yeh code ab active nahi hai. Naye code ke liye apne school ya DUET STEM se poochiye.' },
   ok: { en: 'Activated{n} · valid until {d}', hi: 'चालू हो गया{n} · {d} तक चलेगा', hg: 'Activate ho gaya{n} · {d} tak valid' },
   demo: { en: 'Try the free demo', hi: 'मुफ़्त डेमो चलाकर देखिए', hg: 'Free demo try kijiye' },
-  demoSub: { en: 'Free without a code: the Open Labs and the first experiment of every class.', hi: 'बिना कोड के मुफ़्त: ओपन लैब और हर कक्षा का पहला प्रयोग।', hg: 'Bina code ke free: Open Labs aur har class ka pehla experiment.' },
+  demoSub: [{ en: 'Free without a code: the first experiment of every class.', hi: 'बिना कोड के मुफ़्त: हर कक्षा का पहला प्रयोग।', hg: 'Bina code ke free: har class ka pehla experiment.' },
+    { en: 'Free without a code: the Open Lab and the first experiment of every class.', hi: 'बिना कोड के मुफ़्त: ओपन लैब और हर कक्षा का पहला प्रयोग।', hg: 'Bina code ke free: Open Lab aur har class ka pehla experiment.' },
+    { en: 'Free without a code: the Open Labs and the first experiment of every class.', hi: 'बिना कोड के मुफ़्त: ओपन लैब और हर कक्षा का पहला प्रयोग।', hg: 'Bina code ke free: Open Labs aur har class ka pehla experiment.' }][OPEN_LABS],
   locked: { en: 'This experiment is in the full version. Enter your school\'s DUET STEM code to open it (ask your school or DUET STEM for it), or go back to the free demo.', hi: 'यह प्रयोग पूरे संस्करण में है। इसे खोलने के लिए अपने विद्यालय का DUET STEM कोड डालिए (यह कोड अपने विद्यालय या DUET STEM से पूछिए), या मुफ़्त डेमो पर लौटिए।', hg: 'Yeh experiment full version mein hai. Ise kholne ke liye apne school ka DUET STEM code daaliye (yeh code apne school ya DUET STEM se poochiye), ya free demo par wapas jaaiye.' },
   back: { en: 'Back to the free demo', hi: 'मुफ़्त डेमो पर लौटिए', hg: 'Free demo par wapas' },
   key: { en: 'Point at the letters to type the code', hi: 'कोड लिखने के लिए अक्षरों पर पॉइंट कीजिए', hg: 'Code likhne ke liye letters par point kijiye' },
