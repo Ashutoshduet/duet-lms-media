@@ -25,18 +25,29 @@ const SCENES = {
     ['7-lesson', async (p) => { await fly(p, 'village', 'camera', 'lesson'); await sleep(2500); }],
     ['8-code-screen', async (p) => { await run(p, "DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }],
   ],
+  // Human Body 360: [name, what to do, UI language]
+  body: [
+    ['1-heart-lab', async (p) => { await run(p, "await app.openLab('heart', 2, false); return true"); await sleep(5000); }, 'en'],
+    ['2-breathing', async (p) => { await run(p, "app.startJourney('breathing', 5, false); return true"); await sleep(5000); }, 'hi'],
+    ['3-brain-lab', async (p) => { await run(p, "await app.openLab('brain', 1, false); return true"); await sleep(5000); }, 'hg'],
+    ['4-explore-part', async (p) => { await run(p, "app.explore(); app.selectPart('femur', { from: 'list' }); return true"); await sleep(4000); }, 'en'],
+    ['5-take-apart', async (p) => { await run(p, "app.startDismantle('organs'); return true"); await sleep(5000); }, 'hi'],
+    ['6-put-back-game', async (p) => { await run(p, "app.startGame('organs'); return true"); await sleep(4000); }, 'en'],
+    ['7-ask', async (p) => { await run(p, "app.cls.openAsk(); await new Promise((r) => setTimeout(r, 400)); await app.cls.ask('What does the heart do?'); return true"); await sleep(1500); }, 'en'],
+    ['8-code-screen', async (p) => { await run(p, "DuetGate.state = 'need'; DuetGate.open('locked'); return true"); await sleep(800); }, 'hi'],
+  ],
 };
 (async () => {
   const GOOD = 'DUET-TEST-ZZZZ-0007', h = codeHash(GOOD);
   const store = { 'duet.lic.v1': JSON.stringify({ h, u: '2099-12-31', a: [APP], n: '', k: '0007', t: Date.now() }) };
   const route = (ctx) => ctx.route(/^https:\/\/appassets\.androidplatform\.net\/licences\.json/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ codes: { [h]: { u: '2099-12-31', a: [APP], n: 0 } } }) }));
   const want = (process.env.SCENES || '').split(',').filter(Boolean); fs.mkdirSync(OUT, { recursive: true });
-  for (const [name, fn] of SCENES[APP]) {
+  for (const [name, fn, lang0] of SCENES[APP]) { const lang = lang0 || process.env.UILANG || 'en';
     if (want.length && !want.some((w) => name.startsWith(w))) continue;
     const t0 = Date.now(); const { ctx, p } = await open({ name: 'shot', store, route, vp: VP[0], dsf: VP[1], settle: 3000 });
-    if (process.env.UILANG && process.env.UILANG !== 'en') await setLang(p, process.env.UILANG);
+    if (lang !== 'en') await setLang(p, lang);
     await fn(p); const g = await gate(p);
-    const f = path.join(OUT, `${name}-${process.env.UILANG || 'en'}.png`); await p.screenshot({ path: f });
+    const f = path.join(OUT, `${name}-${lang}.png`); await p.screenshot({ path: f });
     console.log(`SHOT ${path.basename(f)} ${SIZE} ${((Date.now() - t0) / 1000).toFixed(0)}s gate=${g.shown} errors=${p.errs.length}${p.errs.length ? ' ' + p.errs[0].slice(0, 120) : ''}`);
     await ctx.close();
   }
