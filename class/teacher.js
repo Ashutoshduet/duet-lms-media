@@ -121,7 +121,18 @@ const W = {
   K_quest3: t3('Meta Quest 3', 'Meta Quest 3', 'Meta Quest 3'), K_quest3s: t3('Meta Quest 3S', 'Meta Quest 3S', 'Meta Quest 3S'), K_quest2: t3('Meta Quest 2', 'Meta Quest 2', 'Meta Quest 2'), K_questpro: t3('Meta Quest Pro', 'Meta Quest प्रो', 'Meta Quest Pro'),
   K_quest: t3('Meta Quest', 'Meta Quest', 'Meta Quest'), K_questapp: t3('Quest (Android app)', 'Quest (Android ऐप)', 'Quest (Android app)'), K_pico: t3('Pico headset', 'Pico हेडसेट', 'Pico headset'),
   K_ios: t3('iPhone / iPad', 'आईफ़ोन / आईपैड', 'iPhone / iPad'), K_phone: t3('Phone', 'फ़ोन', 'Phone'), K_tablet: t3('Tablet', 'टैबलेट', 'Tablet'), K_androidapp: t3('Android app', 'Android ऐप', 'Android app'),
-  K_chromebook: t3('Chromebook', 'क्रोमबुक', 'Chromebook'), K_computer: t3('Computer or panel', 'कंप्यूटर या पैनल', 'Computer ya panel'),
+  // Build 23: Lead the way (the teacher leads; every student follows to the same step, place or part)
+  leadB: t3('Lead', 'साथ ले चलें', 'Saath le chalo'), leadH: t3('Lead the way', 'साथ ले चलें', 'Saath le chalo'),
+  leadNone: t3('Send the class to an activity first: you lead inside it.', 'पहले क्लास को किसी गतिविधि पर भेजिए: आप उसी के अंदर साथ ले चलते हैं।', 'Pehle class ko kisi activity par bhejiye: aap usi ke andar saath le chalte hain.'),
+  leadSteps: t3('Show everyone this step', 'सबको यह क़दम दिखाएँ', 'Sabko ye step dikhao'), leadParts: t3('Show everyone this part', 'सबको यह अंग दिखाएँ', 'Sabko ye part dikhao'), leadPlaces: t3('Take everyone to this place', 'सबको इस जगह ले चलें', 'Sabko is jagah le chalo'),
+  leadOnly: t3('Lead in this activity (no step)', 'इस गतिविधि में साथ ले चलें (बिना क़दम)', 'Is activity mein saath le chalo (bina step)'), leadEnd: t3('End leading', 'साथ ले चलना बंद', 'Saath le chalna band'),
+  leading: t3('Leading', 'साथ ले चल रहे हैं', 'Saath le chal rahe hain'), stepN: t3('Step {n}', 'क़दम {n}', 'Step {n}'),
+  leadNo: t3('Drone Simulator cannot be led step by step: use Send to activity.', 'ड्रोन सिम्युलेटर में क़दम-दर-क़दम साथ नहीं ले जा सकते: "गतिविधि पर भेजें" इस्तेमाल कीजिए।', 'Drone Simulator mein step-by-step saath nahi le ja sakte: "Activity par bhejo" use kijiye.'),
+  leadRelay: t3('Students on the relay are sent to the activity, without the step, the part or the arrow (direct link only).', 'रिले वाले विद्यार्थी गतिविधि पर भेजे जाते हैं, बिना क़दम, अंग या तीर के (सिर्फ़ सीधा जुड़ाव)।', 'Relay wale students activity par bheje jaate hain, bina step, part ya arrow ke (sirf direct link).'),
+  leadHow: t3('Science Lab and Maths Lab: the same step, with an orange arrow over the item to use. Human Body: the same step or part. Robotics Lab: the same lesson step (its parts glow on the bench). Space Lab: the same place. Drone Simulator: not available.',
+    'साइंस लैब और मैथ्स लैब: वही क़दम, इस्तेमाल होने वाली चीज़ पर नारंगी तीर के साथ। ह्यूमन बॉडी: वही क़दम या अंग। रोबोटिक्स लैब: पाठ का वही क़दम (उसके पुर्ज़े बेंच पर चमकते हैं)। स्पेस लैब: वही जगह। ड्रोन सिम्युलेटर: उपलब्ध नहीं।',
+    'Science Lab aur Maths Lab: wahi step, use hone wali cheez par orange arrow ke saath. Human Body: wahi step ya part. Robotics Lab: lesson ka wahi step (uske parts bench par chamakte hain). Space Lab: wahi jagah. Drone Simulator: available nahi.'),
+  following: t3('following you', 'आपके साथ', 'aapke saath'), K_computer: t3('Computer or panel', 'कंप्यूटर या पैनल', 'Computer ya panel'),
 };
 const SUBJ = { chemistry: t3('Chemistry', 'रसायन', 'Chemistry'), physics: t3('Physics', 'भौतिकी', 'Physics'), biology: t3('Biology', 'जीव विज्ञान', 'Biology'), maths: t3('Maths', 'गणित', 'Maths') };
 const KIND = { journey: t3('Guided journeys', 'गाइडेड यात्राएँ', 'Guided journeys'), lab: t3('Organ lab', 'अंग प्रयोगशाला', 'Organ lab'), sys: t3('Body systems: name the parts', 'शरीर तंत्र: अंगों के नाम', 'Body systems: parts ke naam'), split: t3('Split an organ into its parts', 'अंग को हिस्सों में खोलें', 'Organ ko hisson mein kholo'),
@@ -223,6 +234,7 @@ function joined(s) {
 // restart it); a student in another app is reminded once to open that app
 function followTarget(s) {
   const T = S.target; if (!T || !s.app || T.kind === 'eyes' || Date.now() - T.at > 3600e3) return; // (a talk: the welcome has paused the app already)
+  if (S.lead && S.lead.app === T.app && S.lead.id === T.id && s.via === 'p2p' && canOpen(s, T.app, T.id)) { send(s, leadMsg()); return; } // (Build 23: the teacher is leading)
   if (T.kind === 'quiz' && canOpen(s, T.app, T.id)) { if (!(s.st && s.st.quiz && !s.st.quiz.done)) send(s, { t: 'cmd', do: 'quiz', id: T.id, app: T.app }); return; } // (Build 23: a Period Plan's quiz)
   if (s.app === T.app && (s.st || {}).act === T.id) return;
   if (!canOpen(s, T.app, T.id)) { if (s.askedFor === T.at) return; s.askedFor = T.at; }
@@ -251,7 +263,7 @@ function cleanSt(x) {
   if (!isObj(x)) return {}; const str = (v, k) => (typeof v === 'string' ? v.slice(0, k) : undefined);
   const o = { act: str(x.act, 80), title: str(x.title, 120), mode: str(x.mode, 40), step: int(x.step, 0, 999), of: int(x.of, 0, 999),
     state: typeof x.state === 'string' && /^[a-z]{1,12}$/.test(x.state) ? x.state : undefined, lang: typeof x.lang === 'string' && /^[a-z]{2}$/.test(x.lang) ? x.lang : undefined,
-    vr: !!x.vr, help: !!x.help, frozen: !!x.frozen, idle: int(x.idle, 0, 3600) || undefined, away: int(x.away, 0, 2) || undefined }; // (idle, away: Build 23, direct link only)
+    vr: !!x.vr, help: !!x.help, frozen: !!x.frozen, idle: int(x.idle, 0, 3600) || undefined, away: int(x.away, 0, 2) || undefined, lead: x.lead === 1 || x.lead === true || undefined }; // (idle, away, lead: Build 23, direct link only)
   if (isObj(x.batt) && int(x.batt.l, 0, 100) !== undefined) o.batt = { l: int(x.batt.l, 0, 100), c: !!x.batt.c };
   if (isObj(x.quiz)) o.quiz = { i: int(x.quiz.i, 0, 99) || 0, n: int(x.quiz.n, 0, 99) || 0, score: int(x.quiz.score, 0, 99) || 0, done: !!x.quiz.done };
   for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o;
@@ -374,6 +386,7 @@ function render() {
       <button class="btn ${S.frozen ? 'on' : ''}" data-a="eyes">${S.frozen ? '▶ ' + esc(t('resume')) : '👀 ' + esc(t('eyes'))}</button>
       <button class="btn pri" data-a="send">📤 ${esc(t('send'))}</button>
       <button class="btn" data-a="plan">⏱ ${esc(PLAN.word('plans'))}</button>
+      <button class="btn ${S.lead ? 'on' : ''}" data-a="lead">🧭 ${esc(t('leadB'))}</button>
       <button class="btn" data-a="quiz">📝 ${esc(t('quiz'))}</button>
       <button class="btn" data-a="msg">💬 ${esc(t('msg'))}</button>
       <button class="btn" data-a="lang">🌐 ${esc(t('lang'))}</button>
@@ -382,10 +395,10 @@ function render() {
       <button class="btn ${S.locked ? 'on' : ''}" data-a="lock">🔒 ${esc(t('lock'))}</button>
       <button class="btn bad" data-a="end">⏹ ${esc(t('end'))}</button>
     </div>
-    <div id="run"></div><div id="target"></div>
+    <div id="run"></div><div id="lead"></div><div id="target"></div>
     <nav class="tabs"><button data-tab="live" class="${S.tab === 'live' ? 'on' : ''}">${esc(t('live'))}</button><button data-tab="results" class="${S.tab === 'results' ? 'on' : ''}">${esc(t('results'))}</button><button data-tab="att" class="${S.tab === 'att' ? 'on' : ''}">${esc(t('att'))}</button><button data-tab="dev" class="${S.tab === 'dev' ? 'on' : ''}">${esc(t('devs'))}</button></nav>
     <div id="tab"></div>`;
-  renderNet(); renderCount(); PLAN.renderRun(); renderTarget(); renderTab();
+  renderNet(); renderCount(); PLAN.renderRun(); renderLead(); renderTarget(); renderTab();
 }
 function setupHTML() {
   const old = Object.entries(D.classes).sort((a, b) => b[1].last - a[1].last).slice(0, 12);
@@ -431,7 +444,7 @@ const ago = (ts) => { const s = Math.round((Date.now() - (ts || 0)) / 1000); ret
 function cardHTML(s) {
   const st = s.st || {}; const qz = st.quiz; const nm = nameOf(s.roll); const lr = s.lastRes; const who = `${t('roll')} ${s.roll}`; const why = offTrack(s);
   return `<article class="card ${st.help ? 'help' : ''} ${s.online ? '' : 'off'} ${why ? 'offtrk' : ''}" data-roll="${esc(s.roll)}">
-    <div class="thumb">${okImg(s.img) && s.via !== 'relay' ? `<img src="${esc(s.img)}" alt="">` : `<span>${ICON[s.app] || '👤'}</span>`}<span class="b">${ICON[s.app] || ''} ${st.vr ? 'VR' : esc(t('screen'))}</span>${st.batt ? `<span class="b bt${st.batt.l < 20 && !st.batt.c ? ' low' : ''}"${st.batt.l < 20 && !st.batt.c ? ` title="${esc(t('lowBatt'))}"` : ''}>${st.batt.c ? '⚡' : '🔋'} ${esc(st.batt.l)}%</span>` : ''}${s.via === 'relay' ? `<span class="b rl">⇄ ${esc(t('relay'))}</span>` : ''}${st.help ? '<span class="hand">✋</span>' : ''}${st.frozen ? '<span class="frz">👀</span>' : ''}</div>
+    <div class="thumb">${okImg(s.img) && s.via !== 'relay' ? `<img src="${esc(s.img)}" alt="">` : `<span>${ICON[s.app] || '👤'}</span>`}<span class="b">${ICON[s.app] || ''} ${st.vr ? 'VR' : esc(t('screen'))}</span>${st.batt ? `<span class="b bt${st.batt.l < 20 && !st.batt.c ? ' low' : ''}"${st.batt.l < 20 && !st.batt.c ? ` title="${esc(t('lowBatt'))}"` : ''}>${st.batt.c ? '⚡' : '🔋'} ${esc(st.batt.l)}%</span>` : ''}${s.via === 'relay' ? `<span class="b rl">⇄ ${esc(t('relay'))}</span>` : ''}${st.help ? '<span class="hand">✋</span>' : ''}${st.frozen ? '<span class="frz">👀</span>' : ''}${st.lead && S.lead ? `<span class="b ld" title="${esc(t('following'))}">🧭</span>` : ''}</div>
     <div class="ci"><div class="who"><i></i>${esc(t('roll'))} ${esc(s.roll)}<span class="nm">${esc(nm)}</span></div>
       <div class="ap">${esc(appName(s.app))}${s.sub && s.sub !== s.app && s.sub !== 'science' ? ' · ' + esc(L2(SUBJ[s.sub]) || s.sub) : ''}</div>
       <div class="act">${esc(st.act ? titleOf(st.act, st.title, s.app) : st.title || '')}</div><div class="st">${esc(stLine(s))}</div>
@@ -678,6 +691,53 @@ function usageCsv() {
   download(`duet-lab-use-${D.cur}-${new Date().toISOString().slice(0, 10)}.csv`, out); return out;
 }
 
+
+// ------------------------------------------------------------ Build 23: Lead the way – every student follows the teacher
+// The teacher picks a step (Science, Maths, Human Body journeys and labs, Robotics lessons), a part (Human Body) or a place
+// (Space Lab) inside the class activity; each app on the direct link goes there and shows that the teacher is leading
+// (Science / Maths: an orange arrow over the item the step uses). "End leading" gives every student the controls back.
+// Through the relay only the activity goes (the relay carries no new kinds of message). Drone Simulator: not available.
+const LEAD_STEPS = ['science', 'maths', 'robotics'];
+const leadMsg = () => { const L0 = S.lead; const m = { t: 'cmd', do: 'follow', app: L0.app, id: L0.id }; if (Number.isInteger(L0.step)) m.step = L0.step; if (L0.pt) m.pt = L0.pt; return m; };
+function leadGo(L0) {
+  if (!L0 || !L0.app || !L0.id) return; S.lead = { app: L0.app, id: L0.id, step: Number.isInteger(L0.step) ? L0.step : undefined, pt: L0.pt || undefined, at: Date.now() };
+  if (!S.target || S.target.app !== L0.app || S.target.id !== L0.id) { S.target = { app: L0.app, id: L0.id, title: titleOf(L0.id, L0.id, L0.app), at: Date.now() }; }
+  let n = 0, m = 0; const at = Date.now();
+  for (const s of online()) {
+    if (canOpen(s, L0.app, L0.id)) { if (s.via === 'p2p' ? send(s, leadMsg()) : (s.st || {}).act === L0.id || send(s, { t: 'cmd', do: 'open', id: L0.id, app: L0.app })) n++; }
+    else if (s.askedFor !== S.target.at && sendOpen1(s, L0.app, L0.id, S.target.title) === 'ask') { m++; s.askedFor = S.target.at; }
+  }
+  void at; toast(t('opened', { n }) + (m ? ' · ' + t('askedApp', { m, a: appName(L0.app) }) : '')); render();
+}
+function leadStop() { if (!S.lead) return; S.lead = null; broadcast({ t: 'cmd', do: 'unfollow' }); render(); }
+function leadSteps() { const L0 = S.lead || S.target; let n = 0; for (const s of online()) if (s.st && s.st.act === String(L0.id).replace(/^ch:/, '') && s.st.of) n = Math.max(n, s.st.of); return n || 10; }
+function renderLead() {
+  const el = $('#lead'); if (!el) return; const L0 = S.lead; if (!L0) { el.innerHTML = ''; return; }
+  const part = L0.pt && ((itemOf(L0.app, L0.id) || {}).p || []).find((x) => x[0] === L0.pt); const pn = part ? (D.lang === 'hi' ? part[2] : D.lang === 'hg' ? part[3] : part[1]) : '';
+  const steps = Number.isInteger(L0.step); const n = [...S.students.values()].filter((s) => s.online && s.st && s.st.lead).length;
+  el.innerHTML = `<div class="runbar lead"><span class="rt">🧭</span><div class="ri"><b>${esc(t('leading'))}: ${ICON[L0.app] || ''} ${esc(appName(L0.app))} · ${esc(titleOf(L0.id, L0.id, L0.app))}</b>${steps ? ' · ' + esc(t('stepN', { n: L0.step + 1 })) : ''}${pn ? ' · ' + esc(pn) : ''}<small>🧭 ${n} ${esc(t('following'))}</small></div>
+    <div class="rb">${steps ? `<button class="btn sm" data-a="ld-prev" ${L0.step > 0 ? '' : 'disabled'}>◀ ${esc(t('prev'))}</button><button class="btn sm pri" data-a="ld-next">${esc(t('next'))} ▶</button>` : ''}<button class="btn sm bad" data-a="ld-end">■ ${esc(t('leadEnd'))}</button></div></div>`;
+}
+function leadDlg() {
+  const T = S.target; if (!T || T.kind === 'eyes' || !T.app) { openDlg('🧭 ' + t('leadH'), `<p>${esc(t('leadNone'))}</p><p class="mute small">${esc(t('leadHow'))}</p><button class="btn pri" data-x="send">📤 ${esc(t('send'))}</button>`, (x) => { if (x === 'send') picker('open'); }); return; }
+  const it = itemOf(T.app, T.id) || {}; const base = String(T.id).replace(/^ch:/, ''); const nr = online().filter((s) => s.via === 'relay').length;
+  let body = `<p><b>${ICON[T.app] || ''} ${esc(appName(T.app))} · ${esc(titleOf(T.id, T.title, T.app))}</b></p>`;
+  if (T.app === 'drone') body += `<p class="warnline">${esc(t('leadNo'))}</p>`;
+  else {
+    body += `<button class="btn" data-x="only">🧭 ${esc(t('leadOnly'))}</button>`;
+    const stepsOK = LEAD_STEPS.includes(T.app) || (T.app === 'body' && /^(journey|lab):/.test(base));
+    if (stepsOK) { const n = leadSteps(); body += `<div class="chh">${esc(t('leadSteps'))}</div><div class="chips">${Array.from({ length: n }, (_, i) => `<button data-x="step" data-i="${i}" class="${S.lead && S.lead.step === i ? 'on' : ''}">${esc(t('stepN', { n: i + 1 }))}</button>`).join('')}</div>`; }
+    if (T.app === 'body' && it.p && it.p.length) body += `<div class="chh">${esc(t('leadParts'))}</div><div class="chips">${it.p.map((x) => `<button data-x="part" data-v="${esc(x[0])}">${esc(D.lang === 'hi' ? x[2] : D.lang === 'hg' ? x[3] : x[1])}</button>`).join('')}</div>`;
+    if (T.app === 'space' && CAT) body += `<div class="chh">${esc(t('leadPlaces'))}</div><div class="chips">${(CAT.space || []).map((x) => `<button data-x="place" data-v="${esc(x.id)}" class="${x.id === T.id ? 'on' : ''}">${esc(L2(x.t))}</button>`).join('')}</div>`;
+    if (nr) body += `<p class="warnline">⇄ ${esc(t('leadRelay'))}</p>`;
+  }
+  body += `<p class="mute small">${esc(t('leadHow'))}</p>${S.lead ? `<button class="btn bad" data-x="end">■ ${esc(t('leadEnd'))}</button>` : ''}`;
+  openDlg('🧭 ' + t('leadH'), body, (x, b) => {
+    if (x === 'only') leadGo({ app: T.app, id: T.id }); else if (x === 'step') leadGo({ app: T.app, id: T.id, step: +b.dataset.i });
+    else if (x === 'part') leadGo({ app: 'body', id: T.id, pt: b.dataset.v }); else if (x === 'place') leadGo({ app: 'space', id: b.dataset.v });
+    else if (x === 'end') leadStop(); else return; closeDlg();
+  });
+}
 // ------------------------------------------------------------ dialogs
 const dlg = $('#dlg');
 function openDlg(h, body, onClick) { $('#dlg-h').textContent = h; $('#dlg-b').innerHTML = body; dlg._click = onClick; dlg._input = null; dlg._picker = null; if (!dlg.open) dlg.showModal(); }
@@ -800,7 +860,7 @@ function classesDlg() {
       else if (x === 'del') { const c = b.dataset.c; if (c !== D.cur && D.classes[c] && confirm(t('delQ', { c }))) { delete D.classes[c]; save(); classesDlg(); if (!D.cur) render(); } } });
 }
 async function endClass() {
-  if (S.board) boardClose(); PLAN.stop(true);
+  if (S.board) boardClose(); PLAN.stop(true); S.lead = null;
   broadcast({ t: 'cmd', do: 'end' }); for (const s of S.students.values()) tickAtt(s); S.frozen = null; S.target = null;
   const code = D.cur, C = cls(), useRelay = !!(C && C.tk && (RH.ok || RH.opened === code)); const left = RH.q.splice(0);
   const x = useRelay ? (RH.closing = { code, tk: C.tk, down: left, seq: RH.seq }) : null;
@@ -826,7 +886,8 @@ document.addEventListener('click', (e) => {
   else if (a === 'reopen') openClass(b.dataset.c);
   else if (a === 'eyes') { if (S.frozen) { S.frozen = null; broadcast({ t: 'cmd', do: 'unfreeze' }); render(); } else eyesDlg(); }
   else if (a === 'send') picker('open'); else if (a === 'quiz') picker('quiz'); else if (a === 'msg') msgDlg(); else if (a === 'lang') langDlg();
-  else if (a === 'plan') PLAN.open(); else if (a.startsWith('pl-')) PLAN.click(a); else if (a === 'board') boardOpen(); else if (a === 'board1') boardOpen(roll);
+  else if (a === 'plan') PLAN.open(); else if (a.startsWith('pl-')) PLAN.click(a);
+  else if (a === 'lead') leadDlg(); else if (a === 'ld-end') leadStop(); else if (a === 'ld-next' || a === 'ld-prev') leadGo({ ...S.lead, step: Math.max(0, (S.lead.step || 0) + (a === 'ld-next' ? 1 : -1)), pt: undefined }); else if (a === 'board') boardOpen(); else if (a === 'board1') boardOpen(roll);
   else if (a === 'back1') { const s = S.students.get(roll); const r = s && bringBack(s); toast(r === 'open' ? t('backN', { n: 1 }) : r === 'ask' ? t('askedApp', { m: 1, a: appName(S.target && S.target.app) }) : r === 'nudge' ? t('nudge', { n: 1 }) : t('nobody')); }
   else if (a === 'allback') bringAll(); else if (a === 'offonly') { S.offOnly = !S.offOnly; renderTab(); }
   else if (a === 'ucsv') usageCsv(); else if (a === 'uprint') window.print();
@@ -854,4 +915,4 @@ PLAN.onOpen();
 render(); if (D.cur && D.classes[D.cur]) host();
 setTimeout(() => PLAN.fromLink(), 300); // (a shared plan's link: #plan=…)
 window.DUETCLASS = { S, D, RH, broadcast, cls, catLoad, sendOpen, canOpen, itemOf, handle, startClass, relayCome, online, endClass, get CAT() { return CAT; },
-  PLAN, offTrack, bringBack, bringAll, boardOpen, boardClose, devRows, verState, usageData, usageCsv, LATEST, cleanInfo }; // for tests
+  PLAN, offTrack, bringBack, bringAll, boardOpen, boardClose, devRows, verState, usageData, usageCsv, LATEST, cleanInfo, leadGo, leadStop }; // for tests

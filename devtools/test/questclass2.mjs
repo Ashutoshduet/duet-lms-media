@@ -352,6 +352,55 @@ async function p2pC() {
   ok(await waitFor(Sp, () => window.cmds.some((m) => m.do === 'open' && m.id === 'compare'), null, 8000) && await waitFor(D, () => window.cmds.some((m) => m.do === 'goapp' && m.app === 'space'), null, 8000), 'step 2 by itself: space opens Compare sizes, the drone is asked to open Space Lab');
 }
 
+// ---------------------------------------------------------------- Lead the way over a real link (light students)
+async function leadPart() {
+  const { T, code } = await teacher(); await waitFor(T, () => !!document.querySelector('#net.ok'), null, 15000);
+  const Sc = await student('science', code, '1', { q: { act: 'saturated' } }), B = await student('body', code, '2'), Sp = await student('space', code, '3', { q: { act: 'planets' } });
+  ok(await linkOn(Sc, 'p2p') && await linkOn(B, 'p2p') && await linkOn(Sp, 'p2p'), 'three light students connected directly');
+  await waitFor(T, () => window.DUETCLASS.online().length === 3, null, 8000);
+  await seed(T, [['9', 'science', 'relay', { act: 'saturated' }]]); await clearSent(T);
+  await tap(T, '[data-a="lead"]'); ok(await T.evaluate(() => /Send the class to an activity first/.test(document.querySelector('#dlg-b').textContent)), 'no class activity yet: the page says to send the class somewhere first'); await T.keyboard.press('Escape');
+  await T.evaluate(() => window.DUETCLASS.sendOpen(undefined, 'science', 'candle_zones'));
+  ok(await waitFor(Sc, () => window.cmds.some((m) => m.do === 'open' && m.id === 'candle_zones'), null, 8000), 'the science student is in the class activity');
+  await tap(T, '[data-a="lead"]'); await T.waitForSelector('#dlg-b [data-x="step"]'); await shot(T, 'b23-lead-dialog-en');
+  await tap(T, '#dlg-b [data-x="step"][data-i="2"]');
+  ok(await waitFor(Sc, () => window.cmds.some((m) => m.do === 'follow' && m.step === 2) && window.cmds.some((m) => m[0] === 'goStep' && m[1] === 2), null, 8000), 'step 3 for everyone: the app goes to that step');
+  ok(await waitFor(Sc, () => /showing step 3/.test(document.querySelector('.dq-lead')?.textContent || ''), null, 8000), 'the student sees that the teacher is leading (step 3)');
+  ok(await waitFor(T, () => /1 following you/.test(document.querySelector('#lead')?.textContent || '') && !!document.querySelector('.card[data-roll="1"] .b.ld'), null, 8000), 'the teacher sees who follows: ' + await T.evaluate(() => document.querySelector('#lead')?.textContent.replace(/\s+/g, ' ').slice(0, 120)));
+  ok((await relayQ(T)).every((m) => m.do !== 'follow') && await T.evaluate(() => window.DUETCLASS.S.students.get('9').st.act === 'saturated'), 'the relay never gets "follow" (a relay student is only sent the activity)');
+  await shot(T, 'b23-lead-bar-en'); await shot(Sc, 'b23-light-lead');
+  await tap(T, '[data-a="ld-next"]'); ok(await waitFor(Sc, () => window.cmds.some((m) => m[0] === 'goStep' && m[1] === 3), null, 8000), 'next: step 4 for everyone');
+  await tap(T, '[data-a="ld-end"]'); ok(await waitFor(Sc, () => window.cmds.some((m) => m.do === 'unfollow') && !document.querySelector('.dq-lead') && window.cmds.some((m) => m[0] === 'point' && m[1] === null), null, 8000), 'end leading: the bar goes, the controls are the student\'s again');
+  ok(await waitFor(T, () => !document.querySelector('.card .b.ld') && !document.querySelector('#lead .runbar'), null, 8000), 'the teacher page shows nobody following');
+  // a part of the body; a place in Space Lab; the drone cannot be led
+  await T.evaluate(() => window.DUETCLASS.sendOpen(undefined, 'body', 'sys:circulatory'));
+  await tap(T, '[data-a="lead"]'); await T.waitForSelector('#dlg-b [data-x="part"]');
+  ok(await T.evaluate(() => /Right atrium/.test(document.querySelector('#dlg-b').textContent)), 'Human Body: the parts of the system to show'); await shot(T, 'b23-lead-parts-en');
+  await tap(T, '#dlg-b [data-x="part"][data-v="right_atrium"]');
+  ok(await waitFor(B, () => window.cmds.some((m) => m.do === 'follow' && m.pt === 'right_atrium') && window.cmds.some((m) => m[0] === 'point' && m[1] === 'right_atrium'), null, 8000), 'the body student is shown the right atrium');
+  await tap(T, '[data-a="ld-end"]'); await T.evaluate(() => window.DUETCLASS.sendOpen(undefined, 'space', 'planets'));
+  await tap(T, '[data-a="lead"]'); await T.waitForSelector('#dlg-b [data-x="place"]'); await tap(T, '#dlg-b [data-x="place"][data-v="compare"]');
+  ok(await waitFor(Sp, () => window.cmds.some((m) => m.do === 'follow' && m.id === 'compare'), null, 8000), 'Space Lab: everyone is taken to Compare sizes');
+  await tap(T, '[data-a="ld-end"]'); await T.evaluate(() => window.DUETCLASS.sendOpen(undefined, 'drone', 'village:lesson'));
+  await tap(T, '[data-a="lead"]'); ok(await T.evaluate(() => /cannot be led step by step/.test(document.querySelector('#dlg-b').textContent) && !document.querySelector('#dlg-b [data-x="only"]')), 'Drone Simulator: the page says it cannot be led');
+  for (const l of ['hi', 'hg']) { await T.keyboard.press('Escape'); await tap(T, `#langs [data-l="${l}"]`); await T.evaluate(() => window.DUETCLASS.sendOpen(undefined, 'science', 'candle_zones')); await tap(T, '[data-a="lead"]'); await sleep(200); await shot(T, `b23-lead-dialog-${l}`); }
+}
+// "Lead the way" in the real apps: the step, the part, the place
+const FOLLOW = { science: ['candle_zones', 2, () => window.app.runner.exp && window.app.runner.exp.id === 'candle_zones' && window.app.runner.i === 2 && window.app.runner.state === 'todo' && window.app.leadMark && window.app.leadMark.visible],
+  body: ['sys:circulatory', null, () => !!(window.app.sel && /atrium/i.test(JSON.stringify(window.app.classStatus())))], robotics: ['blink', 2, () => window.app.rt.lesson && window.app.rt.i === 2],
+  space: ['compare', null, () => location.hash === '#compare'] };
+async function followApp(a) {
+  const [path, ready, ref] = APPS[a]; const [id, step, done] = FOLLOW[a];
+  const p = await page(path, a, { vw: { width: 1280, height: 720 }, lic: true });
+  ok(await waitFor(p, ready, null, 30000), `${a}: loaded`);
+  await p.evaluate(([ref, a, id, step]) => { const c = new Function('return ' + ref)(); c.onCommand({ t: 'cmd', do: 'follow', app: a === 'maths' ? 'science' : a, id, ...(step != null ? { step } : {}), ...(a === 'body' ? { pt: 'right_atrium' } : {}) }); }, [ref, a, id, step]);
+  ok(await waitFor(p, done, null, 25000), `${a}: following the teacher – ${a === 'body' ? 'the right atrium shown' : a === 'space' ? 'the same place' : 'step 3' + (a === 'science' ? ' with the arrow over its item' : '')}`);
+  ok(await p.evaluate(() => /teacher/i.test(document.querySelector('.dq-lead, .dc-lead')?.textContent || '')), `${a}: the "teacher is leading" bar`);
+  await sleep(1200); await shot(p, `b23-app-${a}-lead`);
+  await p.evaluate((ref) => new Function('return ' + ref)().onCommand({ t: 'cmd', do: 'unfollow' }), ref);
+  ok(await waitFor(p, () => !document.querySelector('.dq-lead, .dc-lead') && !(window.app && window.app.leadMark && window.app.leadMark.visible), null, 8000), `${a}: unfollow gives the controls back (bar and arrow gone)`);
+}
+
 // ---------------------------------------------------------------- through the relay
 async function relayPart() {
   const relayUrl = BASE + '/classrelay/relay.php';
@@ -453,6 +502,7 @@ async function shotApp(a, lang) {
 try {
   if (PART === 't-track') await tTrack(); else if (PART === 't-board') await tBoard(); else if (PART === 't-dev') await tDev(); else if (PART === 't-plan') await tPlan(); else if (PART === 't-run') await tRun();
   else if (PART === 'p2p-a') await p2pA(); else if (PART === 'p2p-b') await p2pB(); else if (PART === 'p2p-c') await p2pC(); else if (PART === 'relay') await relayPart();
+  else if (PART === 'lead') await leadPart(); else if (PART.startsWith('follow-')) await followApp(PART.slice(7));
   else if (PART === 'compat-a') await compatA(); else if (PART === 'compat-b') await compatB(); else if (PART === 'xr') await xr();
   else if (PART.startsWith('shot-')) { const [, a, l] = PART.split('-'); await shotApp(a, l); }
   else ok(false, 'unknown part ' + PART);

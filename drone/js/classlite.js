@@ -52,6 +52,9 @@ const W = {
   openApp: { en: 'Open {a}', hi: '{a} खोलिए', hg: '{a} kholiye' },
   cantOpen: { en: 'Your teacher opened something this app cannot open here.', hi: 'टीचर ने कुछ ऐसा खोला जो यह ऐप यहाँ नहीं खोल सकता।', hg: 'Teacher ne kuch aisa khola jo ye app yahan nahi khol sakta.' },
   soon: { en: 'Next activity in {n} min', hi: '{n} मिनट में अगली गतिविधि', hg: '{n} minute mein agli activity' },
+  lead: { en: 'Your teacher is leading: follow along', hi: 'टीचर आगे ले जा रहे हैं: साथ चलिए', hg: 'Teacher aage le ja rahe hain: saath chaliye' },
+  leadStep: { en: 'Your teacher is showing step {n}', hi: 'टीचर क़दम {n} दिखा रहे हैं', hg: 'Teacher step {n} dikha rahe hain' },
+  leadEnd: { en: 'You can go on by yourself now.', hi: 'अब आप ख़ुद आगे बढ़ सकते हैं।', hg: 'Ab aap khud aage badh sakte hain.' },
   nudge: { en: 'Your teacher is asking you to come back to the class activity.', hi: 'टीचर आपको क्लास की गतिविधि पर वापस बुला रहे हैं।', hg: 'Teacher aapko class ki activity par wapas bula rahe hain.' },
   noQuiz: { en: 'Your teacher started a quiz: it runs in Science Lab, Maths Lab and Human Body.', hi: 'टीचर ने क्विज़ शुरू किया: यह साइंस लैब, मैथ्स लैब और ह्यूमन बॉडी में चलता है।', hg: 'Teacher ne quiz shuru kiya: ye Science Lab, Maths Lab aur Human Body mein chalta hai.' },
   done: { en: 'done', hi: 'पूरा', hg: 'poora' },
@@ -98,6 +101,7 @@ const CSS = `
 .dq-freeze h1{font-size:40px;margin:10px 0;color:#f3eee6}.dq-freeze .e{font-size:64px}
 .dq-msg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:9400;width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#1d2633;border:2px solid #7fd1ff;color:#f3eee6;border-radius:14px;padding:12px 16px;font:600 16px/1.45 ${FONT};box-shadow:0 12px 40px rgba(0,0,0,.45)}
 .dq-msg small{display:block;color:#7fd1ff;font-size:12px;text-transform:uppercase;letter-spacing:.06em}.dq-msg a{color:#7fd1ff;font-weight:800;margin-left:6px}
+.dq-lead{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9300;background:#2a1d0c;border:2px solid #f0a65a;color:#ffe3c2;border-radius:999px;padding:8px 18px;font:700 15px/1.3 ${FONT};box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:calc(100vw - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 @media (max-width:520px){.dq-card{padding:16px}.dq-freeze h1{font-size:30px}}
 `;
 
@@ -118,7 +122,7 @@ export class ClassLite {
   get xr() { const r = this.ad.renderer; return !!(r && r.xr && r.xr.isPresenting) || !!(this.ad.inVR && this.ad.inVR()); }
   status() {
     let s = {}; try { s = (this.ad.status && this.ad.status()) || {}; } catch (e) {}
-    s.vr = this.xr; s.lang = this.L(); return s;
+    s.vr = this.xr; s.lang = this.L(); if (this.lead) s.lead = 1; return s; // (lead: following the teacher – Build 23, direct link only)
   }
   refresh() { this.renderChip(); if (this.page) this.renderPage(); this.renderFreeze(); this.dirty(); }
   dirty() { try { this.ad.dirty && this.ad.dirty(); } catch (e) {} }
@@ -148,12 +152,31 @@ export class ClassLite {
       this.say(this.prompt.text + (this.xr || HEADSET ? ' ' + this.t('goappVR').split('{a}').join(an) : ''), '📲', true, !this.xr && !HEADSET ? m.app : null);
     }
     else if (m.do === 'quiz') this.say(this.t('noQuiz'), 'ℹ', true);
+    else if (m.do === 'follow') this.follow(m); else if (m.do === 'unfollow') this.unfollow();
     else if (m.do === 'nudge') { this.say(this.t('nudge'), '👋', true); chime(); } // (Build 23: "Bring back" for a student in the right place but idle or away)
     else if (m.do === 'soon') this.say(this.t('soon').replace('{n}', String(Math.max(1, Math.min(60, Math.round((+m.s || 60) / 60))))), '⏱', true); // (Build 23: the teacher's Period Plan moves on soon)
     else if (m.do === 'lang' && m.l) { if (W.cls[m.l]) cstore.set('lang', m.l); this.ad.setLang && this.ad.setLang(m.l); }
     else if (m.do === 'msg') this.say(this.link.msg ? this.link.msg.text : '', '💬', true);
-    else if (m.do === 'ended') { this.say(this.t('ended'), '👋'); this.ad.freeze && this.ad.freeze(false); if (this.page === 'class') this.closePage(); if (this.vrPage === 'class') this.vrPage = null; }
+    else if (m.do === 'ended') { this.say(this.t('ended'), '👋'); this.ad.freeze && this.ad.freeze(false); if (this.page === 'class') this.closePage(); if (this.vrPage === 'class') this.vrPage = null; if (this.lead) { this.lead = null; try { this.ad.point && this.ad.point(null); } catch (e) {} this.renderLead(); } }
     this.refresh();
+  }
+  // ------------------------------------------------------------ Build 23: the teacher leads the class ("Lead the way")
+  // follow: { app, id, step?, pt? } – the same activity, the same step (an app that can go to a step: ad.goStep), the same
+  // place or part (ad.point); a bar says the teacher is leading until "unfollow" gives the student the controls back
+  follow(m) {
+    if (!APPS.includes(m.app) || !m.id) return; let cur = ''; try { cur = (this.ad.status && this.ad.status() || {}).act || ''; } catch (e) {}
+    let ok = true; if (cur !== m.id) { try { ok = this.ad.open && this.ad.open(m.id) !== false; } catch (e) { ok = false; } }
+    const st = Number.isInteger(m.step) && m.step >= 0 ? m.step : null;
+    if (ok && st != null && this.ad.goStep) setTimeout(() => { try { this.ad.goStep(st); } catch (e) {} }, cur !== m.id ? 900 : 0);
+    if (ok && m.pt && this.ad.point) setTimeout(() => { try { this.ad.point(String(m.pt).slice(0, 80)); } catch (e) {} }, cur !== m.id ? 900 : 0);
+    this.lead = ok ? { id: m.id, step: st, at: Date.now() } : null;
+    this.say(ok ? (st != null ? this.t('leadStep').replace('{n}', String(st + 1)) : this.t('lead')) : this.t('cantOpen'), ok ? '🧭' : '⚠', true); this.renderLead(); this.link.tick(true);
+  }
+  unfollow() { if (!this.lead) return; this.lead = null; try { this.ad.point && this.ad.point(null); } catch (e) {} this.say(this.t('leadEnd'), '🧭', true); this.renderLead(); this.link.tick(true); }
+  renderLead() {
+    if (typeof document === 'undefined') return; let el = document.querySelector('.dq-lead');
+    if (!this.lead) { if (el) el.remove(); return; } if (!el) { el = document.createElement('div'); el.className = 'dq-lead'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = '🧭 ' + (this.lead.step != null ? this.t('leadStep').replace('{n}', String(this.lead.step + 1)) : this.t('lead'));
   }
   // a message: a banner on the screen; in the headset a card in front of the eyes for a few seconds
   say(text, icon = '💬', fromTeacher = false, appLink = null) {

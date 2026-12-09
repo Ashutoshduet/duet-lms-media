@@ -77,7 +77,10 @@ export class App {
       status: () => { const r = this.runner, e = r.exp; return e ? { act: e.id, title: (e.title && e.title.en) || e.id, step: r.i, of: e.steps.length, state: r.state, mode: r.auto ? 'auto' : '' } : { mode: '' }; },
       current: () => this.runner.exp && this.runner.exp.id, open: (id) => { if (BY_ID[id]) this.openExp(id); }, quiz: (id) => quizFor(id),
       docs: () => scienceDocs(), suggest: () => (this.runner.exp ? scienceSuggest(this.runner.exp.id, this.runner.i) : []), here: () => (this.runner.exp ? [this.runner.exp.id] : []),
-      freeze: (on) => { if (on) { this.runner.pause(); this.audio.stop(); } this.ui.dirty = true; }, answer: (ok) => (ok ? this.audio.tone(880, 0.12, 0.08, 'sine', 1320) : this.audio.tone(220, 0.18, 0.08, 'triangle')) });
+      freeze: (on) => { if (on) { this.runner.pause(); this.audio.stop(); } this.ui.dirty = true; },
+      // Build 23: the teacher leads the class: the same step (fast-forwarded), and an arrow over the item to use next
+      goStep: (i) => { if (this.runner.exp && i !== this.runner.i) { this.userCam = false; this.runner.seek(i); } }, point: (on) => { this.leadOn = !!on; if (on) this.userCam = false; },
+      answer: (ok) => (ok ? this.audio.tone(880, 0.12, 0.08, 'sine', 1320) : this.audio.tone(220, 0.18, 0.08, 'triangle')) });
     this.runner.on(() => { this.ui.renderStory(); this.ui.renderList(); this.ui.renderNotebook(); if (this.runner.i !== this._lastI) { this._lastI = this.runner.i; this.userCam = false; } });
     this.recent = new Map(); // item id -> time it last took part in something (the camera keeps those in view)
     this.lab.listeners.push((e) => { for (const k of ['to', 'from', 'v', 'in', 'obj', 'by']) if (e[k]) this.recent.set(e[k], this.t); });
@@ -548,11 +551,25 @@ export class App {
     if (txt !== P.last) { P.last = txt; const x = P.c.getContext('2d'); x.clearRect(0, 0, 256, 96); x.fillStyle = 'rgba(12,15,22,0.88)'; x.beginPath(); x.roundRect(4, 4, 248, 88, 22); x.fill(); x.strokeStyle = 'rgba(240,166,90,0.9)'; x.lineWidth = 4; x.stroke(); x.fillStyle = '#ffffff'; x.font = `700 52px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 52); P.t.needsUpdate = true; }
     v.mouthWorld(P.sp.position); P.sp.position.y += 0.03; P.sp.visible = true;
   }
+  // Build 23 ("Lead the way"): while the teacher leads, an orange arrow bobs over the item this step uses (seen on the screen,
+  // in the headset and in the teacher's pictures), with a ring under it; it goes when the teacher stops leading
+  leadTick() {
+    const r = this.runner, tg = this.leadOn && r.exp && r.state === 'todo' ? r.target() : null;
+    if (!this.leadMark) { if (!tg) return;
+      const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xf0a65a, transparent: true, opacity: 0.95, depthTest: false });
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.05, 20), m); cone.rotation.x = Math.PI; cone.position.y = 0.035;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.004, 8, 40), m); ring.rotation.x = Math.PI / 2;
+      g.add(cone, ring); g.renderOrder = 999; for (const c of g.children) { c.renderOrder = 999; c.userData.noHit = true; c.raycast = () => {}; } this.scene.add(g); this.leadMark = g; }
+    const g = this.leadMark; g.visible = !!(tg && tg.g); if (!g.visible) return;
+    const box = new THREE.Box3().setFromObject(tg.g); const top = box.isEmpty() ? tg.g.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
+    g.position.set(top.x, top.y + 0.03 + 0.012 * Math.sin(this.t * 5), top.z); g.children[1].position.y = -0.02 - 0.012 * Math.sin(this.t * 5); g.children[1].scale.setScalar(1 + 0.15 * Math.sin(this.t * 5));
+  }
   // ------------------------------------------------------------ the loop
   frame() {
     const dt = Math.min(0.05, this.clock.getDelta()); this.t += dt; LIQ_TIME.value = this.t;
     if (this.pumpRaf) this.pumpRaf();
     if (this.cls) { try { this.cls.frame(dt); } catch (e) {} } // the classroom link first: nothing later in the frame can stop it (the picture for the teacher's page draws the scene itself)
+    if (this.leadOn || this.leadMark) this.leadTick();
     if (LITE && (this._shN = (this._shN || 0) + 1) % 3 === 1) this.renderer.shadowMap.needsUpdate = true;
     const xr = this.renderer.xr.isPresenting; const px = this.pxr && this.pxr.on; const vrUI = xr || (px && this.pxr.box);
     if (!xr && !px) {

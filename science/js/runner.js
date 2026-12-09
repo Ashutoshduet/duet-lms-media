@@ -127,6 +127,16 @@ export class Runner {
     for (let k = 0; k < target; k++) { const s = this.exp.steps[k]; this.state = 'doing'; this.i = k; this.changed(); if (s.act) await s.act(this.K, this.o); if (gen !== this.gen) return; this.done.add(k); this.i = k + 1; }
     this.K.speed = this.app.speed || 1; this.app.muted = false; this.state = 'todo'; this.base = snapAll(this.o); this.changed(); this.app.onStep && this.app.onStep(this, false);
   }
+  // Build 23 (the teacher leads the class): go to step `target`, rebuilding the bench and fast-forwarding the steps before
+  // it, as prev() does for one step back
+  async seek(target) {
+    if (!this.exp) return; target = Math.max(0, Math.min(this.exp.steps.length - 1, target | 0)); if (target === this.i && this.state !== 'finished') return;
+    if (target === this.i + 1 && this.state === 'done') { this.next(); return; }
+    const id = this.exp.id; this.auto = false;
+    this.app.muted = true; await this.load(id); this.K.speed = 40; const gen = this.gen;
+    for (let k = 0; k < target; k++) { const s = this.exp.steps[k]; this.state = 'doing'; this.i = k; this.changed(); if (s.act) await s.act(this.K, this.o); if (gen !== this.gen) return; this.done.add(k); this.i = k + 1; }
+    this.K.speed = this.app.speed || 1; this.app.muted = false; this.state = 'todo'; this.base = snapAll(this.o); this.changed(); this.app.onStep && this.app.onStep(this, false);
+  }
   play() { this.auto = true; this.changed(); if (this.state === 'todo') this.doStep(); else if (this.state === 'done') this.autoNext(); }
   pause() { this.auto = false; this.changed(); }
   async autoNext() { await this.app.waitNarration(); if (this.auto && this.state === 'done') this.next(); }

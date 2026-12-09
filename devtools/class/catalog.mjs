@@ -29,7 +29,9 @@ if (part === 'science' || part === 'maths') {
   const out = [];
   for (const j of d.JOURNEYS) out.push({ id: 'journey:' + j.id, k: 'journey', t: two({ ...j.title, ...((c.journeys || {})[j.id] || {}), en: j.title.en }) });
   for (const id of labIds) out.push({ id: 'lab:' + id, k: 'lab', t: labT(id) });
-  for (const [s, n] of Object.entries(sysN)) if (n >= 4 && SN[s]) out.push({ id: 'sys:' + s, k: 'sys', t: two(SN[s]), n });
+  // (Build 23: each system's parts, for "Lead the way" on the class page: [id, English, हिन्दी, Hinglish])
+  const partsOf = (sys) => Object.entries(c.parts).filter(([, p]) => p.sys === sys && p.name).map(([k, p]) => [k, p.name.en || k, p.name.hi || p.name.en || k, p.name.hg || p.name.en || k]);
+  for (const [s, n] of Object.entries(sysN)) if (n >= 4 && SN[s]) out.push({ id: 'sys:' + s, k: 'sys', t: two(SN[s]), n, p: partsOf(s) });
   const split = fs.readFileSync(path.join(repo, 'body/js/split.js'), 'utf8');
   for (const m of split.matchAll(/^  (\w+): \{ groups:.*?name: \{ en: '([^']*)', hi: '([^']*)'/gm)) out.push({ id: 'split:' + m[1], k: 'split', t: { en: m[2], hi: m[3] } });
   process.stdout.write(JSON.stringify(out));

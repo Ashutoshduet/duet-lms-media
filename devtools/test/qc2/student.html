@@ -25,7 +25,8 @@ if (q.has('three')) {
 window.cmds = []; let act = q.get('act') || 'a1', step = 1; window.LANG = q.get('lang') || 'en';
 const cl = window.CL = new ClassLite({ app, THREE, renderer, scene, camera, mount: document.getElementById('bar'), mountEnd: true, relay: q.get('relay') !== '0',
   lang: () => window.LANG, setLang: (l) => { window.LANG = l; }, status: () => ({ act, step, of: 5, mode: '' }),
-  open: (id) => { act = id; return true; }, titleOf: (id) => id, freeze: () => {}, dirty: () => {} });
+  open: (id) => { act = id; step = 0; return true; }, titleOf: (id) => id, freeze: () => {}, dirty: () => {},
+  ...(q.get('lead') !== '0' ? { goStep: (i) => { window.cmds.push(['goStep', i]); step = i; }, point: (p) => window.cmds.push(['point', p]) } : {}) });
 const oc = cl.link.o.command; cl.link.o.command = (m) => { window.cmds.push(JSON.parse(JSON.stringify(m))); oc(m); };
 window.setAct = (a) => { act = a; cl.link.tick(true); };
 let t = 0; window.FRAMES = 0; const loop = () => { t += 1 / 30; window.FRAMES++; for (let i = 0; i < boxes.length; i += 7) boxes[i].rotation.y = t * (1 + (i % 5)); try { cl.frame(1 / 30); } catch (e) {} if (renderer) renderer.render(scene, camera); };

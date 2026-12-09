@@ -65,6 +65,9 @@ const W = {
   goappVR: { en: 'Press the Meta button, open {a} from your Library and join with the same code.', hi: 'Meta बटन दबाइए, लाइब्रेरी से {a} खोलिए और इसी कोड से जुड़िए।', hg: 'Meta button dabaiye, Library se {a} kholiye aur isi code se judiye.' },
   ended: { en: 'Your teacher has ended the class.', hi: 'टीचर ने क्लास ख़त्म कर दी है।', hg: 'Teacher ne class khatam kar di hai.' },
   soon: { en: 'Next activity in {n} min', hi: '{n} मिनट में अगली गतिविधि', hg: '{n} minute mein agli activity' },
+  lead: { en: 'Your teacher is leading: follow along', hi: 'टीचर आगे ले जा रहे हैं: साथ चलिए', hg: 'Teacher aage le ja rahe hain: saath chaliye' },
+  leadStep: { en: 'Your teacher is showing step {n}', hi: 'टीचर क़दम {n} दिखा रहे हैं', hg: 'Teacher step {n} dikha rahe hain' },
+  leadEnd: { en: 'You can go on by yourself now.', hi: 'अब आप ख़ुद आगे बढ़ सकते हैं।', hg: 'Ab aap khud aage badh sakte hain.' },
   nudge: { en: 'Your teacher is asking you to come back to the class activity.', hi: 'टीचर आपको क्लास की गतिविधि पर वापस बुला रहे हैं।', hg: 'Teacher aapko class ki activity par wapas bula rahe hain.' },
   qStart: { en: 'Quiz from your teacher: on the panel on your right', hi: 'टीचर का क्विज़: दाईं ओर के पैनल पर', hg: 'Teacher ka quiz: right side wale panel par' },
   qNoAct: { en: 'Your teacher started a quiz, but it could not be made here.', hi: 'टीचर ने क्विज़ शुरू किया, पर यहाँ नहीं बन सका।', hg: 'Teacher ne quiz shuru kiya, par yahan nahi ban saka.' },
@@ -123,6 +126,7 @@ const CSS = `
 .dc-modal.side{background:transparent;backdrop-filter:none;justify-content:flex-end;align-items:flex-start;pointer-events:none;padding:76px 14px 14px}
 .dc-modal.side .dc-card{pointer-events:auto;max-width:430px;max-height:calc(100vh - 92px)}
 @media (max-width:720px){.dc-modal.side{align-items:flex-end;padding:8px}.dc-modal.side .dc-card{max-width:none;max-height:52vh}}
+.dc-lead{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9300;background:#2a1d0c;border:2px solid #f0a65a;color:#ffe3c2;border-radius:999px;padding:8px 18px;font:700 15px/1.3 ${FONT};box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:calc(100vw - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 @media (max-width:520px){.dc-card{padding:16px}.dc-q{font-size:17px}}
 `;
 
@@ -145,7 +149,7 @@ export class ClassUI {
   L() { return this.ad.lang(); } t(k) { return tx(W[k], this.L()); }
   get xr() { return !!(this.ad.renderer && this.ad.renderer.xr.isPresenting); }
   status() {
-    const s = (this.ad.status && this.ad.status()) || {}; s.vr = this.xr; s.lang = this.L();
+    const s = (this.ad.status && this.ad.status()) || {}; s.vr = this.xr; s.lang = this.L(); if (this.lead) s.lead = 1; // (lead: following the teacher – Build 23, direct link only)
     if (this.quiz) s.quiz = { i: this.quiz.i + (this.quiz.state === 'done' ? 1 : 0), n: this.quiz.qs.length, score: this.quiz.score, title: tx(this.quiz.meta.title, 'en'), done: this.quiz.state === 'done' };
     return s;
   }
@@ -169,10 +173,29 @@ export class ClassUI {
     else if (m.do === 'goapp' && APPS.includes(m.app)) { // (as in classlite.js: a link to the app on a screen; in a headset, how to open it from the Library)
       const an = tx(APP_NAMES[m.app], L); const vr = this.xr || HEADSET; const text = this.t(m.title ? 'goapp' : 'goapp0').split('{a}').join(an).replace('{t}', String(m.title || '').slice(0, 80));
       this.say(text + (vr ? ' ' + this.t('goappVR').split('{a}').join(an) : ''), '📲', true, vr ? null : m.app); }
-    else if (m.do === 'ended') { this.say(this.t('ended'), '👋'); this.ad.freeze && this.ad.freeze(false); if (this.page === 'class') this.closePage(); }
+    else if (m.do === 'ended') { this.say(this.t('ended'), '👋'); this.ad.freeze && this.ad.freeze(false); if (this.page === 'class') this.closePage(); if (this.lead) { this.lead = null; try { this.ad.point && this.ad.point(null); } catch (e) {} this.renderLead(); } }
+    else if (m.do === 'follow') this.follow(m); else if (m.do === 'unfollow') this.unfollow();
     else if (m.do === 'nudge') { this.say(this.t('nudge'), '👋', true); try { const a = new AudioContext(), g = a.createGain(); g.gain.value = 0.07; g.connect(a.destination); [660, 880].forEach((f, i) => { const o = a.createOscillator(); o.frequency.value = f; o.connect(g); o.start(a.currentTime + i * 0.18); o.stop(a.currentTime + i * 0.18 + 0.16); }); setTimeout(() => a.close(), 900); } catch (e) { /* no sound here */ } } // (Build 23: "Bring back")
     else if (m.do === 'soon') this.say(this.t('soon').replace('{n}', String(Math.max(1, Math.min(60, Math.round((+m.s || 60) / 60))))), '⏱', true); // (Build 23: the teacher's Period Plan moves on soon)
     void L; this.refresh();
+  }
+  // ------------------------------------------------------------ Build 23: the teacher leads the class ("Lead the way")
+  // follow: { app, id, step?, pt? } – the same activity, the same step (ad.goStep), the same part (ad.point: Human Body);
+  // a bar says the teacher is leading until "unfollow" gives the student the controls back
+  follow(m) {
+    if (!APPS.includes(m.app) || !m.id) return; let cur = ''; try { cur = (this.ad.current && this.ad.current()) || ''; } catch (e) {}
+    if (cur !== m.id && this.ad.open && !(m.pt && this.ad.point)) { this.closeQuiz(); try { this.ad.open(m.id); } catch (e) {} } // (a part: shown straight away)
+    const st = Number.isInteger(m.step) && m.step >= 0 ? m.step : null; const later = cur !== m.id ? 900 : 0;
+    if (st != null && this.ad.goStep) setTimeout(() => { try { this.ad.goStep(st); } catch (e) {} }, later);
+    if (this.ad.point) setTimeout(() => { try { this.ad.point(m.pt ? String(m.pt).slice(0, 80) : true); } catch (e) {} }, later + 50);
+    this.lead = { id: m.id, step: st, at: Date.now() };
+    this.say(st != null ? this.t('leadStep').replace('{n}', String(st + 1)) : this.t('lead'), '🧭', true); this.renderLead(); this.link.tick(true);
+  }
+  unfollow() { if (!this.lead) return; this.lead = null; try { this.ad.point && this.ad.point(null); } catch (e) {} this.say(this.t('leadEnd'), '🧭', true); this.renderLead(); this.link.tick(true); }
+  renderLead() {
+    if (typeof document === 'undefined') return; let el = document.querySelector('.dc-lead');
+    if (!this.lead) { if (el) el.remove(); return; } if (!el) { el = document.createElement('div'); el.className = 'dc-lead'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = '🧭 ' + (this.lead.step != null ? this.t('leadStep').replace('{n}', String(this.lead.step + 1)) : this.t('lead'));
   }
   // a message: a banner on the screen; in the headset, a card in front of the eyes for a few seconds
   say(text, icon = '💬', fromTeacher = false, appLink = null) {
