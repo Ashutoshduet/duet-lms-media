@@ -18,6 +18,7 @@ const Q = require('./quest-smoke.cjs');
 const { open, gate, toDemo, sleep, run, setLang, codeHash } = Q;
 const R = process.env.APP === 'robotics' ? require('./rob-smoke.cjs') : null;
 const APP = process.env.APP, A = process.env.ASSETS;
+const want = (k) => !process.env.PARTS || process.env.PARTS.split(',').includes(k); // PARTS=r1,r2 … (each call under 3 minutes)
 const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 900) : ''}`); };
 // the full version in this browser only: a made-up code's activation in local storage and a test code list that lists it
 const GOOD = 'DUET-TEST-ZZZZ-0007', H = codeHash(GOOD);
@@ -68,7 +69,7 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
     errs.push(...p.errs); await ctx.close();
   }
   if (APP === 'robotics') {
-    { const out = {};
+    if (want('r1')) { const out = {};
       for (const l of ['en', 'hi', 'hg']) {
         const { ctx, p } = await R.open(l, 'lesson=blink', { name: 'x-rb-' + l }); if ((await R.gate(p)).active) await R.toDemo(p);
         out[l] = await p.evaluate(async () => { const b = document.getElementById('b-realboard'); if (!b) return { btn: false };
@@ -80,11 +81,11 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
       const want = { en: /The DUET app cannot use a USB board\. Open the lab in Chrome or Edge on a computer\./, hi: /DUET ऐप USB बोर्ड इस्तेमाल नहीं कर सकता। कंप्यूटर पर Chrome या Edge में लैब खोलिए।/, hg: /DUET app USB board use nahi kar sakta\. Computer par Chrome ya Edge mein lab kholiye\./ };
       ok('r1 🔌 Real board inside the Android app: the button is there and says in English, हिन्दी and Hinglish that the app cannot use a USB board (Chrome or Edge on a computer); no install / run steps; no error',
         ['en', 'hi', 'hg'].every((l) => out[l].btn && want[l].test(out[l].why || '') && !out[l].steps && out[l].where && !out[l].errs.length), JSON.stringify(out)); }
-    { const r = {};
+    if (want('r2')) { const r = {};
       for (const web of [false, true]) { const { ctx, p } = await R.open('en', 'lesson=blink', { name: 'x-hand' + (web ? 'w' : ''), web }); if ((await R.gate(p)).active) await R.toDemo(p);
         r[web ? 'web' : 'android'] = await p.evaluate(() => { const b = document.getElementById('b-handin'); return b ? !b.hidden && !!b.offsetParent : null; }); errs.push(...p.errs); await ctx.close(); }
       ok('r2 Hand in is not shown inside the Android app (no second window there); the web keeps it', r.android === false && r.web === true, JSON.stringify(r)); }
-    { const out = {};
+    if (want('r3')) { const out = {};
       for (const l of ['en', 'hi', 'hg']) {
         const { ctx, p } = await R.open(l, 'lesson=blink', { name: 'x-sl-' + l }); await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://appassets.androidplatform.net' });
         if ((await R.gate(p)).active) await R.toDemo(p);
@@ -98,7 +99,7 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
       const lab = { en: /^⧉ Copy CSV$/, hi: /^⧉ CSV कॉपी कीजिए$/, hg: /^⧉ CSV copy kijiye$/ }, tst = { en: /CSV copied/, hi: /CSV कॉपी हो गई/, hg: /CSV copy ho gayi/ };
       ok('r3 Sensor log inside the app, offline: it logs the 360 bench, and its CSV button copies the CSV ("Copy CSV" / "CSV copied") in English, हिन्दी and Hinglish',
         ['en', 'hi', 'hg'].every((l) => out[l].btn && out[l].open && out[l].rows >= 2 && lab[l].test(out[l].label || '') && tst[l].test(out[l].toast) && /,/.test(out[l].clip) && !out[l].errs.length), JSON.stringify(out)); }
-    { const { ctx, p } = await R.open('en', 'lesson=blink', { name: 'x-cls' }); if ((await R.gate(p)).active) await R.toDemo(p); const urls = []; ctx.on('request', (q) => urls.push(q.url()));
+    if (want('r4')) { const { ctx, p } = await R.open('en', 'lesson=blink', { name: 'x-cls' }); if ((await R.gate(p)).active) await R.toDemo(p); const urls = []; ctx.on('request', (q) => urls.push(q.url()));
       await p.evaluate(() => app.cls.link.join('4321', '12')); let st = {};
       for (let i = 0; i < 24; i++) { await sleep(500); st = await p.evaluate(() => ({ state: app.cls.link.state, via: app.cls.link.via, err: app.cls.link.err })); if (st.state !== 'connecting' && st.state !== 'on' && i > 4) break; }
       await p.evaluate(() => app.cls.openPage('join')); await sleep(500); const sheet = await p.evaluate(() => (document.querySelector('.dq-modal') || {}).innerText || ''); await p.evaluate(() => app.cls.closePage());
