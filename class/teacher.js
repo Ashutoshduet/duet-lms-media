@@ -573,7 +573,7 @@ function boardHead() {
   if (who) who.textContent = `${t('roll')} ${s.roll}`; // (the roll number only: the board is seen by the whole class)
   if (what) what.textContent = `${ICON[s.app] || ''} ${appName(s.app)} · ${titleOf(st.act, st.title, s.app) || ''} · ${s.online ? stLine(s) : t('trkSleep')}`;
   const F = S.boardF || { n: 0, t0: Date.now() }; const secs = Math.max(1, (Date.now() - F.t0) / 1000);
-  if (rate) rate.textContent = F.n > 1 ? t('perSec', { n: (F.n / secs).toFixed(1) }) + ` · ≤ ${Math.round((F.max || 0) / 1000)}k` + (s.v && s.v < 3 ? ' · ' + t('oldApp') : '') : '';
+  if (rate) rate.textContent = F.n > 1 ? t('perSec', { n: (F.n / secs).toFixed(1) }) + ` · ≤ ${((F.max || 0) / 1000).toFixed(1)}k` + (s.v && s.v < 3 ? ' · ' + t('oldApp') : '') : '';
   if (cy) { cy.classList.toggle('on', !!S.boardCycle); cy.setAttribute('aria-pressed', String(!!S.boardCycle)); }
 }
 function boardStep(d) { const list = boardList(); if (!list.length) return; const i = list.findIndex((x) => x.roll === S.board); boardOpen(list[(i + d + list.length) % list.length].roll); }

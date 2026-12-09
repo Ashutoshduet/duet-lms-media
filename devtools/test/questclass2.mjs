@@ -194,7 +194,7 @@ async function tDev() {
     C.results.push({ rid: 'aa1', at: now, roll: '1', kind: 'activity', id: 'village:lesson', app: 'drone', steps: 6, done: 6, ok: true, secs: 100 }); window.DUETCLASS.S.tab = 'dev'; document.querySelector('.tabs [data-tab="dev"]').click(); });
   await sleep(200); await T.emulateMedia({ media: 'print' }); await shot(T, 'b23-usage-print', true);
   const pr = await T.evaluate(() => { const u = document.querySelector('.usage'); return u && getComputedStyle(u).display !== 'none' ? u.textContent.replace(/\s+/g, ' ') : ''; });
-  ok(/Lab use report/.test(pr) && /Students\s?2\b/.test(pr) && /Total minutes\s?35\b/.test(pr) && /Minutes in VR\s?17\b/.test(pr), 'print: the lab use report for today (2 students, 35 minutes, 17 in VR): ' + pr.slice(0, 220));
+  ok(/Lab use report/.test(pr) && /Students\s?2(?!\d)/.test(pr) && /Total minutes\s?35(?!\d)/.test(pr) && /Minutes in VR\s?17(?!\d)/.test(pr), 'print: the lab use report for today (2 students, 35 minutes, 17 in VR): ' + pr.slice(0, 220));
   await T.emulateMedia({ media: 'screen' });
   const [dl] = await Promise.all([T.waitForEvent('download'), tap(T, '[data-a="ucsv"]')]); const csv = fs.readFileSync(await dl.path(), 'utf8');
   ok(/^﻿?date,class,code,roll,name,device_id,device_kind,minutes,vr_minutes,science_minutes/.test(csv) && /,1,,a1b2c3d4e5,quest3,20,17,0,0,0,0,20,0,1/.test(csv), 'usage CSV: per student and day, per app minutes, activities finished: ' + csv.split('\n')[1]);
