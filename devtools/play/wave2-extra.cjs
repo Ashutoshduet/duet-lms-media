@@ -31,7 +31,7 @@ const { open, gate, toDemo, sleep, run, setLang, codeHash } = Q;
 const R = process.env.APP === 'robotics' ? require('./rob-smoke.cjs') : null;
 const APP = process.env.APP, A = process.env.ASSETS;
 const want = (k) => !process.env.PARTS || process.env.PARTS.split(',').includes(k); // PARTS=r1,r2 … (each call under 3 minutes)
-const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 900) : ''}`); };
+const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, c ? 900 : 6000) : ''}`); };
 // the full version in this browser only: a made-up code's activation in local storage and a test code list that lists it
 const GOOD = 'DUET-TEST-ZZZZ-0007', H = codeHash(GOOD);
 const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a: [APP], n: 'Test school', k: '0007', t: Date.now() }) },
@@ -138,8 +138,8 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
       errs.push(...p.errs); await ctx.close(); }
   }
   const xrOpen = async (p) => run(p, "location.hash = '#xr'; await new Promise((r) => setTimeout(r, 2500)); for (let i = 0; i < 20 && !(typeof XR !== 'undefined' && XR && XR.status && XR.status().ar !== 'wait'); i++) await new Promise((r) => setTimeout(r, 300)); return typeof XR !== 'undefined' && !!XR");
-  const cards = (p) => p.evaluate(() => [...document.querySelectorAll('#xrModes [data-mode]')].map((b) => ({ m: b.dataset.mode, dis: b.disabled, t: b.innerText.replace(/\s+/g, ' ').trim() })));
-  const shown = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('[hidden]') && getComputedStyle(e).display !== 'none').map((e) => e.innerText.replace(/\s+/g, ' ').trim()), sel);
+  const cards = (p) => p.evaluate(() => [...document.querySelectorAll('#xrModes [data-mode]')].map((b) => ({ m: b.dataset.mode, dis: b.disabled, t: b.textContent.replace(/\s+/g, ' ').trim() }))); // (textContent: the cards' titles are upper-cased by CSS)
+  const shown = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('[hidden]') && getComputedStyle(e).display !== 'none').map((e) => e.textContent.replace(/\s+/g, ' ').trim()), sel);
   if (APP === 'space' && want('p2')) {
     const out = {};
     for (const l of ['en', 'hi', 'hg']) {
