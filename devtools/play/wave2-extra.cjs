@@ -17,7 +17,7 @@
 //              the app's own box and how-to lines (no "preview" host box)
 //           p3 no Chrome on the phone: no AR card, and the app's box says AR needs Chrome
 //           p4 Phone VR box (800 × 450, sideways): the Space Lab in gaze mode; motion sensors (deviceorientation) turn the
-//              view, a sideways screen (angle 90) is taken into account, Re-centre and the controller's Start re-centre
+//              view (sensor permission unanswered and granted), a sideways screen (angle 90) is taken into account, Re-centre
 //           p5 Bluetooth controller (an emulated standard gamepad): connected note, RB / LB planet cards, X speed, left
 //              stick turns the model, Y resets the view, D-pad moves the highlight between buttons
 //           p6 Camera AR: with a (fake) camera the planets sit over the camera picture and ✕ Exit stops it; refused, the
@@ -168,7 +168,9 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
   if (APP === 'space' && want('p4')) {
     const r = {};
     for (const angle of [0, 90]) {
-      const { ctx, p } = await open({ name: 'x-box-' + angle, vp: { width: 800, height: 450 }, dsf: 2, store: full.store, route: async (c) => { await full.route(c); if (angle) await c.addInitScript((a) => { try { Object.defineProperty(screen.orientation, 'angle', { get: () => a, configurable: true }); } catch (e) {} }, angle); } });
+      // angle 0: the sensors' permission left unanswered (Chromium's requestPermission() says "prompt"); angle 90: granted, as
+      // the Android web view grants the motion sensors
+      const { ctx, p } = await open({ name: 'x-box-' + angle, vp: { width: 800, height: 450 }, dsf: 2, store: full.store, route: async (c) => { await full.route(c); if (angle) { await c.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer'], { origin: 'https://appassets.androidplatform.net' }); await c.addInitScript((a) => { try { Object.defineProperty(screen.orientation, 'angle', { get: () => a, configurable: true }); } catch (e) {} }, angle); } } });
       await xrOpen(p); await p.locator('#xrModes [data-mode=cardboard]').click(); await sleep(2500);
       const s0 = await p.evaluate(() => XR.state());
       await ori(p, 0, 80, 0); await sleep(200); const s1 = await p.evaluate(() => XR.state());

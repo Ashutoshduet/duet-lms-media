@@ -2986,7 +2986,9 @@ function SaurXR(stage,menuEl,opt){
     if(!look.gyro){look.gyro=true;if(mode==="cardboard"&&!hubOn())setTip("Turn your head to look around. Hold the centre ring on a planet to open its card.")}
   }
   async function askGyro(){
-    try{if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){const r=await DeviceOrientationEvent.requestPermission();if(r!=="granted")return false}}catch(e){return false}
+    // only a "denied" stops the sensors: newer Chromium (and so the Android web view) has requestPermission() too and can
+    // answer "prompt" where it shows no question at all; the readings then still come (Google Play 1.1.1)
+    try{if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){const r=await DeviceOrientationEvent.requestPermission();if(r==="denied")return false}}catch(e){return false}
     window.addEventListener("deviceorientation",onOri);return true;
   }
 
