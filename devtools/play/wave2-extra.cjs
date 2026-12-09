@@ -245,7 +245,8 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
       const { ctx, p } = await open({ name: 'x-shot', vp: { width: 800, height: 450 }, dsf: 2.4, args, store: full.store, route: async (c) => { await full.route(c); await c.grantPermissions(['camera', 'accelerometer', 'gyroscope', 'magnetometer'], { origin: 'https://appassets.androidplatform.net' }); } });
       await setLang(p, l); await xrOpen(p);
       await p.locator(`#xrModes [data-mode=${k === 'box' ? 'cardboard' : 'camar'}]`).click(); await sleep(k === 'box' ? 6000 : 3000);
-      await ori(p, 10, 88, 0); await sleep(1500); await ori(p, 12, 88, 0); await sleep(800);
+      // a phone held sideways (landscape, screen angle 90) and upright in front of the eyes: beta 0, gamma -90
+      await ori(p, 0, 0, -90); await sleep(1500); await ori(p, 2, 0, -90); await sleep(800);
       const f = path.join(OUTD, `xr-${k === 'box' ? 'phone-vr-box' : 'camera-ar'}-${l}.png`); await p.screenshot({ path: f });
       console.log('SHOT', path.basename(f), 'mode', (await p.evaluate(() => XR.state())).mode, 'errors', p.errs.length); errs.push(...p.errs); await ctx.close();
     }
