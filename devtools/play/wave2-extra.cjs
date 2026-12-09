@@ -199,11 +199,20 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
     await press(p, 2); const s2 = await p.evaluate(() => XR.state());          // X: speed of time
     await p.evaluate(() => { window.__pad.axes[0] = 0.95; }); await sleep(700); await p.evaluate(() => { window.__pad.axes[0] = 0; }); await sleep(200); const s3 = await p.evaluate(() => XR.state()); // left stick
     await press(p, 3); await sleep(300); const s4 = await p.evaluate(() => XR.state());   // Y: reset the view
+    await press(p, 0); const a1 = (await p.evaluate(() => XR.state())).sel; await press(p, 0); const a2 = (await p.evaluate(() => XR.state())).sel; // A opens / closes the card
     await press(p, 13); const f1 = await p.evaluate(() => { const e = document.querySelector('.padfocus'); return e ? (e.innerText || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 40) : null; });
     await press(p, 15); const f2 = await p.evaluate(() => { const e = document.querySelector('.padfocus'); return e ? (e.innerText || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 40) : null; });
     ok('p5 Bluetooth controller (an emulated standard gamepad): "connected" note and the guide chip; RB opens a planet card; X changes the speed of time; the left stick turns the model; Y resets the view; the D-pad moves the highlight between buttons',
-      /connected/.test(note.toast) && note.chip && !s0.sel && s1.sel && s2.speed !== s1.speed && s3.orb.th !== s2.orb.th && s4.orb.th === 0.5 && !!f1 && !!f2 && f1 !== f2 && !p.errs.length,
-      JSON.stringify({ note, s0: [s0.sel, s0.speed, s0.orb], s1: [s1.sel, s1.speed], s2: s2.speed, s3: s3.orb, s4: s4.orb, f1, f2, errs: p.errs.slice(0, 2) }));
+      /connected/.test(note.toast) && note.chip && !s0.sel && s1.sel && s2.speed !== s1.speed && s3.orb.th !== s2.orb.th && s4.orb.th === 0.5 && a1 && !a2 && !!f1 && !!f2 && f1 !== f2 && !p.errs.length,
+      JSON.stringify({ note, s0: [s0.sel, s0.speed, s0.orb], s1: [s1.sel, s1.speed], s2: s2.speed, s3: s3.orb, s4: s4.orb, A: [a1, a2], f1, f2, errs: p.errs.slice(0, 2) }));
+    // the same controller in the Phone VR box: Start re-centres, B goes back to the lobby from a scene
+    await p.locator('#xrModes [data-mode=cardboard]').click(); await sleep(2500); await ori(p, 0, 80, 0); await sleep(200);
+    const b0 = await p.evaluate(() => XR.state()); await press(p, 9); const b1 = await p.evaluate(() => XR.state());
+    const sc0 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
+    await p.evaluate(() => XR.space().go('space')); await sleep(2500); const sc1 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
+    await press(p, 1); await sleep(2500); const sc2 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
+    ok('p5b the controller in the Phone VR box: Start re-centres the view, B goes back from a scene to the lobby',
+      b0.mode === 'cardboard' && b0.gaze && !b0.needCal && b1.needCal && sc0 === 'lobby' && sc1 === 'space' && sc2 === 'lobby' && !p.errs.length, JSON.stringify({ b0: [b0.mode, b0.gaze, b0.needCal], b1: b1.needCal, scenes: [sc0, sc1, sc2], errs: p.errs.slice(0, 2) }));
     errs.push(...p.errs); await ctx.close();
   }
   if (APP === 'space' && want('p6')) {
