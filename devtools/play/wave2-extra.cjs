@@ -207,12 +207,12 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
       JSON.stringify({ note, s0: [s0.sel, s0.speed, s0.orb], s1: [s1.sel, s1.speed], s2: s2.speed, s3: s3.orb, s4: s4.orb, A: [a1, a2], f1, f2, errs: p.errs.slice(0, 2) }));
     // the same controller in the Phone VR box: Start re-centres, B goes back to the lobby from a scene
     await p.locator('#xrModes [data-mode=cardboard]').click(); await sleep(2500); await ori(p, 0, 80, 0); await sleep(200);
-    const b0 = await p.evaluate(() => XR.state()); await press(p, 9); const b1 = await p.evaluate(() => XR.state());
+    const b0 = await p.evaluate(() => XR.state()); await press(p, 9, 600); const b1 = await p.evaluate(() => XR.state());
     const sc0 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
     await p.evaluate(() => XR.space().go('planets')); await sleep(2500); const sc1 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
-    await press(p, 1); await sleep(2500); const sc2 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
+    await press(p, 1, 600); await sleep(2500); const sc2 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
     ok('p5b the controller in the Phone VR box: Start re-centres the view, B goes back from a scene (the planets tour) to the lobby',
-      b0.mode === 'cardboard' && b0.gaze && !b0.needCal && b1.needCal && sc0 === 'lobby' && sc1 === 'planets' && sc2 === 'lobby' && !p.errs.length, JSON.stringify({ b0: [b0.mode, b0.gaze, b0.needCal], b1: b1.needCal, scenes: [sc0, sc1, sc2], errs: p.errs.slice(0, 2) }));
+      b0.mode === 'cardboard' && b0.gaze && !b0.needCal && b1.needCal && sc0 === 'lobby' && sc1 === 'planets' && sc2 === 'lobby' && !p.errs.length, JSON.stringify({ b0: [b0.mode, b0.gaze, b0.needCal], b1: b1.needCal, scenes: [sc0, sc1, sc2], after: (await p.evaluate(() => XR.state())).mode, fps: await p.evaluate(async () => { let n = 0; const t = performance.now(); await new Promise((r) => { const f = () => { n++; if (performance.now() - t > 1000) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); return n; }), errs: p.errs.slice(0, 2) }));
     errs.push(...p.errs); await ctx.close();
   }
   if (APP === 'space' && want('p6')) {
