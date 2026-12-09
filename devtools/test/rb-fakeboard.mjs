@@ -26,11 +26,14 @@ export class FakeBoardPort {
     if (this.noise) this.send('ets Jun  8 2016 00:22:57\r\nrst:0x1 (POWERON_RESET),boot:0x13\r\n\u0001ÿ garbage\n');
   }
   async close() { this.closed = true; this.readable = null; this.writable = null; }
-  send(text) {
+  send(text) {   // one byte stream, in order: a slow or split answer never overtakes or interleaves with the one before
     if (!this.controller || this.closed) return;
-    const b = new TextEncoder().encode(text);
-    const go = () => { try { if (this.split && b.length > 3) { const k = Math.floor(b.length / 2); this.controller.enqueue(b.slice(0, k)); setTimeout(() => { try { this.controller.enqueue(b.slice(k)); } catch (e) { /* closed */ } }, 1); } else this.controller.enqueue(b); } catch (e) { /* closed */ } };
-    if (this.slow) setTimeout(go, this.slow); else go();
+    const b = new TextEncoder().encode(text), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const put = (x) => { try { if (!this.closed) this.controller.enqueue(x); } catch (e) { /* closed */ } };
+    this.out = (this.out || Promise.resolve()).then(async () => {
+      if (this.slow) await wait(this.slow);
+      if (this.split && b.length > 3) { const k = Math.floor(b.length / 2); put(b.slice(0, k)); await wait(1); put(b.slice(k)); } else put(b);
+    });
   }
   remove() { try { this.controller.error(new DOMException('The device has been lost.', 'NetworkError')); } catch (e) { /* */ } this.removed = true; }
   watchdog() { this.safe(); this.session = false; this.send('0 EVENT SAFE\n'); }

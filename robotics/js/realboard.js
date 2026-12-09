@@ -125,7 +125,7 @@ export const S = {
   r_overflow: t3('The board sent too much unexpected data. Press RESET and try again.', 'बोर्ड ने बहुत ज़्यादा अनचाहा डेटा भेजा। RESET दबाइए और फिर कोशिश कीजिए।', 'Board ne bahut zyada anchaaha data bheja. RESET dabaiye aur phir koshish kijiye.'),
   r_cleanup: t3('The port did not close in time. Unplug the board and plug it in again before the next try.', 'पोर्ट समय पर बंद नहीं हुआ। अगली कोशिश से पहले बोर्ड निकालकर फिर लगाइए।', 'Port time par band nahi hua. Agli koshish se pehle board nikaal ke phir lagaiye.'),
 };
-const WHY = (code, args) => { const row = S['r_' + code]; let s = row ? tx(row) : tx(S.r_port); for (const k in (args || {})) s = s.split('{' + k + '}').join(String(args[k])); return s; };
+const WHY = (code, args) => (S['r_' + code] ? tx(S['r_' + code], args || {}) : tx(S.r_port));
 export const reasonText = WHY;
 
 // ------------------------------------------------------------ the feature check (what the cable link can do)
@@ -237,7 +237,7 @@ export class Mirror {
   }
   fail(e, pin) {
     if (!this.alive) return; this.alive = false;
-    const code = (e && e.code) || 'port'; const args = Object.assign({}, (e && e.args) || {}); if (args.pin === undefined && pin !== undefined) args.pin = pin;
+    const code = e instanceof LinkError ? e.code : 'port'; const args = Object.assign({}, (e && e.args) || {}); if (args.pin === undefined && pin !== undefined) args.pin = pin;
     this.onStop({ code, args });
   }
   stop() { this.alive = false; }
@@ -317,7 +317,7 @@ export function installRealBoard(app) {
   }
   function drawChip() {
     const B = R.board, live = R.state === 'live';
-    chip.innerHTML = `<span>${esc((live ? tx(S.live) : tx(S.ready)).replace('{b}', B ? B.name : ''))}</span><span class="sp"></span>${live ? `<button class="btn" data-a="stop">${esc(tx(S.stopBoard))}</button>` : `<button class="btn go" data-a="go">${esc(tx(S.runShort))}</button>`}<button class="btn" data-a="disc">${esc(tx(S.disconnect))}</button>`;
+    chip.innerHTML = `<span>${esc(tx(live ? S.live : S.ready, { b: B ? B.name : '' }))}</span><span class="sp"></span>${live ? `<button class="btn" data-a="stop">${esc(tx(S.stopBoard))}</button>` : `<button class="btn go" data-a="go">${esc(tx(S.runShort))}</button>`}<button class="btn" data-a="disc">${esc(tx(S.disconnect))}</button>`;
     const b1 = chip.querySelector('[data-a=stop]'); if (b1) b1.onclick = () => { app.stop(); };
     const b2 = chip.querySelector('[data-a=go]'); if (b2) b2.onclick = () => { if (!benchState().go || !R.link || R.link.state.status !== 'connected') { open(); return; } R.state = 'live'; app.run(); };
     chip.querySelector('[data-a=disc]').onclick = () => { disconnect(); };
@@ -344,7 +344,7 @@ export function installRealBoard(app) {
     showChip();
     safeStop();
     if (key) app.toast(tx(S[key]), 'bad', 7000);
-    else if (why && why.code) app.toast(tx(S.stopped).replace('{why}', WHY(why.code, why.args)), 'bad', 9000);
+    else if (why && why.code) app.toast(tx(S.stopped, { why: WHY(why.code, why.args) }), 'bad', 9000);
     else if (was && !quiet) app.toast(tx(S.stoppedSafe), '', 4000);
     else if (was && quiet) app.toast(tx(S.stoppedSafe), '', 3000);
   }
@@ -358,23 +358,23 @@ export function installRealBoard(app) {
   function benchState() {
     const lab = app.lab, m = lab.mcu, def = lab.def, items = []; let go = true;
     const B = realBoard(def.id);
-    if (!B) return { items: [{ ok: false, text: tx(/^(pico|pi4)$/.test(def.id) || app.world ? S.r_python : S.benchBoard).replace('{b}', benchBoardName(def)) }], go: false, B: null };
+    if (!B) return { items: [{ ok: false, text: tx(/^(pico|pi4)$/.test(def.id) || app.world ? S.r_python : S.benchBoard, { b: benchBoardName(def) }) }], go: false, B: null };
     const ran = app.ranSrc !== null && app.ranSrc !== undefined;
     if (!ran) { items.push({ ok: false, text: WHY('not_run') }); go = false; }
     else if (app.ranSrc !== app.code()) { items.push({ ok: false, text: WHY('edited') }); go = false; }
     else if (m.state === 'error') { items.push({ ok: false, text: WHY('run_error') }); go = false; }
     else if (lab.parts.some((p) => p.state && p.state.burnt) || lab.board.tripped) { items.push({ ok: false, text: WHY('burnt') }); go = false; }
-    else if (m.state === 'running' && m.t < 1e6) { items.push({ ok: false, text: WHY('not_run') }); go = false; }
+    else if (m.state === 'running' && m.t < 3e5) { items.push({ ok: false, text: WHY('not_run') }); go = false; }   // at least 0.3 s of the program (setup and a few loops)
     else items.push({ ok: true, text: tx(S.okRun) });
     if (ran) {
       const feat = featureCheck(app.code(), B.id), pins = pinCheck(rec, B.id);
       const stops = feat.filter((x) => x.level === 'stop').concat(pins);
       for (const x of stops) items.push({ ok: false, text: WHY(x.code, x.args) });
       if (stops.length) go = false;
-      else { items.push({ ok: true, text: tx(S.okFeat) }); items.push({ ok: true, text: tx(S.okPins).replace('{b}', B.name) }); }
+      else { items.push({ ok: true, text: tx(S.okFeat) }); items.push({ ok: true, text: tx(S.okPins, { b: B.name }) }); }
       for (const x of feat.filter((y) => y.level === 'warn')) items.push({ ok: null, text: WHY(x.code, x.args) });
       const used = [...rec.touched].concat([...rec.readD], [...rec.readA]).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).map((p) => (B.id !== 'esp32' && p >= 14 ? 'A' + (p - 14) : String(p)));
-      items.push({ ok: null, text: tx(S.pinsUsed).replace('{list}', used.length ? used.join(', ') : tx(S.none)) });
+      items.push({ ok: null, text: tx(S.pinsUsed, { list: used.length ? used.join(', ') : tx(S.none) }) });
       if (app.mode === 'lesson' && app.rt && !app.rt.complete && go) items.push({ ok: null, text: tx(S.lessonTodo) });
     }
     return { items, go, B };
@@ -408,7 +408,7 @@ export function installRealBoard(app) {
     inst.onclick = async () => {
       if (R.state === 'live') stopLive('', null, true);
       if (R.link && R.link.state.status !== 'disconnected') { try { await R.link.disconnect(); } catch (e) { /* */ } R.state = 'off'; }
-      const ins = R.installer = new BoardInstaller({ onProgress: (p) => { prog.hidden = false; prog.firstChild.style.width = (p.pct || 0) + '%'; imsg.textContent = p.stage === 'check' ? tx(S.checking) : p.stage === 'connect' ? tx(S.espConnect) : tx(S.installing).replace('{p}', String(p.pct || 0)); }, onLog: () => {} });
+      const ins = R.installer = new BoardInstaller({ onProgress: (p) => { prog.hidden = false; prog.firstChild.style.width = (p.pct || 0) + '%'; imsg.textContent = p.stage === 'check' ? tx(S.checking) : p.stage === 'connect' ? tx(S.espConnect) : tx(S.installing, { p: String(p.pct || 0) }); }, onLog: () => {} });
       inst.disabled = true; go.disabled = true; icancel.hidden = false; imsg.textContent = tx(S.connecting);
       try { await ins.install(B.id, { variant: R.variant }); imsg.textContent = tx(S.installed); prog.firstChild.style.width = '100%'; }
       catch (e) { prog.hidden = true; imsg.textContent = e && e.code === 'cancelled' ? tx(S.r_cancelled) : WHY((e && e.code) || 'install_failed', e && e.args); }

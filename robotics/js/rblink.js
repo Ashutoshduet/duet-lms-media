@@ -69,6 +69,8 @@ export const REAL = Object.freeze({
     analog: [32, 33, 34, 35, 36, 39], chan: (p) => ([32, 33, 34, 35, 36, 39].includes(p) ? p : -1), inputOnly: [34, 35, 36, 39], servoTimer: [], toneTimer: [], servos: 4 }),
 });
 export const realBoard = (labId) => REAL[labId] || null;
+/** what a board's live firmware says it is (HELLO), as people call the board */
+export const FW_NAMES = Object.freeze({ UNO: 'Arduino Uno', NANO: 'Arduino Nano', MEGA: 'Arduino Mega 2560', ESP32: 'ESP32', ESP32CAM: 'ESP32-CAM' });
 
 /** May this pin do this on the real board? Returns '' when yes, else the code of the reason (realboard.js has the words). */
 export function pinRule(board, pin, use) {
@@ -146,7 +148,7 @@ export class LiveLink {
       if (!hello) throw new LinkError('no_firmware', { board: board.name }, lastError && lastError.message);
       const match = /^DUETBLOX 1 (UNO|MEGA|NANO|ESP32|ESP32CAM)$/.exec(hello);
       if (!match) throw new LinkError('old_firmware');
-      if (match[1] !== board.fw) throw new LinkError('wrong_board', { want: board.fw, got: match[1] });
+      if (match[1] !== board.fw) throw new LinkError('wrong_board', { want: FW_NAMES[board.fw], got: FW_NAMES[match[1]] });
       this._state({ status: 'connected', firmwareVersion: 1, error: null, code: '' });
       this.heartbeat = setInterval(async () => {
         if (this.pinging || this.closing || generation !== this.generation) return;
@@ -158,7 +160,8 @@ export class LiveLink {
     } catch (error) {
       if (generation !== this.generation || this.disposed) { await this.cleanup; throw cancelled(); }
       const cancel = error && (error.name === 'NotFoundError' || error.name === 'AbortError');
-      const code = cancel ? '' : (error && error.code) || (error && error.name === 'NetworkError' ? 'port_busy' : 'port');
+      // (a DOMException has a numeric .code of its own: only our LinkError's code is one of ours)
+      const code = cancel ? '' : error instanceof LinkError ? error.code : error && (error.name === 'NetworkError' || error.name === 'InvalidStateError') ? 'port_busy' : 'port';
       this._state({ status: cancel ? 'disconnected' : 'error', error: cancel ? null : String((error && error.message) || error), code });
       await this._close(true);
       if (cancel) throw cancelled();
@@ -190,7 +193,7 @@ export class LiveLink {
   _fail(error) {
     if (this.closing || this.state.status === 'disconnected') return;
     ++this.generation;
-    this._state({ status: 'error', error: String((error && error.message) || error), code: (error && error.code) || 'port', firmwareVersion: null });
+    this._state({ status: 'error', error: String((error && error.message) || error), code: error instanceof LinkError ? error.code : 'port', firmwareVersion: null });
     this._close(true);
   }
   _close(preserveState) {
@@ -234,7 +237,7 @@ export class LiveLink {
           else pending.reject(new LinkError('rejected', { why: response.payload }, response.payload));
         }
       }
-    } catch (error) { if (!this.closing && reader === this.reader) this._fail(error && error.code ? error : new LinkError('removed', {}, String((error && error.message) || error))); }
+    } catch (error) { if (!this.closing && reader === this.reader) this._fail(error instanceof LinkError ? error : new LinkError('removed', {}, String((error && error.message) || error))); }
     finally { try { reader.releaseLock(); } catch (e) { /* cancelled */ } }
   }
   _request(command, ...args) {

@@ -75,7 +75,7 @@ try {
     ok(st.state === 'off' && /unplugged|removed|answering/i.test(await page.locator('#toast').textContent()), 'unplugged: stops and says so (' + st.state + ')');
     // a wrong board on the cable
     await ev(() => { window.__fake.serial.queue.push(new window.__fake.FakeBoardPort({ fw: 'ESP32' })); });
-    await runBench(1300); await page.click('#b-realboard'); await page.click('#rb-go'); await sleep(2500);
+    await runBench(2000); await page.click('#b-realboard'); await page.click('#rb-go'); await sleep(2500);
     const g = await page.locator('#rb-gmsg').textContent(); ok(/says it is ESP32/.test(g), 'a board with the ESP32 program refused for a Uno bench: ' + g.slice(0, 80));
     // the page closes: STOP goes out at once
     await page.locator('.sk .x').click(); await ev(() => { window.__fake.port = new window.__fake.FakeBoardPort({ fw: 'UNO' }); window.__fake.serial.port = window.__fake.port; });
@@ -117,7 +117,7 @@ try {
 
   if (PART === 'checks') {
     await openLab('free');
-    const why = async (src) => { await setCode(src); await runBench(1300); await page.click('#b-realboard'); await page.waitForSelector('#rb-bench .rb-li'); const t = await page.locator('#rb-bench').textContent(); const en = await page.locator('#rb-go').isEnabled(); await page.locator('.sk .x').click(); return { t, en }; };
+    const why = async (src) => { await setCode(src); await runBench(2000); await page.click('#b-realboard'); await page.waitForSelector('#rb-bench .rb-li'); const t = await page.locator('#rb-bench').textContent(); const en = await page.locator('#rb-go').isEnabled(); await page.locator('.sk .x').click(); return { t, en }; };
     let r = await why('void setup(){ pinMode(1, OUTPUT); }\nvoid loop(){ digitalWrite(1, HIGH); delay(100); }'); ok(/USB serial line/.test(r.t) && !r.en, 'pin 1 refused');
     r = await why('void setup(){ Serial.begin(9600); }\nvoid loop(){ Serial.println(pulseIn(7, HIGH)); delay(100); }'); ok(/pulseIn\(\) needs exact timing/.test(r.t) && !r.en, 'pulseIn refused');
     r = await why('#include <LiquidCrystal_I2C.h>\nvoid setup(){}\nvoid loop(){}'); ok(/LiquidCrystal_I2C\.h/.test(r.t) && !r.en, 'an I2C screen library refused');
@@ -174,7 +174,7 @@ try {
     await shot(`b22-lab-panel-live-log-${l}`);
     const ov = await ev(() => document.documentElement.scrollWidth > innerWidth + 2); ok(!ov, 'no sideways scroll at 1920×1080');
   }
-} catch (e) { ok(false, 'crash: ' + (e && e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); }
+} catch (e) { ok(false, 'crash: ' + (e && e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); try { await page.screenshot({ path: `${out}/crash-${PART}.png` }); console.log('crash shot: ' + JSON.stringify(await ev(() => ({ toast: document.getElementById('toast').textContent, sheet: !!document.querySelector('.sk-back'), rb: window.app.realBoard.state() })))); } catch (e2) { /* */ } }
 const errs = errors.filter((e) => !/WebGL|GPU|swiftshader/i.test(e));
 ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
 console.log(`rbe2e ${PART}: ${passes} passed, ${fails} failed`);

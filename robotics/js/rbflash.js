@@ -64,7 +64,9 @@ function decodeBase64(value) {
 export async function gunzip(bytes, max) {
   if (typeof DecompressionStream !== 'function') throw new LinkError('fw_bad');
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')), reader = stream.getReader(), parts = []; let n = 0;
-  for (;;) { const { value, done } = await reader.read(); if (done) break; n += value.length; if (n > max) { try { await reader.cancel(); } catch (e) { /* */ } throw new LinkError('fw_too_big'); } parts.push(value); }
+  try {
+    for (;;) { const { value, done } = await reader.read(); if (done) break; n += value.length; if (n > max) { try { await reader.cancel(); } catch (e) { /* */ } throw new LinkError('fw_too_big'); } parts.push(value); }
+  } catch (e) { if (e instanceof LinkError) throw e; throw new LinkError('fw_bad'); }   // a damaged gzip
   const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out;
 }
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');

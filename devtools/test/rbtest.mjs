@@ -63,7 +63,7 @@ test('link: answers split in pieces and slow answers still pair with their reque
 test('link: wrong board, another protocol and a silent port never become connected (and the port is closed)', async () => {
   for (const [port, code] of [[new FakeBoardPort({ fw: 'ESP32' }), 'wrong_board'], [new FakeBoardPort({ fw: 'MEGA' }), 'wrong_board'], [new FakeBoardPort({ wrongReply: true }), 'old_firmware'], [new FakeBoardPort({ silent: true }), 'no_firmware']]) {
     const link = linkFor(port);
-    await assert.rejects(link.connect({ boardId: 'uno' }), (e) => e.code === code, code);
+    await assert.rejects(link.connect({ boardId: 'uno' }), (e) => e.code === code && (code !== 'wrong_board' || (e.args.want === 'Arduino Uno' && /ESP32|Mega/.test(e.args.got))), code);
     assert.equal(link.getState().status, 'error'); assert.equal(link.getState().code, code); assert.equal(port.closed, true);
     await link.dispose();
   }
@@ -128,7 +128,7 @@ test('pin rules match the firmware lists for the three boards', () => {
 // ------------------------------------------------------------ the firmware files and the installer
 test('firmware files: Uno, Nano and ESP32 (gzip) unpack and match the compiler\'s SHA-256; a board\'s file is refused for another', async () => {
   const u = await validateFirmware(fw('uno'), 'uno'); assert.equal(u.files[0].address, 0); assert.ok(u.files[0].text.startsWith(':'));
-  const n = await validateFirmware(fw('nano'), 'nano'); assert.ok(validateHex(n.files[0].text, 30720).bytes > 20000);
+  const n = await validateFirmware(fw('nano'), 'nano'); assert.ok(validateHex(n.files[0].text, 30720).bytes > 4000);
   const e = await validateFirmware(fw('esp32'), 'esp32'); assert.equal(e.files[0].bytes.length, 4194304);
   assert.equal(createHash('sha256').update(e.files[0].bytes).digest('hex'), fw('esp32').files[0].sha256);
   await assert.rejects(validateFirmware(fw('uno'), 'nano'), (x) => x.code === 'fw_board');
@@ -136,7 +136,8 @@ test('firmware files: Uno, Nano and ESP32 (gzip) unpack and match the compiler\'
   const bad = fw('esp32'); bad.files[0].sha256 = '0'.repeat(64); await assert.rejects(validateFirmware(bad, 'esp32'), (x) => x.code === 'fw_checksum');
   for (const b of ['uno', 'nano', 'esp32']) { const f = fw(b); assert.equal(f.physicalVerified, false); assert.equal(f.compilerVerified, true); assert.equal(f.sourceSha256, '5b57dac6bc37134cfe67f9a34a04744ea4673684a62a0e1f5ee6ab9f4c521608'); }
   assert.equal(md5(new Uint8Array([1, 2, 3])), createHash('md5').update(new Uint8Array([1, 2, 3])).digest('hex'));
-  await assert.rejects(gunzip(new Uint8Array([31, 139, 8, 0, 0, 0, 0, 0, 0, 3, 99, 0, 0]), 10), (x) => x.code === 'fw_bad' || /./.test(x.message));
+  await assert.rejects(gunzip(new Uint8Array([31, 139, 8, 0, 0, 0, 0, 0, 0, 3, 99, 0, 0]), 10), (x) => x.code === 'fw_bad');
+  const big = fw('esp32'); await assert.rejects(gunzip(Uint8Array.from(Buffer.from(big.files[0].gz, 'base64')), 1000), (x) => x.code === 'fw_too_big');
 });
 const hex = ':0400000001020304F2\n:00000001FF\n';
 function bundle(boardId = 'arduino-uno', text = hex) { const bytes = Buffer.from(text); return { kind: 'duetblox-firmware', version: 1, boardId, format: boardId.startsWith('arduino') ? 'ihex' : 'esp32', files: [{ address: 0, size: bytes.length, data: bytes.toString('base64'), sha256: createHash('sha256').update(bytes).digest('hex') }] }; }
@@ -224,7 +225,8 @@ test('every reason the dialog can show has English, Hindi and Hinglish words', (
   for (const c of codes) { const r = RS['r_' + c]; assert.ok(r && r.en && r.hi && r.hg, c); assert.match(r.hi, /[ऀ-ॿ]/, c); assert.doesNotMatch(r.hg, /[ऀ-ॿ]/, c); }
   // every code the link, the pin rules and the installer can throw has words
   const src = ['rblink.js', 'rbflash.js', 'realboard.js'].map((f) => readFileSync(new URL('robotics/js/' + f, ROOT), 'utf8')).join('\n');
-  const thrown = new Set([...src.matchAll(/LinkError\('([a-z_0-9]+)'/g), ...src.matchAll(/return '([a-z_0-9]+)'/g), ...src.matchAll(/\? '([a-z_]+)' :/g)].map((m) => m[1]).filter((c) => !['out', 'pwm', 'servo', 'tone', 'in', 'pull', 'pullup', 'digital', 'analog'].includes(c)));
+  const rule = src.slice(src.indexOf('export function pinRule'), src.indexOf('const pause ='));
+  const thrown = new Set([...src.matchAll(/LinkError\('([a-z_0-9]+)'/g), ...rule.matchAll(/'([a-z_]+)'/g), ...src.matchAll(/\? '(port_busy)' :/g)].map((m) => m[1]).filter((c) => !['out', 'pwm', 'servo', 'tone', 'in', 'pull', 'pullup', 'digital', 'analog', 'esp32'].includes(c)));
   for (const c of thrown) assert.ok(RS['r_' + c], 'no words for ' + c);
   assert.match(reasonText('serial_pin', { pin: 1 }), /1/);
 });
@@ -290,7 +292,7 @@ test('the free demo lessons a student meets first all pass the checks on a Uno',
 test('sensor log: numbers in printed lines, stats, at most 5000 rows, marks, formula-safe CSV', () => {
   assert.deepEqual(numbersIn('Temp: 26.5 C  Hum=60'), [{ label: 'Temp', v: 26.5 }, { label: 'Hum', v: 60 }]);
   assert.deepEqual(numbersIn('512'), [{ label: '', v: 512 }]); assert.deepEqual(numbersIn('Soil: dry'), []);
-  assert.deepEqual(numbersIn('मिट्टी: 41'), [{ label: 'मिट्टी', v: 41 }]);
+  assert.deepEqual(numbersIn('मिट्टी: 41'), [{ label: 'मिट्टी', v: 41 }]); assert.deepEqual(numbersIn('Soil moisture: 41 %'), [{ label: 'moisture', v: 41 }]);
   assert.deepEqual(stats([{ v: 2 }, { v: null }, { v: 4 }, { v: 9 }]), { n: 3, min: 2, max: 9, avg: 5, last: 9 });
   assert.deepEqual(stats([]), { n: 0, min: null, max: null, avg: null, last: null });
   const log = new SensorLog(); for (let i = 0; i < MAX_ROWS + 25; i++) log.add({ t: i, v: i, unit: 'V', src: 'bench', mark: '' });

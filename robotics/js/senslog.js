@@ -50,7 +50,7 @@ export const kitOf = (id) => (KIT_LESSONS.solar.includes(id) ? 'solar' : KIT_LES
 // ------------------------------------------------------------ the numbers (pure: tested without a browser)
 /** the numbers in a printed line: [{label, v}] – "Temp: 26.5 C, Hum=60" → Temp 26.5, Hum 60; "512" → '' 512 */
 export function numbersIn(line) {
-  const out = [], s = String(line || '').slice(0, 200); let m; const re = /([A-Za-zऀ-ॿ][\wऀ-ॿ ()%°/.-]{0,24}?)\s*[:=]\s*(-?\d+(?:\.\d+)?)/g; const used = [];
+  const out = [], s = String(line || '').slice(0, 200); let m; const re = /([A-Za-zऀ-ॿ][\wऀ-ॿ()%°/.-]{0,24})\s*[:=]\s*(-?\d+(?:\.\d+)?)/g; const used = [];
   while ((m = re.exec(s))) { out.push({ label: m[1].trim().slice(0, 24), v: +m[2] }); used.push([m.index, m.index + m[0].length]); }
   const rest = s.split('').map((c, i) => (used.some(([a, b]) => i >= a && i < b) ? ' ' : c)).join('');
   for (const x of rest.matchAll(/(^|[^\w.])(-?\d+(?:\.\d+)?)(?![\w.])/g)) out.push({ label: '', v: +x[2] });
@@ -120,8 +120,8 @@ export function installSensorLog(app) {
     return [];
   }
   function options() {
-    const o = pinsOf().map((x) => ['pin:' + x.p, tx(S.pin).replace('{p}', x.name)]);
-    o.push(['print:', tx(S.printed)]); for (const l of V.labels) o.push(['print:' + l, tx(S.printedL).replace('{l}', l)]);
+    const o = pinsOf().map((x) => ['pin:' + x.p, tx(S.pin, { p: x.name })]);
+    o.push(['print:', tx(S.printed)]); for (const l of V.labels) o.push(['print:' + l, tx(S.printedL, { l })]);
     return o;
   }
   const fmt = (v) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(Math.abs(v) >= 10 ? 2 : 3));
@@ -133,7 +133,7 @@ export function installSensorLog(app) {
     panel.innerHTML = `<div class="sl-h"><b>📈 ${esc(tx(S.title))}</b><span class="sl-src${real ? ' real' : ''}">${esc(tx(real ? S.real : S.bench))}</span><span class="sp"></span><button class="btn" data-a="x" aria-label="${esc(tx(S.close))}">✕</button></div>
       ${kit ? `<p class="sl-task"><b>${esc(tx(S.tryH))}:</b> ${esc(tx(S['task' + kit[0].toUpperCase() + kit.slice(1)]))}</p>` : ''}
       <div class="sl-row"><label>${esc(tx(S.what))} <select data-a="what">${opts.map(([v, n]) => `<option value="${esc(v)}"${v === V.what ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-        <label>${esc(tx(S.every))} <select data-a="every">${EVERY.map((e) => `<option value="${e}"${e === V.every ? ' selected' : ''}>${esc(tx(S.sec).replace('{n}', String(e)))}</option>`).join('')}</select></label></div>
+        <label>${esc(tx(S.every))} <select data-a="every">${EVERY.map((e) => `<option value="${e}"${e === V.every ? ' selected' : ''}>${esc(tx(S.sec, { n: String(e) }))}</option>`).join('')}</select></label></div>
       <div class="sl-row"><button class="btn${V.on && !V.paused ? '' : ' go'}" data-a="go">${esc(tx(!V.on ? S.start : V.paused ? S.resume : S.pause))}</button>
         <input data-a="note" maxlength="40" placeholder="${esc(tx(S.markPh))}" value="${esc(V.note)}"><button class="btn" data-a="mark"${V.on ? '' : ' disabled'}>${esc(tx(S.mark))}</button>
         <button class="btn" data-a="csv"${log.rows.length ? '' : ' disabled'}>${esc(tx(S.csv))}</button><button class="btn" data-a="clear"${log.rows.length ? '' : ' disabled'}>${esc(tx(S.clear))}</button></div>
@@ -154,10 +154,11 @@ export function installSensorLog(app) {
     if (panel.hidden) return;
     const vals = log.values, s = stats(vals), unit = V.what.startsWith('pin:') ? ' V' : '';
     const box = panel.querySelector('#sl-stats'); if (!box) return;
+    for (const [k, off] of [['csv', !log.rows.length], ['clear', !log.rows.length], ['mark', !V.on]]) { const el = panel.querySelector(`[data-a=${k}]`); if (el && el.disabled !== off) el.disabled = off; }
     box.innerHTML = [[S.now, s.last], [S.min, s.min], [S.max, s.max], [S.avg, s.avg]].map(([k, v]) => `<div><span>${esc(tx(k))}</span><b>${esc(fmt(v))}${v === null ? '' : unit}</b></div>`).join('') + `<div><span>${esc(tx(S.n))}</span><b>${s.n}</b></div>`;
     const rows = panel.querySelector('#sl-rows'); const last = log.rows.slice(-60).reverse();
     rows.innerHTML = last.map((r) => (r.v === null ? `<tr class="mk"><td>${r.t.toFixed(1)}</td><td>📍</td><td>${esc(r.mark)}</td></tr>` : `<tr><td>${r.t.toFixed(1)}</td><td>${esc(fmt(r.v))}${unit}</td><td></td></tr>`)).join('');
-    msg(!V.on && !log.rows.length ? tx(S.empty) : log.dropped ? tx(S.full).replace('{n}', String(MAX_ROWS)) : V.on && V.what.startsWith('print') && !vals.length ? tx(S.waitPrint) : '');
+    msg(!V.on && !log.rows.length ? tx(S.empty) : log.dropped ? tx(S.full, { n: String(MAX_ROWS) }) : V.on && V.what.startsWith('print') && !vals.length ? tx(S.waitPrint) : '');
     const c = panel.querySelector('#sl-g'), g = c.getContext('2d'); const W = c.width, H = c.height, P = 34;
     g.clearRect(0, 0, W, H); g.fillStyle = '#0a0d12'; g.fillRect(0, 0, W, H);
     if (!vals.length) return;
@@ -179,7 +180,7 @@ export function installSensorLog(app) {
     if (realOn()) {
       const R = realApi(), rb = realBoard(def.id); V.busy = true;
       try { const raw = await R.link.readAnalog(p); log.add({ t, v: raw / rb.analogMax * rb.vcc, unit: 'V', src: 'real', mark: '' }); }
-      catch (e) { msg(tx(S.realErr).replace('{why}', e && e.code ? reasonText(e.code, e.args) : String(e && e.message))); }
+      catch (e) { msg(tx(S.realErr, { why: e && e.code ? reasonText(e.code, e.args) : String(e && e.message) })); }
       finally { V.busy = false; }
     } else {
       let v = NaN; try { v = app.lab.readPin(p, app.lab.mcu.t); } catch (e) { /* */ }
@@ -197,7 +198,7 @@ export function installSensorLog(app) {
     const csv = toCsv(log.rows, head), blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const name = `sensor-log-${(app.lessonId || 'free').replace(/[^\w-]/g, '')}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); app.toast(tx(S.saved).replace('{f}', name), '', 4000);
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); app.toast(tx(S.saved, { f: name }), '', 4000);
     return csv;
   }
   // numbers the program prints: every complete line the Serial Monitor shows at the right speed
