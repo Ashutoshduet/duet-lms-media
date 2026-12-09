@@ -123,6 +123,7 @@ export function installSchool(app) {
   const tools = document.querySelector('#tools'); const mb = document.createElement('button'); mb.id = 'b-me'; mb.className = 'ib'; mb.onclick = () => openMe();
   tools.insertBefore(mb, tools.firstChild);
   let deferred = null; const ib = document.createElement('button'); ib.id = 'b-inst'; ib.className = 'ib'; ib.hidden = true; ib.onclick = () => install(); tools.insertBefore(ib, mb.nextSibling);
+  if (window.DuetNative || window.DUET_NATIVE) ib.style.display = 'none'; // the Android app is installed already: no "⬇ Install" there (.ib's display:grid outranks [hidden]) – Google Play, Dec 2026
   const standalone = () => (matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone || /^127\.0\.0\.1$/.test(location.hostname) || window.DUET_NATIVE || window.DuetNative;
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; if (!standalone()) { ib.hidden = false; renderTop(); } });
   addEventListener('appinstalled', () => { ib.hidden = true; deferred = null; });
