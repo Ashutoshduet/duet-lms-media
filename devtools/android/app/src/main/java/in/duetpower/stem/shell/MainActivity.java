@@ -38,7 +38,7 @@ public class MainActivity extends ComponentActivity {
     // the camera for "Camera AR": Android asks the student once; the page gets the camera only after that
     private final ActivityResultLauncher<String> askCamera = registerForActivityResult(new ActivityResultContracts.RequestPermission(), (ok) -> {
         PermissionRequest r = pendingCam; pendingCam = null; if (r == null) return;
-        if (ok) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else r.deny();
+        if (ok) r.grant(CamRule.grant()); else r.deny(); // refused: the page keeps its 3D model and says how to allow it
     });
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -68,9 +68,9 @@ public class MainActivity extends ComponentActivity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(final PermissionRequest r) {
                 runOnUiThread(() -> {
-                    boolean cam = false; for (String res : r.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) cam = true;
-                    if (!cam || !ContentServer.HOST.equals(r.getOrigin().getHost())) { r.deny(); return; } // only our own pages, only the camera
-                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    // only our own pages (https://appassets…), only the video (CamRule); Android asks the student the first time
+                    if (!CamRule.allow(r.getResources(), r.getOrigin().getScheme(), r.getOrigin().getHost(), ContentServer.HOST)) { r.deny(); return; }
+                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(CamRule.grant());
                     else { if (pendingCam != null) pendingCam.deny(); pendingCam = r; askCamera.launch(Manifest.permission.CAMERA); }
                 });
             }
@@ -156,6 +156,11 @@ public class MainActivity extends ComponentActivity {
             } catch (Exception e) { return ""; }
         }
         @JavascriptInterface public String deviceName() { return (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim(); }
+        // Solar System 360 shows "AR · Place on your floor" (it opens the lab's web page in Chrome: WebXR with ARCore) only
+        // when Chrome is on the phone and switched on (AndroidManifest.xml <queries> lets the app see that one package)
+        @JavascriptInterface public boolean hasChrome() {
+            try { return getPackageManager().getApplicationInfo("com.android.chrome", 0).enabled; } catch (Exception e) { return false; }
+        }
         // AR on the floor needs Chrome (WebXR with ARCore); another browser only if Chrome is missing
         @JavascriptInterface public void openChrome(String url) {
             if (url == null || !url.startsWith("https://")) return;

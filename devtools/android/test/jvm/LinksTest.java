@@ -16,7 +16,11 @@ import java.nio.file.Paths;
  *   l5  MainActivity sends every navigation and openExternal() through Links, with ACTION_SENDTO / ACTION_DIAL /
  *       ACTION_VIEW only (no other app is ever started from a link), and the camera only to the app's own pages after
  *       Android's runtime permission (source check)
- * usage: javac -d out Links.java LinksTest.java && java -cp out in.duetpower.stem.shell.LinksTest <MainActivity.java>
+ *   c1  the camera (CamRule): only a request for video from https://<the app's own host>; the grant is the video only
+ *   c2  everything else is refused: no video in the request, another host or a look-alike, http, no request at all
+ *   c3  MainActivity asks CamRule for every page request and grants only CamRule.grant() (also after Android's question);
+ *       the Bridge's hasChrome() only looks at Chrome, and AndroidManifest.xml lets the app see that one package (source check)
+ * usage: javac -d out Links.java CamRule.java LinksTest.java && java -cp out in.duetpower.stem.shell.LinksTest <MainActivity.java> [AndroidManifest.xml]
  */
 public final class LinksTest {
     static int pass, fail;
@@ -63,9 +67,28 @@ public final class LinksTest {
                 // the only other way out: openChrome() (AR in Chrome), https addresses only – 3 startActivity calls in all
                 && count(m, "startActivity(") == 3 && m.contains("if (url == null || !url.startsWith(\"https://\")) return;")
                 && m.contains("runOnUiThread(() -> openOutside(url));")
-                && m.contains("PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)") && m.contains("!ContentServer.HOST.equals(r.getOrigin().getHost())")
+                && m.contains("if (!CamRule.allow(r.getResources(), r.getOrigin().getScheme(), r.getOrigin().getHost(), ContentServer.HOST)) { r.deny(); return; }")
                 && m.contains("checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA)") && m.contains("askCamera.launch(Manifest.permission.CAMERA)")
-                && m.contains("if (ok) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else r.deny();"));
+                && m.contains("if (ok) r.grant(CamRule.grant()); else r.deny();"));
+        }
+        final String V = "android.webkit.resource.VIDEO_CAPTURE", A = "android.webkit.resource.AUDIO_CAPTURE";
+        ok("c1 the camera: only a request for video from https://<the app's own host>; the grant is the video only",
+            CamRule.allow(new String[]{V}, "https", H, H) && CamRule.allow(new String[]{A, V}, "HTTPS", "APPASSETS.androidplatform.net", H)
+            && CamRule.grant().length == 1 && CamRule.grant()[0].equals(V) && CamRule.VIDEO.equals(V));
+        ok("c2 everything else is refused (no video, another host, a look-alike, http, nothing)",
+            !CamRule.allow(new String[]{A}, "https", H, H) && !CamRule.allow(new String[]{"android.webkit.resource.PROTECTED_MEDIA_ID"}, "https", H, H)
+            && !CamRule.allow(new String[]{V}, "https", "duetpower.in", H) && !CamRule.allow(new String[]{V}, "https", H + ".evil.example", H)
+            && !CamRule.allow(new String[]{V}, "http", H, H) && !CamRule.allow(new String[]{V}, null, H, H) && !CamRule.allow(new String[]{V}, "https", null, H)
+            && !CamRule.allow(null, "https", H, H) && !CamRule.allow(new String[]{}, "https", H, H));
+        if (a.length > 0) {
+            String m = new String(Files.readAllBytes(Paths.get(a[0])), StandardCharsets.UTF_8);
+            String man = a.length > 1 ? new String(Files.readAllBytes(Paths.get(a[1])), StandardCharsets.UTF_8) : "";
+            int hc = m.indexOf("public boolean hasChrome()"); String hcb = hc < 0 ? "" : m.substring(hc, m.indexOf('}', m.indexOf("catch", hc)) + 1);
+            ok("c3 MainActivity grants only CamRule.grant() (both places) and asks CamRule first; hasChrome() looks only at Chrome; the manifest lets the app see only com.android.chrome",
+                count(m, "r.grant(") == 2 && count(m, "r.grant(CamRule.grant())") == 2 && !m.contains("RESOURCE_AUDIO_CAPTURE") && !m.contains("RESOURCE_PROTECTED_MEDIA_ID")
+                && hcb.contains("getApplicationInfo(\"com.android.chrome\", 0).enabled") && !hcb.contains("startActivity")
+                && (man.isEmpty() || (count(man, "<queries>") == 1 && count(man, "<package android:name=") == 1 && man.contains("<package android:name=\"com.android.chrome\" />")
+                    && !man.contains("QUERY_ALL_PACKAGES") && !man.contains("<intent>"))));
         }
         System.out.println(pass + " passed, " + fail + " failed  [LinksTest]");
         if (fail > 0) System.exit(1);

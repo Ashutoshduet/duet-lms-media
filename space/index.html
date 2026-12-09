@@ -363,6 +363,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
 .xr-st.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 55%,transparent)}
 .xr-ctrls{font-family:var(--f-mono);font-size:11.5px;line-height:1.7;color:var(--dust);margin-top:4px}
 .xr-note{font-size:13px;color:var(--faint);border-top:1px solid var(--line);padding-top:12px}
+[data-app][hidden],[data-web][hidden],[data-chrome][hidden],[data-nochrome][hidden]{display:none!important}.appbox{grid-template-columns:1fr}
 .howto{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 @media (max-width:1100px){.howto{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:620px){.howto{grid-template-columns:1fr}}
@@ -2020,11 +2021,18 @@ html[lang="hi"] body,html[lang="hi"] body *{letter-spacing:normal!important}
     <div class="sec"><div class="wrap">
       <div class="sec-head"><h2 class="h2">How to use it</h2><p class="lede">Planet sizes are enlarged and distances squeezed so everything fits in a room. Positions match today's sky, and time keeps running.</p></div>
       <div class="howto">
-        <article><span class="dev">Android phone</span><h3>AR on your floor</h3><ol><li>Open the site in Chrome on a phone with Google Play Services for AR.</li><li>Tap "AR · Place on your floor".</li><li>Sweep the phone slowly over the floor until the ring appears, then tap to place.</li><li>Walk around the model and tap a planet for its facts.</li></ol></article>
+        <article><span class="dev">Android phone</span><h3>AR on your floor</h3><ol><li data-web>Open the site in Chrome on a phone with Google Play Services for AR.</li><li data-web>Tap "AR · Place on your floor".</li><li data-app hidden>In this app, tap "AR · Place on your floor": the lab's web page opens in Chrome (it needs Google Play Services for AR and the internet).</li><li data-app hidden>In Chrome, tap "AR · Place on your floor" again.</li><li>Sweep the phone slowly over the floor until the ring appears, then tap to place.</li><li>Walk around the model and tap a planet for its facts.</li></ol></article>
         <article><span class="dev">Meta Quest &amp; headsets</span><h3>VR headset</h3><ol><li>Open the site in the headset's browser.</li><li>Choose "VR headset" and allow the immersive view.</li><li>Point a controller at a planet and pull the trigger to open its card.</li><li>Grip moves the model, the thumbstick resizes it, A / X changes the speed of time.</li></ol></article>
         <article><span class="dev">Any phone + VR box</span><h3>Phone VR box · Space Lab</h3><ol><li>Tap "Phone VR box · Space Lab". The phone turns sideways and the DUET Space Lab opens.</li><li>Slide it into a Cardboard-style viewer.</li><li>Look at a button: the centre ring fills and presses it. A tap on the screen (or the box's button) presses at once; hold a tap on empty space to fly.</li><li>The menu sits down on your left. If the view drifts, look ahead and tap "Re-centre" before you put the phone in.</li></ol></article>
-        <article><span class="dev">iPhone &amp; Android</span><h3>Camera AR</h3><ol><li>Tap "Camera AR" and allow the camera and motion sensors.</li><li>Hold the phone up: the planets float in front of you.</li><li>Turn around to find the outer planets.</li><li>Tap a planet for its facts.</li></ol></article>
-        <article class="wide"><span class="dev">Gamepad · keyboard · VR-box remote</span><h3>Bluetooth controller</h3><ol><li>Pair the controller in the Bluetooth settings of your Quest, phone or computer.</li><li>Open this site and press any button: a "controller connected" note appears.</li><li>Left stick turns the view, right stick or LT / RT zoom, LB / RB pick the previous or next planet.</li><li>A opens or selects, B goes back, X changes the speed of time, Y resets the view.</li><li>The D-pad moves an orange highlight between buttons and links, so you can use the whole site without touching the screen.</li><li>In Phone VR box mode the A button opens the planet in the centre ring. Press View / Select (or H on a keyboard) for the guide.</li></ol></article>
+        <article><span class="dev" data-web>iPhone &amp; Android</span><span class="dev" data-app hidden>This phone</span><h3>Camera AR</h3><ol><li data-web>Tap "Camera AR" and allow the camera and motion sensors.</li><li data-app hidden>Tap "Camera AR" and allow the camera when the phone asks.</li><li>Hold the phone up: the planets float in front of you.</li><li>Turn around to find the outer planets.</li><li>Tap a planet for its facts.</li></ol></article>
+        <article class="wide"><span class="dev">Gamepad · keyboard · VR-box remote</span><h3>Bluetooth controller</h3><ol><li>Pair the controller in the Bluetooth settings of your Quest, phone or computer.</li><li data-web>Open this site and press any button: a "controller connected" note appears.</li><li data-app hidden>Open this app and press any button: a "controller connected" note appears.</li><li>Left stick turns the view, right stick or LT / RT zoom, LB / RB pick the previous or next planet.</li><li>A opens or selects, B goes back, X changes the speed of time, Y resets the view.</li><li>The D-pad moves an orange highlight between buttons and links, so you can use the whole site without touching the screen.</li><li>In Phone VR box mode the A button opens the planet in the centre ring. Press View / Select (or H on a keyboard) for the guide.</li></ol></article>
+      </div>
+      <div class="hostbox appbox" id="appBox" hidden>
+        <div><h3>AR &amp; VR in this app</h3>
+          <p>Phone VR box, Camera AR and a Bluetooth controller work right here, without the internet.</p>
+          <p data-chrome>AR on your floor opens the lab's web page in Chrome: it needs Chrome with Google Play Services for AR, and the internet.</p>
+          <p data-nochrome hidden>AR on your floor needs Chrome with Google Play Services for AR: it is not on this phone.</p>
+          <p>A VR headset such as Meta Quest opens the same web page in its own browser.</p></div>
       </div>
       <div class="hostbox" id="hostBox">
         <div><h3>Full AR &amp; VR: open the live site</h3>
@@ -2786,6 +2794,9 @@ function openXRApp(kind,go){const pkg="in.duetpower.solarsystem360."+(kind==="mr
 const XR_APP_HANDOFF=/OculusBrowser|Quest/i.test(navigator.userAgent)&&window.isSecureContext;
 /* the Android app (a web view) has no WebXR: AR on the floor opens this page in Chrome, which has it (ARCore) */
 const ANDROID_APP=!!(window.DuetNative&&DuetNative.openExternal);
+/* Google Play 1.1.1: "AR · Place on your floor" (it opens this page in Chrome) only where Chrome is on the phone */
+const HAS_CHROME=ANDROID_APP&&(()=>{try{return typeof DuetNative.hasChrome!=="function"||!!DuetNative.hasChrome()}catch(e){return true}})();
+if(ANDROID_APP){document.querySelectorAll("[data-web]").forEach(e=>{e.hidden=true});document.querySelectorAll("[data-app]").forEach(e=>{e.hidden=false})}
 if(ANDROID_APP)document.querySelectorAll('a[href="#sources"]').forEach(a=>{(a.closest("li")||a).hidden=true}); // (no "Original sources" page inside the Android app)
 function openInChromeAR(){const u="https://ashutoshduet.github.io/duet-lms-media/space/?app=ar";try{if(DuetNative.openChrome)DuetNative.openChrome(u);else DuetNative.openExternal(u)}catch(e){location.href=u}}
 function SaurXR(stage,menuEl,opt){
@@ -3044,7 +3055,7 @@ function SaurXR(stage,menuEl,opt){
     if(m==="camar"){
       try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false})}
       catch(e){stage.classList.remove("xr-full");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});window.removeEventListener("deviceorientation",onOri);
-        toast(EMB?"The camera is blocked inside this preview. Open the site from your own web address to use Camera AR.":"Camera access was refused. Allow the camera for this site in your browser settings, then try again.");return}
+        toast(EMB?"The camera is blocked inside this preview. Open the site from your own web address to use Camera AR.":ANDROID_APP?"The camera was not allowed, so the 3D model stays on the screen. To use Camera AR, allow the camera for Solar System 360 in the phone's Settings → Apps.":"Camera access was refused. Allow the camera for this site in your browser settings, then try again.");return}
       vid.srcObject=stream;vid.hidden=false;vid.play().catch(()=>{});
     }
     if(m==="cardboard"){try{screen.orientation.lock("landscape").catch(()=>{})}catch(e){}wakeOn(true);unlockAudio()}
@@ -3094,11 +3105,12 @@ function SaurXR(stage,menuEl,opt){
    {id:"cardboard",t:"Phone VR box · Space Lab",d:"The whole DUET Space Lab in split-screen 3D for any phone in a Cardboard-style VR box: Solar System, Rocket Shala, Chandrayaan-3. Look at a button to press it, or tap the screen."},
    {id:"camar",t:"Camera AR · any phone",d:"Planets float in your room through the phone camera. Works on iPhone and Android."}
   ];
+  if(ANDROID_APP&&!QUEST){const AD={ar:"Opens this lab's web page in Chrome, which puts the model on your floor. Needs Chrome with Google Play Services for AR, and the internet.",vr:"For Meta Quest and other headsets: open the lab's web page in the headset's browser. On this phone, use the Phone VR box.",camar:"Planets float in your room through this phone's camera. The picture stays on the phone: nothing is recorded or sent."};MODES.forEach(m=>{if(AD[m.id])m.d=AD[m.id]})}
   const st={ar:"wait",vr:"wait",cardboard:"ok",camar:"wait"};
   function renderMenu(){
     if(!menuEl)return;
     const lab={ok:"Ready",wait:"Checking…",no:"Not on this device",host:"Needs your website",https:"Needs https://",app:"Opens the VR app",appmr:"Opens the MR app",chrome:"Opens in Chrome (internet)",box:"In the app: use Phone VR box ↓"};
-    menuEl.innerHTML=MODES.map(m=>{const s0=st[m.id],ok=s0==="ok"||s0==="app"||s0==="chrome";return `<button type="button" class="xr-mode" data-mode="${m.id}" ${ok?"":"disabled"}><b>${m.t}</b><span class="xr-st ${ok?"ok":""}">${lab[s0==="app"&&m.id==="ar"?"appmr":s0]}</span><span class="d">${m.d}</span></button>`}).join("")+
+    menuEl.innerHTML=MODES.filter(m=>st[m.id]!=="nochrome").map(m=>{const s0=st[m.id],ok=s0==="ok"||s0==="app"||s0==="chrome";return `<button type="button" class="xr-mode" data-mode="${m.id}" ${ok?"":"disabled"}><b>${m.t}</b><span class="xr-st ${ok?"ok":""}">${lab[s0==="app"&&m.id==="ar"?"appmr":s0]}</span><span class="d">${m.d}</span></button>`}).join("")+
       (QUEST?`<p class="xr-ctrls"><b>VR Space Lab:</b> a lobby with the DUET STEM Solar System and Rocket Shala. Point and pull the trigger, or pinch with your fingers · left stick fly · right stick turn · hold the trigger on empty space to fly that way · B back · Y hand menu (lobby, narration English / हिंदी / off)<br><b>Mixed reality:</b> trigger or pinch: open a planet · the panel below it: speed, − smaller, + bigger, bring back, exit (works with bare hands) · grip move · thumbstick resize · A/X speed · B/Y bring it back</p>`:"");
   }
   if(menuEl)menuEl.addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b||b.disabled)return;const m=b.dataset.mode;if(st[m]==="app"){openXRApp(m==="ar"?"mr":"vr");return}if(st[m]==="chrome"){openInChromeAR();return}if(m==="ar"||m==="vr")startXR(m,e.isTrusted);else enterLook(m)});
@@ -3112,7 +3124,7 @@ function SaurXR(stage,menuEl,opt){
     st.vr=vr?"ok":(EMB?"host":(!secure?"https":"no"));
     st.camar=EMB?"host":(!secure?"https":(cam?"ok":"no"));
     if(QUEST&&!EMB&&secure){if(!vr)st.vr="app";if(!ar)st.ar="app"}
-    if(ANDROID_APP&&!QUEST){if(!ar)st.ar="chrome";if(!vr)st.vr="box"} // the Android app has no WebXR: AR opens in Chrome, VR is the VR box mode
+    if(ANDROID_APP&&!QUEST){if(!ar)st.ar=HAS_CHROME?"chrome":"nochrome";if(!vr)st.vr="box"} // the Android app has no WebXR: AR opens in Chrome (no Chrome: no AR card), VR is the VR box mode
     renderMenu();if(opt.onStatus)opt.onStatus({...st});
   })();
 
@@ -3252,7 +3264,8 @@ function SaurXR(stage,menuEl,opt){
     enter:kind=>startXR(kind==="mr"?"ar":kind,true),
     look:kind=>enterLook(kind),mode:()=>mode,exitApp,quality:()=>({pr:R.getPixelRatio(),level:bq,levels:BQ,fail:bqFail.slice()}),
     presenting:()=>R.xr.isPresenting,
-    space:()=>SPACE
+    space:()=>SPACE,
+    state:()=>({mode,gyro:look.gyro,needCal:look.needCal,q:look.q.toArray().map(v=>Math.round(v*1000)/1000),cal:look.cal.toArray().map(v=>Math.round(v*1000)/1000),orb:{th:+orb.th.toFixed(3),ph:+orb.ph.toFixed(3),rT:+orb.rT.toFixed(3)},sel:!!sel,speed:bSpeed.textContent,center:!bCenter.hidden,video:!vid.hidden&&!!vid.srcObject,hub:!!(SPACE&&SPACE.H&&SPACE.H.scene),gaze:!!(SPACE&&SPACE.H&&SPACE.H.gazeMode)}) // (read-only, for tests)
   };
 }
 
@@ -8569,6 +8582,7 @@ let EMB=true;try{EMB=window.top!==window.self}catch(e){EMB=true}
 let XR=null;
 function openXR(){
   $("#hostBox").hidden=!EMB;
+  {const ab=$("#appBox");if(ab){ab.hidden=!ANDROID_APP;ab.querySelector("[data-chrome]").hidden=!HAS_CHROME;ab.querySelector("[data-nochrome]").hidden=HAS_CHROME}}
   if(!HAS3D){$("#xrStage").innerHTML=`<div class="xr" style="display:grid;place-items:center;padding:24px;text-align:center;color:var(--dust)">The 3D view needs WebGL, which is turned off in this browser.</div>`;return}
   if(!XR){
     $("#xrNote").textContent=EMB?"You're viewing the preview. Modes marked “Needs your website” switch on once the site runs from your own https:// address (see below).":"Modes marked “Not on this device” need other hardware: floor AR needs an ARCore Android phone in Chrome, and VR needs a WebXR headset.";

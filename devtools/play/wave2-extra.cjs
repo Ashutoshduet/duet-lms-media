@@ -10,7 +10,17 @@
 //           r2 Hand in and "⬇ Install" are not shown inside the Android app (both are on the web)
 //           r3 Sensor log inside the app, offline: it opens and starts; its CSV button copies the log (3 languages)
 //           r4 a live class with no internet: joining fails with a message, not an error (the app keeps working)
-//   space   p1 the Venus gallery card is NASA's Mariner 10 view (PIA23791) and the 177-photo count is true; no Venera file
+//   space   p2 AR & VR page in the app (en, hi, hg): "AR · Place on your floor" opens the live page in Chrome (its note: Chrome with
+//              Google Play Services for AR, internet); VR headset points to the Phone VR box; Phone VR box and Camera AR ready;
+//              the app's own box and how-to lines (no "preview" host box)
+//           p3 no Chrome on the phone: no AR card, and the app's box says AR needs Chrome
+//           p4 Phone VR box (800 × 450, sideways): the Space Lab in gaze mode; motion sensors (deviceorientation) turn the
+//              view, a sideways screen (angle 90) is taken into account, Re-centre and the controller's Start re-centre
+//           p5 Bluetooth controller (an emulated standard gamepad): connected note, RB / LB planet cards, X speed, left
+//              stick turns the model, Y resets the view, D-pad moves the highlight between buttons
+//           p6 Camera AR: with a (fake) camera the planets sit over the camera picture and ✕ Exit stops it; refused, the
+//              3D model stays and a note in English, हिन्दी and Hinglish says how to allow the camera
+//           p1 the Venus gallery card is NASA's Mariner 10 view (PIA23791) and the 177-photo count is true; no Venera file
 //              is inside the app
 // env: ASSETS, WORK, APP, APPVER (as quest-smoke.cjs)
 const fs = require('fs'), path = require('path');
@@ -113,7 +123,95 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
         JSON.stringify({ st, sheet: sheet.replace(/\s+/g, ' ').slice(0, 260), still, tried: [...new Set(out)] }));
       errs.push(...p.errs); await ctx.close(); }
   }
-  if (APP === 'space') {
+  const xrOpen = async (p) => run(p, "location.hash = '#xr'; await new Promise((r) => setTimeout(r, 2500)); for (let i = 0; i < 20 && !(typeof XR !== 'undefined' && XR && XR.status && XR.status().ar !== 'wait'); i++) await new Promise((r) => setTimeout(r, 300)); return typeof XR !== 'undefined' && !!XR");
+  const cards = (p) => p.evaluate(() => [...document.querySelectorAll('#xrModes [data-mode]')].map((b) => ({ m: b.dataset.mode, dis: b.disabled, t: b.innerText.replace(/\s+/g, ' ').trim() })));
+  const shown = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('[hidden]') && getComputedStyle(e).display !== 'none').map((e) => e.innerText.replace(/\s+/g, ' ').trim()), sel);
+  if (APP === 'space' && want('p2')) {
+    const out = {};
+    for (const l of ['en', 'hi', 'hg']) {
+      const { ctx, p } = await open({ name: 'x-xr-' + l, ...full }); await setLang(p, l); await xrOpen(p); await sleep(800);
+      const st = await p.evaluate(() => XR.status()); const c = await cards(p);
+      const box = await shown(p, '#appBox h3, #appBox p'), how = await shown(p, '.howto li, .howto .dev'), host = await p.evaluate(() => document.getElementById('hostBox').hidden);
+      if (l === 'en') { await p.locator('#xrModes [data-mode=ar]').click(); await sleep(500); out.opened = await p.evaluate(() => window.__opened || null); }
+      out[l] = { st, c, box, how: how.filter((x) => /Chrome|this app|ऐप|app mein|phone asks|फ़ोन पूछे|phone pooche|This phone|यह फ़ोन|Yeh phone/.test(x)), host }; out[l].errs = p.errs.slice(0, 2); errs.push(...p.errs); await ctx.close();
+    }
+    const W = { en: [/Opens in Chrome \(internet\)/, /Needs Chrome with Google Play Services for AR, and the internet/, /In the app: use Phone VR box/, /AR & VR in this app/, /In Chrome, tap "AR · Place on your floor" again/],
+      hi: [/Chrome में खुलता है \(इंटरनेट\)/, /Google Play Services for AR वाला Chrome और इंटरनेट चाहिए/, /ऐप में: फ़ोन VR बॉक्स/, /इस ऐप में AR और VR/, /Chrome में फिर से/],
+      hg: [/Chrome mein khulta hai \(internet\)/, /Google Play Services for AR wala Chrome aur internet chahiye/, /App mein: Phone VR box/, /Is app mein AR aur VR/, /Chrome mein phir se/] };
+    const good = (l) => { const o = out[l], all = JSON.stringify([o.c, o.box, o.how]); const by = (m) => o.c.find((x) => x.m === m) || {};
+      return o.st.ar === 'chrome' && o.st.vr === 'box' && o.st.cardboard === 'ok' && o.st.camar === 'ok' && !by('ar').dis && by('vr').dis && !by('cardboard').dis && !by('camar').dis && o.host && o.box.length >= 4 && W[l].every((re) => re.test(all)) && !o.errs.length; };
+    ok('p2 AR & VR in the app (en, hi, hg): AR opens the live page in Chrome (with its Chrome + Google Play Services for AR + internet note), VR headset → Phone VR box, Phone VR box and Camera AR ready, the app\'s own box and how-to lines, no preview box',
+      ['en', 'hi', 'hg'].every(good) && out.opened === 'https://ashutoshduet.github.io/duet-lms-media/space/?app=ar', JSON.stringify(out));
+  }
+  if (APP === 'space' && want('p3')) {
+    const { ctx, p } = await open({ name: 'x-xr-nochrome', store: full.store, route: async (c) => { await full.route(c); await c.addInitScript(() => { window.DuetNative.hasChrome = () => false; }); } });
+    await xrOpen(p); await sleep(800); const st = await p.evaluate(() => XR.status()), c = await cards(p), box = await shown(p, '#appBox p');
+    ok('p3 no Chrome on the phone: no AR card (the other three stay), and the app\'s box says AR on the floor needs Chrome', st.ar === 'nochrome' && !c.some((x) => x.m === 'ar') && c.length === 3 && box.some((x) => /needs Chrome with Google Play Services for AR: it is not on this phone/.test(x)) && !box.some((x) => /opens the lab's web page in Chrome/.test(x)) && !p.errs.length,
+      JSON.stringify({ st, c: c.map((x) => x.m), box, errs: p.errs.slice(0, 2) }));
+    errs.push(...p.errs); await ctx.close();
+  }
+  const ori = (p, a, b, g) => p.evaluate(([a, b, g]) => { window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: a, beta: b, gamma: g, absolute: false })); }, [a, b, g]);
+  if (APP === 'space' && want('p4')) {
+    const r = {};
+    for (const angle of [0, 90]) {
+      const { ctx, p } = await open({ name: 'x-box-' + angle, vp: { width: 800, height: 450 }, dsf: 2, store: full.store, route: async (c) => { await full.route(c); if (angle) await c.addInitScript((a) => { try { Object.defineProperty(screen.orientation, 'angle', { get: () => a, configurable: true }); } catch (e) {} }, angle); } });
+      await xrOpen(p); await p.locator('#xrModes [data-mode=cardboard]').click(); await sleep(2500);
+      const s0 = await p.evaluate(() => XR.state());
+      await ori(p, 0, 80, 0); await sleep(200); const s1 = await p.evaluate(() => XR.state());
+      await ori(p, 40, 80, 0); await sleep(200); const s2 = await p.evaluate(() => XR.state());
+      const cBtn = await p.evaluate(() => { const b = document.querySelector('#xrStage [data-x=center]'); return !!b && !b.hidden; });
+      await p.evaluate(() => document.querySelector('#xrStage [data-x=center]').click()); const s3 = await p.evaluate(() => XR.state());
+      await ori(p, 40, 80, 0); await sleep(200); const s4 = await p.evaluate(() => XR.state());
+      r[angle] = { mode: s0.mode, hub: s0.hub, gaze: s0.gaze, gyro0: s0.gyro, gyro1: s1.gyro, q1: s1.q, q2: s2.q, cBtn, needCalAfterBtn: s3.needCal, needCalAfterEv: s4.needCal, calChanged: JSON.stringify(s4.cal) !== JSON.stringify(s1.cal), errs: p.errs.slice(0, 2) };
+      errs.push(...p.errs); await ctx.close();
+    }
+    const a = r[0], b = r[90];
+    ok('p4 Phone VR box (800 × 450): the Space Lab in gaze mode; the motion sensors turn the view; a sideways screen (angle 90) is taken into account; Re-centre re-centres on the next reading',
+      a.mode === 'cardboard' && a.hub && a.gaze && !a.gyro0 && a.gyro1 && JSON.stringify(a.q1) !== JSON.stringify(a.q2) && a.cBtn && a.needCalAfterBtn && !a.needCalAfterEv && a.calChanged
+      && b.gyro1 && JSON.stringify(b.q1) !== JSON.stringify(a.q1) && !a.errs.length && !b.errs.length, JSON.stringify(r));
+  }
+  const PADINIT = () => { window.__pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+    try { Object.defineProperty(navigator, 'getGamepads', { value: () => [window.__pad], configurable: true }); } catch (e) {} };
+  const padOn = (p) => p.evaluate(() => { const e = new Event('gamepadconnected'); Object.defineProperty(e, 'gamepad', { value: window.__pad }); window.dispatchEvent(e); });
+  const press = async (p, i, ms = 180) => { await p.evaluate((i) => { const b = window.__pad.buttons[i]; b.pressed = true; b.value = 1; window.__pad.timestamp++; }, i); await sleep(ms); await p.evaluate((i) => { const b = window.__pad.buttons[i]; b.pressed = false; b.value = 0; window.__pad.timestamp++; }, i); await sleep(ms); };
+  if (APP === 'space' && want('p5')) {
+    const { ctx, p } = await open({ name: 'x-pad', store: full.store, route: async (c) => { await full.route(c); await c.addInitScript(PADINIT); } });
+    await xrOpen(p); await sleep(500); await padOn(p); await sleep(600);
+    const note = await p.evaluate(() => { const t = document.getElementById('padToast'), c = document.getElementById('padChip'); return { toast: t && !t.hidden ? t.innerText : '', chip: !!c && !c.hidden }; });
+    const s0 = await p.evaluate(() => XR.state());
+    await press(p, 5); const s1 = await p.evaluate(() => XR.state());          // RB: next planet card
+    await press(p, 2); const s2 = await p.evaluate(() => XR.state());          // X: speed of time
+    await p.evaluate(() => { window.__pad.axes[0] = 0.95; }); await sleep(700); await p.evaluate(() => { window.__pad.axes[0] = 0; }); await sleep(200); const s3 = await p.evaluate(() => XR.state()); // left stick
+    await press(p, 3); await sleep(300); const s4 = await p.evaluate(() => XR.state());   // Y: reset the view
+    await press(p, 13); const f1 = await p.evaluate(() => { const e = document.querySelector('.padfocus'); return e ? (e.innerText || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 40) : null; });
+    await press(p, 15); const f2 = await p.evaluate(() => { const e = document.querySelector('.padfocus'); return e ? (e.innerText || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 40) : null; });
+    ok('p5 Bluetooth controller (an emulated standard gamepad): "connected" note and the guide chip; RB opens a planet card; X changes the speed of time; the left stick turns the model; Y resets the view; the D-pad moves the highlight between buttons',
+      /connected/.test(note.toast) && note.chip && !s0.sel && s1.sel && s2.speed !== s1.speed && s3.orb.th !== s2.orb.th && s4.orb.th === 0.5 && !!f1 && !!f2 && f1 !== f2 && !p.errs.length,
+      JSON.stringify({ note, s0: [s0.sel, s0.speed, s0.orb], s1: [s1.sel, s1.speed], s2: s2.speed, s3: s3.orb, s4: s4.orb, f1, f2, errs: p.errs.slice(0, 2) }));
+    errs.push(...p.errs); await ctx.close();
+  }
+  if (APP === 'space' && want('p6')) {
+    const r = {};
+    { const urls = []; const { ctx, p } = await open({ name: 'x-cam', urls, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], store: full.store, route: async (c) => { await full.route(c); await c.grantPermissions(['camera'], { origin: 'https://appassets.androidplatform.net' }); } });
+      await xrOpen(p); await p.locator('#xrModes [data-mode=camar]').click(); await sleep(2500);
+      const s1 = await p.evaluate(() => XR.state()); const vid = await p.evaluate(() => { const v = document.querySelector('#xrStage video'); return v ? { w: v.videoWidth, h: v.videoHeight, live: !!(v.srcObject && v.srcObject.getVideoTracks()[0] && v.srcObject.getVideoTracks()[0].readyState === 'live'), audio: v.srcObject ? v.srcObject.getAudioTracks().length : -1 } : null; });
+      await p.evaluate(() => document.querySelector('#xrStage [data-x=exit]').click()); await sleep(600); const s2 = await p.evaluate(() => XR.state());
+      const out = urls.filter((u) => !u.startsWith('https://appassets.androidplatform.net/') && !/^(data|blob):/.test(u));
+      r.allowed = { mode: s1.mode, video: s1.video, center: s1.center, vid, after: [s2.mode, s2.video], out: out.slice(0, 3), errs: p.errs.slice(0, 2) }; errs.push(...p.errs); await ctx.close(); }
+    for (const l of ['en', 'hi', 'hg']) {
+      const { ctx, p } = await open({ name: 'x-camno-' + l, store: full.store, route: async (c) => { await full.route(c); await c.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')); }); } });
+      await setLang(p, l); await xrOpen(p); await p.locator('#xrModes [data-mode=camar]').click(); await sleep(1200);
+      const s = await p.evaluate(() => XR.state()); const t = await p.evaluate(() => { const e = document.querySelector('#xrStage .xr-toast'); return e && !e.hidden ? e.innerText : ''; });
+      const cv = await p.evaluate(() => { const c = document.querySelector('#xrStage canvas'); const q = c && c.getBoundingClientRect(); return !!(q && q.width > 100 && q.height > 100); });
+      r[l] = { mode: s.mode, video: s.video, toast: t, cv, errs: p.errs.slice(0, 2) }; errs.push(...p.errs); await ctx.close();
+    }
+    const T = { en: /The camera was not allowed, so the 3D model stays on the screen\. To use Camera AR, allow the camera for Solar System 360/, hi: /कैमरे की अनुमति नहीं मिली, इसलिए 3D मॉडल स्क्रीन पर ही रहेगा/, hg: /Camera ki permission nahi mili, isliye 3D model screen par hi rahega/ };
+    const A = r.allowed;
+    ok('p6 Camera AR: with a camera (Chromium\'s fake camera) the planets sit over the live camera picture (video only, no sound), Re-centre is there, ✕ Exit stops it, nothing leaves the app; refused: the 3D model stays and the note in English, हिन्दी and Hinglish says how to allow the camera',
+      A.mode === 'camar' && A.video && A.center && A.vid && A.vid.live && A.vid.audio === 0 && A.after[0] === 'preview' && !A.after[1] && !A.out.length && !A.errs.length
+      && ['en', 'hi', 'hg'].every((l) => r[l].mode === 'preview' && !r[l].video && T[l].test(r[l].toast) && r[l].cv && !r[l].errs.length), JSON.stringify(r));
+  }
+  if (APP === 'space' && want('p1')) {
     const { ctx, p } = await open({ name: 'x-gallery', ...full });
     const r = await run(p, `location.hash = '#gallery'; await new Promise((r) => setTimeout(r, 1500));
       const v = PHOTOS.filter((x) => /img\\/venus\\//.test(x.file)); const m = PHOTOS.find((x) => x.file === 'img/venus/mariner10-venus.jpg');

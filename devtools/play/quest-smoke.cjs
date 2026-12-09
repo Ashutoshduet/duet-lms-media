@@ -87,7 +87,7 @@ async function serve(ctx, o) {
 }
 async function open(o = {}) {
   const dir = path.join(W, 'q3-' + APP + '-' + (o.name || 'smoke')); fs.rmSync(dir, { recursive: true, force: true });
-  const ctx = await chromium.launchPersistentContext(dir, { viewport: o.vp || { width: 960, height: 540 }, deviceScaleFactor: o.dsf || 1, isMobile: true, hasTouch: true, args: ARGS, locale: 'en-IN' });
+  const ctx = await chromium.launchPersistentContext(dir, { viewport: o.vp || { width: 960, height: 540 }, deviceScaleFactor: o.dsf || 1, isMobile: true, hasTouch: true, args: ARGS.concat(o.args || []), locale: 'en-IN' }); // (o.args: e.g. a fake camera)
   await serve(ctx, o); if (o.route) await o.route(ctx); // (Playwright: the route added last is tried first)
   const p = ctx.pages()[0] || await ctx.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
   if (o.store) await p.addInitScript((s) => { for (const [k, v] of Object.entries(s)) try { if (!localStorage.getItem('__seeded')) localStorage.setItem(k, v); } catch (e) {} try { localStorage.setItem('__seeded', '1'); } catch (e) {} }, o.store);
