@@ -7,7 +7,7 @@
 //              line whole (it scrolls after that)
 //   robotics r1 🔌 Real board inside the Android app: the button is there and says, in English, हिन्दी and Hinglish, that
 //              the app cannot use a USB board (use Chrome or Edge on a computer); no install or run steps, no error
-//           r2 Hand in is not shown inside the Android app (it is on the web)
+//           r2 Hand in and "⬇ Install" are not shown inside the Android app (both are on the web)
 //           r3 Sensor log inside the app, offline: it opens and starts; its CSV button copies the log (3 languages)
 //           r4 a live class with no internet: joining fails with a message, not an error (the app keeps working)
 //   space   p1 the Venus gallery card is NASA's Mariner 10 view (PIA23791) and the 177-photo count is true; no Venera file
@@ -83,8 +83,8 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
         ['en', 'hi', 'hg'].every((l) => out[l].btn && want[l].test(out[l].why || '') && !out[l].steps && out[l].where && !out[l].errs.length), JSON.stringify(out)); }
     if (want('r2')) { const r = {};
       for (const web of [false, true]) { const { ctx, p } = await R.open('en', 'lesson=blink', { name: 'x-hand' + (web ? 'w' : ''), web }); if ((await R.gate(p)).active) await R.toDemo(p);
-        r[web ? 'web' : 'android'] = await p.evaluate(() => { const b = document.getElementById('b-handin'); return b ? !b.hidden && !!b.offsetParent : null; }); errs.push(...p.errs); await ctx.close(); }
-      ok('r2 Hand in is not shown inside the Android app (no second window there); the web keeps it', r.android === false && r.web === true, JSON.stringify(r)); }
+        r[web ? 'web' : 'android'] = await p.evaluate(() => { const b = document.getElementById('b-handin'), i = document.getElementById('b-inst'); return { handin: b ? !b.hidden && !!b.offsetParent : null, install: i ? !!i.offsetParent : null }; }); errs.push(...p.errs); await ctx.close(); }
+      ok('r2 Hand in and "⬇ Install" are not shown inside the Android app (no second window there; the app is installed); the web keeps both as before', r.android.handin === false && r.android.install === false && r.web.handin === true && r.web.install === true, JSON.stringify(r)); }
     if (want('r3')) { const out = {};
       for (const l of ['en', 'hi', 'hg']) {
         const { ctx, p } = await R.open(l, 'lesson=blink', { name: 'x-sl-' + l }); await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://appassets.androidplatform.net' });
