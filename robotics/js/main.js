@@ -30,6 +30,8 @@ import { install31 } from './app31.js'; // batch 31: the SIM800L's live line
 import { installSchool } from './schoolui.js';
 import { installClass } from './classlive.js'; // the teacher's live class (class/ page): join with the class code and roll number // the school layer: students, scores and stars, classes, certificates, the parents' portfolio
 import { installHandIn } from './handin.js'; // Build 17: Hand in to my LMS (the sketch and a picture of the bench, through the LMS's own page)
+import { installRealBoard } from './realboard.js'; // Build 22: Send to my real board (Uno, classic Nano, ESP32 over the USB cable; realboard.js, rblink.js, rbflash.js)
+import { installSensorLog } from './senslog.js'; // Build 22: the Sensor log (a pin or a printed number over time: table, graph, CSV)
 import { installCard } from './projectcard.js'; // the project card: what you need, how to connect, the code explained, what you learn (and a quiz)
 import { installGuide } from './guide.js'; // where each part and wire goes: a picture of the finished project, Show me, Build it all
 import { installLive } from './live.js'; // 👁 What's happening: the wires light up with voltage, every pin's level, what just changed
@@ -97,6 +99,7 @@ class App {
     installSchool(this); // the school layer (schoolui.js)
     installCard(this); // the project card (projectcard.js)
     installHandIn(this); // Build 17: "Hand in" in the run bar (handin.js)
+    installRealBoard(this); installSensorLog(this); // Build 22: "Real board" in the run bar, "Sensor log" beside the Code / Serial Monitor tabs
     installGuide(this); installLive(this); installHome(this); // the guide on the step card (guide.js), What's happening (live.js), the library (home.js)
     installHelper(this); // the helper (helper.js)
     installClass(this); // the live class (classlive.js)
