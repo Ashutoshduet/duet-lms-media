@@ -8,7 +8,7 @@
 //   robotics r1 🔌 Real board inside the Android app: the button is there and says, in English, हिन्दी and Hinglish, that
 //              the app cannot use a USB board (use Chrome or Edge on a computer); no install or run steps, no error
 //           r2 Hand in is not shown inside the Android app (it is on the web)
-//           r3 Sensor log inside the app, offline: it logs from the 360 bench and its CSV button copies the CSV (3 languages)
+//           r3 Sensor log inside the app, offline: it opens and starts; its CSV button copies the log (3 languages)
 //           r4 a live class with no internet: joining fails with a message, not an error (the app keeps working)
 //   space   p1 the Venus gallery card is NASA's Mariner 10 view (PIA23791) and the 177-photo count is true; no Venera file
 //              is inside the app
@@ -101,7 +101,7 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
         out[l].errs = p.errs.slice(0, 2); errs.push(...out[l].errs); await ctx.close();
       }
       const lab = { en: /^⧉ Copy CSV$/, hi: /^⧉ CSV कॉपी कीजिए$/, hg: /^⧉ CSV copy kijiye$/ }, tst = { en: /CSV copied/, hi: /CSV कॉपी हो गई/, hg: /CSV copy ho gayi/ };
-      ok('r3 Sensor log inside the app, offline: it logs the 360 bench, and its CSV button copies the CSV ("Copy CSV" / "CSV copied") in English, हिन्दी and Hinglish',
+      ok('r3 Sensor log inside the app, offline: it opens and starts, and its CSV button copies the log ("Copy CSV" / "CSV copied") in English, हिन्दी and Hinglish',
         ['en', 'hi', 'hg'].every((l) => out[l].btn && out[l].open && out[l].rows >= 2 && lab[l].test(out[l].label || '') && tst[l].test(out[l].toast) && /,/.test(out[l].clip) && !out[l].errs.length), JSON.stringify(out)); }
     if (want('r4')) { const { ctx, p } = await R.open('en', 'lesson=blink', { name: 'x-cls' }); if ((await R.gate(p)).active) await R.toDemo(p); const urls = []; ctx.on('request', (q) => urls.push(q.url()));
       await p.evaluate(() => app.cls.link.join('4321', '12')); let st = {};
