@@ -152,7 +152,7 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
     const W = { en: [/Opens in Chrome \(internet\)/, /Needs Chrome with Google Play Services for AR, and the internet/, /In the app: use Phone VR box/, /AR & VR in this app/, /In Chrome, tap "AR · Place on your floor" again/],
       hi: [/Chrome में खुलता है \(इंटरनेट\)/, /Google Play Services for AR वाला Chrome और इंटरनेट चाहिए/, /ऐप में: फ़ोन VR बॉक्स/, /इस ऐप में AR और VR/, /Chrome में फिर से/],
       hg: [/Chrome mein khulta hai \(internet\)/, /Google Play Services for AR wala Chrome aur internet chahiye/, /App mein: Phone VR box/, /Is app mein AR aur VR/, /Chrome mein phir se/] };
-    const good = (l) => { const o = out[l], all = JSON.stringify([o.c, o.box, o.how]); const by = (m) => o.c.find((x) => x.m === m) || {};
+    const good = (l) => { const o = out[l], all = [...o.c.map((x) => x.t), ...o.box, ...o.how].join(' | '); const by = (m) => o.c.find((x) => x.m === m) || {};
       return o.st.ar === 'chrome' && o.st.vr === 'box' && o.st.cardboard === 'ok' && o.st.camar === 'ok' && !by('ar').dis && by('vr').dis && !by('cardboard').dis && !by('camar').dis && o.host && o.box.length >= 4 && W[l].every((re) => re.test(all)) && !o.errs.length; };
     ok('p2 AR & VR in the app (en, hi, hg): AR opens the live page in Chrome (with its Chrome + Google Play Services for AR + internet note), VR headset → Phone VR box, Phone VR box and Camera AR ready, the app\'s own box and how-to lines, no preview box',
       ['en', 'hi', 'hg'].every(good) && out.opened === 'https://ashutoshduet.github.io/duet-lms-media/space/?app=ar', JSON.stringify(out));
