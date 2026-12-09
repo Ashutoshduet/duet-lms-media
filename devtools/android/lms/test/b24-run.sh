@@ -6,7 +6,7 @@
 #                                   local test LMS in $HOME/b24/site with a test database (random passwords)
 #   b24-run.sh jvm                  the app's Java logic on this computer's JVM (LmsTest: Build 8 + Build 24 b1–b30)
 #   b24-run.sh php                  the server checks of the app (php-check.cjs: request ids once, offline minutes)
-#   b24-run.sh e2e <part>           the app's browser test (app-e2e.cjs + emu.cjs): a…h (Build 8), i…l (Build 24)
+#   b24-run.sh e2e <part>           the app's browser test (app-e2e.cjs + emu.cjs): a…h (Build 8), i…l (Build 24), m (shots)
 #   b24-run.sh qr <part>            the website's sheet codes (qr-e2e.cjs): q, r, s
 #   b24-run.sh shots                copy the screenshots and PDFs to ~/Downloads/DUET-Quest/b24-shots
 #   b24-run.sh sums <dir>           check SHA256SUMS.txt in a deploy folder

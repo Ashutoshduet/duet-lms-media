@@ -30,6 +30,7 @@
 //           device with no internet finds the teacher, a wrong code is refused, every lesson comes from the teacher's
 //           device; the share QR opens the join screen filled in
 //   PART=l  sheet codes in the app: a worksheet link opens its lesson, a lab chart its Robotics Lab 360 project, a typed code
+//   PART=m  screenshots: the panel (children, reminders, classroom share) and the join screen, phone / tablet / panel, 3 languages
 // env: SITE (local LMS dir with api/), LOCAL (its http://127.0.0.1:port), APPJS (duet-app.js), WORK (profile, store,
 //      state), VIDEO (a short WebM), ACC (JSON of the test accounts from testdb.php), PHP (command that runs a PHP file),
 //      SHOTS (screenshot dir)
@@ -746,6 +747,29 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     ok('l3 the "Open a sheet code" box: an unknown code says so, a typed code (any case) opens its lesson', /No sheet/i.test(badC) && /#\/lesson\/act-servo/.test(await p.evaluate(() => location.hash)), `${code} ${badC}`);
     ok('l4 no page errors', !p.errs.length, p.errs.join(' / '));
     await ctx.close();
+  }
+  if (PARTS.includes('m')) {
+    // screenshots of the Build 24 screens: phone, 10" tablet, 1920×1080 panel, in English, हिन्दी and Hinglish
+    for (const [l, hl] of [['en', 'en'], ['hi', 'hi'], ['hng', 'en-IN']]) {
+      for (const [vp, nm, mobile] of [[{ width: 412, height: 915 }, 'phone', true], [{ width: 800, height: 1280 }, 'tablet', true], [{ width: 1920, height: 1080 }, 'panel', false]]) {
+        const { ctx, emu, p } = await open('b24m-' + nm, { vp, mobile, lang: l });
+        emu.b24.list = [{ id: 'p0', name: 'Asha', c: 0 }, { id: 'pbina01', name: 'Bina', c: 1 }]; emu.b24.lock = '2468'; emu.b24.rem = { on: true, qOn: true, qFrom: 1260, qTo: 420 }; emu.perm = true; emu.saveB24();
+        await signIn(p, ACC.stu);
+        await p.evaluate(([x, y]) => { localStorage.setItem('duetlms.lang', x); document.documentElement.lang = y; }, [l, hl]);
+        await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('duet-app'); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put([{ days: 62, t: '10:30', n: 'Science' }, { days: 20, t: '14:00', n: 'Robotics club' }], 'tt'); t.oncomplete = ok; }; }));
+        await p.goto(LMS + '#/course/' + COURSE); await p.waitForTimeout(2500);
+        await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=kids]');
+        for (const sec of ['kids', 'rem', 'share']) await p.locator(`#duet-panel details[data-sec=${sec}] summary`).click().catch(() => {});
+        await p.waitForTimeout(800);
+        await p.screenshot({ path: path.join(SHOTS, `b24-m-panel-${nm}-${l}.png`) });
+        await p.locator('#duet-panel [data-k=close]').click().catch(() => {});
+        emu.teacher = null; emu.found = [{ name: 'DUET LMS A1B2', host: '192.168.1.5', port: 8765, t: 'Motors & Actuators' }];
+        await p.goto(LMS + '?go=s.192.168.1.5:8765.ACDEFH34'); await p.waitForSelector('#duet-share [data-in=code]', { timeout: 10000 }).catch(() => {});
+        await p.screenshot({ path: path.join(SHOTS, `b24-m-join-${nm}-${l}.png`) });
+        ok(`m1 [${l} ${nm}] screens drawn without page errors`, !p.errs.length, p.errs.join(' / '));
+        await ctx.close();
+      }
+    }
   }
   const n = res.filter((x) => x).length;
   console.log(`${n} passed, ${res.length - n} failed  [${PARTS.join(',')}] ${Math.round((Date.now() - t0) / 1000)}s`);
