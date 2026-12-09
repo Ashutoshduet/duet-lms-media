@@ -1,6 +1,6 @@
 // Google Play wave 2 (Build 25) – extra checks of the app's files as they are inside the APK, on top of quest-smoke.cjs
 // (same address, same stubbed bridge, NO internet). APP picks the set:
-//   drone   d1 the code screen's free-demo line in English, हिन्दी and Hinglish ("Gaon ka map, camera drone, free flight")
+//   drone   d1 (without SIZES) the code screen's free-demo line in English, हिन्दी and Hinglish ("Gaon ka map, camera drone, free flight")
 //           d2 phones held sideways (16:9 and 20:9): the task list of every mission ends above the right stick's
 //              PITCH · ROLL label (full version switched on in this browser only with a made-up test code)
 //   body    b1 Brain lab on an 800 × 450 phone held sideways in Hinglish: the 8 buttons fit and the step text shows its 4th
@@ -21,12 +21,13 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
 (async () => {
   const errs = [];
   if (APP === 'drone') {
-    { const { ctx, p } = await open({ name: 'x-demo' }); const out = {};
+    if (!process.env.SIZES) { const { ctx, p } = await open({ name: 'x-demo' }); const out = {};
       for (const l of ['en', 'hi', 'hg']) { await setLang(p, l); await p.evaluate((l) => { DuetGate.o.lang = () => l; DuetGate.state = 'need'; DuetGate.open('start'); }, l); await sleep(400); out[l] = (await gate(p)).alt.replace(/\s+/g, ' '); await toDemo(p); }
       ok('d1 the free-demo line on the code screen: en "Village map, camera drone, free flight", hi "गाँव का नक्शा, कैमरा ड्रोन, फ़्री फ़्लाइट", hg "Gaon ka map, camera drone, free flight"',
         /Village map, camera drone, free flight/.test(out.en) && /गाँव का नक्शा, कैमरा ड्रोन, फ़्री फ़्लाइट/.test(out.hi) && /Gaon ka map, camera drone, free flight/.test(out.hg), JSON.stringify(out));
       errs.push(...p.errs); await ctx.close(); }
-    const sizes = [[640, 360], [732, 412], [800, 450], [854, 480], [915, 412], [960, 540], [1280, 720]]; const rows = [];
+    // SIZES=800x450,854x480 … (each call on the owner's computer must stay under 3 minutes: two or three sizes a call)
+    const sizes = (process.env.SIZES || '').split(',').filter(Boolean).map((x) => x.split('x').map(Number)); const rows = [];
     for (const [w, h] of sizes) {
       const { ctx, p } = await open({ name: 'x-lesson', vp: { width: w, height: h }, dsf: 2, settle: 1500, ...full });
       for (const m of ['lesson', 'inspect', 'rescue', 'race']) {
@@ -42,7 +43,7 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
     }
     // a task list beside the label (no horizontal overlap) is fine too
     const good = (r) => r && typeof r === 'object' && (r.hidden || (r.touch && (r.gap >= 0 || r.right <= r.labelLeft || r.left >= r.labelLeft + 120) && r.nowSeen));
-    ok(`d2 phones held sideways (${sizes.map((s) => s.join('×')).join(', ')}; touch sticks on): every mission's task list ends above PITCH · ROLL (or beside it) and the task to do now is in view`,
+    if (sizes.length) ok(`d2 phones held sideways (${sizes.map((s) => s.join('×')).join(', ')}; touch sticks on): every mission's task list ends above PITCH · ROLL (or beside it) and the task to do now is in view`,
       rows.every(([, r]) => good(r)), JSON.stringify(rows.map(([s, r]) => [s, r && r.m, r && r.n, r && r.gap, r && r.scroll, good(r) ? 'ok' : 'BAD'])));
   }
   if (APP === 'body') {
