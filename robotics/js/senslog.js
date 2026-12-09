@@ -23,7 +23,7 @@ const S = {
   sec: t3('{n} s', '{n} सेकंड', '{n} sec'),
   start: t3('▶ Start', '▶ शुरू', '▶ Shuru'), pause: t3('⏸ Pause', '⏸ रोकिए', '⏸ Rokiye'), resume: t3('▶ Go on', '▶ आगे चलाइए', '▶ Aage chalaiye'),
   mark: t3('📍 Mark', '📍 निशान', '📍 Nishaan'), markPh: t3('note (optional)', 'नोट (चाहें तो)', 'note (chahein to)'),
-  csv: t3('⬇ CSV', '⬇ CSV', '⬇ CSV'), clear: t3('Clear', 'मिटाइए', 'Mitaiye'), close: t3('Close', 'बंद कीजिए', 'Band kijiye'),
+  csv: t3('⬇ CSV file', '⬇ CSV फ़ाइल', '⬇ CSV file'), clear: t3('Clear', 'मिटाइए', 'Mitaiye'), close: t3('Close', 'बंद कीजिए', 'Band kijiye'),
   now: t3('Now', 'अभी', 'Abhi'), min: t3('Lowest', 'सबसे कम', 'Sabse kam'), max: t3('Highest', 'सबसे ज़्यादा', 'Sabse zyada'), avg: t3('Average', 'औसत', 'Average'), n: t3('Readings', 'रीडिंग', 'Readings'),
   time: t3('Time (s)', 'समय (सेकंड)', 'Time (sec)'), value: t3('Value', 'मान', 'Value'), note: t3('Mark', 'निशान', 'Nishaan'),
   empty: t3('Press Start: a reading is written down every few seconds. Run your program on the bench (or on your real board) at the same time.', '"शुरू" दबाइए: हर कुछ सेकंड में एक रीडिंग लिखी जाती है। साथ में अपना प्रोग्राम बेंच पर (या असली बोर्ड पर) चलाइए।', '"Shuru" dabaiye: har kuch second mein ek reading likhi jaati hai. Saath mein apna program bench par (ya asli board par) chalaiye.'),
