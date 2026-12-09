@@ -101,7 +101,7 @@ const CSS = `
 .dq-freeze h1{font-size:40px;margin:10px 0;color:#f3eee6}.dq-freeze .e{font-size:64px}
 .dq-msg{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:9400;width:max-content;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#1d2633;border:2px solid #7fd1ff;color:#f3eee6;border-radius:14px;padding:12px 16px;font:600 16px/1.45 ${FONT};box-shadow:0 12px 40px rgba(0,0,0,.45)}
 .dq-msg small{display:block;color:#7fd1ff;font-size:12px;text-transform:uppercase;letter-spacing:.06em}.dq-msg a{color:#7fd1ff;font-weight:800;margin-left:6px}
-.dq-lead{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9300;background:#2a1d0c;border:2px solid #f0a65a;color:#ffe3c2;border-radius:999px;padding:8px 18px;font:700 15px/1.3 ${FONT};box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:calc(100vw - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.dq-lead{position:fixed;right:12px;top:calc(64px + env(safe-area-inset-top,0px));z-index:9300;background:#2a1d0c;border:2px solid #f0a65a;color:#ffe3c2;border-radius:999px;padding:7px 16px;font:700 14px/1.3 ${FONT};box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:calc(100vw - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 @media (max-width:520px){.dq-card{padding:16px}.dq-freeze h1{font-size:30px}}
 `;
 

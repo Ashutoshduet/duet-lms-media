@@ -557,8 +557,8 @@ export class App {
     const r = this.runner, tg = this.leadOn && r.exp && r.state === 'todo' ? r.target() : null;
     if (!this.leadMark) { if (!tg) return;
       const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xf0a65a, transparent: true, opacity: 0.95, depthTest: false });
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.05, 20), m); cone.rotation.x = Math.PI; cone.position.y = 0.035;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.004, 8, 40), m); ring.rotation.x = Math.PI / 2;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.04, 20), m); cone.rotation.x = Math.PI; cone.position.y = 0.03;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.003, 8, 40), m); ring.rotation.x = Math.PI / 2;
       g.add(cone, ring); g.renderOrder = 999; for (const c of g.children) { c.renderOrder = 999; c.userData.noHit = true; c.raycast = () => {}; } this.scene.add(g); this.leadMark = g; }
     const g = this.leadMark; g.visible = !!(tg && tg.g); if (!g.visible) return;
     const box = new THREE.Box3().setFromObject(tg.g); const top = box.isEmpty() ? tg.g.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);

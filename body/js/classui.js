@@ -126,7 +126,7 @@ const CSS = `
 .dc-modal.side{background:transparent;backdrop-filter:none;justify-content:flex-end;align-items:flex-start;pointer-events:none;padding:76px 14px 14px}
 .dc-modal.side .dc-card{pointer-events:auto;max-width:430px;max-height:calc(100vh - 92px)}
 @media (max-width:720px){.dc-modal.side{align-items:flex-end;padding:8px}.dc-modal.side .dc-card{max-width:none;max-height:52vh}}
-.dc-lead{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9300;background:#2a1d0c;border:2px solid #f0a65a;color:#ffe3c2;border-radius:999px;padding:8px 18px;font:700 15px/1.3 ${FONT};box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:calc(100vw - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.dc-lead{position:fixed;right:12px;top:calc(64px + env(safe-area-inset-top,0px));z-index:9300;background:#2a1d0c;border:2px solid #f0a65a;color:#ffe3c2;border-radius:999px;padding:7px 16px;font:700 14px/1.3 ${FONT};box-shadow:0 8px 30px rgba(0,0,0,.45);max-width:calc(100vw - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 @media (max-width:520px){.dc-card{padding:16px}.dc-q{font-size:17px}}
 `;
 
