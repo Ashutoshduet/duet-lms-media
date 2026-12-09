@@ -438,8 +438,8 @@ async function xr() {
 }
 
 // ---------------------------------------------------------------- the student side of each real app
-const APPS = { science: ['/science/index.html?test&mute', () => window.app && window.app.cls, 'app.cls'], maths: ['/maths/index.html?test&mute', () => window.app && window.app.cls, 'app.cls'],
-  body: ['/body/index.html?test&mute', () => window.app && window.app.cls, 'app.cls'], space: ['/space/index.html#home', () => window.DUETCL, 'DUETCL'],
+const APPS = { science: ['/science/index.html?test&mute', () => window.app && window.app.cls && document.body.classList.contains('ready'), 'app.cls'], maths: ['/maths/index.html?test&mute', () => window.app && window.app.cls && document.body.classList.contains('ready'), 'app.cls'],
+  body: ['/body/index.html?test&mute', () => window.app && window.app.cls && !!document.querySelector('#loader.done'), 'app.cls'], space: ['/space/index.html#home', () => window.DUETCL, 'DUETCL'],
   drone: ['/drone/index.html', () => window.DUET_SIM && window.DUET_SIM.cls, 'DUET_SIM.cls'], robotics: ['/robotics/index.html?test&mute&nohome&lesson=blink', () => window.app && window.app.cls, 'app.cls'] };
 async function shotApp(a, lang) {
   const [path, ready, ref] = APPS[a];
