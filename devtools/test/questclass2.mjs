@@ -387,13 +387,14 @@ async function leadPart() {
 }
 // "Lead the way" in the real apps: the step, the part, the place
 const FOLLOW = { science: ['candle_zones', 2, () => window.app.runner.exp && window.app.runner.exp.id === 'candle_zones' && window.app.runner.i === 2 && window.app.runner.state === 'todo' && window.app.leadMark && window.app.leadMark.visible],
+  maths: ['w3_mango_tally', 2, () => window.app.runner.exp && window.app.runner.exp.id === 'w3_mango_tally' && window.app.runner.i === 2 && window.app.runner.state === 'todo' && window.app.leadMark && window.app.leadMark.visible],
   body: ['sys:circulatory', null, () => !!(window.app.sel && /atrium/i.test(JSON.stringify(window.app.classStatus())))], robotics: ['blink', 2, () => window.app.rt.lesson && window.app.rt.i === 2],
   space: ['compare', null, () => location.hash === '#compare'] };
 async function followApp(a) {
   const [path, ready, ref] = APPS[a]; const [id, step, done] = FOLLOW[a];
   const p = await page(path, a, { vw: { width: 1280, height: 720 }, lic: true });
   ok(await waitFor(p, ready, null, 30000), `${a}: loaded`);
-  await p.evaluate(([ref, a, id, step]) => { const c = new Function('return ' + ref)(); c.onCommand({ t: 'cmd', do: 'follow', app: a === 'maths' ? 'science' : a, id, ...(step != null ? { step } : {}), ...(a === 'body' ? { pt: 'right_atrium' } : {}) }); }, [ref, a, id, step]);
+  await p.evaluate(([ref, a, id, step]) => { const c = new Function('return ' + ref)(); c.onCommand({ t: 'cmd', do: 'follow', app: a, id, ...(step != null ? { step } : {}), ...(a === 'body' ? { pt: 'right_atrium' } : {}) }); }, [ref, a, id, step]);
   ok(await waitFor(p, done, null, 25000), `${a}: following the teacher – ${a === 'body' ? 'the right atrium shown' : a === 'space' ? 'the same place' : 'step 3' + (a === 'science' ? ' with the arrow over its item' : '')}`);
   ok(await p.evaluate(() => /teacher/i.test(document.querySelector('.dq-lead, .dc-lead')?.textContent || '')), `${a}: the "teacher is leading" bar`);
   await sleep(1200); await shot(p, `b23-app-${a}-lead`);
