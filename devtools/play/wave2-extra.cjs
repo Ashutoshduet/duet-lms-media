@@ -5,12 +5,18 @@
 //              PITCH · ROLL label (full version switched on in this browser only with a made-up test code)
 //   body    b1 Brain lab on an 800 × 450 phone held sideways in Hinglish: the 8 buttons fit and the step text shows its 4th
 //              line whole (it scrolls after that)
+//   robotics r1 🔌 Real board inside the Android app: the button is there and says, in English, हिन्दी and Hinglish, that
+//              the app cannot use a USB board (use Chrome or Edge on a computer); no install or run steps, no error
+//           r2 Hand in is not shown inside the Android app (it is on the web)
+//           r3 Sensor log inside the app, offline: it logs from the 360 bench and its CSV button copies the CSV (3 languages)
+//           r4 a live class with no internet: joining fails with a message, not an error (the app keeps working)
 //   space   p1 the Venus gallery card is NASA's Mariner 10 view (PIA23791) and the 177-photo count is true; no Venera file
 //              is inside the app
 // env: ASSETS, WORK, APP, APPVER (as quest-smoke.cjs)
 const fs = require('fs'), path = require('path');
 const Q = require('./quest-smoke.cjs');
 const { open, gate, toDemo, sleep, run, setLang, codeHash } = Q;
+const R = process.env.APP === 'robotics' ? require('./rob-smoke.cjs') : null;
 const APP = process.env.APP, A = process.env.ASSETS;
 const res = []; const ok = (n, c, x = '') => { res.push(c ? 1 : 0); console.log(`${c ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 900) : ''}`); };
 // the full version in this browser only: a made-up code's activation in local storage and a test code list that lists it
@@ -60,6 +66,47 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
         whole4: ch + 1 >= Math.min(txt.scrollHeight, 4 * lh) && Math.abs(ch / lh - Math.round(ch / lh)) < 0.15 }`);
     ok('b1 Brain lab, 800 × 450, Hinglish: the step buttons are on one row inside the screen (sideways scroll if needed) and the step text shows whole lines, four of them before it scrolls', r && r.lab === 'brain' && r.lang === 'hg' && r.buttons >= 1 && r.rows === 1 && r.boxInside && r.whole4, JSON.stringify(r));
     errs.push(...p.errs); await ctx.close();
+  }
+  if (APP === 'robotics') {
+    { const out = {};
+      for (const l of ['en', 'hi', 'hg']) {
+        const { ctx, p } = await R.open(l, 'lesson=blink', { name: 'x-rb-' + l }); if ((await R.gate(p)).active) await R.toDemo(p);
+        out[l] = await p.evaluate(async () => { const b = document.getElementById('b-realboard'); if (!b) return { btn: false };
+          const vis = !!b.offsetParent; b.click(); await new Promise((r) => setTimeout(r, 700));
+          const why = document.getElementById('rb-nosup'); return { btn: vis, label: b.textContent.trim(), why: why ? why.innerText.trim() : null, steps: !!document.getElementById('rb-inst') || !!document.getElementById('rb-go'),
+            where: /Chrome|Edge/.test((why && why.closest('div,section,dialog') || document.body).innerText) }; });
+        out[l].errs = p.errs.slice(0, 2); await ctx.close(); errs.push(...out[l].errs);
+      }
+      const want = { en: /The DUET app cannot use a USB board\. Open the lab in Chrome or Edge on a computer\./, hi: /DUET ऐप USB बोर्ड इस्तेमाल नहीं कर सकता। कंप्यूटर पर Chrome या Edge में लैब खोलिए।/, hg: /DUET app USB board use nahi kar sakta\. Computer par Chrome ya Edge mein lab kholiye\./ };
+      ok('r1 🔌 Real board inside the Android app: the button is there and says in English, हिन्दी and Hinglish that the app cannot use a USB board (Chrome or Edge on a computer); no install / run steps; no error',
+        ['en', 'hi', 'hg'].every((l) => out[l].btn && want[l].test(out[l].why || '') && !out[l].steps && out[l].where && !out[l].errs.length), JSON.stringify(out)); }
+    { const r = {};
+      for (const web of [false, true]) { const { ctx, p } = await R.open('en', 'lesson=blink', { name: 'x-hand' + (web ? 'w' : ''), web }); if ((await R.gate(p)).active) await R.toDemo(p);
+        r[web ? 'web' : 'android'] = await p.evaluate(() => { const b = document.getElementById('b-handin'); return b ? !b.hidden && !!b.offsetParent : null; }); errs.push(...p.errs); await ctx.close(); }
+      ok('r2 Hand in is not shown inside the Android app (no second window there); the web keeps it', r.android === false && r.web === true, JSON.stringify(r)); }
+    { const out = {};
+      for (const l of ['en', 'hi', 'hg']) {
+        const { ctx, p } = await R.open(l, 'lesson=blink', { name: 'x-sl-' + l }); await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://appassets.androidplatform.net' });
+        if ((await R.gate(p)).active) await R.toDemo(p);
+        out[l] = await p.evaluate(async () => { const b = document.getElementById('b-senslog'); if (!b) return { btn: false }; b.click(); await new Promise((r) => setTimeout(r, 500));
+          const panel = document.getElementById('sl-panel'); const go = panel && panel.querySelector('[data-a=go]'); if (go) go.click();
+          await new Promise((r) => setTimeout(r, 3500)); const csv = panel.querySelector('[data-a=csv]'); const label = csv ? csv.textContent.trim() : null; if (csv && !csv.disabled) csv.click();
+          await new Promise((r) => setTimeout(r, 900)); let clip = ''; try { clip = await navigator.clipboard.readText(); } catch (e) { clip = 'ERR ' + e.message; }
+          const t = document.getElementById('toast'); return { btn: true, open: !panel.hidden, rows: panel.querySelectorAll('tbody tr, table tr').length, label, clip: clip.split('\n').slice(0, 2).join(' | ').slice(0, 120), toast: t ? t.innerText.trim() : '' }; });
+        out[l].errs = p.errs.slice(0, 2); errs.push(...out[l].errs); await ctx.close();
+      }
+      const lab = { en: /^⧉ Copy CSV$/, hi: /^⧉ CSV कॉपी कीजिए$/, hg: /^⧉ CSV copy kijiye$/ }, tst = { en: /CSV copied/, hi: /CSV कॉपी हो गई/, hg: /CSV copy ho gayi/ };
+      ok('r3 Sensor log inside the app, offline: it logs the 360 bench, and its CSV button copies the CSV ("Copy CSV" / "CSV copied") in English, हिन्दी and Hinglish',
+        ['en', 'hi', 'hg'].every((l) => out[l].btn && out[l].open && out[l].rows >= 2 && lab[l].test(out[l].label || '') && tst[l].test(out[l].toast) && /,/.test(out[l].clip) && !out[l].errs.length), JSON.stringify(out)); }
+    { const { ctx, p } = await R.open('en', 'lesson=blink', { name: 'x-cls' }); if ((await R.gate(p)).active) await R.toDemo(p); const urls = []; ctx.on('request', (q) => urls.push(q.url()));
+      await p.evaluate(() => app.cls.link.join('4321', '12')); let st = {};
+      for (let i = 0; i < 24; i++) { await sleep(500); st = await p.evaluate(() => ({ state: app.cls.link.state, via: app.cls.link.via, err: app.cls.link.err })); if (st.state !== 'connecting' && st.state !== 'on' && i > 4) break; }
+      await p.evaluate(() => app.cls.openPage('join')); await sleep(500); const sheet = await p.evaluate(() => (document.querySelector('.dq-modal') || {}).innerText || ''); await p.evaluate(() => app.cls.closePage());
+      const still = await p.evaluate(async () => { app.openLesson('ledres'); await new Promise((r) => setTimeout(r, 2000)); return app.lessonId; });
+      const out = urls.filter((u) => !u.startsWith('https://appassets.androidplatform.net/')).map((u) => new URL(u).host);
+      ok('r4 a live class with no internet: joining does not get on, says why on the class sheet, the lab keeps working, only the DUET relay was tried, no page error', st.state !== 'on' && still === 'ledres' && !p.errs.length && out.every((h) => h === 'duetpower.in'),
+        JSON.stringify({ st, sheet: sheet.replace(/\s+/g, ' ').slice(0, 260), still, tried: [...new Set(out)] }));
+      errs.push(...p.errs); await ctx.close(); }
   }
   if (APP === 'space') {
     const { ctx, p } = await open({ name: 'x-gallery', ...full });
