@@ -236,6 +236,20 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
       A.mode === 'camar' && A.video && A.center && A.vid && A.vid.live && A.vid.audio === 0 && A.after[0] === 'preview' && !A.after[1] && !A.out.length && !A.errs.length
       && ['en', 'hi', 'hg'].every((l) => r[l].mode === 'preview' && !r[l].video && T[l].test(r[l].toast) && r[l].cv && !r[l].errs.length), JSON.stringify(r));
   }
+  // xshots (not a test): phone screenshots of the Phone VR box and of Camera AR in each language for the review. SHOTS=<dir>,
+  // LANGS=en,hi,hg, KINDS=box,cam, FAKEVID=<an .mjpeg Chromium plays as the camera> (else Chromium's own test pattern)
+  if (APP === 'space' && process.env.PARTS && process.env.PARTS.split(',').includes('xshots')) {
+    const OUTD = process.env.SHOTS; fs.mkdirSync(OUTD, { recursive: true });
+    for (const k of (process.env.KINDS || 'box,cam').split(',')) for (const l of (process.env.LANGS || 'en,hi,hg').split(',')) {
+      const args = k === 'cam' ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'].concat(process.env.FAKEVID ? ['--use-file-for-fake-video-capture=' + process.env.FAKEVID] : []) : [];
+      const { ctx, p } = await open({ name: 'x-shot', vp: { width: 800, height: 450 }, dsf: 2.4, args, store: full.store, route: async (c) => { await full.route(c); await c.grantPermissions(['camera', 'accelerometer', 'gyroscope', 'magnetometer'], { origin: 'https://appassets.androidplatform.net' }); } });
+      await setLang(p, l); await xrOpen(p);
+      await p.locator(`#xrModes [data-mode=${k === 'box' ? 'cardboard' : 'camar'}]`).click(); await sleep(k === 'box' ? 6000 : 3000);
+      await ori(p, 10, 88, 0); await sleep(1500); await ori(p, 12, 88, 0); await sleep(800);
+      const f = path.join(OUTD, `xr-${k === 'box' ? 'phone-vr-box' : 'camera-ar'}-${l}.png`); await p.screenshot({ path: f });
+      console.log('SHOT', path.basename(f), 'mode', (await p.evaluate(() => XR.state())).mode, 'errors', p.errs.length); errs.push(...p.errs); await ctx.close();
+    }
+  }
   if (APP === 'space' && want('p1')) {
     const { ctx, p } = await open({ name: 'x-gallery', ...full });
     const r = await run(p, `location.hash = '#gallery'; await new Promise((r) => setTimeout(r, 1500));
