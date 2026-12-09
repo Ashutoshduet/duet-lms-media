@@ -170,7 +170,7 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
     for (const angle of [0, 90]) {
       // angle 0: the sensors' permission left unanswered (Chromium's requestPermission() says "prompt"); angle 90: granted, as
       // the Android web view grants the motion sensors
-      const { ctx, p } = await open({ name: 'x-box-' + angle, vp: { width: 800, height: 450 }, dsf: 2, store: full.store, route: async (c) => { await full.route(c); if (angle) { await c.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer'], { origin: 'https://appassets.androidplatform.net' }); await c.addInitScript((a) => { try { Object.defineProperty(screen.orientation, 'angle', { get: () => a, configurable: true }); } catch (e) {} }, angle); } } });
+      const { ctx, p } = await open({ name: 'x-box-' + angle, vp: { width: 800, height: 450 }, dsf: 2, store: full.store, route: async (c) => { await full.route(c); if (angle) { await c.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer'], { origin: 'https://appassets.androidplatform.net' }); await c.addInitScript((a) => { try { Object.defineProperty(ScreenOrientation.prototype, 'angle', { get: () => a, configurable: true }); } catch (e) {} try { Object.defineProperty(window, 'orientation', { get: () => a, configurable: true }); } catch (e) {} }, angle); } } });
       await xrOpen(p); await p.locator('#xrModes [data-mode=cardboard]').click(); await sleep(2500);
       const s0 = await p.evaluate(() => XR.state());
       await ori(p, 0, 80, 0); await sleep(200); const s1 = await p.evaluate(() => XR.state());
@@ -178,13 +178,13 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
       const cBtn = await p.evaluate(() => { const b = document.querySelector('#xrStage [data-x=center]'); return !!b && !b.hidden; });
       await p.evaluate(() => document.querySelector('#xrStage [data-x=center]').click()); const s3 = await p.evaluate(() => XR.state());
       await ori(p, 40, 80, 0); await sleep(200); const s4 = await p.evaluate(() => XR.state());
-      r[angle] = { mode: s0.mode, hub: s0.hub, gaze: s0.gaze, gyro0: s0.gyro, gyro1: s1.gyro, q1: s1.q, q2: s2.q, cBtn, needCalAfterBtn: s3.needCal, needCalAfterEv: s4.needCal, calChanged: JSON.stringify(s4.cal) !== JSON.stringify(s1.cal), errs: p.errs.slice(0, 2) };
+      r[angle] = { angle: await p.evaluate(() => screen.orientation.angle), mode: s0.mode, hub: s0.hub, gaze: s0.gaze, gyro0: s0.gyro, gyro1: s1.gyro, q1: s1.q, q2: s2.q, cBtn, needCalAfterBtn: s3.needCal, needCalAfterEv: s4.needCal, calChanged: JSON.stringify(s4.cal) !== JSON.stringify(s1.cal), errs: p.errs.slice(0, 2) };
       errs.push(...p.errs); await ctx.close();
     }
     const a = r[0], b = r[90];
     ok('p4 Phone VR box (800 × 450): the Space Lab in gaze mode; the motion sensors turn the view; a sideways screen (angle 90) is taken into account; Re-centre re-centres on the next reading',
       a.mode === 'cardboard' && a.hub && a.gaze && !a.gyro0 && a.gyro1 && JSON.stringify(a.q1) !== JSON.stringify(a.q2) && a.cBtn && a.needCalAfterBtn && !a.needCalAfterEv && a.calChanged
-      && b.gyro1 && JSON.stringify(b.q1) !== JSON.stringify(a.q1) && !a.errs.length && !b.errs.length, JSON.stringify(r));
+      && b.angle === 90 && b.gyro1 && JSON.stringify(b.q1) !== JSON.stringify(a.q1) && !a.errs.length && !b.errs.length, JSON.stringify(r));
   }
   const PADINIT = () => { window.__pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
     try { Object.defineProperty(navigator, 'getGamepads', { value: () => [window.__pad], configurable: true }); } catch (e) {} };
