@@ -147,6 +147,8 @@ busy, lock-out, a device with another code, expiry, stop). Browser: parts i–l 
 app) and the website's qr-e2e (address page, sign-in then lesson, code box, teachers' page, PDFs). A real-device check is
 still needed: notifications and quiet hours on Android 13+, reboot, two children switching on a phone, a classroom share
 between two real devices on school Wi-Fi and on a hotspot (and on a panel), the camera opening a sheet's QR.
+Owner's computer, 9 Dec 2026 (final code): JVM 85/85 · php-check 17/17 · app-e2e a–h 77/78 (h8: the known test-browser
+limit) · i 13/13 · j 10/10 · k 8/8 · l 4/4 · m 9/9 · qr-e2e q 8/8 · r 6/6 · s 9/9 · bundletool validate OK · apksigner v2+v3.
 
 ## Review record
 
