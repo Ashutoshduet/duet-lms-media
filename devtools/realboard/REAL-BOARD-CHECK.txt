@@ -1,0 +1,96 @@
+DUET STEM – Robotics Lab 360 "Send to my real board" – the first check on real boards (Build 22)
+================================================================================================
+No real board has been connected yet: everything so far was tested with a fake board inside the computer. This check
+is about 5 minutes per board. Please do it for each board you have: Arduino Uno R3, Arduino Nano (classic, ATmega328P),
+ESP32-WROOM DevKit. Nothing here installs anything on the computer.
+
+ENGLISH
+-------
+You need: a laptop with Chrome or Edge (Windows, Mac or Chromebook), the board, a USB DATA cable (some phone cables
+only charge). For the ESP32 also one LED + one 220 ohm resistor (its own LED is on a pin the link keeps free).
+Open the lab: https://duetpower.in/robotics/lab/?free (after the update is live).
+
+1. In "Board" (left) pick your board: Uno, Nano or ESP32.
+2. Delete the code on the right and paste the program for your board (below). Press the green Run. Wait 2 seconds.
+3. Plug the board into the laptop.
+4. Press "🔌 Real board" (in the row with Run). Step 1 should show green ticks.
+   Step 2: choose your board (Nano: try "new bootloader" first) and press "Install on my board". Chrome shows a list of
+   ports: pick the board (Windows COM3/COM4…, Mac cu.usbserial… or cu.usbmodem…). Wait for "Done ✓"
+   (Uno / Nano about 15 seconds, ESP32 about 40 seconds).
+   - Nano says the bootloader did not answer: choose "Nano – old bootloader" and press Install again.
+   - ESP32 waits at "Waking the bootloader": hold BOOT, tap EN, let go of BOOT, press Install again.
+   - No port in the list: try another cable. If still none, the board needs its USB driver (CH340 or CP2102) – note this
+     and stop for this board.
+5. Press "▶ Run on my real board" and pick the same port.
+   You should see: the LED on pin 13 of the board (ESP32: your LED on GPIO 13) blinks once a second, at the same time as
+   the LED on the bench; under "Serial Monitor" lines "A0: 512"-like numbers (ESP32: "GPIO34: …"); touching that pin with
+   a finger makes the numbers jump.
+6. Press "■ Stop real board": the LED goes off and stays off.
+7. Press "▶ Run on board" again, then pull out the USB cable: the lab says the board was unplugged. Plug it back in.
+8. Open "📈 Sensor log", pick "Pin A0 (volts)" (ESP32: "Pin GPIO 34"), press Start while the board is connected and
+   running: the small label says "Real board" and readings appear.
+Please send back: the board, the laptop (Windows / Mac / Chromebook), which steps worked, and a photo or screenshot of any
+message that looked wrong.
+
+Program for Uno and Nano:
+  void setup() { Serial.begin(9600); pinMode(13, OUTPUT); }
+  void loop() { digitalWrite(13, HIGH); delay(500); Serial.print("A0: "); Serial.println(analogRead(A0));
+                digitalWrite(13, LOW); delay(500); }
+Program for ESP32 (LED + 220 ohm resistor from GPIO 13 to GND):
+  void setup() { Serial.begin(115200); pinMode(13, OUTPUT); }
+  void loop() { digitalWrite(13, HIGH); delay(500); Serial.print("GPIO34: "); Serial.println(analogRead(34));
+                digitalWrite(13, LOW); delay(500); }
+
+हिन्दी
+------
+चाहिए: Chrome या Edge वाला लैपटॉप (Windows, Mac या Chromebook), बोर्ड, और USB डेटा केबल (कुछ फ़ोन केबल सिर्फ़ चार्ज
+करती हैं)। ESP32 के लिए एक LED और एक 220 ओम रेज़िस्टर भी (उसकी अपनी LED वाला पिन लिंक ख़ाली रखता है)।
+लैब खोलिए: https://duetpower.in/robotics/lab/?free (अपडेट लाइव होने के बाद)।
+
+1. बाईं ओर "बोर्ड" में अपना बोर्ड चुनिए: Uno, Nano या ESP32।
+2. दाईं ओर का कोड मिटाकर अपने बोर्ड का प्रोग्राम (ऊपर अंग्रेज़ी भाग में) चिपकाइए। हरा "चलाइए" दबाइए। 2 सेकंड रुकिए।
+3. बोर्ड को लैपटॉप से जोड़िए।
+4. "🔌 असली बोर्ड" दबाइए। क़दम 1 में हरे ✓ दिखने चाहिए।
+   क़दम 2: अपना बोर्ड चुनिए (Nano: पहले "नया bootloader") और "मेरे बोर्ड पर डालिए" दबाइए। Chrome पोर्ट की सूची दिखाएगा:
+   बोर्ड चुनिए (Windows में COM3/COM4…, Mac में cu.usbserial… या cu.usbmodem…)। "हो गया ✓" का इंतज़ार कीजिए
+   (Uno / Nano लगभग 15 सेकंड, ESP32 लगभग 40 सेकंड)।
+   - Nano कहे कि bootloader ने जवाब नहीं दिया: "Nano – पुराना bootloader" चुनकर फिर से डालिए।
+   - ESP32 "bootloader जगा रहे हैं" पर रुका रहे: BOOT दबाए रखिए, EN दबाकर छोड़िए, BOOT छोड़िए, फिर से डालिए।
+   - सूची में कोई पोर्ट नहीं: दूसरी केबल आज़माइए। फिर भी नहीं, तो बोर्ड को USB ड्राइवर (CH340 या CP2102) चाहिए – यह लिख
+     लीजिए और इस बोर्ड की जाँच यहीं रोकिए।
+5. "▶ मेरे असली बोर्ड पर चलाइए" दबाइए और वही पोर्ट चुनिए।
+   दिखना चाहिए: बोर्ड के पिन 13 की LED (ESP32: GPIO 13 पर आपकी LED) हर सेकंड, बेंच की LED के साथ ही, जलती-बुझती है;
+   "सीरियल मॉनिटर" में "A0: 512" जैसी संख्याएँ (ESP32: "GPIO34: …"); उस पिन को उँगली से छूने पर संख्याएँ उछलती हैं।
+6. "■ असली बोर्ड रोकिए" दबाइए: LED बुझ जाती है और बुझी रहती है।
+7. फिर "▶ बोर्ड पर चलाइए" दबाइए, फिर USB केबल निकालिए: लैब बताती है कि बोर्ड निकल गया। केबल फिर लगाइए।
+8. "📈 सेंसर लॉग" खोलिए, "पिन A0 (वोल्ट)" चुनिए (ESP32: "पिन GPIO 34"), बोर्ड जुड़ा और चलता हो तब "शुरू" दबाइए:
+   छोटे लेबल पर "असली बोर्ड" लिखा आता है और रीडिंग आती हैं।
+वापस भेजिए: कौन-सा बोर्ड, कौन-सा लैपटॉप (Windows / Mac / Chromebook), कौन-से क़दम चले, और ग़लत लगे किसी भी संदेश की फ़ोटो
+या स्क्रीनशॉट।
+
+HINGLISH
+--------
+Chahiye: Chrome ya Edge wala laptop (Windows, Mac ya Chromebook), board, aur USB DATA cable (kuch phone cable sirf charge
+karti hain). ESP32 ke liye ek LED aur ek 220 ohm resistor bhi (uski apni LED wala pin link khali rakhta hai).
+Lab kholiye: https://duetpower.in/robotics/lab/?free (update live hone ke baad).
+
+1. Left mein "Board" mein apna board chuniye: Uno, Nano ya ESP32.
+2. Right ka code mita ke apne board ka program (upar English hisse mein) paste kijiye. Hara "Run" dabaiye. 2 second rukiye.
+3. Board ko laptop se jodiye.
+4. "🔌 Asli board" dabaiye. Step 1 mein hare ✓ dikhne chahiye.
+   Step 2: apna board chuniye (Nano: pehle "naya bootloader") aur "Mere board par daaliye" dabaiye. Chrome ports ki list
+   dikhayega: board chuniye (Windows mein COM3/COM4…, Mac mein cu.usbserial… ya cu.usbmodem…). "Ho gaya ✓" ka intezaar
+   kijiye (Uno / Nano lagbhag 15 second, ESP32 lagbhag 40 second).
+   - Nano kahe ki bootloader ne jawab nahi diya: "Nano – purana bootloader" chun ke phir se daaliye.
+   - ESP32 "bootloader jaga rahe hain" par ruka rahe: BOOT dabaye rakhiye, EN daba ke chhodiye, BOOT chhodiye, phir se daaliye.
+   - List mein koi port nahi: doosri cable aazmaiye. Phir bhi nahi, to board ko USB driver (CH340 ya CP2102) chahiye – ye
+     likh lijiye aur is board ki jaanch yahin rokiye.
+5. "▶ Mere asli board par chalaiye" dabaiye aur wahi port chuniye.
+   Dikhna chahiye: board ke pin 13 ki LED (ESP32: GPIO 13 par aapki LED) har second, bench ki LED ke saath hi, jalti-bujhti
+   hai; "Serial Monitor" mein "A0: 512" jaise numbers (ESP32: "GPIO34: …"); us pin ko ungli se chhoone par numbers uchhalte hain.
+6. "■ Asli board rokiye" dabaiye: LED bujh jaati hai aur bujhi rehti hai.
+7. Phir "▶ Board par chalaiye" dabaiye, phir USB cable nikaaliye: lab batati hai ki board nikal gaya. Cable phir lagaiye.
+8. "📈 Sensor log" kholiye, "Pin A0 (volts)" chuniye (ESP32: "Pin GPIO 34"), board juda aur chalta ho tab "Shuru" dabaiye:
+   chhote label par "Asli board" likha aata hai aur readings aati hain.
+Wapas bhejiye: kaun sa board, kaun sa laptop (Windows / Mac / Chromebook), kaun se steps chale, aur galat lage kisi bhi message
+ki photo ya screenshot.
