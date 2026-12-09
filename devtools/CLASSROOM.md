@@ -34,6 +34,47 @@ networks that block WebRTC, Hinglish and large text on the teacher's page, and "
    Attendance tab: who joined, when, for how long, on which app and device, direct or relay; the teacher types names here.
 6. A student's app joins the class again by itself when it is reopened within 3 hours.
 
+## Quest Class 2.0 (Build 23, Dec 2026)
+- **Period Plans** (⏱, `class/plans.js`): a run of steps for one period – open an activity in any app, a quiz (Science, Maths,
+  Human Body) or a talk ("Eyes on me" with a ready message) – each with its minutes (1–90). Running, the class moves on by
+  itself; ⏸ pause, ⏭ skip, +1 min, ■ stop; a minute before a step ends the students on the direct link see "next activity in
+  1 min". Students in another app get the usual "open the X app". Plans stay in the teacher's browser (`duet.teacher.v1`
+  → `plans`); a running plan is kept with its class and waits, paused, when the page is opened again. Shared without any
+  server: a code `DP1z-…` (the plan packed with deflate and written in base64url), a link `class/#plan=<code>` (the part after
+  `#` never reaches a server; the page asks before keeping it) or a small `.json` file (`"format": "duet-period-plan"`).
+  Every imported plan is checked field by field (known apps, ids like the catalogue's, quiz only in a quiz app, 1–90 min,
+  ≤ 40 steps, ready message 0–9 or none). Three samples of our own.
+- **On track**: who is not in the class activity (Send to activity, or the plan's step): in another app, elsewhere in the
+  app, no touch for 2 min, the app in the background or the headset's own menu over it / off the face, no signal for 25 s
+  (headset off or asleep), or left. ↩ Bring back (one, or everyone): the activity opened again, "open the X app", or – in
+  the right place but idle or away – a call to come back (with two soft notes). "No touch" and "away" come only over the
+  direct link (the relay drops them); through the relay bring back still opens the activity.
+- **The classroom board** (📺): one roll number's live picture full screen on the panel (the roll number, the app and the
+  activity; never a name), every 0.7 s instead of 1.5 s, up to 640×360 (WebP first, then JPEG, then 480×270) and always
+  under 16 000 characters; a slow device spaces its pictures out (12× what one costs it, 20× in VR). ◀ ▶ and "change every
+  20 s". Direct link only; an app older than Build 23 keeps its own 1.2 s / 480×270 picture.
+- **Devices** tab: per device a random id the app makes for itself (`duet.class.dev`, 10 letters/digits; never a name or a
+  serial number), the kind (Meta Quest 3, phone …), the app and whether its saved version is the newest on the website
+  (the SW tells the page its version: `v` in its status message; the newest comes from the first bytes of each app's
+  offline.json / space/sw.js), "older app: needs an update" (class version 2), battery, the link (direct with the delay the
+  page measures with a ping every 15 s, plus the browser's own `navigator.connection` estimate where there is one – no
+  browser gives a web page the Wi-Fi signal; relay), VR, minutes in this class. **Lab use report** (print) and **usage CSV**
+  (formula-safe): per student and day – minutes, minutes in VR, minutes per app, activities finished.
+- **Lead the way** (🧭): inside the class activity the teacher shows everyone a step (Science, Maths: fast-forwarded, with an
+  orange arrow over the item the step uses; Robotics: the lesson step, whose parts glow on the bench; Human Body: a
+  journey's or organ lab's step), a part (Human Body: the parts of a system come from `catalog.json`) or a place (Space Lab).
+  The apps show "your teacher is leading" until "End leading". Drone Simulator: not available. Direct link only; relay
+  students are only sent the activity.
+- New messages (all direct link only; an older app or class page ignores them; relay.php is unchanged): app → page `info`
+  {dev, kind, ver, saved, net}, `pong` {n}, status fields `idle` (s, steps of 30), `away` (1 hidden, 2 headset menu / off the
+  face), `lead`; page → app `ping` {n}, `watch` with `big: 2`, cmds `soon` {s}, `nudge`, `follow` {app, id, step?, pt?},
+  `unfollow`. `CLASS_VER` is 3 (it goes through the relay in `hello`, so the Devices tab knows an older app there too).
+- Tests: `devtools/test/qc2-run.sh <part>` (`questclass2.mjs`; a PeerJS server on the computer, `peerlocal.mjs`; a light
+  student page `devtools/test/qc2/student.html`; the class files of Build 22 under OLD for old/new together):
+  t-track t-board t-dev t-plan t-run p2p-a p2p-b p2p-c lead relay compat-a compat-b xr shot-<app>[-hi|-hg] follow-<app>.
+  `devtools/test/offlinecheck.mjs <repo>` checks every offline list. Build 7's `questclass-run.sh` uses the local PeerJS
+  server when QC2_TOOLS is set.
+
 ## How it works
 - `science/js/classnet.js` (all six apps, no imports): the link. WebRTC data channels through PeerJS (MIT,
   `lib/peerjs.min.js`, loaded only when a class is joined). The free public PeerJS server (0.peerjs.com) only introduces
