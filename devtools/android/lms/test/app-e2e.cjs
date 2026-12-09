@@ -579,7 +579,7 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     ok('i1 reminders are off until a person turns them on: no notification question, no plan', emu.permAsked === 0 && !emu.b24.rem.on && !((emu.b24.plans.p0 || {}).items || []).length);
     await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=rem]', { timeout: 10000 });
     await p.locator('#duet-panel details[data-sec=rem] summary').click();
-    await p.locator('#duet-panel [data-k=remon]').check();
+    await p.locator('#duet-panel [data-k=remon]').click();
     const planned = await waitFor(async () => ((emu.b24.plans.p0 || {}).items || []).length >= 2, 15000);
     const pl = emu.b24.plans.p0 || { items: [] };
     const due = pl.items.find((x) => x.id === 'd:act-relay:' + tomorrow), mk = pl.items.find((x) => /^m:act-servo:\d+$/.test(x.id));
@@ -606,7 +606,7 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     }
     await p.evaluate(() => { localStorage.setItem('duetlms.lang', 'en'); document.documentElement.lang = 'en'; });
     // an Android 13+ phone whose person said no: the panel says so and opens the app's notification settings
-    emu.perm = false; await p.locator('#duet-panel [data-k=remon]').uncheck(); await p.waitForTimeout(300); emu.permAnswer = false; await p.locator('#duet-panel [data-k=remon]').check(); await p.waitForTimeout(800);
+    emu.perm = false; await p.locator('#duet-panel [data-k=remon]').click(); await p.waitForTimeout(300); emu.permAnswer = false; await p.locator('#duet-panel [data-k=remon]').click(); await p.waitForTimeout(800);
     const off = await p.locator('#duet-panel [data-k=remperm]').isVisible().catch(() => false);
     if (off) await p.locator('#duet-panel [data-k=remperm]').click();
     ok('i9 notifications refused: the panel says they are off and opens Android settings', off && emu.settingsOpened === 1);
@@ -716,7 +716,8 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     await p.waitForSelector('#duet-share [data-k=course]', { timeout: 15000 });
     await p.screenshot({ path: path.join(SHOTS, 'b24-k-share-student-en.png') });
     const all = await waitFor(async () => ['act-bo', 'act-l298', 'act-relay', 'act-servo'].every((l) => (emu.idx.groups['L:' + l] || {}).st === 'done'), 60000, 500);
-    const lan = emu.net.filter((x) => x.startsWith('LAN ')).length, out = emu.net.filter((x) => /^(200|404) https:\/\/(?!duetpower\.in\/lms\/api)/.test(x)).length;
+    const offNet = emu.net.slice(emu.net.lastIndexOf('--- offline'));
+    const lan = offNet.filter((x) => x.startsWith('LAN ')).length, out = offNet.filter((x) => /^(200|404) https:\/\/(?!duetpower\.in\/lms\/api)/.test(x)).length;
     ok('k5 joined with no internet: every lesson of the course comes from the teacher\'s device (via the share), none from the internet', all && lan >= teacherFiles.length && out === 0 && emu.calls.filter((c) => c.cmd === 'dl').every((c) => c.a.via === 'a1b2c3d4e5f6'), `${lan} LAN, ${out} internet`);
     await p.locator('#duet-share [data-k=course]').click(); await p.waitForTimeout(1500);
     ok('k6 the course shows every lesson "✓ Offline"', (await p.locator('main a[href^="#/lesson/act-"] .duet-ok').count()) >= 4);

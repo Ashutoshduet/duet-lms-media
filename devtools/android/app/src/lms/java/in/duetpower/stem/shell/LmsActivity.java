@@ -155,7 +155,8 @@ public class LmsActivity extends ComponentActivity {
         dlListener = (json) -> event("dl", json);
         store.setListener(dlListener);
         server = new LmsServer(this, store);
-        share = new LmsShare(this, store, this::event);
+        // the teacher's screen stays on while a classroom share runs (it ends when the screen goes away)
+        share = new LmsShare(this, store, (n, j) -> { if ("share".equals(n)) keepOn(!j.startsWith("{\"on\":false")); event(n, j); });
         // files waiting for "save as" (Android 8–9): after a fresh start nothing waits any more; after the screen was
         // made again the picker's answer comes to this screen
         pickerOpen = saved != null && saved.getBoolean("pickerOpen", false);
@@ -260,6 +261,7 @@ public class LmsActivity extends ComponentActivity {
         if (g == null && pid != null) return LmsCore.START;
         return g;
     }
+    private void keepOn(boolean on) { ui.post(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i); setIntent(i);
         String g = intentTarget(i, true);
@@ -624,10 +626,10 @@ public class LmsActivity extends ComponentActivity {
             switch (cmd) {
                 case "share.start": {
                     JSONArray u = a.optJSONArray("urls"); List<String> l = new ArrayList<>(); if (u != null) for (int i = 0; i < u.length() && i < ShareCore.MAX_FILES; i++) l.add(u.optString(i));
-                    reply(id, share.start(a.optString("c"), a.optString("t"), l)); return;
+                    String st = share.start(a.optString("c"), a.optString("t"), l); keepOn(true); reply(id, st); return;
                 }
                 case "share.status": reply(id, share.status()); return;
-                case "share.stop": share.stop("teacher"); reply(id, "{\"on\":false}"); return;
+                case "share.stop": share.stop("teacher"); keepOn(false); reply(id, "{\"on\":false}"); return;
                 case "share.find": reply(id, "{\"list\":" + share.find(Math.max(1500, Math.min(8000, a.optLong("ms", 5000)))) + "}"); return;
                 case "share.join": {
                     ShareCore.Remote r = share.join(a.optString("host"), a.optInt("port"), a.optString("code"));

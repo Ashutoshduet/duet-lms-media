@@ -872,7 +872,8 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     bar.className = cls; if (bar.innerHTML !== html) bar.innerHTML = html;
     document.body.classList.toggle('duet-bar-on', !!cls);
     const route = location.hash;
-    const showFab = !cls && st.uid && /^#\/(course|lesson|courses|classes|class)\b|^#\/?$|^$/.test(route);
+    // (Build 24: with more than one child on the phone the button is there on the sign-in screen too – the way to switch back)
+    const showFab = !cls && (st.uid && /^#\/(course|lesson|courses|classes|class)\b|^#\/?$|^$/.test(route) || !!(profs && (profs.list || []).length > 1));
     fab.className = showFab ? 'on' : '';
     const kid = profs && (profs.list || []).length > 1 ? meKid() : null;     // Build 24: which child, when the phone has more than one
     const fl = `${kid ? `<span class="who">${esc(kidName(kid))}</span> ` : ''}⬇ ${esc(T('downloads'))}${st.pending ? ` <b>${st.pending}</b>` : ''}`; if (fab.innerHTML !== fl) fab.innerHTML = fl;

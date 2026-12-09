@@ -117,6 +117,37 @@ A real phone / panel check is still needed (WebView, camera app and hand-in uplo
 printing, the remote control on a panel, video `play()` after a tap that first loads something –
 `setMediaPlaybackRequiresUserGesture(true)` – and the Privacy Policy page once it exists).
 
+## LMS app 2.0 (Build 24, versionCode 5 / 1.2.0)
+
+| Part | Where | What it does |
+|---|---|---|
+| Sheet codes | `lms/go/index.html` + `js/duet-qr.js` (LMS front end, private repo); `LmsCore.goTarget`, the manifest's `VIEW` filter | Every lesson has a printable worksheet and every Robotics Lab 360 project of the kit courses a lab chart, each with our own QR and a 6-sign sheet code (no 0/O, 1/I, 2/Z, 5/S, 8/B, 6/G mix-ups). The QR holds `https://duetpower.in/lms/go/?l=<lesson>` (or `?r=<project>`), on our own domain only; the app opens these addresses itself (`…/lms/?go=l.<lesson>`), a phone browser is offered the app (an `intent:` link with a browser fallback) or goes on in the browser. No App Links verification and no `assetlinks.json` change: the phone may ask which app opens the link. Teachers print the sheets from "Sheets with QR" (`#/qr-sheets`); anyone types a code in "Sheet code" (`#/sheet`, also in the Downloads panel). |
+| Reminders | `LmsNotify.java`, `LmsCore` (`Rem`, `Slot`, `due`, quiet hours), `duet-app.js` | Opt-in. "Work due tomorrow" (17:00 the day before, from the class's due dates the app last synced, school.php `sub.mine`, not when already handed in), "Teacher checked your work" (a hand-in marked after the student last saw their marks), "Class starts in 10 minutes" (class times typed on the device). No push server: the page works out the plan, the app keeps it and sets one alarm (inexact, allowed in Doze; no exact-alarm permission). Quiet hours 21:00–07:00 by default (a class reminder in them is dropped, the others wait). Android 13+ asks for notifications only when reminders are turned on. Words in the LMS language (channel name, lock-screen line, class text). |
+| Several children on one phone | `LmsActivity.profiles` / `swapSession`, `LmsCore` (`Prof`, PIN), `duet-app.js` (`PROF`, `lsSwap`, `gid`) | Up to 6 children. Each has their own LMS session (the `duetlms2` cookie of the child leaving is kept for them in the app's private settings, the other child's comes back), their own store in the page (IndexedDB `duet-app` / `duet-app-<id>`: saved work, copies, the once-only queue), their own browser storage (localStorage moved aside), their own downloads list (`L:<lesson>@<id>`; lesson files themselves are kept once) and their own reminders. Parent lock: a PIN of 4–8 digits kept only as PBKDF2-SHA256 (40 000 rounds, random salt); 5 wrong tries → 30 s wait, doubling, at most an hour; needed to switch, add, remove and change the lock. Removing a child = the LMS sign-out (unsent work sent first or the child asked) + their data leaves the device. Shared school login and "who are you?" work inside a child's slot exactly as before. |
+| Classroom share | `ShareCore.java` (server, client, list, checks), `LmsShare.java` (DNS-SD, Wi-Fi socket, life cycle), `LmsStore.fetchLan` | A teacher's device (phone, tablet, Android panel) that has downloaded a course shares its lesson files on the school Wi-Fi or its hotspot: an 8-sign share code + the address + a QR on the screen; students' apps find it (DNS-SD `_duetlms._tcp`) or type the address, then the code. The list carries an HMAC with the code; every file is checked against its SHA-256 before it is kept; broken transfers go on (Range + If-Range = the SHA-256); at most 8 files go out at once (more wait: 503 + Retry-After); only local-network devices are answered; 20 wrong tokens lock a device out; only lesson media (no pages, scripts, JSON, SVG). It stops when the teacher leaves the screen (the screen is kept on meanwhile), after 60 minutes, or after 20 idle minutes. Students' work is NOT sent this way (it goes from each student's own device to the server, as before): sending it through the teacher's device would need a server-side relay with a per-student key (not built). |
+
+**Where it works.** Android 8+ phones, tablets, TV boxes and panels, as teacher or student. Both devices must be on one
+Wi-Fi network or the teacher's hotspot; some school Wi-Fi keeps devices apart (client isolation) – then use the
+teacher's hotspot. A Windows / Mac teacher laptop cannot share (a browser cannot serve files). Panels without a camera
+type the sheet code or the share code. Reminders need Android's notifications on; on Android 8–12 nothing is asked.
+
+**New permissions (Build 24).** `POST_NOTIFICATIONS` (reminders; asked only when a person turns them on) and
+`RECEIVE_BOOT_COMPLETED` (to set reminders again after a restart; its receiver is switched off while reminders are off).
+No location, Wi-Fi-state, nearby-devices, exact-alarm or foreground-service permission.
+
+**Data safety (what changes for the Play form).** Nothing new is collected or shared: reminders are worked out on the
+device from data the app already had; children's names typed for the profiles and the parent PIN hash stay on the device
+(excluded from backup like everything else); classroom share moves public lesson files between devices on the local
+network (no personal data, nothing to DUET STEM's server). The privacy page (lms/privacy.html) says so in 3 languages.
+
+**Tests (owner's computer).** `lms/test/b24-run.sh` (setup, `jvm`, `php`, `e2e a…l`, `qr q|r|s` from the private repo).
+JVM: `LmsTest` b1–b30 (sheet links, quiet hours, class reminders, plans, children list, cookies, PIN hash and waits, share
+codes, the share server and a student store with no internet: right code / wrong code, 403/404, resume, SHA mismatch,
+busy, lock-out, a device with another code, expiry, stop). Browser: parts i–l (reminders, children, share, sheet codes in the
+app) and the website's qr-e2e (address page, sign-in then lesson, code box, teachers' page, PDFs). A real-device check is
+still needed: notifications and quiet hours on Android 13+, reboot, two children switching on a phone, a classroom share
+between two real devices on school Wi-Fi and on a hotspot (and on a panel), the camera opening a sheet's QR.
+
 ## Review record
 
 Google AI Studio (Gemini 4 Hydrogen, thinking high), 4 rounds:
