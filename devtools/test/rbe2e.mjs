@@ -39,13 +39,13 @@ const shot = async (n) => { await page.screenshot({ path: `${out}/${n}.png` }); 
 
 try {
   if (PART === 'nosup' || /^phone/.test(PART)) {
-    await openLab('free');
+    await openLab('free'); const side = () => ev(() => { window.app.sideTab('both'); if (innerWidth <= 980) document.body.classList.add('code-open'); }); await side();   // (a phone opens with the code panel closed)
     const btn = page.locator('#b-realboard'); ok(await btn.isVisible(), 'the Real board button is there without Web Serial');
     await btn.click(); await page.waitForSelector('#rb-nosup');
     const txt = await page.locator('#rb-nosup').textContent(); ok(/Chrome or Edge/.test(txt), 'it explains where it works: ' + txt.slice(0, 60));
     ok(!(await page.locator('#rb-go').count()), 'no run button where it cannot work');
-    if (/^phone/.test(PART)) { const l = PART.split('-')[1] || 'en'; await ev((x) => window.app.setLang(x), l); await page.locator('.sk .x').click(); await page.click('#b-realboard'); await sleep(300); await shot(`b22-lab-phone-nosup-${l}`);
-      await page.locator('.sk .x').click(); await page.click('#b-senslog'); await sleep(300); await shot(`b22-lab-phone-log-${l}`);
+    if (/^phone/.test(PART)) { const l = PART.split('-')[1] || 'en'; await page.locator('.sk .x').click(); await ev((x) => window.app.setLang(x), l); await side(); await page.click('#b-realboard'); await sleep(300); await shot(`b22-lab-phone-nosup-${l}`);
+      await page.locator('.sk .x').click(); await side(); await page.click('#b-senslog'); await page.selectOption('#sl-panel [data-a=what]', 'print:'); await page.click('#sl-panel [data-a=go]'); await sleep(1500); await shot(`b22-lab-phone-log-${l}`);
       const ov = await ev(() => document.documentElement.scrollWidth > innerWidth + 2); ok(!ov, 'no sideways scroll on the phone'); }
   }
 

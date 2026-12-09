@@ -16,7 +16,7 @@ const S = {
   btn: t3('📈 Sensor log', '📈 सेंसर लॉग', '📈 Sensor log'),
   title: t3('Sensor log', 'सेंसर लॉग', 'Sensor log'),
   what: t3('Reading', 'रीडिंग', 'Reading'), every: t3('Every', 'हर', 'Har'), from: t3('From', 'कहाँ से', 'Kahan se'),
-  bench: t3('360 bench', '360 बेंच', '360 bench'), real: t3('Real board', 'असली बोर्ड', 'Asli board'),
+  bench: t3('360 bench', '360 बेंच', '360 bench'), real: t3('Real board', 'असली बोर्ड', 'Asli board'), prog: t3('Your program', 'आपका प्रोग्राम', 'Aapka program'),
   pin: t3('Pin {p} (volts)', 'पिन {p} (वोल्ट)', 'Pin {p} (volts)'),
   printed: t3('Printed: first number', 'छपा हुआ: पहली संख्या', 'Print hua: pehla number'),
   printedL: t3('Printed: {l}', 'छपा हुआ: {l}', 'Print hua: {l}'),
@@ -87,7 +87,7 @@ export function installSensorLog(app) {
   const btn = document.createElement('button'); btn.id = 'b-senslog'; btn.className = 'tab'; btn.type = 'button';
   const sp = tabs.querySelector('.sp'); tabs.insertBefore(btn, sp);
   const st = document.createElement('style'); st.textContent = `
-#sl-panel{position:fixed;left:12px;bottom:76px;z-index:30;width:min(560px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 140px));display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:rgba(14,18,26,.97);border:1px solid rgba(255,255,255,.13);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.45);color:#f2ede4;font-size:13px}
+#sl-panel{position:fixed;left:12px;bottom:76px;z-index:30;width:min(560px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 140px));overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:rgba(14,18,26,.97);border:1px solid rgba(255,255,255,.13);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.45);color:#f2ede4;font-size:13px}
 #sl-panel[hidden]{display:none}#sl-panel .sl-h{display:flex;align-items:center;gap:8px}#sl-panel .sl-h b{font-size:15px}#sl-panel .sl-h .sp{flex:1}
 #sl-panel .sl-src{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(127,209,255,.16);color:#7fd1ff}#sl-panel .sl-src.real{background:rgba(63,174,90,.2);color:#9fe0ad}
 #sl-panel .sl-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -101,7 +101,8 @@ export function installSensorLog(app) {
 #sl-panel th,#sl-panel td{padding:3px 6px;text-align:left;border-top:1px solid rgba(255,255,255,.06)}#sl-panel th{color:#a39c90;position:sticky;top:0;background:#151a23}
 #sl-panel tr.mk td{color:#ffd76a}#sl-panel .sl-note{font-size:12px;color:#a39c90;margin:0}#sl-panel .sl-task{font-size:12.5px;line-height:1.45;margin:0;padding:6px 8px;border-left:3px solid #9fd17a;background:rgba(159,209,122,.08);border-radius:6px}
 #b-senslog.on{color:#9fd17a}
-@media (max-width:640px){#sl-panel{left:8px;right:8px;width:auto;bottom:8px;max-height:62vh}#sl-panel canvas{height:110px}#sl-panel .sl-stats b{font-size:12.5px}}`;
+@media (max-width:640px){#sl-panel{left:8px;right:8px;width:auto;bottom:8px;max-height:62vh}#sl-panel canvas{height:110px}#sl-panel .sl-stats b{font-size:12.5px}}
+@media (max-height:520px){#sl-panel{top:58px;bottom:8px;max-height:none;width:min(520px,calc(100vw - 24px))}#sl-panel canvas{height:96px;flex:none}#sl-panel .sl-tab{max-height:none;flex:none}}`;
   document.head.appendChild(st);
   const panel = document.createElement('section'); panel.id = 'sl-panel'; panel.hidden = true; panel.setAttribute('aria-label', 'Sensor log');
   document.body.appendChild(panel);
@@ -130,7 +131,7 @@ export function installSensorLog(app) {
     const opts = options(); if (!V.what || !opts.some(([v]) => v === V.what)) V.what = opts[0] ? opts[0][0] : 'print:';
     const kit = app.mode === 'lesson' ? kitOf(app.lessonId) : '';
     const real = realOn() && V.what.startsWith('pin:');
-    panel.innerHTML = `<div class="sl-h"><b>📈 ${esc(tx(S.title))}</b><span class="sl-src${real ? ' real' : ''}">${esc(tx(real ? S.real : S.bench))}</span><span class="sp"></span><button class="btn" data-a="x" aria-label="${esc(tx(S.close))}">✕</button></div>
+    panel.innerHTML = `<div class="sl-h"><b>📈 ${esc(tx(S.title))}</b><span class="sl-src${real ? ' real' : ''}">${esc(tx(V.what.startsWith('print') ? S.prog : real ? S.real : S.bench))}</span><span class="sp"></span><button class="btn" data-a="x" aria-label="${esc(tx(S.close))}">✕</button></div>
       ${kit ? `<p class="sl-task"><b>${esc(tx(S.tryH))}:</b> ${esc(tx(S['task' + kit[0].toUpperCase() + kit.slice(1)]))}</p>` : ''}
       <div class="sl-row"><label>${esc(tx(S.what))} <select data-a="what">${opts.map(([v, n]) => `<option value="${esc(v)}"${v === V.what ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
         <label>${esc(tx(S.every))} <select data-a="every">${EVERY.map((e) => `<option value="${e}"${e === V.every ? ' selected' : ''}>${esc(tx(S.sec, { n: String(e) }))}</option>`).join('')}</select></label></div>

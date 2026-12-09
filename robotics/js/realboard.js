@@ -261,6 +261,7 @@ export function installRealBoard(app) {
   const chip = document.createElement('div'); chip.id = 'rb-chip'; chip.hidden = true; chip.setAttribute('role', 'status');
   runbar.after(chip);
   const st = document.createElement('style'); st.textContent = `
+#runbar{flex-wrap:wrap;row-gap:6px}
 #rb-chip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:rgba(63,174,90,.14);border-top:1px solid rgba(63,174,90,.45);font-size:12.5px;font-weight:700;color:#bff0c8}
 #rb-chip[hidden]{display:none}#rb-chip .sp{flex:1}#rb-chip .btn{padding:5px 9px;font-size:12px}
 .sk .rb-steps{display:grid;gap:8px}.sk .rb-step{border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.035)}
