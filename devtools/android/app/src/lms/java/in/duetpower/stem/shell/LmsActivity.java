@@ -253,13 +253,13 @@ public class LmsActivity extends ComponentActivity {
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putBoolean("pickerOpen", pickerOpen); }
 
     /* ---------------- Build 24: a sheet's QR, a share's QR or a reminder opens the app ---------------- */
-    /** the LMS page an opening intent asks for (…/lms/go/?…), or null; a reminder of another child waits for the page */
+    /** the LMS page an opening intent asks for (…/lms/go/?…), or null (nothing to load: a fresh start shows the LMS, an app
+     *  already open just comes to the front); a reminder of another child waits for the page (LmsCore.viewTarget) */
     private String intentTarget(Intent i, boolean fresh) {
         if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null || !fresh) return null;
-        String g = LmsCore.goTarget(i.getData().toString()), pid = i.getStringExtra("duet.prof");
-        if (pid != null && LmsCore.profIdOk(pid) && !pid.equals(activeProf())) { tap = "{\"pid\":" + LmsCore.q(pid) + ",\"go\":" + LmsCore.q(g == null ? "" : g) + "}"; return null; }
-        if (g == null && pid != null) return LmsCore.START;
-        return g;
+        String[] t = LmsCore.viewTarget(i.getData().toString(), i.getStringExtra("duet.prof"), activeProf());
+        if (t[1] != null) tap = t[1];
+        return t[0];
     }
     private void keepOn(boolean on) { ui.post(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
     @Override protected void onNewIntent(Intent i) {
@@ -800,7 +800,9 @@ public class LmsActivity extends ComponentActivity {
     }
     @Override protected void onDestroy() {
         store.dropListener(dlListener);                    // the store stays (one per app); this screen lets go of it
-        if (share != null && !isChangingConfigurations()) { LmsShare sh = share; new Thread(() -> sh.stop("away"), "duet-share-stop").start(); }
+        // review r1: always – a screen made again starts no share of its own, so the old server and its DNS-SD name never
+        // stay behind until the idle time-out
+        if (share != null) { LmsShare sh = share; new Thread(() -> sh.stop("away"), "duet-share-stop").start(); }
         try { if (netCb != null) cm.unregisterNetworkCallback(netCb); } catch (Exception ignored) { /* gone */ }
         if (web != null) { web.loadUrl("about:blank"); root.removeView(web); web.destroy(); web = null; }
         bg.shutdown();

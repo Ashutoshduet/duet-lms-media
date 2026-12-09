@@ -262,7 +262,10 @@
         try {
           const r = indexedDB.open(DBNAME, 1);
           r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('q')) d.createObjectStore('q', { keyPath: 'id', autoIncrement: true }); };
-          r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); r.onblocked = () => ok(null);
+          // review r1: when the store is deleted (a child removed from the phone) this page lets go of it at once, so the
+          // deletion is never blocked; the next use opens a new one
+          r.onsuccess = () => { const d = r.result; d.onversionchange = () => { try { d.close(); } catch (e) { /* closed */ } dbp = null; }; ok(d); };
+          r.onerror = () => ok(null); r.onblocked = () => ok(null);
         } catch (e) { ok(null); }
       });
       return dbp;
@@ -1300,11 +1303,14 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   }
 
   /* ---- children on this phone ---- */
-  async function switchTo(id, mem) {
+  /** after: the page to open once the other child is shown (a tapped reminder's lesson) – kept only when the switch was made
+   *  (review r1: a cancelled or wrong parent PIN leaves nothing behind) */
+  async function switchTo(id, mem, after) {
     if (id === PROF) return;
     if (st.pending && st.online) await flush();                           // this child's work goes first when it can
     const r = await withPin('prof.switch', { id }, mem);
-    if (!r || r.ok === false || r.active !== id) { if (r && r.ok === false) toast(T('saveFail')); return; }
+    if (!r || r.ok === false || r.active !== id) { try { localStorage.removeItem('duetapp.after'); } catch (e) { /* storage off */ } if (r && r.ok === false) toast(T('saveFail')); return; }
+    if (after) { try { localStorage.setItem('duetapp.after', after); } catch (e) { /* storage off */ } }
     lsSwap(PROF, id); location.replace(LMS);
   }
   async function addKid() {
@@ -1352,7 +1358,7 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     if (!t || !t.pid) return;
     if (t.pid === PROF) { if (/^https:\/\/duetpower\.in\/lms\/\?go=/.test(t.go || '')) location.href = t.go; return; }
     const pl = await profList(); const p = pl && (pl.list || []).find((x) => x.id === t.pid); if (!p) return;
-    toast(T('remFor', { n: kidName(p) }), { label: T('switchTo', { n: kidName(p) }), fn: () => { try { localStorage.setItem('duetapp.after', t.go || ''); } catch (e) { /* storage off */ } switchTo(t.pid); } });
+    toast(T('remFor', { n: kidName(p) }), { label: T('switchTo', { n: kidName(p) }), fn: () => switchTo(t.pid, null, t.go || '') });
   }
   listen('remTap', onTap);
 

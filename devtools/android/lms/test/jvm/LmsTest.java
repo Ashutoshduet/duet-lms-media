@@ -56,7 +56,7 @@ public class LmsTest {
             }
         } : null);
         LmsStore.retryMs = 100;
-        try { store(); review(); b24(); } finally { srv.stop(0); }
+        try { store(); review(); b24(); r1(); } finally { srv.stop(0); }
         System.out.println(pass + " passed, " + fail + " failed  [jvm]");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -441,6 +441,20 @@ public class LmsTest {
         } finally { srv.stop(); }
         boolean gone; try (ShareCore.Resp x = ShareCore.get("127.0.0.1", port, "/m", null, null, 2000)) { gone = false; } catch (java.io.IOException e) { gone = true; }
         ok("b30 a stopped share answers nothing any more", gone);
+    }
+    /* review r1 (#4, #1) */
+    static void r1() throws Exception {
+        String[] a = LmsCore.viewTarget("https://duetpower.in/lms/go/?l=act-relay", "p0", "p0"), b = LmsCore.viewTarget("https://duetpower.in/lms/", "p0", "p0"),
+            c = LmsCore.viewTarget("https://duetpower.in/lms/go/?l=act-relay", "pbina01", "p0"), d = LmsCore.viewTarget("https://duetpower.in/lms/go/?l=act-relay", null, "p0"),
+            e = LmsCore.viewTarget("https://duetpower.in/lms/", "pbina01", "p0");
+        ok("b31 [review r1] a tapped reminder: a lesson reminder loads its lesson; a class-time reminder (no lesson) loads nothing, so an open app only comes to the front; another child's asks the page first",
+            "https://duetpower.in/lms/?go=l.act-relay".equals(a[0]) && a[1] == null && b[0] == null && b[1] == null && c[0] == null && c[1].contains("\"pid\":\"pbina01\"") && c[1].contains("go=l.act-relay")
+            && "https://duetpower.in/lms/?go=l.act-relay".equals(d[0]) && e[0] == null && e[1].contains("\"go\":\"\""), java.util.Arrays.toString(b) + java.util.Arrays.toString(c));
+        // a guard on the activity's source (Android-only code): onDestroy stops a classroom share whatever the reason
+        File src = new File("src/LmsActivity.java"); String code = src.isFile() ? new String(Files.readAllBytes(src.toPath()), "UTF-8") : "";
+        int i = code.indexOf("protected void onDestroy()"), j = i < 0 ? -1 : code.indexOf("super.onDestroy()", i);
+        String body = i < 0 || j < 0 ? "" : code.substring(i, j);
+        ok("b32 [review r1] the screen's onDestroy always stops a classroom share (also when the screen is made again)", body.contains("sh.stop(\"away\")") && !body.contains("isChangingConfigurations"), src.isFile() ? body.length() : "no source");
     }
     static ShareCore.Item item(String url, File f, String type) throws java.io.IOException { ShareCore.Item it = new ShareCore.Item(); it.url = url; it.file = f; it.size = f.length(); it.type = type; it.sha = ShareCore.sha256(f); return it; }
 

@@ -373,6 +373,18 @@ final class LmsCore {
         return null;
     }
 
+    /**
+     * an opening VIEW intent (a sheet's or a share's QR, a tapped reminder): {the page to load or null, a "remTap" note for
+     * the page or null}. A reminder of another child of the phone loads nothing and asks the page (switch first); a
+     * reminder without a lesson (a class time: the LMS start address) loads nothing either – a fresh start shows the LMS
+     * anyway, and an app already open just comes to the front without reloading the page (review r1).
+     */
+    static String[] viewTarget(String data, String pid, String active) {
+        String g = goTarget(data);
+        if (pid != null && profIdOk(pid) && !pid.equals(active)) return new String[]{null, "{\"pid\":" + q(pid) + ",\"go\":" + q(g == null ? "" : g) + "}"};
+        return new String[]{g, null};
+    }
+
     /* ---------------- reminders: worked out on the device from what the app last synced (no push server) ---------------- */
     /** one reminder: "d:…" work due tomorrow, "m:…" teacher checked your work, "c:…" a class that starts in 10 minutes */
     static final class Rem {

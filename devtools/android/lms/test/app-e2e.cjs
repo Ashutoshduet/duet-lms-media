@@ -669,10 +669,22 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     const ashaG = Object.keys(await p.evaluate(() => DuetApp._store().then((s) => s.groups)));
     ok('j8 Asha\'s Downloads list does not show Bina\'s lesson (her own list only)', !ashaG.some((x) => x.includes('@')) && !!emu.idx.groups['L:act-bo@' + bina.id], JSON.stringify(ashaG) + ' | ' + mine.slice(0, 120).replace(/\n/g, ' | '));
     await p.screenshot({ path: path.join(SHOTS, 'b24-j-children-en.png') });
-    // remove Bina: switch to her (PIN), remove (PIN asked once more), she is signed out and her data leaves the phone
-    await p.locator('#duet-panel details[data-sec=kids] summary').click().catch(() => {});
-    await p.locator('#duet-panel [data-k=kgo]').first().click(); await p.locator('#duet-ask.form input').fill('2468'); await p.locator('#duet-ask.form button[type=submit]').click();
-    await p.waitForTimeout(3000);
+    // review r1 (#2): a reminder of Bina tapped while Asha is shown – the switch is offered; a cancelled parent PIN leaves no
+    // page to open later; with the PIN, Bina is shown and her reminder's lesson opens
+    await p.locator('#duet-panel [data-k=close]').click().catch(() => {});
+    const go = 'https://duetpower.in/lms/?go=l.act-relay';
+    await emu.event('remTap', { pid: bina.id, go }); await p.waitForSelector('#duet-toast button', { timeout: 5000 });
+    const tapNote = await p.locator('#duet-toast').innerText();
+    await p.locator('#duet-toast button').click(); await p.waitForSelector('#duet-ask.form input[type=password]');
+    await p.locator('#duet-ask.form button[data-v="0"]').click(); await p.waitForTimeout(800);
+    const after0 = await p.evaluate(() => localStorage.getItem('duetapp.after'));
+    ok('j11 [review r1] a reminder of another child: the switch is offered; a cancelled parent PIN keeps Asha and leaves no lesson to open later', /Bina/.test(tapNote) && after0 === null && emu.b24.active === 'p0', JSON.stringify([tapNote, after0, emu.b24.active]));
+    await emu.event('remTap', { pid: bina.id, go }); await p.waitForSelector('#duet-toast button', { timeout: 5000 });
+    await p.locator('#duet-toast button').click(); await p.waitForSelector('#duet-ask.form input[type=password]');
+    await p.locator('#duet-ask.form input').fill('2468'); await p.locator('#duet-ask.form button[type=submit]').click();
+    await waitFor(async () => emu.b24.active === bina.id && /#\/lesson\/act-relay/.test(await p.evaluate(() => location.hash).catch(() => '')), 15000, 300);
+    ok('j12 [review r1] with the PIN, Bina is shown and her reminder\'s lesson opens (once: nothing kept)', emu.b24.active === bina.id && /#\/lesson\/act-relay/.test(await p.evaluate(() => location.hash)) && (await p.evaluate(() => localStorage.getItem('duetapp.after'))) === null, await p.evaluate(() => location.href));
+    // remove Bina (she is shown now): remove (PIN asked once more), she is signed out and her data leaves the phone
     await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=kids]'); await p.locator('#duet-panel details[data-sec=kids] summary').click();
     await p.locator('#duet-panel [data-k=krem]').click(); await p.locator('#duet-ask button[data-v="1"]').click();
     await p.waitForSelector('#duet-ask.form input'); await p.locator('#duet-ask.form input').fill('2468'); await p.locator('#duet-ask.form button[type=submit]').click();
@@ -680,6 +692,10 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     const dbs2 = await p.evaluate(async () => (indexedDB.databases ? (await indexedDB.databases()).map((x) => x.name) : []));
     const left = await p.evaluate((id) => Object.keys(localStorage).filter((k) => k.startsWith('duetapp.p.' + id + '.')), bina.id);
     ok('j9 removing Bina: signed out, her session, store, storage and downloads list leave the phone; Asha is back', emu.b24.active === 'p0' && !emu.b24.list.some((x) => x.id === bina.id) && !emu.b24.ck[bina.id] && !dbs2.includes('duet-app-' + bina.id) && !left.length && !emu.idx.groups['L:act-bo@' + bina.id], JSON.stringify([emu.profJson(), dbs2, left]));
+    // review r1 (#3): the page lets go of its store at once when the store is deleted (removing a child is never held up)
+    const del = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.deleteDatabase('duet-app'); let blocked = false; r.onblocked = () => { blocked = true; }; r.onsuccess = () => ok(blocked ? 'blocked-then-done' : 'done'); r.onerror = () => ok('error'); setTimeout(() => ok(blocked ? 'blocked' : 'timeout'), 5000); }));
+    const st2 = await p.evaluate(() => DuetApp._state());
+    ok('j13 [review r1] deleting a child\'s store while the page has it open is not blocked; the page goes on', del === 'done' && !!st2.uid, JSON.stringify([del, st2.uid]));
     ok('j10 no page errors', !p.errs.length, p.errs.join(' / '));
     await ctx.close();
   }
