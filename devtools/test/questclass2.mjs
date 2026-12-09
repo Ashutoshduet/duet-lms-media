@@ -325,12 +325,13 @@ async function p2pB() {
   await waitFor(T, () => window.DUETCLASS.S.students.get('1')?.online, null, 8000);
   await T.evaluate(() => { const s = window.DUETCLASS.S.students.get('1'); window.__sz = []; const h = window.DUETCLASS.handle; s.conn.on('data', (m) => { if (m && m.t === 'snap') window.__sz.push([Date.now(), m.img.length]); }); window.DUETCLASS.boardOpen('1'); });
   ok(await waitFor(D, () => window.CL.link.big === 2 && window.CL.link.watch === 700, null, 8000), 'the app takes the board picture: every 0.7 s, 640×360');
-  await sleep(9000);
+  const f0 = await D.evaluate(() => window.FRAMES); await sleep(9000); const fps = (await D.evaluate(() => window.FRAMES) - f0) / 9;
   const sz = await T.evaluate(() => window.__sz); const span = sz.length > 1 ? (sz[sz.length - 1][0] - sz[0][0]) / 1000 : 1; const rate = (sz.length - 1) / span;
-  // (a slow device makes its pictures less often: every 0.7 s, or 12 times what one picture costs it – here a computer
-  // drawing in software, far slower than a headset's own graphics chip)
-  const cost = await D.evaluate(() => window.CL.link.snapMs || 0); const want = 1000 / Math.max(700, cost * 12);
-  ok(sz.length >= 4 && rate >= Math.min(0.9, want * 0.75), `pictures every ${(1 / rate).toFixed(2)} s: ${sz.length} in ${span.toFixed(1)} s (one picture costs this computer ${cost} ms, so ≥ ${(want * 0.75).toFixed(2)} a second expected; "Watch" is one per 1.5 s)`);
+  // (the app makes a picture in a frame once 0.7 s have passed – or 12 times what one picture costs it, on a slow device –
+  // so here, a computer drawing the 3D view in software at a few frames a second, the frames set the pace; a headset draws
+  // 72–90 frames a second)
+  const cost = await D.evaluate(() => window.CL.link.snapMs || 0); const per = Math.max(700, cost * 12) + 1000 / Math.max(1, fps); const want = 1000 / per;
+  ok(sz.length >= 4 && rate >= want * 0.8 && 1 / rate < 1.5, `a picture every ${(1 / rate).toFixed(2)} s (${sz.length} in ${span.toFixed(1)} s), faster than "Watch" (1.5 s); this computer: ${fps.toFixed(1)} frames a second, ${cost} ms a picture, so every ${(per / 1000).toFixed(2)} s expected`);
   ok(sz.every((x) => x[1] < 16000), 'every picture under 16 000 characters (largest ' + Math.max(...sz.map((x) => x[1])) + ')');
   ok(await T.evaluate(() => (document.querySelector('#boardimg')?.naturalWidth || 0) >= 480), 'the board shows a big picture: ' + await T.evaluate(() => document.querySelector('#boardimg')?.naturalWidth + '×' + document.querySelector('#boardimg')?.naturalHeight));
   await shot(T, 'b23-p2p-board');
