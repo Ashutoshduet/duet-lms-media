@@ -19,7 +19,21 @@
      device (unsent work is sent first; if that is impossible the person is asked before it is deleted).
    - Leaving the app for another website (a link in a lesson, a tap inside a video or 3D player) is never silent: a student
      first passes an adult check (a teacher or parent answers a sum); DUET's own sites and apps open directly.
-   No analytics, no ads, nothing sent anywhere but the DUET STEM LMS itself. */
+   Build 24 (LMS app 2.0):
+   - Several children on one phone: each child (a "profile" of this phone) has their own LMS sign-in (the app keeps each
+     child's session cookie apart), their own store here (IndexedDB "duet-app" for the first child, "duet-app-<id>" for the
+     others: saved work, copies, the send-later queue), their own browser storage (localStorage is moved aside when the
+     child changes) and their own downloads list; the lesson files themselves are shared, never twice on the phone. A
+     parent PIN can lock switching (checked by the app, kept only hashed). Signing out wipes only that child's data.
+   - Reminders (opt-in): "Work due tomorrow" and "Teacher checked your work" worked out from the student's own hand-ins and
+     due dates the app last synced (school.php sub.mine), "Class starts in 10 minutes" from class times typed here; the app
+     shows them as Android notifications (quiet hours; no push server).
+   - Classroom share: a teacher's device shares a downloaded course with the class over the local Wi-Fi / hotspot (share
+     code + QR); a student's device joins and takes the lesson files from there (checked by SHA-256 in the app).
+   - Sheet codes: duet-qr.js (the LMS front end) opens a printed sheet's lesson; here "Open a sheet code" in the panel, and a
+     classroom share's QR (…/lms/?go=s.…) opens the join screen.
+   No analytics, no ads, nothing sent anywhere but the DUET STEM LMS itself (and, for a classroom share, the teacher's
+   device on the local network, which only hands out lesson files). */
 (function () {
   'use strict';
   if (window.DuetApp) return;
@@ -28,7 +42,37 @@
   // this run's key, given only to this page (never to a frame of another site): every request to the app carries it
   const KEY = String(window.__duetKey || ''); try { delete window.__duetKey; } catch (e) { window.__duetKey = undefined; }
 
-  const VER = 'a3';
+  const VER = 'a4';
+  /* ---------------- which child of this phone (Build 24) – before anything reads the page's storage ---------------- */
+  const PROF = (() => { try { const j = JSON.parse(N.info(KEY) || '{}'); return /^p(0|[0-9a-z]{6})$/.test(j.prof || '') ? j.prof : 'p0'; } catch (e) { return 'p0'; } })();
+  const GSUF = PROF === 'p0' ? '' : '@' + PROF;                 // this child's downloads list: "L:<lesson>" + GSUF
+  const DBNAME = PROF === 'p0' ? 'duet-app' : 'duet-app-' + PROF;
+  /** each child's localStorage: the keys of the child leaving are kept as "duetapp.p.<child>.<key>", the other child's come
+   *  back (a new child starts empty, in the language that was in use); sessionStorage is emptied */
+  function lsSwap(from, to, dropFrom) {
+    try {
+      const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      const lang0 = localStorage.getItem('duetlms.lang'), pre = 'duetapp.p.' + to + '.';
+      for (const k of keys) {
+        if (!k || k.startsWith('duetapp.')) continue;
+        try { if (!dropFrom) localStorage.setItem('duetapp.p.' + from + '.' + k, localStorage.getItem(k)); } catch (e) { /* too big to keep: left out */ }
+        localStorage.removeItem(k);
+      }
+      let had = false;
+      for (const k of keys) if (k && k.startsWith(pre)) { try { localStorage.setItem(k.slice(pre.length), localStorage.getItem(k)); } catch (e) { /* full */ } localStorage.removeItem(k); had = true; }
+      if (dropFrom) for (const k of keys) if (k && k.startsWith('duetapp.p.' + from + '.')) localStorage.removeItem(k);
+      if (!had && lang0 && !localStorage.getItem('duetlms.lang')) localStorage.setItem('duetlms.lang', lang0);
+      localStorage.setItem('duetapp.prof', to);
+    } catch (e) { /* storage off */ }
+    try { sessionStorage.clear(); } catch (e) { /* storage off */ }
+  }
+  try { const mk = localStorage.getItem('duetapp.prof') || 'p0'; if (mk !== PROF) lsSwap(mk, PROF); } catch (e) { /* storage off */ }
+  // a classroom share's QR (…/lms/?go=s.<address>.<code>): read now, the join screen opens once the page is up
+  let goShare = null;
+  try {
+    const q = new URLSearchParams(location.search), g = q.get('go'), m = g && /^s\.((?:\d{1,3}\.){3}\d{1,3}):(\d{2,5})\.([A-Z0-9]{8})$/.exec(g);
+    if (m) { goShare = { host: m[1], port: +m[2], code: m[3] }; q.delete('go'); const r = q.toString(); history.replaceState(history.state, '', location.pathname + (r ? '?' + r : '') + location.hash); }
+  } catch (e) { goShare = null; }
   const PRIVACY = 'https://duetpower.in/lms/privacy.html';    // the DUET STEM LMS privacy policy (also the Play Store link)
   const NET_MS = 15000;                                       // no request to the LMS waits longer (lie-fi, captive portals)
   const LMS = new URL('./', location.href).href;           // https://duetpower.in/lms/
@@ -62,6 +106,29 @@
       tooBig: 'This file is too big to save from here (more than 10 MB).', noApp: 'No app on this device opens this file',
       privacyL: 'Privacy Policy', leaveH: 'This opens a website outside DUET STEM LMS', leaveQ: 'It goes to {h}. Ask your teacher or a parent.',
       adultQ: 'Grown-up check: {a} × {b} =', adultNo: 'Not right – ask a grown-up.', cancel: 'Cancel', goOn: 'Open',
+      // Build 24: reminders, children on one phone, classroom share, sheet codes
+      nRemCh: 'Reminders', nRemPub: 'DUET STEM LMS – reminder', nRemClass: 'Class starts in 10 minutes: {n}',
+      remH: 'Reminders', remOn: 'Remind me on this phone', remWhat: 'Work due tomorrow · Teacher checked your work · Class starts in 10 minutes. Worked out on this phone from what the app last synced – no messages from any server.',
+      remPermOff: 'Notifications are off for DUET STEM LMS on this phone.', remPermBtn: 'Turn them on in Android settings', remQuiet: 'Quiet hours (no reminders)', remFrom: 'from', remTo: 'to',
+      remClasses: 'Class times (for “Class starts in 10 minutes”)', remAddClass: '+ Add a class time', remClassName: 'Class or subject', remSaved: 'Reminders saved ✓', remNone: 'No class times yet.',
+      remDueH: 'Work due tomorrow', remDue: '“{t}” is due tomorrow. Hand it in on DUET STEM LMS.', remMarkH: 'Teacher checked your work', remMark: 'Your teacher checked “{t}”. Open it to see the stars and the comments.',
+      remFor: 'This reminder is for {n}.', switchTo: 'Switch to {n}', days: 'Sun,Mon,Tue,Wed,Thu,Fri,Sat',
+      kidsH: 'Children on this phone', kidsNote: 'Each child has their own sign-in, saved work, downloads list and reminders. Nothing is mixed.', kidNow: 'using now', kidFirst: 'First child',
+      kidSwitch: 'Switch', kidAdd: '+ Add a child', kidName: 'Child’s name (kept only on this phone)', kidRename: 'Rename', kidRemove: 'Remove {n} from this phone',
+      kidRemoveQ: 'Remove {n} from this phone? {n} is signed out and their data on this phone is deleted. Downloaded lessons stay.', kidMax: 'At most {n} children on one phone.', kidSwitchQ: 'Switch to {n} now?', kidAdded: '{n} added ✓', kidBadName: 'Type a name.',
+      lockH: 'Parent lock', lockOff: 'Off – anyone can switch to another child.', lockOn: 'On – a PIN is needed to switch, add or remove a child.', lockSet: 'Set a PIN', lockChange: 'Change the PIN', lockRemove: 'Turn the lock off',
+      pinAsk: 'Parent PIN', pinNew: 'New PIN (4 to 8 digits)', pinAgain: 'The same PIN again', pinBad: 'Wrong PIN.', pinWait: 'Too many tries – wait {s} seconds.', pinDiff: 'The two PINs are not the same.', pinRule: 'Use 4 to 8 digits.', okB: 'OK',
+      shareH: 'Classroom share', shareNote: 'No internet in class? A device that has downloaded a course shares it with the class over the school Wi-Fi or a phone hotspot.',
+      shareBtn: '📡 Share this course with the class', shareStart: 'Getting the course ready… {p}%', shareCode: 'Share code', shareAddr: 'Address',
+      shareHow: 'Students: DUET STEM LMS → ⬇ Downloads → Classroom share → Join, pick this device or type the address, then type the code. Or scan the QR with the phone camera.',
+      shareStats: '{s} students · {f} files sent · {b} sent', shareUntil: 'Stops at {t}, or as soon as you leave this screen.', shareStop: 'Stop sharing', shareEnded: 'Sharing has stopped.',
+      shareNothing: 'Download the course on this device first, then share it.', shareFiles: '{n} lesson files · {s}', shareErr: 'Sharing could not start on this device.',
+      joinBtn: 'Join a class share', joinH: 'Join the class share', joinLooking: 'Looking for teachers’ devices on this Wi-Fi…', joinNone: 'No teacher’s device found yet. Be on the same Wi-Fi or hotspot – or type the address shown on the teacher’s screen.',
+      joinAddr: 'Teacher’s address (for example 192.168.1.5:8765)', joinCode: 'Share code (8 letters and numbers)', joinGo: 'Join', joinAgain: 'Look again',
+      joinErrCode: 'This code does not match. Check it on the teacher’s screen.', joinErrNet: 'The teacher’s device did not answer. Same Wi-Fi? Is the teacher’s share screen still open?',
+      joinErrAddr: 'Type the address as the teacher’s screen shows it.', joinErrBusy: 'The teacher’s device is busy – try again in a moment.', joinErrProof: 'This device did not prove the code. Ask your teacher.',
+      joinOk: 'Getting “{t}” from the teacher’s device: {n} lessons.', joinNoMatch: 'This share has no lesson files this app knows. Ask your teacher which course is shared.', joinDone: 'Done',
+      sheetBtn: 'Open a sheet code',
     },
     hi: {
       nBack: 'DUET STEM LMS बंद करने के लिए फिर से back दबाएँ', nChoose: 'फ़ोटो या फ़ाइल जमा करें', nNoBrowser: 'लिंक खोलने के लिए इस डिवाइस में कोई ब्राउज़र नहीं है', nNoApp: 'यह फ़ाइल खोलने वाला कोई ऐप इस डिवाइस में नहीं है', nSaved: 'सेव हो गया', nNotSaved: 'फ़ाइल सेव नहीं हुई',
@@ -88,6 +155,28 @@
       tooBig: 'यह फ़ाइल यहाँ से सेव करने के लिए बहुत बड़ी है (10 MB से ज़्यादा)।', noApp: 'यह फ़ाइल खोलने वाला कोई ऐप इस डिवाइस में नहीं है',
       privacyL: 'प्राइवेसी पॉलिसी', leaveH: 'यह DUET STEM LMS के बाहर की वेबसाइट खोलता है', leaveQ: 'यह {h} पर जाता है। अपने टीचर या माता-पिता से पूछें।',
       adultQ: 'बड़ों के लिए: {a} × {b} =', adultNo: 'सही नहीं – किसी बड़े से पूछें।', cancel: 'रद्द करें', goOn: 'खोलें',
+      nRemCh: 'रिमाइंडर', nRemPub: 'DUET STEM LMS – रिमाइंडर', nRemClass: '10 मिनट में क्लास शुरू: {n}',
+      remH: 'रिमाइंडर', remOn: 'इस फ़ोन पर याद दिलाएँ', remWhat: 'कल जमा करना है · टीचर ने आपका काम जाँच लिया · 10 मिनट में क्लास शुरू। ऐप ने आख़िरी बार जो sync किया, उसी से इस फ़ोन पर बनते हैं – किसी सर्वर से कोई मैसेज नहीं।',
+      remPermOff: 'इस फ़ोन पर DUET STEM LMS के नोटिफ़िकेशन बंद हैं।', remPermBtn: 'Android सेटिंग्स में चालू करें', remQuiet: 'शांत समय (कोई रिमाइंडर नहीं)', remFrom: 'से', remTo: 'तक',
+      remClasses: 'क्लास के समय (“10 मिनट में क्लास शुरू” के लिए)', remAddClass: '+ क्लास का समय जोड़ें', remClassName: 'क्लास या विषय', remSaved: 'रिमाइंडर सेव हो गए ✓', remNone: 'अभी कोई क्लास का समय नहीं।',
+      remDueH: 'कल जमा करना है', remDue: '“{t}” कल जमा करना है। DUET STEM LMS पर जमा करें।', remMarkH: 'टीचर ने आपका काम जाँच लिया', remMark: 'आपके टीचर ने “{t}” जाँच लिया। स्टार और टिप्पणी देखने के लिए खोलें।',
+      remFor: 'यह रिमाइंडर {n} के लिए है।', switchTo: '{n} पर जाएँ', days: 'रवि,सोम,मंगल,बुध,गुरु,शुक्र,शनि',
+      kidsH: 'इस फ़ोन पर बच्चे', kidsNote: 'हर बच्चे का अपना sign-in, सेव किया काम, डाउनलोड की सूची और रिमाइंडर। कुछ भी आपस में नहीं मिलता।', kidNow: 'अभी चल रहा', kidFirst: 'पहला बच्चा',
+      kidSwitch: 'बदलें', kidAdd: '+ बच्चा जोड़ें', kidName: 'बच्चे का नाम (सिर्फ़ इस फ़ोन पर रहता है)', kidRename: 'नाम बदलें', kidRemove: '{n} को इस फ़ोन से हटाएँ',
+      kidRemoveQ: '{n} को इस फ़ोन से हटाएँ? {n} sign out हो जाएगा और इस फ़ोन पर उसका डेटा मिट जाएगा। डाउनलोड किए लेसन रहेंगे।', kidMax: 'एक फ़ोन पर ज़्यादा से ज़्यादा {n} बच्चे।', kidSwitchQ: 'अभी {n} पर जाएँ?', kidAdded: '{n} जुड़ गया ✓', kidBadName: 'नाम लिखें।',
+      lockH: 'माता-पिता का ताला', lockOff: 'बंद – कोई भी दूसरे बच्चे पर जा सकता है।', lockOn: 'चालू – बच्चा बदलने, जोड़ने या हटाने के लिए PIN चाहिए।', lockSet: 'PIN बनाएँ', lockChange: 'PIN बदलें', lockRemove: 'ताला बंद करें',
+      pinAsk: 'माता-पिता का PIN', pinNew: 'नया PIN (4 से 8 अंक)', pinAgain: 'वही PIN फिर से', pinBad: 'PIN ग़लत है।', pinWait: 'बहुत बार कोशिश हुई – {s} सेकंड रुकें।', pinDiff: 'दोनों PIN एक जैसे नहीं हैं।', pinRule: '4 से 8 अंक लिखें।', okB: 'ठीक है',
+      shareH: 'क्लासरूम शेयर', shareNote: 'क्लास में इंटरनेट नहीं? जिस डिवाइस में कोर्स डाउनलोड है, वह स्कूल के Wi-Fi या फ़ोन हॉटस्पॉट से पूरी क्लास को कोर्स दे सकता है।',
+      shareBtn: '📡 यह कोर्स क्लास के साथ शेयर करें', shareStart: 'कोर्स तैयार हो रहा है… {p}%', shareCode: 'शेयर कोड', shareAddr: 'पता',
+      shareHow: 'छात्र: DUET STEM LMS → ⬇ डाउनलोड → क्लासरूम शेयर → जुड़ें, यह डिवाइस चुनें या पता लिखें, फिर कोड लिखें। या फ़ोन के कैमरा से QR स्कैन करें।',
+      shareStats: '{s} छात्र · {f} फ़ाइलें भेजीं · {b} भेजा', shareUntil: '{t} पर रुकेगा, या जैसे ही आप यह स्क्रीन छोड़ेंगे।', shareStop: 'शेयर बंद करें', shareEnded: 'शेयर बंद हो गया।',
+      shareNothing: 'पहले इस डिवाइस पर कोर्स डाउनलोड करें, फिर शेयर करें।', shareFiles: '{n} लेसन फ़ाइलें · {s}', shareErr: 'इस डिवाइस पर शेयर शुरू नहीं हो पाया।',
+      joinBtn: 'क्लास शेयर से जुड़ें', joinH: 'क्लास शेयर से जुड़ें', joinLooking: 'इस Wi-Fi पर टीचर के डिवाइस ढूँढ रहे हैं…', joinNone: 'अभी टीचर का कोई डिवाइस नहीं मिला। उसी Wi-Fi या हॉटस्पॉट पर रहें – या टीचर की स्क्रीन पर दिखा पता लिखें।',
+      joinAddr: 'टीचर का पता (जैसे 192.168.1.5:8765)', joinCode: 'शेयर कोड (8 अक्षर और अंक)', joinGo: 'जुड़ें', joinAgain: 'फिर से ढूँढें',
+      joinErrCode: 'यह कोड मेल नहीं खाता। टीचर की स्क्रीन पर देखें।', joinErrNet: 'टीचर के डिवाइस ने जवाब नहीं दिया। वही Wi-Fi है? क्या टीचर की शेयर स्क्रीन अभी खुली है?',
+      joinErrAddr: 'पता वैसे ही लिखें जैसा टीचर की स्क्रीन पर है।', joinErrBusy: 'टीचर का डिवाइस व्यस्त है – थोड़ी देर में फिर कोशिश करें।', joinErrProof: 'इस डिवाइस ने कोड साबित नहीं किया। अपने टीचर से पूछें।',
+      joinOk: 'टीचर के डिवाइस से “{t}” आ रहा है: {n} लेसन।', joinNoMatch: 'इस शेयर में इस ऐप के किसी लेसन की फ़ाइलें नहीं हैं। टीचर से पूछें कि कौन सा कोर्स शेयर है।', joinDone: 'हो गया',
+      sheetBtn: 'शीट कोड खोलें',
     },
     hng: {
       nBack: 'DUET STEM LMS band karne ke liye phir se back dabao', nChoose: 'Photo ya file jama karo', nNoBrowser: 'Link kholne ke liye is device mein koi browser nahi hai', nNoApp: 'Is device mein yeh file kholne wala koi app nahi hai', nSaved: 'Save ho gaya', nNotSaved: 'File save nahi hui',
@@ -114,6 +203,28 @@
       tooBig: 'Yeh file yahan se save karne ke liye bahut badi hai (10 MB se zyada).', noApp: 'Is device mein yeh file kholne wala koi app nahi hai',
       privacyL: 'Privacy Policy', leaveH: 'Yeh DUET STEM LMS ke bahar ki website kholta hai', leaveQ: 'Yeh {h} par jaata hai. Apne teacher ya parents se poocho.',
       adultQ: 'Bado ke liye: {a} × {b} =', adultNo: 'Sahi nahi – kisi bade se poocho.', cancel: 'Cancel', goOn: 'Kholo',
+      nRemCh: 'Reminders', nRemPub: 'DUET STEM LMS – reminder', nRemClass: '10 minute mein class shuru: {n}',
+      remH: 'Reminders', remOn: 'Is phone par yaad dilao', remWhat: 'Kal jama karna hai · Teacher ne aapka kaam check kar liya · 10 minute mein class shuru. App ne aakhri baar jo sync kiya, usi se is phone par bante hain – kisi server se koi message nahi.',
+      remPermOff: 'Is phone par DUET STEM LMS ke notifications band hain.', remPermBtn: 'Android settings mein chalu karo', remQuiet: 'Quiet hours (koi reminder nahi)', remFrom: 'se', remTo: 'tak',
+      remClasses: 'Class ke time (“10 minute mein class shuru” ke liye)', remAddClass: '+ Class ka time jodo', remClassName: 'Class ya subject', remSaved: 'Reminders save ho gaye ✓', remNone: 'Abhi koi class time nahi.',
+      remDueH: 'Kal jama karna hai', remDue: '“{t}” kal jama karna hai. DUET STEM LMS par jama karo.', remMarkH: 'Teacher ne aapka kaam check kar liya', remMark: 'Aapke teacher ne “{t}” check kar liya. Stars aur comments dekhne ke liye kholo.',
+      remFor: 'Yeh reminder {n} ke liye hai.', switchTo: '{n} par jao', days: 'Ravi,Som,Mangal,Budh,Guru,Shukra,Shani',
+      kidsH: 'Is phone par bachche', kidsNote: 'Har bachche ka apna sign-in, save kiya kaam, downloads ki list aur reminders. Kuch bhi aapas mein nahi milta.', kidNow: 'abhi chal raha', kidFirst: 'Pehla bachcha',
+      kidSwitch: 'Badlo', kidAdd: '+ Bachcha jodo', kidName: 'Bachche ka naam (sirf is phone par rehta hai)', kidRename: 'Naam badlo', kidRemove: '{n} ko is phone se hatao',
+      kidRemoveQ: '{n} ko is phone se hatayein? {n} sign out ho jayega aur is phone par uska data mit jayega. Download kiye lessons rahenge.', kidMax: 'Ek phone par zyada se zyada {n} bachche.', kidSwitchQ: 'Abhi {n} par jaayein?', kidAdded: '{n} jud gaya ✓', kidBadName: 'Naam likho.',
+      lockH: 'Parents ka lock', lockOff: 'Band – koi bhi doosre bachche par ja sakta hai.', lockOn: 'Chalu – bachcha badalne, jodne ya hatane ke liye PIN chahiye.', lockSet: 'PIN banao', lockChange: 'PIN badlo', lockRemove: 'Lock band karo',
+      pinAsk: 'Parents ka PIN', pinNew: 'Naya PIN (4 se 8 digits)', pinAgain: 'Wahi PIN phir se', pinBad: 'PIN galat hai.', pinWait: 'Bahut baar try hua – {s} second ruko.', pinDiff: 'Dono PIN ek jaise nahi hain.', pinRule: '4 se 8 digits likho.', okB: 'Theek hai',
+      shareH: 'Classroom share', shareNote: 'Class mein internet nahi? Jis device mein course download hai, woh school Wi-Fi ya phone hotspot se poori class ko course de sakta hai.',
+      shareBtn: '📡 Yeh course class ke saath share karo', shareStart: 'Course ready ho raha hai… {p}%', shareCode: 'Share code', shareAddr: 'Address',
+      shareHow: 'Students: DUET STEM LMS → ⬇ Downloads → Classroom share → Join, yeh device chuno ya address likho, phir code likho. Ya phone camera se QR scan karo.',
+      shareStats: '{s} students · {f} files bheji · {b} bheja', shareUntil: '{t} par rukega, ya jaise hi aap yeh screen chhodoge.', shareStop: 'Share band karo', shareEnded: 'Share band ho gaya.',
+      shareNothing: 'Pehle is device par course download karo, phir share karo.', shareFiles: '{n} lesson files · {s}', shareErr: 'Is device par share shuru nahi ho paya.',
+      joinBtn: 'Class share se judo', joinH: 'Class share se judo', joinLooking: 'Is Wi-Fi par teacher ke devices dhoondh rahe hain…', joinNone: 'Abhi teacher ka koi device nahi mila. Usi Wi-Fi ya hotspot par raho – ya teacher ki screen par dikha address likho.',
+      joinAddr: 'Teacher ka address (jaise 192.168.1.5:8765)', joinCode: 'Share code (8 letters aur numbers)', joinGo: 'Judo', joinAgain: 'Phir se dhoondho',
+      joinErrCode: 'Yeh code match nahi karta. Teacher ki screen par dekho.', joinErrNet: 'Teacher ke device ne jawab nahi diya. Wahi Wi-Fi hai? Kya teacher ki share screen abhi khuli hai?',
+      joinErrAddr: 'Address waise hi likho jaisa teacher ki screen par hai.', joinErrBusy: 'Teacher ka device busy hai – thodi der mein phir try karo.', joinErrProof: 'Is device ne code prove nahi kiya. Apne teacher se poocho.',
+      joinOk: 'Teacher ke device se “{t}” aa raha hai: {n} lessons.', joinNoMatch: 'Is share mein is app ke kisi lesson ki files nahi hain. Teacher se poocho ki kaunsa course share hai.', joinDone: 'Ho gaya',
+      sheetBtn: 'Sheet code kholo',
     },
   };
   const lang = () => { try { const l = localStorage.getItem('duetlms.lang'); return S[l] ? l : 'hng'; } catch (e) { return 'hng'; } };
@@ -149,7 +260,7 @@
       if (dbp) return dbp;
       dbp = new Promise((ok) => {
         try {
-          const r = indexedDB.open('duet-app', 1);
+          const r = indexedDB.open(DBNAME, 1);
           r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('q')) d.createObjectStore('q', { keyPath: 'id', autoIncrement: true }); };
           r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); r.onblocked = () => ok(null);
         } catch (e) { ok(null); }
@@ -290,6 +401,7 @@
     if (READS.has(k) && st.uid) await DB.set(ckey(GLOBAL.has(k) ? 'G' : st.uid, k, body), { at: Date.now(), j }).catch(() => {});
     if (k === 'index:content.get') setOv(j);
     if (k === 'school:act.ping' && j.klass !== undefined && st.uid) await DB.set('klass|' + st.uid, j.klass).catch(() => {});
+    if (k === 'school:sub.mine' && rem && rem.on) planSoon();                // Build 24: reminders follow the newest hand-ins
     if (!st.pending && Date.now() - st.lastSync > 60000) { st.lastSync = Date.now(); setMeta({ lastSync: st.lastSync }); render(); }
   }
 
@@ -304,6 +416,7 @@
     st.needLogin = false;
     await countPending(); render(); refreshBadges();
     if (st.pending) soon(flush, 800);
+    if (id && prev !== id && rem && rem.on) { refreshSubs(true); planSoon(); }   // Build 24: a new sign-in: the reminders follow
   }
 
   async function rawMe() {
@@ -535,6 +648,7 @@
     for (const it of await DB.qAll().catch(() => [])) if (it.uid === uid) await DB.qDel(it.id).catch(() => {});
     await forgetCache(uid);
     await call('wipe', {}).catch(() => {});                            // the app's own copies: "hand in" photos, files kept for viewing
+    await DB.del('tt').catch(() => {}); await call('rem.plan', { pid: PROF, items: [], tt: [] }).catch(() => {});   // Build 24: this child's reminders
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith('duetlms.') && (k.endsWith('.' + uid) || k.startsWith('duetlms.play.'))) localStorage.removeItem(k);
       for (const k of Object.keys(sessionStorage)) if (k.startsWith('duetlms.ai.')) sessionStorage.removeItem(k);
@@ -617,12 +731,15 @@
 
   /* ---------------- downloads (done by the app) ---------------- */
   async function refreshStore() {
-    try { const r = await call('list', {}); st.stored = new Set(r.stored || []); st.groups = {}; for (const g of r.groups || []) if (/^L:/.test(g.id)) st.groups[g.id] = g; st.used = r.used || 0; st.free = r.free || 0; }
+    try { const r = await call('list', {}); st.stored = new Set(r.stored || []); st.groups = {}; for (const g of r.groups || []) if (mineG(g.id)) st.groups[g.id] = g; st.used = r.used || 0; st.free = r.free || 0; }
     catch (e) { /* keep the last view */ }
   }
+  // this child's downloads list (Build 24): "L:<lesson>" for the phone's first child, "L:<lesson>@<child>" for the others
+  const gid = (L) => 'L:' + L.id + GSUF;
+  const mineG = (id) => /^L:/.test(id || '') && (GSUF ? id.endsWith(GSUF) : id.indexOf('@') < 0);
   const lessonState = (L) => {
     const urls = mediaOf(L); const have = urls.filter((u) => st.stored.has(u)).length;
-    const g = st.groups['L:' + L.id];
+    const g = st.groups[gid(L)];
     return { urls, have, all: urls.length, ready: have === urls.length, g };
   };
   async function sizes(urls) {
@@ -631,13 +748,15 @@
     return { b, unk, n: urls.length };
   }
   const BUSY = /^(run|queued|wait-wifi)$/;
-  async function download(lessons, mobile) {
+  async function download(lessons, mobile, via) {
     for (const L of lessons) {
       const s = lessonState(L);
       // a lesson already on the device, or already on its way, is left as it is ("Download all" never starts it again);
       // "use mobile data this time" asks again for every lesson still waiting (for Wi-Fi or in the line behind it)
-      if (!s.urls.length || s.ready || (s.g && (mobile ? s.g.st === 'run' : BUSY.test(s.g.st)))) continue;
-      const r = await call('dl', { id: 'L:' + L.id, title: L.t, urls: s.urls, data: { c: L.c, l: L.id, lang: lang() }, mobile: !!mobile }).catch((e) => ({ err: String(e.message) }));
+      if (!s.urls.length || s.ready || (s.g && (mobile || via ? s.g.st === 'run' : BUSY.test(s.g.st)))) continue;
+      // from a classroom share (via): only the files the teacher's device has; the rest later from the internet
+      const urls = via ? s.urls.filter((u) => via.has.has(u)) : s.urls; if (!urls.length) continue;
+      const r = await call('dl', { id: gid(L), title: L.t, urls, data: { c: L.c, l: L.id, lang: lang() }, mobile: !!mobile, via: via ? via.sid : '' }).catch((e) => ({ err: String(e.message) }));
       if (r && r.err) { toast(r.err === 'space' ? T('noSpaceDl') : T('needNet')); break; }
     }
     await refreshStore(); refreshBadges(); renderPanel();
@@ -645,7 +764,7 @@
   async function remove(ids) { await call('del', { ids }).catch(() => {}); await refreshStore(); refreshBadges(); renderPanel(); }
   let spaceT = 0;
   listen('dl', (g) => {
-    if (!g || !/^L:/.test(g.id || '')) return;                          // the app's own viewer files are not a lesson
+    if (!g || !mineG(g.id)) return;                          // the app's own viewer files and another child's lessons are not shown
     st.groups[g.id] = Object.assign(st.groups[g.id] || {}, g);
     if (g.st === 'space' && Date.now() - spaceT > 5000) { spaceT = Date.now(); toast(T('noSpaceDl')); }
     if (g.st === 'done' || g.st === 'err' || g.st === 'space') { refreshStore().then(() => { refreshBadges(); renderPanel(); }); }
@@ -657,7 +776,7 @@
     else if (n.online === true) { st.online = true; render(); soon(flush, 500); }
     iframes(); renderPanel();
   });
-  listen('resume', () => { if (st.online) soon(flush, 500); refreshStore().then(() => { refreshBadges(); renderPanel(); }); });
+  listen('resume', () => { if (st.online) soon(flush, 500); refreshStore().then(() => { refreshBadges(); renderPanel(); }); refreshSubs(); });
 
   /* ---------------- page: styles, the bar, the panel, the download buttons ---------------- */
   const CSS = `
@@ -701,6 +820,22 @@ html.duet-dpad :focus{outline:4px solid var(--c-orange,#e2601b)!important;outlin
 body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 #duet-ask input{width:96px;min-height:42px;font:700 18px/1 var(--f-body,system-ui,sans-serif);border-radius:10px;border:1.5px solid var(--c-line-strong,#b9bfcc);padding:0 10px;background:var(--c-surface,#fff);color:inherit}
 #duet-ask .no{color:var(--c-bad,#b3261e);font-size:14px;min-height:20px;margin-top:6px}
+#duet-ask.form input{width:100%;font-weight:600;font-size:17px}
+#duet-fab .who{background:var(--c-surface-2,#eef0f5);border-radius:999px;padding:3px 8px;font-size:12.5px;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#duet-panel details{margin:14px 0 0;border-top:1px solid var(--c-line,#d8dbe3);padding-top:8px}#duet-panel summary{font:800 15px/1.3 var(--f-body,system-ui,sans-serif);cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px}
+#duet-panel h4{font:700 14px/1.3 var(--f-body,system-ui,sans-serif);margin:12px 0 6px}#duet-panel .kd{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#fff;font-weight:800;background:#e2601b}
+#duet-panel .kd.c1{background:#1864ab}#duet-panel .kd.c2{background:#2b8a3e}#duet-panel .kd.c3{background:#862e9c}#duet-panel .kd.c4{background:#c2255c}#duet-panel .kd.c5{background:#0b7285}#duet-panel .kd.c6{background:#5c940d}#duet-panel .kd.c7{background:#495057}
+#duet-panel input[type=time],#duet-panel input[type=text]{min-height:40px;border-radius:10px;border:1.5px solid var(--c-line-strong,#b9bfcc);padding:0 8px;font:600 15px/1 var(--f-body,system-ui,sans-serif);background:var(--c-surface,#fff);color:inherit}
+#duet-panel .tt input[type=text]{flex:1 1 140px;min-width:0}#duet-panel .days{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 100%}#duet-panel .day{min-height:34px;padding:0 9px;font-size:13px}#duet-panel .day[aria-pressed=true]{background:var(--c-ink,#0f1729);color:var(--c-surface,#fff)}
+#duet-share{position:fixed;inset:0;z-index:2350;display:grid;place-items:center;background:rgba(15,23,41,.55);padding:16px;overflow:auto}
+#duet-share .sh{width:min(480px,100%);background:var(--c-surface,#fff);color:var(--c-ink,#0f1729);border-radius:18px;padding:20px;font:500 15.5px/1.45 var(--f-body,system-ui,sans-serif)}#duet-share .sh.wide{width:min(760px,100%)}
+#duet-share h2{font:800 20px/1.2 var(--f-display,system-ui,sans-serif);margin:0 0 8px}#duet-share .s{color:var(--c-muted,#5b6475);font-size:14px}#duet-share .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
+#duet-share .grid{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;margin:10px 0}#duet-share .lbl{font-size:13px;font-weight:700;color:var(--c-muted,#5b6475);margin-top:6px}
+#duet-share .code{font:800 clamp(30px,7vw,56px)/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}#duet-share .addr{font:700 18px/1.4 ui-monospace,Menlo,Consolas,monospace}
+#duet-share .qr svg{width:min(220px,40vw);height:auto;display:block;border:1px solid var(--c-line,#d8dbe3);border-radius:8px}
+#duet-share label.f{display:block;margin:10px 0}#duet-share label.f span{display:block;font-size:14px;font-weight:600}#duet-share input{width:100%;box-sizing:border-box;min-height:48px;border-radius:12px;border:1.5px solid var(--c-line-strong,#b9bfcc);padding:0 12px;font:700 20px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;background:var(--c-surface,#fff);color:inherit}
+#duet-share .no{color:var(--c-bad,#b3261e);font-size:14px;min-height:20px;margin:4px 0}#duet-share .dev{display:flex;width:100%;justify-content:flex-start;gap:8px;margin:6px 0}#duet-share .dev small{opacity:.7;font-weight:500}
+@media (max-width:560px){#duet-share .grid{grid-template-columns:1fr}#duet-share .qr svg{width:180px}}
 `;
   let bar, fab, priv, panel = null, askEl = null, toastT = 0;
   function el(tag, attrs, html) { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; }
@@ -718,6 +853,12 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     addEventListener('hashchange', () => setTimeout(decorate, 50));
     refreshStore().then(() => decorate());
     render();
+    // Build 24: the children of this phone, reminders, a share's QR, a reminder tapped, the page after a switch
+    profList().then(render);
+    ready.then(remState).then((r) => { if (r && r.on) { refreshSubs(); planSoon(); } });
+    if (goShare) setTimeout(() => openJoin(goShare), 600);
+    call('tap', {}).then(onTap).catch(() => {});
+    try { const af = localStorage.getItem('duetapp.after'); if (af != null) { localStorage.removeItem('duetapp.after'); if (/^https:\/\/duetpower\.in\/lms\/\?go=[a-z0-9.:_-]{1,80}$/.test(af)) location.replace(af); } } catch (e) { /* storage off */ }
   }
   let moT = 0;
   function render() {
@@ -733,7 +874,8 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     const route = location.hash;
     const showFab = !cls && st.uid && /^#\/(course|lesson|courses|classes|class)\b|^#\/?$|^$/.test(route);
     fab.className = showFab ? 'on' : '';
-    const fl = `⬇ ${esc(T('downloads'))}${st.pending ? ` <b>${st.pending}</b>` : ''}`; if (fab.innerHTML !== fl) fab.innerHTML = fl;
+    const kid = profs && (profs.list || []).length > 1 ? meKid() : null;     // Build 24: which child, when the phone has more than one
+    const fl = `${kid ? `<span class="who">${esc(kidName(kid))}</span> ` : ''}⬇ ${esc(T('downloads'))}${st.pending ? ` <b>${st.pending}</b>` : ''}`; if (fab.innerHTML !== fl) fab.innerHTML = fl;
     const signIn = !st.uid || st.role === 'general' || !!document.querySelector('input[type=password],#who-n');
     priv.className = signIn ? 'on' : ''; if (priv.textContent !== T('privacyL')) priv.textContent = T('privacyL');
     // the page can always be scrolled above the floating Downloads / Privacy Policy buttons (they never cover a title or button)
@@ -836,10 +978,10 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     const states = []; for (const L of lessons) states.push(lessonState(L));
     const urls = [...new Set(states.flatMap((s) => s.urls))], missing = urls.filter((u) => !st.stored.has(u));
     const readyN = states.filter((s) => s.ready).length;
-    const run = lessons.map((L) => st.groups['L:' + L.id]).filter((g) => g && (g.st === 'run' || g.st === 'queued' || g.st === 'wait-wifi'));
-    const errs = lessons.map((L) => st.groups['L:' + L.id]).filter((g) => g && g.st === 'err');
-    const full = lessons.some((L) => { const g = st.groups['L:' + L.id]; return g && g.st === 'space'; });
-    let sig = [r.kind, r.id, urls.length, missing.length, readyN, run.map((g) => g.st + (g.b || 0)).join(), errs.length, full, st.unmetered, st.wifiOnly, st.online, lang()].join('|');
+    const run = lessons.map((L) => st.groups[gid(L)]).filter((g) => g && (g.st === 'run' || g.st === 'queued' || g.st === 'wait-wifi'));
+    const errs = lessons.map((L) => st.groups[gid(L)]).filter((g) => g && g.st === 'err');
+    const full = lessons.some((L) => { const g = st.groups[gid(L)]; return g && g.st === 'space'; });
+    let sig = [r.kind, r.id, urls.length, missing.length, readyN, run.map((g) => g.st + (g.b || 0)).join(), errs.length, full, st.unmetered, st.wifiOnly, st.online, lang(), teacherish()].join('|');
     if (box.dataset.sig === sig) return; box.dataset.sig = sig;
     const course = r.kind === 'course';
     let html = '';
@@ -858,6 +1000,8 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
         `<button type="button" class="duet-btn" data-k="get"${st.online ? '' : ' disabled'}>⬇ ${esc(errs.length || full ? T('tryAgain') : course ? T('dlCourse') : T('dlLesson'))}</button>`;
       if (!z && st.online) sizes(missing).then((v) => { sizeCache.set(key, v); const s = box.querySelector('[data-size]'); if (s) s.textContent = T('size', { s: mb(v.b), n: v.n }) + (v.unk ? T('sizeMore') : ''); });
     }
+    // Build 24: a teacher's device that has (some of) this course shares it with the class
+    if (course && teacherish() && urls.length && missing.length < urls.length) html += `<button type="button" class="duet-btn g" data-k="share">${esc(T('shareBtn'))}</button>`;
     box.innerHTML = html; box._lessons = lessons;
   }
   async function boxClick(e) {
@@ -866,18 +1010,26 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     b.disabled = true;
     if (k === 'get') await download(ls, false);
     else if (k === 'data') await download(ls, true);
-    else if (k === 'stop') { for (const L of ls) await call('stop', { id: 'L:' + L.id }).catch(() => {}); await refreshStore(); }
-    else if (k === 'del') { const t = route() && route().kind === 'course' ? ((await index()).byId[route().id] || {}).t : (ls[0] || {}).t; if (await ask(T('delQ', { t }), T('yes'), T('no'))) await remove(ls.map((L) => 'L:' + L.id)); }
+    else if (k === 'share') { b.disabled = false; await shareStart(); return; }
+    else if (k === 'stop') { for (const L of ls) await call('stop', { id: gid(L) }).catch(() => {}); await refreshStore(); }
+    else if (k === 'del') { const t = route() && route().kind === 'course' ? ((await index()).byId[route().id] || {}).t : (ls[0] || {}).t; if (await ask(T('delQ', { t }), T('yes'), T('no'))) await remove(ls.map((L) => gid(L))); }
     box.dataset.sig = ''; decorate();
   }
 
   // the Downloads panel: connection, this lesson / course, what is on the device, settings
   let panelT = 0;
-  async function openPanel() { if (panel) return; panel = el('div', { id: 'duet-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': T('downloadsH') }); document.body.appendChild(panel); panel.addEventListener('click', panelClick); await refreshStore(); await renderPanel(); const f = panel.querySelector('button'); if (f) f.focus(); }
+  async function openPanel() {
+    if (panel) return; panel = el('div', { id: 'duet-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': T('downloadsH') }); document.body.appendChild(panel);
+    panel.addEventListener('click', panelClick); panel.addEventListener('change', panelChange);
+    panel.addEventListener('toggle', (e) => { const d = e.target; if (d && d.dataset && d.dataset.sec) openSec[d.dataset.sec] = d.open; }, true);
+    await Promise.all([refreshStore(), profList(), remState()]); await renderPanel(); const f = panel.querySelector('button'); if (f) f.focus();
+  }
   function closePanel() { if (panel) { panel.remove(); panel = null; } }
   async function renderPanel(light) {
     if (!panel) return;
     if (light) { if (!panelT) panelT = setTimeout(() => { panelT = 0; renderPanel(); }, 500); return; }
+    // someone is typing in the panel (a class time, a name): it is drawn again a little later
+    const ae = document.activeElement; if (ae && panel.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && ae.type !== 'checkbox') { clearTimeout(panelT); panelT = setTimeout(() => { panelT = 0; renderPanel(); }, 1500); return; }
     const I = await index().catch(() => null);
     const n = st.pending, r = route();
     let h = `<div class="sh"><h2><span>${esc(T('downloadsH'))}</span><button type="button" class="duet-btn g" data-k="close" aria-label="${esc(T('close'))}">✕</button></h2>`;
@@ -904,15 +1056,18 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     }
     h += `<div class="s" style="margin:6px 2px 0">${esc(T('storage', { u: mb(st.used || 0), f: mb(st.free || 0) }))}</div>`;
     if (cs.length) h += `<div class="row" style="margin-top:8px"><button type="button" class="duet-btn g" data-k="delall">${esc(T('delAll'))}</button></div>`;
+    h += panelExtra();
     h += `<h3>${esc(T('settings'))}</h3><label class="sw"><input type="checkbox" data-k="wifi"${st.wifiOnly ? ' checked' : ''}> ${esc(T('wifiOnly'))}</label>`;
     h += `<div class="row z" role="group" aria-label="${esc(T('textSize'))}"><span>${esc(T('textSize'))}:</span>${[100, 115, 130, 150].map((z, i) => `<button type="button" class="duet-btn g" data-k="zoom" data-z="${z}" aria-pressed="${st.zoom === z}" style="font-size:${14 + i * 2}px">A${'+'.repeat(i)}</button>`).join('')}</div>`;
     h += `<p class="s" style="margin-top:14px">${esc(T('privacy'))} · <a href="${esc(PRIVACY)}" data-k="privacy" style="color:inherit;text-decoration:underline">${esc(T('privacyL'))}</a> · v${esc(String(I0.app || ''))}</p></div>`;
-    panel.innerHTML = h;
+    panel.innerHTML = h; drawTT();
   }
   async function panelClick(e) {
     if (e.target === panel) return closePanel();
     const b = e.target.closest('[data-k]'); if (!b) return;
     const k = b.dataset.k;
+    if (b.tagName === 'INPUT' && b.type !== 'checkbox') return;          // typing: the change event saves it
+    if (await panelExtraClick(b, k)) return;
     if (k === 'privacy') { e.preventDefault(); return leave(PRIVACY); }
     if (k === 'close') return closePanel();
     if (k === 'sync') { st.online = true; await flush(); await refreshStore(); }
@@ -945,7 +1100,7 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   const FOCUSABLE = 'a[href],button:not([disabled]),input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),summary,video[controls]';
   const DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
   function visible(e) { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return null; const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.display === 'none') return null; return r; }
-  function scope() { return document.getElementById('duet-ask') || document.getElementById('duet-panel') || document.querySelector('.ds-modal,.ds-hand-modal,[role=dialog][aria-modal=true]') || document; }
+  function scope() { return document.getElementById('duet-ask') || document.getElementById('duet-share') || document.getElementById('duet-panel') || document.querySelector('.ds-modal,.ds-hand-modal,[role=dialog][aria-modal=true]') || document; }
   function nextFocus(key) {
     const [dx, dy] = DIRS[key], cur = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
     const all = [...scope().querySelectorAll(FOCUSABLE)].map((e) => [e, visible(e)]).filter(([e, r]) => r && e !== cur);
@@ -993,6 +1148,7 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   /* ---------------- Android back: panels and pop-ups first ---------------- */
   function backPress() {
     if (askEl) { askEl.cancel(); return true; }
+    if (shareEl) { shareEl.cancel(); return true; }
     if (panel) { closePanel(); return true; }
     const m = document.querySelector('.ds-modal,.ds-hand-modal,[role=dialog][aria-modal=true]');
     if (m) { const x = m.querySelector('[data-act="close"],[data-x],button[aria-label*="lose"],button[aria-label*="बंद"]'); if (x) x.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; }
@@ -1070,14 +1226,297 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   };
   window.print = function () { call('print', { title: document.title }).catch(() => {}); };
 
+  /* ======================= Build 24: reminders, children on one phone, classroom share ======================= */
+  const ownAccount = () => !!(st.uid && st.role !== 'general' && !/^g\./.test(st.uname || ''));
+  const teacherish = () => st.role === 'teacher' || st.role === 'admin' || st.role === 'schooladmin';
+  let rem = null, profs = null, pinMem = { v: '', at: 0 };
+  async function remState() { rem = await call('rem.state', {}).catch(() => null); return rem; }
+  async function profList() { profs = await call('prof.list', {}).catch(() => null); return profs; }
+  const kidName = (p) => (p && p.name) || T('kidFirst');
+  const meKid = () => profs && (profs.list || []).find((p) => p.id === PROF);
+  const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
+  /* ---- reminders: the plan of this child, worked out from what the app last synced ---- */
+  let subsAt = 0, planT = 0;
+  function planSoon() { clearTimeout(planT); planT = setTimeout(() => { planSend().catch(() => {}); }, 400); }
+  /** the student's own hand-ins and their class's due dates (school.php sub.mine, kept for offline use as every read) */
+  async function refreshSubs(force) {
+    if (!rem || !rem.on || !st.online || !ownAccount() || st.role !== 'student') return;
+    if (!force && Date.now() - subsAt < 20 * 60000) return;
+    subsAt = Date.now();
+    try { await window.fetch(LMS + 'api/school.php?a=sub.mine', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': st.csrf }, body: '{}', credentials: 'same-origin' }); } catch (e) { /* the copy stays */ }
+  }
+  async function getTT() { const t = await DB.get('tt').catch(() => null); return Array.isArray(t) ? t : []; }
+  async function planSend() {
+    if (!st.uid || !ownAccount()) return;
+    const items = [], now = Date.now();
+    if (st.role === 'student') {
+      const c = await DB.get(ckey(st.uid, 'school:sub.mine', '{}')).catch(() => null), j = c && c.j;
+      if (j) {
+        const I = await index().catch(() => null), title = (l) => (I && I.lessons[l] ? I.lessons[l].t : String(l));
+        const handed = {}; for (const x of j.subs || []) if (x && x.lesson) handed[x.lesson] = x;
+        for (const [l, d] of Object.entries(j.due || {})) {
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d)); if (!m || !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(l)) continue;
+          const h = handed[l]; if (h && h.st !== 'redo') continue;                        // handed in (and not sent back)
+          if (now >= new Date(+m[1], +m[2] - 1, +m[3]).getTime()) continue;              // only before the day it is due
+          items.push({ id: 'd:' + l + ':' + d, at: new Date(+m[1], +m[2] - 1, +m[3] - 1, 17, 0, 0).getTime(), title: T('remDueH'), text: T('remDue', { t: title(l) }), lesson: l });
+        }
+        const seen = +j.seen || 0;
+        for (const x of j.subs || []) if (x && +x.mat > seen && x.st && x.st !== 'new' && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(x.lesson || '')) items.push({ id: 'm:' + x.lesson + ':' + (+x.mat), at: +x.mat, title: T('remMarkH'), text: T('remMark', { t: title(x.lesson) }), lesson: x.lesson });
+      }
+    }
+    await call('rem.plan', { pid: PROF, items: items.slice(0, 60), tt: await getTT() }).catch(() => {});
+  }
+  async function setTT(tt) { await DB.set('tt', tt).catch(() => {}); planSoon(); }
+
+  /* ---- a form in the app's own dialog (names, PINs) ---- */
+  function formAsk(title, fields, okLabel, note) {
+    return new Promise((ok) => {
+      if (askEl) askEl.cancel ? askEl.cancel() : askEl.remove();
+      const box = el('div', { id: 'duet-ask', class: 'form', role: 'dialog', 'aria-modal': 'true' }, `<form class="sh"><p style="margin:0 0 6px"><b>${esc(title)}</b></p>${note ? `<p class="s" style="margin:0 0 6px">${esc(note)}</p>` : ''}` +
+        fields.map((f, i) => `<label style="display:block;margin:8px 0"><span style="display:block;font-size:14px">${esc(f.label)}</span><input data-i="${i}" ${f.pin ? 'type="password" inputmode="numeric" maxlength="8" autocomplete="off"' : 'type="text" autocomplete="off" maxlength="' + (f.max || 40) + '"'} value="${esc(f.value || '')}" style="width:100%;box-sizing:border-box"></label>`).join('') +
+        `<div class="no" aria-live="polite"></div><div class="row"><button type="button" class="duet-btn g" data-v="0">${esc(T('cancel'))}</button><button type="submit" class="duet-btn">${esc(okLabel || T('okB'))}</button></div></form>`);
+      askEl = box; const done = (v) => { if (askEl === box) askEl = null; box.remove(); ok(v); };
+      box.cancel = () => done(null);
+      box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('button[data-v="0"]')) done(null); });
+      box.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); done([...box.querySelectorAll('input')].map((x) => x.value)); });
+      document.body.appendChild(box); const f = box.querySelector('input'); if (f) f.focus();
+    });
+  }
+  /** a command the parent lock guards: asked again with the parent's PIN when the lock is on (kept here for a minute) */
+  async function withPin(cmd, args) {
+    const a0 = Object.assign({}, args); if (pinMem.v && Date.now() - pinMem.at < 60000) a0.pin = pinMem.v;
+    let r = await call(cmd, a0).catch(() => null);
+    for (let i = 0; i < 3 && r && r.ok === false && r.err === 'pin' && !(r.wait > 0); i++) {
+      const v = await formAsk(T('pinAsk'), [{ label: T('pinAsk'), pin: true }], T('okB'), i ? T('pinBad') : ''); if (!v) return null;
+      r = await call(cmd, Object.assign({}, args, { pin: v[0] })).catch(() => null);
+      if (r && r.ok !== false) pinMem = { v: v[0], at: Date.now() };
+    }
+    if (r && r.ok === false && (r.err === 'wait' || r.wait > 0)) { toast(T('pinWait', { s: Math.ceil((r.wait || 30000) / 1000) })); return null; }
+    if (r && r.ok === false && r.err === 'pin') { toast(T('pinBad')); return null; }
+    return r;
+  }
+
+  /* ---- children on this phone ---- */
+  async function switchTo(id) {
+    if (id === PROF) return;
+    if (st.pending && st.online) await flush();                           // this child's work goes first when it can
+    const r = await withPin('prof.switch', { id });
+    if (!r || r.ok === false || r.active !== id) { if (r && r.ok === false) toast(T('saveFail')); return; }
+    lsSwap(PROF, id); location.replace(LMS);
+  }
+  async function addKid() {
+    const pl = await profList(); if (!pl) return;
+    if ((pl.list || []).length >= pl.max) { toast(T('kidMax', { n: pl.max })); return; }
+    if (pl.list.length === 1 && !pl.list[0].name) {                        // the phone's first child gets a name too
+      const v0 = await formAsk(T('kidName'), [{ label: T('kidFirst'), max: 24 }]); if (!v0) return;
+      if (v0[0].trim()) await call('prof.rename', { id: 'p0', name: v0[0] }).catch(() => {});
+    }
+    const v = await formAsk(T('kidAdd').replace(/^\+\s*/, ''), [{ label: T('kidName'), max: 24 }]); if (!v) return;
+    const n = v[0].replace(/\s+/g, ' ').trim(); if (!n) { toast(T('kidBadName')); return; }
+    const r = await withPin('prof.add', { name: n }); if (!r || r.ok === false) { if (r && r.err === 'max') toast(T('kidMax', { n: 6 })); else if (r) toast(T('kidBadName')); return; }
+    profs = r; renderPanel(); render();
+    if (await ask(T('kidAdded', { n }) + ' ' + T('kidSwitchQ', { n }), T('kidSwitch'), T('cancel'))) switchTo(r.added);
+  }
+  async function renameKid() {
+    const p = meKid(); const v = await formAsk(T('kidRename'), [{ label: T('kidName'), max: 24, value: p ? p.name : '' }]); if (!v) return;
+    const r = await withPin('prof.rename', { id: PROF, name: v[0] }); if (r && r.ok !== false) { profs = r; renderPanel(); render(); } else if (r) toast(T('kidBadName'));
+  }
+  async function removeKid() {
+    const p = meKid(); if (!p || PROF === 'p0') return; const n = kidName(p);
+    if (!(await ask(T('kidRemoveQ', { n }), T('yes'), T('cancel')))) return;
+    const chk = await withPin('prof.check', {}); if (!chk || chk.ok === false) return;     // the parent says yes before anything goes
+    if (st.uid) {
+      // the LMS sign-out: unsent work is sent first (or the child is asked), then their data leaves the phone
+      const r = await window.fetch(LMS + 'api/index.php?a=logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': st.csrf }, body: JSON.stringify({ full: true }), credentials: 'same-origin' }).catch(() => null);
+      const j = r ? await r.json().catch(() => null) : null; if (!j || !j.ok) return;
+    }
+    await call('del', { ids: Object.keys(st.groups) }).catch(() => {});      // their downloads list (files another child keeps stay)
+    const r = await call('prof.remove', { id: PROF, ticket: chk.ticket }).catch(() => null);
+    if (!r || r.ok === false) { toast(T('saveFail')); return; }
+    try { indexedDB.deleteDatabase(DBNAME); } catch (e) { /* gone with the page */ }
+    lsSwap(PROF, r.active, true); location.replace(LMS);
+  }
+  async function lockSet(change) {
+    const v = await formAsk(T(change ? 'lockChange' : 'lockSet'), [{ label: T('pinNew'), pin: true }, { label: T('pinAgain'), pin: true }], T('okB'), T('pinRule')); if (!v) return;
+    if (!/^\d{4,8}$/.test(v[0])) { toast(T('pinRule')); return; }
+    if (v[0] !== v[1]) { toast(T('pinDiff')); return; }
+    const r = await withPin('prof.lock', { newPin: v[0] }); if (r && r.ok !== false) { profs = r; pinMem = { v: v[0], at: Date.now() }; renderPanel(); toast('✓ ' + T('lockOn')); }
+  }
+  async function lockOff() { const r = await withPin('prof.lock', { off: true }); if (r && r.ok !== false) { profs = r; renderPanel(); toast(T('lockOff')); } }
+  /** a reminder tapped: this child's lesson, or the other child's name with a way to switch */
+  async function onTap(t) {
+    if (!t || !t.pid) return;
+    if (t.pid === PROF) { if (/^https:\/\/duetpower\.in\/lms\/\?go=/.test(t.go || '')) location.href = t.go; return; }
+    const pl = await profList(); const p = pl && (pl.list || []).find((x) => x.id === t.pid); if (!p) return;
+    toast(T('remFor', { n: kidName(p) }), { label: T('switchTo', { n: kidName(p) }), fn: () => { try { localStorage.setItem('duetapp.after', t.go || ''); } catch (e) { /* storage off */ } switchTo(t.pid); } });
+  }
+  listen('remTap', onTap);
+
+  /* ---- classroom share ---- */
+  let qrLib = null, shareEl = null;
+  function needQr() {
+    if (window.qrcode) return Promise.resolve();
+    if (!qrLib) qrLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/qrcode.js?v=c4'; s.onload = () => ok(); s.onerror = () => { qrLib = null; no(new Error('qr')); }; document.head.appendChild(s); });
+    return qrLib;
+  }
+  function qrSvg(text) {
+    if (!window.qrcode) return '';
+    const q = window.qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(), m = n + 8; let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + (c + 4) + ' ' + (r + 4) + 'h1v1h-1z';
+    return `<svg viewBox="0 0 ${m} ${m}" shape-rendering="crispEdges" role="img" aria-label="QR" data-text="${esc(text)}"><rect width="${m}" height="${m}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  function shareView(mode) {
+    if (shareEl) shareEl.remove();
+    shareEl = el('div', { id: 'duet-share', role: 'dialog', 'aria-modal': 'true', 'data-mode': mode }); document.body.appendChild(shareEl);
+    shareEl.addEventListener('click', shareClick);
+    shareEl.cancel = () => closeShare();
+    return shareEl;
+  }
+  function closeShare() {
+    if (!shareEl) return;
+    const teach = shareEl.dataset.mode === 'teach'; shareEl.remove(); shareEl = null;
+    if (teach) call('share.stop', {}).catch(() => {});                       // the teacher closed the share screen: sharing ends
+  }
+  async function shareStart() {
+    const r0 = route(); if (!r0 || r0.kind !== 'course') return;
+    const I = await index().catch(() => null), C = I && I.byId[r0.id]; if (!C) return;
+    await refreshStore();
+    const urls = [...new Set(C.lessons.flatMap((L) => mediaOf(L)).filter((u) => st.stored.has(u)))];
+    if (!urls.length) { toast(T('shareNothing')); return; }
+    shareView('teach').innerHTML = `<div class="sh"><h2>${esc(T('shareH'))}</h2><p data-st>${esc(T('shareStart', { p: 0 }))}</p></div>`;
+    closePanel();
+    const r = await call('share.start', { c: C.id, t: C.t, urls }).catch(() => null);
+    if (!shareEl) { if (r && r.on) call('share.stop', {}).catch(() => {}); return; }
+    if (!r || r.ok === false || !r.on) { shareEl.remove(); shareEl = null; toast(r && r.err === 'nothing' ? T('shareNothing') : T('shareErr')); return; }
+    await needQr().catch(() => {}); drawShare(r);
+  }
+  function drawShare(d) {
+    if (!shareEl || shareEl.dataset.mode !== 'teach') return;
+    if (d.st === 'hash') { const p = shareEl.querySelector('[data-st]'); if (p) p.textContent = T('shareStart', { p: d.of ? Math.floor(d.n * 100 / d.of) : 0 }); return; }
+    if (!d.on) { shareEl.innerHTML = `<div class="sh"><h2>${esc(T('shareH'))}</h2><p>${esc(T('shareEnded'))}</p>${d.sent ? `<p class="s">${esc(T('shareStats', { s: '–', f: d.sent, b: mb(d.out || 0) }))}</p>` : ''}<div class="row"><button type="button" class="duet-btn" data-k="close">${esc(T('close'))}</button></div></div>`; shareEl.dataset.mode = 'ended'; return; }
+    const addr = (d.addr || [])[0] || '', link = addr ? 'https://duetpower.in/lms/go/?s=' + addr + '&k=' + d.raw : '';
+    const until = new Date(d.until || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    shareEl.innerHTML = `<div class="sh wide"><h2>📡 ${esc(T('shareH'))}</h2><p class="s"><b>${esc(d.t || '')}</b> · ${esc(T('shareFiles', { n: d.files, s: mb(d.bytes || 0) }))}</p>
+      <div class="grid"><div><div class="lbl">${esc(T('shareCode'))}</div><div class="code" data-code>${esc(d.code)}</div><div class="lbl">${esc(T('shareAddr'))}</div><div class="addr">${(d.addr || []).map((a) => esc(a)).join('<br>') || '–'}</div></div>
+      <div class="qr">${link ? qrSvg(link) : ''}</div></div>
+      <p class="s" data-stats>${esc(T('shareStats', { s: d.students || 0, f: d.sent || 0, b: mb(d.out || 0) }))}</p><p class="s">${esc(T('shareHow'))}</p><p class="s"><b>${esc(T('shareUntil', { t: until }))}</b></p>
+      <div class="row"><button type="button" class="duet-btn" data-k="stop">${esc(T('shareStop'))}</button></div></div>`;
+  }
+  listen('share', (d) => { if (shareEl && shareEl.dataset.mode === 'teach') { if (d.st === 'hash' || d.on === false) drawShare(d); else { const s = shareEl.querySelector('[data-stats]'); if (s) s.textContent = T('shareStats', { s: d.students || 0, f: d.sent || 0, b: mb(d.out || 0) }); else drawShare(d); } } });
+  async function openJoin(pre) {
+    closePanel();
+    const v = shareView('join');
+    v.innerHTML = `<div class="sh"><h2>${esc(T('joinH'))}</h2><div data-found><p class="s">${esc(pre ? '' : T('joinLooking'))}</p></div>
+      <label class="f"><span>${esc(T('joinAddr'))}</span><input data-in="addr" inputmode="decimal" autocomplete="off" maxlength="21" value="${esc(pre ? pre.host + ':' + pre.port : '')}"></label>
+      <label class="f"><span>${esc(T('joinCode'))}</span><input data-in="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" value="${esc(pre ? pre.code.slice(0, 4) + '-' + pre.code.slice(4) : '')}"></label>
+      <p class="no" aria-live="polite"></p><div class="row"><button type="button" class="duet-btn g" data-k="close">${esc(T('cancel'))}</button><button type="button" class="duet-btn g" data-k="find">${esc(T('joinAgain'))}</button><button type="button" class="duet-btn" data-k="join">${esc(T('joinGo'))}</button></div></div>`;
+    v.querySelector(pre ? '[data-k="join"]' : '[data-in="addr"]').focus();
+    if (!pre) findTeachers();
+  }
+  async function findTeachers() {
+    if (!shareEl) return; const box = shareEl.querySelector('[data-found]'); if (!box) return;
+    box.innerHTML = `<p class="s">${esc(T('joinLooking'))}</p>`;
+    const r = await call('share.find', { ms: 5000 }).catch(() => null); if (!shareEl || !box.isConnected) return;
+    const l = (r && r.list) || [];
+    box.innerHTML = l.length ? l.map((x) => `<button type="button" class="duet-btn g dev" data-k="pick" data-a="${esc(x.host + ':' + x.port)}">📡 ${esc(x.t || x.name)} <small>${esc(x.host)}</small></button>`).join('') : `<p class="s">${esc(T('joinNone'))}</p>`;
+  }
+  async function doJoin() {
+    const a = shareEl.querySelector('[data-in="addr"]').value.trim(), c = shareEl.querySelector('[data-in="code"]').value.trim(), msg = shareEl.querySelector('.no');
+    const m = /^((?:\d{1,3}\.){3}\d{1,3})(?::(\d{2,5}))?$/.exec(a); if (!m) { msg.textContent = T('joinErrAddr'); return; }
+    msg.textContent = '…';
+    const r = await call('share.join', { host: m[1], port: +(m[2] || 8765), code: c }).catch(() => null);
+    if (!shareEl) return;
+    if (!r || r.ok === false) { const e = (r && r.err) || 'net'; msg.textContent = T(e === 'code' ? 'joinErrCode' : e === 'addr' ? 'joinErrAddr' : e === 'busy' ? 'joinErrBusy' : e === 'proof' ? 'joinErrProof' : 'joinErrNet'); return; }
+    const I = await index().catch(() => null), C = I && I.byId[r.c], has = new Set((r.files || []).map((f) => f.u));
+    const ls = C ? C.lessons.filter((L) => mediaOf(L).some((u) => has.has(u))) : [];
+    if (!ls.length) { msg.textContent = T('joinNoMatch'); call('share.leave', {}).catch(() => {}); return; }
+    await download(ls, false, { sid: r.sid, has });
+    shareEl.innerHTML = `<div class="sh"><h2>${esc(T('joinH'))}</h2><p>✓ ${esc(T('joinOk', { t: C.t, n: ls.length }))}</p><div class="row"><button type="button" class="duet-btn" data-k="course" data-c="${esc(C.id)}">${esc(C.t)}</button><button type="button" class="duet-btn g" data-k="close">${esc(T('joinDone'))}</button></div></div>`;
+  }
+  async function shareClick(e) {
+    if (e.target === shareEl) { if (shareEl.dataset.mode !== 'teach') closeShare(); return; }
+    const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
+    if (k === 'close') closeShare();
+    else if (k === 'stop') { await call('share.stop', {}).catch(() => {}); if (shareEl) shareEl.dataset.mode = 'ended'; closeShare(); toast(T('shareEnded')); }
+    else if (k === 'find') findTeachers();
+    else if (k === 'pick') { const i = shareEl.querySelector('[data-in="addr"]'); i.value = b.dataset.a; shareEl.querySelector('[data-in="code"]').focus(); }
+    else if (k === 'join') { b.disabled = true; try { await doJoin(); } finally { b.disabled = false; } }
+    else if (k === 'course') { closeShare(); location.hash = '#/course/' + encodeURIComponent(b.dataset.c); }
+  }
+
+  /* ---- the panel's Build 24 parts ---- */
+  const openSec = {};
+  function panelExtra() {
+    let h = '';
+    // children on this phone
+    const pl = profs, list = (pl && pl.list) || [];
+    h += `<details data-sec="kids"${openSec.kids ? ' open' : ''}><summary>👧 ${esc(T('kidsH'))}${list.length > 1 ? ` <span class="s">(${list.length})</span>` : ''}</summary><p class="s">${esc(T('kidsNote'))}</p>`;
+    for (const p of list) {
+      const now = p.id === PROF;
+      h += `<div class="card"><span class="kd c${p.c | 0}" aria-hidden="true">${esc(kidName(p).slice(0, 1).toUpperCase())}</span><div class="t"><b>${esc(kidName(p))}</b>${now ? `<div class="s">● ${esc(T('kidNow'))}</div>` : ''}</div>` +
+        (now ? `<button type="button" class="duet-btn g" data-k="kren">${esc(T('kidRename'))}</button>${p.id !== 'p0' ? `<button type="button" class="duet-btn g" data-k="krem">${esc(T('kidRemove', { n: kidName(p) }))}</button>` : ''}` : `<button type="button" class="duet-btn" data-k="kgo" data-id="${esc(p.id)}">${esc(T('kidSwitch'))}</button>`) + `</div>`;
+    }
+    if (pl && list.length < pl.max) h += `<div class="row"><button type="button" class="duet-btn g" data-k="kadd">${esc(T('kidAdd'))}</button></div>`;
+    if (pl && list.length > 1 || pl && pl.lock) h += `<h4>${esc(T('lockH'))}</h4><p class="s">${esc(pl.lock ? T('lockOn') : T('lockOff'))}</p><div class="row">` + (pl.lock ? `<button type="button" class="duet-btn g" data-k="lchg">${esc(T('lockChange'))}</button><button type="button" class="duet-btn g" data-k="loff">${esc(T('lockRemove'))}</button>` : `<button type="button" class="duet-btn g" data-k="lset">${esc(T('lockSet'))}</button>`) + `</div>`;
+    h += `</details>`;
+    // reminders (a person with their own account)
+    if (ownAccount() && rem) {
+      h += `<details data-sec="rem"${openSec.rem ? ' open' : ''}><summary>🔔 ${esc(T('remH'))}${rem.on ? ' ✓' : ''}</summary><label class="sw"><input type="checkbox" data-k="remon"${rem.on ? ' checked' : ''}> ${esc(T('remOn'))}</label><p class="s">${esc(T('remWhat'))}</p>`;
+      if (rem.on && !rem.perm) h += `<div class="card"><div class="t">⚠ ${esc(T('remPermOff'))}</div><button type="button" class="duet-btn" data-k="remperm">${esc(T('remPermBtn'))}</button></div>`;
+      h += `<div class="row"><label class="sw"><input type="checkbox" data-k="qon"${rem.qOn ? ' checked' : ''}> ${esc(T('remQuiet'))}</label> <span>${esc(T('remFrom'))}</span><input type="time" data-k="qfrom" value="${hm(rem.qFrom)}"><span>${esc(T('remTo'))}</span><input type="time" data-k="qto" value="${hm(rem.qTo)}"></div>`;
+      h += `<h4>${esc(T('remClasses'))}</h4><div data-tt></div><div class="row"><button type="button" class="duet-btn g" data-k="ttadd">${esc(T('remAddClass'))}</button></div></details>`;
+    }
+    // classroom share and sheet codes
+    const r = route(), course = r && r.kind === 'course';
+    h += `<details data-sec="share"${openSec.share ? ' open' : ''}><summary>📡 ${esc(T('shareH'))}</summary><p class="s">${esc(T('shareNote'))}</p><div class="row">` +
+      (course && teacherish() ? `<button type="button" class="duet-btn" data-k="sharego">${esc(T('shareBtn'))}</button>` : '') + `<button type="button" class="duet-btn g" data-k="join">${esc(T('joinBtn'))}</button></div></details>`;
+    if (window.DuetQr) h += `<div class="row" style="margin-top:10px"><button type="button" class="duet-btn g" data-k="sheet">▦ ${esc(T('sheetBtn'))}</button></div>`;
+    return h;
+  }
+  async function drawTT() {
+    const box = panel && panel.querySelector('[data-tt]'); if (!box) return;
+    const tt = await getTT(), D = T('days').split(',');
+    box.innerHTML = tt.length ? tt.map((x, i) => `<div class="card tt" data-row="${i}"><div class="days" role="group">${D.map((d, k) => `<button type="button" class="duet-btn g day" data-k="ttday" data-d="${k}" aria-pressed="${!!(x.days & (1 << k))}">${esc(d)}</button>`).join('')}</div>
+      <input type="time" data-k="ttt" value="${esc(x.t || '')}" aria-label="${esc(T('remClasses'))}"><input type="text" data-k="ttn" maxlength="40" placeholder="${esc(T('remClassName'))}" value="${esc(x.n || '')}"><button type="button" class="duet-btn g" data-k="ttdel" aria-label="${esc(T('del'))}">✕</button></div>`).join('') : `<p class="s">${esc(T('remNone'))}</p>`;
+  }
+  /** a click in the panel on a Build 24 part: true when handled */
+  async function panelExtraClick(b, k) {
+    switch (k) {
+      case 'kgo': await switchTo(b.dataset.id); return true;
+      case 'kadd': await addKid(); return true;
+      case 'kren': await renameKid(); return true;
+      case 'krem': await removeKid(); return true;
+      case 'lset': await lockSet(false); return true;
+      case 'lchg': await lockSet(true); return true;
+      case 'loff': await lockOff(); return true;
+      case 'remon': rem = await call('rem.set', { on: b.checked }).catch(() => rem); if (rem && rem.on) { await refreshSubs(true); planSoon(); } renderPanel(); return true;
+      case 'remperm': await call('rem.settings', {}).catch(() => {}); return true;
+      case 'qon': rem = await call('rem.set', { qOn: b.checked, qFrom: hm(rem.qFrom), qTo: hm(rem.qTo) }).catch(() => rem); return true;
+      case 'ttadd': { const tt = await getTT(); if (tt.length < 14) tt.push({ days: 62, t: '09:00', n: '' }); await setTT(tt); drawTT(); return true; }
+      case 'ttdel': { const tt = await getTT(); tt.splice(+b.closest('[data-row]').dataset.row, 1); await setTT(tt); drawTT(); return true; }
+      case 'ttday': { const tt = await getTT(), x = tt[+b.closest('[data-row]').dataset.row]; if (x) { x.days ^= 1 << +b.dataset.d; await setTT(tt); b.setAttribute('aria-pressed', String(!!(x.days & (1 << +b.dataset.d)))); } return true; }
+      case 'sharego': await shareStart(); return true;
+      case 'join': await openJoin(null); return true;
+      case 'sheet': closePanel(); window.DuetQr && window.DuetQr.codeBox(); return true;
+      default: return false;
+    }
+  }
+  async function panelChange(e) {
+    const t = e.target, k = t && t.dataset && t.dataset.k; if (!k) return;
+    if (k === 'qfrom' || k === 'qto') { if (/^\d{2}:\d{2}$/.test(t.value)) rem = await call('rem.set', { qOn: rem.qOn, qFrom: k === 'qfrom' ? t.value : hm(rem.qFrom), qTo: k === 'qto' ? t.value : hm(rem.qTo) }).catch(() => rem); return; }
+    if (k === 'ttt' || k === 'ttn') { const tt = await getTT(), x = tt[+t.closest('[data-row]').dataset.row]; if (!x) return; if (k === 'ttt') { if (/^\d{2}:\d{2}$/.test(t.value)) x.t = t.value; } else x.n = t.value.replace(/[\t\n]/g, ' ').slice(0, 40); await setTT(tt); toast(T('remSaved')); }
+  }
+
   /* ---------------- start ---------------- */
   // the app's toasts and the "hand in" chooser speak the LMS language (Hinglish too): the words go to the app now, and
   // again whenever the LMS changes its language (it sets <html lang>) – the app keeps them for its next start
   let wordsSent = '';
   const sendWords = () => {
     const l = lang(); if (l === wordsSent) return; wordsSent = l;
-    const w = {}; for (const k of ['nBack', 'nChoose', 'nNoBrowser', 'nNoApp', 'nSaved', 'nNotSaved']) w[k] = T(k);
+    const w = {}; for (const k of ['nBack', 'nChoose', 'nNoBrowser', 'nNoApp', 'nSaved', 'nNotSaved', 'nRemCh', 'nRemPub', 'nRemClass']) w[k] = T(k);
     call('set', { lang: l, words: w }).catch(() => { wordsSent = ''; });
+    if (rem && rem.on) planSoon();                                     // Build 24: the reminders in the new language
   };
   sendWords();
   new MutationObserver(sendWords).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });

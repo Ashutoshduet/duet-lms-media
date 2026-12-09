@@ -6,4 +6,7 @@
   <string name="lms_no_app">No app on this device opens this file</string>
   <string name="lms_saved">Saved</string>
   <string name="lms_not_saved">The file was not saved</string>
+  <!-- Build 24: until the page layer has sent these in the LMS language -->
+  <string name="lms_rem_channel">Reminders</string>
+  <string name="lms_rem_public">DUET STEM LMS – reminder</string>
 </resources>

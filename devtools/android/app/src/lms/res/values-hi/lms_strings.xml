@@ -6,4 +6,7 @@
   <string name="lms_no_app">यह फ़ाइल खोलने वाला कोई ऐप इस डिवाइस में नहीं है</string>
   <string name="lms_saved">सेव हो गया</string>
   <string name="lms_not_saved">फ़ाइल सेव नहीं हुई</string>
+  <!-- Build 24: जब तक पेज की परत LMS की भाषा में ये न भेज दे -->
+  <string name="lms_rem_channel">रिमाइंडर</string>
+  <string name="lms_rem_public">DUET STEM LMS – रिमाइंडर</string>
 </resources>

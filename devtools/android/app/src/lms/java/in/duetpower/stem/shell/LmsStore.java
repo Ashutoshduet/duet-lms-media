@@ -48,6 +48,7 @@ final class LmsStore {
         String id, title = "", data = "{}", st = "queued";
         List<String> urls = new ArrayList<>();
         int n, failed; long b, tb, at; boolean mobile;
+        String via;            // Build 24: the classroom share these files come from (only while this app run has joined it)
     }
 
     static final long MAX_FILE = 1024L * 1024 * 1024;      // nothing a lesson uses is bigger than 1 GB
@@ -117,15 +118,26 @@ final class LmsStore {
     synchronized long used() { long s = 0; for (Entry e : files.values()) s += e.size; return s; }
     long free() { try { return freeSpace.getAsLong(); } catch (Exception e) { return Long.MAX_VALUE; } }
 
+    /* ------------------------------ Build 24: classroom share ------------------------------ */
+    /** the classroom share this device joined (a teacher's device on the local network), or null */
+    private volatile ShareCore.Remote lan;
+    void setLan(ShareCore.Remote r) { lan = r; kick(); }
+    ShareCore.Remote lan() { return lan; }
+    static long lanWaitMs = 20 * 60_000L;                    // how long one file may wait for a busy teacher's device in all
+    private boolean viaLan(Group g) { ShareCore.Remote r = lan; return g != null && g.via != null && r != null && g.via.equals(r.sid()); }
+
     /** download (or finish downloading) one lesson's files */
-    void enqueue(String id, String title, String dataJson, List<String> urls, boolean mobile) {
+    void enqueue(String id, String title, String dataJson, List<String> urls, boolean mobile) { enqueue(id, title, dataJson, urls, mobile, null); }
+    /** … from the classroom share "via" (its files from the teacher's device, checked by SHA-256; none from the internet
+     *  while there is no internet) */
+    void enqueue(String id, String title, String dataJson, List<String> urls, boolean mobile, String via) {
         if (id == null || id.isEmpty() || id.length() > 200 || urls == null) throw new IllegalArgumentException("bad");
         List<String> ok = new ArrayList<>();
         for (String u : urls) if (u != null && u.startsWith("https://") && u.length() <= 2000 && ok.size() < MAX_URLS) ok.add(LmsCore.key(u));
         synchronized (this) {
             Group g = groups.get(id); if (g == null) { g = new Group(); g.id = id; groups.put(id, g); }
             g.title = title == null ? "" : title; g.data = dataJson == null || dataJson.isEmpty() ? "{}" : dataJson;
-            g.urls = ok; g.mobile = mobile; g.at = System.currentTimeMillis(); g.failed = 0; g.st = "queued";
+            g.urls = ok; g.mobile = mobile; g.at = System.currentTimeMillis(); g.failed = 0; g.st = "queued"; g.via = via;
             count(g);
             long tb = 0; for (String u : ok) { Entry e = files.get(u); Long z = sizes.get(u); tb += e != null ? e.size : z != null && z > 0 ? z : 0; } g.tb = tb;
             if (!queue.contains(id)) queue.add(id);
@@ -221,7 +233,8 @@ final class LmsStore {
                 if (g == null) { queue.poll(); continue; }
                 // a file that could not be had is skipped only for the lesson it failed in: the next lesson tries it again
                 if (!id.equals(failedFor)) { failedNow.clear(); failedFor = id; }
-                if (!net.online() || (wifiOnly && !g.mobile && !net.unmetered())) {
+                boolean lanOk = viaLan(g);
+                if (!lanOk && (!net.online() || (wifiOnly && !g.mobile && !net.unmetered()))) {
                     String st = !net.online() ? "queued" : "wait-wifi";
                     if (!st.equals(g.st)) { g.st = st; save(); emitLater(g.id); }
                     try { wait(30000); } catch (InterruptedException e) { worker = null; return; }
@@ -241,13 +254,17 @@ final class LmsStore {
                 current = g.id; stopCurrent = false;
             }
             emit(g.id);
-            Entry e; boolean full = false;
-            try { e = fetch(url, g); } catch (NoSpace x) { e = null; full = true; }
+            Entry e; boolean full = false, lanTried = false;
+            ShareCore.Remote r = lan; ShareCore.Item it = viaLan(g) && r != null ? r.byUrl.get(url) : null;
+            try {
+                if (it != null) { lanTried = true; e = fetchLan(url, g, r, it); }
+                else e = net.online() ? fetch(url, g) : null;
+            } catch (NoSpace x) { e = null; full = true; }
             synchronized (this) {
                 current = null;
                 if (full) { stopCurrent = false; outOfSpace(); continue; }
                 if (e != null) { files.put(url, e); count(g); }
-                else if (!stopCurrent && net.online()) failedNow.add(url);      // tried 3 times: the lesson finishes without it
+                else if (!stopCurrent && (net.online() || lanTried || viaLan(g))) failedNow.add(url);      // tried: the lesson finishes without it
                 if (stopCurrent) { stopCurrent = false; }
                 saveSoon();
             }
@@ -350,6 +367,87 @@ final class LmsStore {
         }
         return null;
     }
+    /**
+     * one file from the teacher's device of a classroom share: to a .part file, going on with a byte range when the .part
+     * is of the same file (its SHA-256 is kept beside it), checked against the SHA-256 of the share's list before it is
+     * kept under the file's own address (so the lesson finds it exactly as if it came from the internet). A busy teacher's
+     * device (503) is waited for, as it asks, up to lanWaitMs in all.
+     */
+    private Entry fetchLan(String url, Group g, ShareCore.Remote r, ShareCore.Item it) throws NoSpace {
+        if (!ShareCore.shareable(url) || it.size > MAX_FILE) return null;
+        String name = sha1(url) + ext(url);
+        File out = new File(dir, name), part = new File(dir, name + ".part"), pv = new File(dir, name + ".part.v");
+        long waited = 0;
+        for (int attempt = 0; attempt < 3 && !stopCurrent; attempt++) {
+            ShareCore.Resp x = null;
+            try {
+                long have = part.exists() ? part.length() : 0;
+                if (have > 0 && !("sha256:" + it.sha).equals(readValidator(pv))) { part.delete(); have = 0; }
+                if (have > it.size) { part.delete(); have = 0; }
+                if (free() < RESERVE + (it.size - have)) throw new NoSpace();
+                Map<String, String> h = new HashMap<>();
+                if (have > 0) { h.put("Range", "bytes=" + have + "-"); h.put("If-Range", "\"" + it.sha + "\""); }
+                x = ShareCore.get(r.host, r.port, "/f/" + it.sha + "?t=" + r.token, h, r.sf, 20000);
+                if (x.status == 503) {
+                    long w = LmsCore.retryAfterMs(x.headers.get("retry-after"), 0) + (long) (Math.random() * 2000);
+                    x.close(); x = null; attempt--;
+                    if (waited + w > lanWaitMs || !sleepUnlessStopped(w)) return null;
+                    waited += w; continue;
+                }
+                boolean resumed = x.status == 206 && have > 0 && rangeStart(x.headers.get("content-range")) == have;
+                if (x.status != 200 && !resumed) { if (x.status == 403 || x.status == 404) return null; part.delete(); pv.delete(); continue; }
+                if (!resumed) { have = 0; writeValidator(pv, "sha256:" + it.sha); }
+                MessageDigest d = MessageDigest.getInstance("SHA-256");
+                if (resumed) try (InputStream in0 = new FileInputStream(part)) { byte[] buf = new byte[65536]; int n; while ((n = in0.read(buf)) > 0) d.update(buf, 0, n); }
+                try (OutputStream os = new FileOutputStream(part, resumed)) {
+                    byte[] buf = new byte[65536]; int n; long got = have, lastEmit = 0, lastFree = got;
+                    while ((n = x.body.read(buf)) > 0) {
+                        if (stopCurrent) return null;
+                        os.write(buf, 0, n); d.update(buf, 0, n); got += n;
+                        if (got > it.size) throw new IOException("long");
+                        if (got - lastFree > 4L * 1024 * 1024) { lastFree = got; if (free() < RESERVE) throw new NoSpace(); }
+                        long now = System.currentTimeMillis();
+                        if (now - lastEmit > 700) { lastEmit = now; synchronized (this) { g.b = sumStored(g) + got; } emit(g.id); }
+                    }
+                    if (got != it.size) throw new IOException("short " + got + "/" + it.size);
+                }
+                if (!ShareCore.hex(d.digest()).equals(it.sha)) { part.delete(); pv.delete(); return null; }   // not the file of the list: never kept
+                out.delete();
+                if (!part.renameTo(out)) throw new IOException("rename");
+                pv.delete();
+                Entry e = new Entry(); e.file = name; e.size = out.length(); e.type = it.type == null || it.type.isEmpty() ? LmsCore.mime(url) : it.type;
+                synchronized (this) { sizes.put(url, e.size); }
+                return e;
+            } catch (NoSpace ns) { throw ns; }
+            catch (Exception ex) {
+                if (noSpace(ex)) throw new NoSpace();
+                try { Thread.sleep(retryMs * (attempt + 1)); } catch (InterruptedException ie) { return null; }
+            } finally { if (x != null) x.close(); }
+        }
+        return null;
+    }
+    /** the SHA-256 of a stored file, for a share's list (kept beside the index: name, size, time and hash; worked out once) */
+    private final Map<String, String> shaCache = new HashMap<>();
+    String sha256Of(Entry e) throws IOException {
+        File f = fileOf(e); String k = e.file + "|" + f.length() + "|" + f.lastModified();
+        synchronized (shaCache) { if (shaCache.isEmpty()) loadSha(); String v = shaCache.get(k); if (v != null) return v; }
+        String v = ShareCore.sha256(f);
+        synchronized (shaCache) { shaCache.put(k, v); saveSha(); }
+        return v;
+    }
+    private void loadSha() {
+        File f = new File(dir, "sha.tsv"); if (!f.isFile() || f.length() > 2_000_000) return;
+        try { for (String line : new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).split("\n")) { int t = line.indexOf('\t'); if (t > 0 && line.substring(t + 1).matches("[0-9a-f]{64}")) shaCache.put(line.substring(0, t), line.substring(t + 1)); } }
+        catch (IOException ignored) { /* worked out again */ }
+    }
+    private void saveSha() {
+        Set<String> live = new HashSet<>(); synchronized (this) { for (Entry e : files.values()) live.add(e.file); }
+        StringBuilder b = new StringBuilder(); for (Map.Entry<String, String> x : shaCache.entrySet()) if (live.contains(x.getKey().split("\\|")[0])) b.append(x.getKey()).append('\t').append(x.getValue()).append('\n');
+        File tmp = new File(dir, "sha.tmp");
+        try (OutputStream os = new FileOutputStream(tmp)) { os.write(b.toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { tmp.delete(); return; }
+        if (!tmp.renameTo(new File(dir, "sha.tsv"))) tmp.delete();
+    }
+
     /** waits ms, waking early when the lesson is stopped; false when it was stopped or interrupted */
     private boolean sleepUnlessStopped(long ms) {
         long end = System.currentTimeMillis() + ms;

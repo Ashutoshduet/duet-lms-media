@@ -18,7 +18,7 @@ final class LmsCore {
     static final String START = BASE;
     /** the app's page layer (shell/duet-app.js in the install); its version is part of the address so a new app never mixes */
     static final String APP_JS = "js/duet-app.js";
-    static final String APP_JS_VER = "a2";
+    static final String APP_JS_VER = "a4";   // Build 24 (a2: Build 8)
     private static final Pattern FRONT = Pattern.compile("^(index\\.html|assets/[^?#]+|js/[^?#]+|content/[^/?#]+\\.json|media/covers/[^?#]+)$");
 
     /** the path of an LMS front-end file inside the app's copy ("index.html", "assets/…", …), or null for anything else */
@@ -117,7 +117,7 @@ final class LmsCore {
         if (url == null) return NAV_BLOCK;
         String l = url.toLowerCase(Locale.ROOT);
         if (l.startsWith("about:")) return NAV_IN;
-        if (slashFix(url) != null) return mainFrame ? NAV_FIX : NAV_IN;
+        if (slashFix(url) != null || goTarget(url) != null) return mainFrame ? NAV_FIX : NAV_IN;
         if (isLmsPage(url) || url.startsWith(BASE + "api/")) return NAV_IN;
         if (isLmsFile(url)) return mainFrame ? NAV_FILE : NAV_IN;
         boolean web = l.startsWith("https://") || l.startsWith("http://");
@@ -135,7 +135,9 @@ final class LmsCore {
     /** The app's own few words (back-press toast, the "hand in" chooser title, saved / not saved, no browser / no app) in
      *  the LMS language, English, हिन्दी or Hinglish, as the page layer (duet-app.js) sends them (Build 12). Only these keys,
      *  one line each, at most 160 characters; anything else is dropped, so a page cannot fill the app's messages. */
-    static final String[] WORD_KEYS = {"nBack", "nChoose", "nNoBrowser", "nNoApp", "nSaved", "nNotSaved"};
+    static final String[] WORD_KEYS = {"nBack", "nChoose", "nNoBrowser", "nNoApp", "nSaved", "nNotSaved",
+        // Build 24: the reminders' channel name, the line shown on a locked screen, "Class starts in 10 minutes: {n}"
+        "nRemCh", "nRemPub", "nRemClass"};
     static Map<String, String> words(Map<String, String> in) {
         Map<String, String> out = new HashMap<>();
         if (in == null) return out;
@@ -343,6 +345,181 @@ final class LmsCore {
         }
         return b.append('"').toString();
     }
+
+    /** the address a NAV_FIX navigation is loaded at instead: a sheet / share link (goTarget) or /lms without the slash */
+    static String fixUrl(String url) { String g = goTarget(url); return g != null ? g : slashFix(url); }
+
+    /* ======================= Build 24: sheet codes, reminders, children on one phone ======================= */
+
+    /**
+     * the address inside the QR of a printed worksheet / lab chart or of a classroom share, on our own domain only:
+     * https://duetpower.in/lms/go/?l=<lesson> | ?r=<Robotics Lab 360 project> | ?c=<sheet code> | ?s=<IPv4:port>&k=<share code>
+     * → the LMS page that opens it (https://duetpower.in/lms/?go=l.<lesson> …; the page layer and duet-qr.js read "go").
+     * null for anything else (another path or host, a bad id): such a link is never opened as a sheet.
+     */
+    static String goTarget(String url) {
+        if (url == null || url.length() > 300) return null;
+        String u = url.startsWith("https://www.duetpower.in/") ? ORIGIN + url.substring("https://www.duetpower.in".length()) : url;
+        int h = u.indexOf('#'); if (h >= 0) u = u.substring(0, h);
+        int qi = u.indexOf('?'); String path = qi >= 0 ? u.substring(0, qi) : u, query = qi >= 0 ? u.substring(qi + 1) : "";
+        if (!(path.equals(BASE + "go") || path.equals(BASE + "go/") || path.equals(BASE + "go/index.html"))) return null;
+        Map<String, String> q = new HashMap<>();
+        for (String kv : query.split("&")) { int e = kv.indexOf('='); if (e > 0) q.put(kv.substring(0, e), decode(kv.substring(e + 1))); }
+        String l = q.get("l"), r = q.get("r"), c = q.get("c"), sh = q.get("s"), k = q.get("k");
+        if (l != null && l.matches("[a-z0-9][a-z0-9_-]{0,39}")) return BASE + "?go=l." + l;
+        if (r != null && r.matches("[a-z0-9_]{1,40}")) return BASE + "?go=r." + r;
+        if (c != null) { String cc = c.replace("-", "").toUpperCase(Locale.ROOT); if (cc.matches("[A-Z0-9]{6}")) return BASE + "?go=c." + cc; }
+        if (sh != null && k != null && sh.matches("(\\d{1,3}\\.){3}\\d{1,3}:\\d{2,5}")) { String kk = ShareCore.normCode(k); if (kk != null) return BASE + "?go=s." + sh + "." + kk; }
+        return null;
+    }
+
+    /* ---------------- reminders: worked out on the device from what the app last synced (no push server) ---------------- */
+    /** one reminder: "d:…" work due tomorrow, "m:…" teacher checked your work, "c:…" a class that starts in 10 minutes */
+    static final class Rem {
+        String pid = "", id = "", title = "", text = "", go = ""; long at;
+        Rem() {}
+        Rem(String pid, String id, long at, String title, String text, String go) { this.pid = pid; this.id = id; this.at = at; this.title = title; this.text = text; this.go = go; }
+        boolean isClass() { return id.startsWith("c:"); }
+    }
+    /** a class in the week: days (bit 0 = Sunday … bit 6 = Saturday), start minute of the day, a short name */
+    static final class Slot { int days, min; String label = ""; Slot(int days, int min, String label) { this.days = days & 127; this.min = min; this.label = label == null ? "" : label; } }
+    static final int REM_MAX = 60, SLOT_MAX = 14;
+    static final long CLASS_BEFORE = 10 * 60_000L, CLASS_LATE = 12 * 60_000L, REM_LATE = 2 * 86_400_000L;
+    private static String clean1(String s, int max) { String v = s == null ? "" : s.replaceAll("[\\t\\n\\r\\p{Cntrl}]", " ").trim(); return v.length() > max ? v.substring(0, max) : v; }
+    /** a minute of the day as "HH:MM" text → 0…1439, or -1 */
+    static int minuteOf(String hhmm) {
+        if (hhmm == null) return -1; Matcher m = Pattern.compile("^([01]?\\d|2[0-3]):([0-5]\\d)$").matcher(hhmm.trim());
+        return m.find() ? Integer.parseInt(m.group(1)) * 60 + Integer.parseInt(m.group(2)) : -1;
+    }
+    private static int minuteOfDay(long at, java.util.TimeZone tz) { java.util.Calendar c = java.util.Calendar.getInstance(tz); c.setTimeInMillis(at); return c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE); }
+    /** inside the quiet hours from → to (minutes of the day; overnight when from > to; from == to: never) */
+    static boolean inQuiet(long at, int from, int to, java.util.TimeZone tz) {
+        if (from < 0 || to < 0 || from == to) return false;
+        int m = minuteOfDay(at, tz);
+        return from < to ? m >= from && m < to : m >= from || m < to;
+    }
+    /** the first moment at or after this time that is outside the quiet hours */
+    static long afterQuiet(long at, int from, int to, java.util.TimeZone tz) {
+        if (!inQuiet(at, from, to, tz)) return at;
+        java.util.Calendar c = java.util.Calendar.getInstance(tz); c.setTimeInMillis(at); c.set(java.util.Calendar.SECOND, 0); c.set(java.util.Calendar.MILLISECOND, 0);
+        c.set(java.util.Calendar.HOUR_OF_DAY, to / 60); c.set(java.util.Calendar.MINUTE, to % 60);
+        if (c.getTimeInMillis() <= at) c.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        return c.getTimeInMillis();
+    }
+    /** the class reminders of the next few days from a week's classes: 10 minutes before each start (ids c:<slot>:<date>) */
+    static java.util.List<Rem> classRems(String pid, java.util.List<Slot> tt, long now, java.util.TimeZone tz, int days, String textTpl) {
+        java.util.List<Rem> out = new java.util.ArrayList<>(); if (tt == null) return out;
+        java.util.Calendar c = java.util.Calendar.getInstance(tz); c.setTimeInMillis(now);
+        c.set(java.util.Calendar.HOUR_OF_DAY, 0); c.set(java.util.Calendar.MINUTE, 0); c.set(java.util.Calendar.SECOND, 0); c.set(java.util.Calendar.MILLISECOND, 0);
+        for (int d = 0; d <= days; d++) {
+            int dow = c.get(java.util.Calendar.DAY_OF_WEEK) - 1;               // 0 = Sunday
+            String date = String.format(Locale.ROOT, "%04d-%02d-%02d", c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH));
+            for (int i = 0; i < tt.size() && i < SLOT_MAX; i++) {
+                Slot s = tt.get(i); if ((s.days & (1 << dow)) == 0 || s.min < 0 || s.min > 1439) continue;
+                java.util.Calendar x = (java.util.Calendar) c.clone(); x.set(java.util.Calendar.HOUR_OF_DAY, s.min / 60); x.set(java.util.Calendar.MINUTE, s.min % 60);
+                long at = x.getTimeInMillis() - CLASS_BEFORE;
+                if (at + CLASS_LATE < now) continue;
+                String text = (textTpl == null || textTpl.isEmpty() ? "Class starts in 10 minutes: {n}" : textTpl).replace("{n}", s.label.isEmpty() ? "" : s.label).replaceAll("[:\\s]+$", "");
+                out.add(new Rem(pid, "c:" + i + ":" + date, at, "DUET STEM LMS", text, ""));
+            }
+            c.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        }
+        return out;
+    }
+    /** when a reminder may show: class reminders never move (one in the quiet hours is dropped: -1), the others wait for
+     *  the end of the quiet hours; a reminder too old to matter is dropped (-1) */
+    static long when(Rem r, long now, boolean quietOn, int qFrom, int qTo, java.util.TimeZone tz) {
+        if (r.isClass()) { if (now > r.at + CLASS_LATE) return -1; if (quietOn && inQuiet(r.at, qFrom, qTo, tz)) return -1; return r.at; }
+        if (now > r.at + REM_LATE) return -1;
+        return quietOn ? afterQuiet(Math.max(r.at, 0), qFrom, qTo, tz) : r.at;
+    }
+    /** the reminders to show now (not shown before), and the time of the next one after them (0: none) */
+    static long due(java.util.List<Rem> all, java.util.Set<String> fired, long now, boolean quietOn, int qFrom, int qTo, java.util.TimeZone tz, java.util.List<Rem> outNow) {
+        long next = 0;
+        for (Rem r : all) {
+            if (fired.contains(r.pid + "|" + r.id)) continue;
+            long w = when(r, now, quietOn, qFrom, qTo, tz); if (w < 0) continue;
+            if (quietOn && inQuiet(now, qFrom, qTo, tz) && !r.isClass()) w = Math.max(w, afterQuiet(now, qFrom, qTo, tz));
+            if (w <= now + 30_000L) { if (outNow != null) outNow.add(r); }
+            else if (next == 0 || w < next) next = w;
+        }
+        return next;
+    }
+    /** a person's plan as kept in the app's settings: R lines (reminders) and S lines (the week's classes) */
+    static String planEncode(java.util.List<Rem> rems, java.util.List<Slot> tt) {
+        StringBuilder b = new StringBuilder();
+        if (rems != null) for (int i = 0; i < rems.size() && i < REM_MAX; i++) { Rem r = rems.get(i); b.append("R\t").append(clean1(r.id, 120)).append('\t').append(r.at).append('\t').append(clean1(r.title, 120)).append('\t').append(clean1(r.text, 200)).append('\t').append(clean1(r.go, 200)).append('\n'); }
+        if (tt != null) for (int i = 0; i < tt.size() && i < SLOT_MAX; i++) { Slot s = tt.get(i); b.append("S\t").append(s.days).append('\t').append(s.min).append('\t').append(clean1(s.label, 40)).append('\n'); }
+        return b.toString();
+    }
+    static void planDecode(String pid, String text, java.util.List<Rem> rems, java.util.List<Slot> tt) {
+        if (text == null) return;
+        for (String line : text.split("\n")) {
+            String[] p = line.split("\t", -1);
+            try {
+                if (p[0].equals("R") && p.length >= 6 && rems != null && rems.size() < REM_MAX && p[1].matches("[dm]:[A-Za-z0-9_:.|-]{1,118}")) rems.add(new Rem(pid, p[1], Long.parseLong(p[2]), p[3], p[4], p[5]));
+                else if (p[0].equals("S") && p.length >= 4 && tt != null && tt.size() < SLOT_MAX) { int m = Integer.parseInt(p[2]); if (m >= 0 && m < 1440) tt.add(new Slot(Integer.parseInt(p[1]), m, p[3])); }
+            } catch (NumberFormatException e) { /* a damaged line is left out */ }
+        }
+    }
+    /** a reminder's lesson: the sheet link the app opens when it is tapped (https://duetpower.in/lms/go/?l=<id>), or "" */
+    static String remGo(String lesson) { return lesson != null && lesson.matches("[a-z0-9][a-z0-9_-]{0,39}") ? BASE + "go/?l=" + lesson : ""; }
+
+    /* ---------------- several children on one phone ---------------- */
+    static final String SESSION_COOKIE = "duetlms2";                    // the LMS session (api/lib/bootstrap.php)
+    static final int PROF_MAX = 6;
+    static final class Prof { final String id; String name; int color; Prof(String id, String name, int color) { this.id = id; this.name = name; this.color = color; } }
+    static boolean profIdOk(String id) { return id != null && (id.equals("p0") || id.matches("p[0-9a-z]{6}")); }
+    /** a child's name as typed for this phone (shown only on it): one line, at most 24 characters; null when empty */
+    static String profName(String n) { String v = clean1(n, 400).replaceAll("\\s+", " ").replaceAll("[<>\"&]", ""); if (v.length() > 24) v = v.substring(0, 24).trim(); return v.isEmpty() ? null : v; }
+    static String profsEncode(java.util.List<Prof> l) { StringBuilder b = new StringBuilder(); for (Prof p : l) b.append(p.id).append('\t').append(p.name == null ? "" : p.name).append('\t').append(p.color).append('\n'); return b.toString(); }
+    static java.util.List<Prof> profsDecode(String s) {
+        java.util.List<Prof> l = new java.util.ArrayList<>(); java.util.Set<String> seen = new java.util.HashSet<>();
+        if (s != null) for (String line : s.split("\n")) {
+            String[] p = line.split("\t", -1); if (p.length < 3 || !profIdOk(p[0]) || !seen.add(p[0]) || l.size() >= PROF_MAX) continue;
+            int c; try { c = Integer.parseInt(p[2]); } catch (NumberFormatException e) { c = 0; }
+            String n = profName(p[1]); l.add(new Prof(p[0], n == null ? "" : n, Math.max(0, Math.min(7, c))));
+        }
+        if (!seen.contains("p0")) { l.add(0, new Prof("p0", "", 0)); if (l.size() > PROF_MAX) l.remove(l.size() - 1); }   // the first child of every phone
+        return l;
+    }
+    static String newProfId(java.security.SecureRandom r) { String a = "0123456789abcdefghijklmnopqrstuvwxyz"; StringBuilder b = new StringBuilder("p"); for (int i = 0; i < 6; i++) b.append(a.charAt(r.nextInt(a.length()))); return b.toString(); }
+    /** the value of one cookie in a Cookie header ("a=1; duetlms2=xyz"), or null; only the characters a PHP session id has */
+    static String cookieValue(String header, String name) {
+        if (header == null || name == null) return null;
+        for (String part : header.split(";")) { String x = part.trim(); if (x.startsWith(name + "=")) { String v = x.substring(name.length() + 1); return v.matches("[A-Za-z0-9,-]{1,256}") ? v : null; } }
+        return null;
+    }
+    /** Set-Cookie lines for the LMS session of one child (path /lms/, as the LMS sets it), and to end it on this device */
+    static String cookieSet(String value) { return SESSION_COOKIE + "=" + value + "; Max-Age=2592000; Path=/lms/; Secure; HttpOnly; SameSite=Lax"; }
+    static String cookieClear() { return SESSION_COOKIE + "=; Max-Age=0; Path=/lms/; Secure; HttpOnly; SameSite=Lax"; }
+
+    /* ---------------- the parent lock: a PIN of 4–8 digits, kept only as a salted PBKDF2 hash ---------------- */
+    static final int PIN_ITER = 40000;
+    static boolean pinValid(String pin) { return pin != null && pin.matches("[0-9]{4,8}"); }
+    static byte[] pbkdf2(String pin, byte[] salt, int iter) {
+        try {
+            javax.crypto.SecretKeyFactory f = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            return f.generateSecret(new javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, iter, 256)).getEncoded();
+        } catch (Exception e) { throw new IllegalStateException("pbkdf2", e); }
+    }
+    static String pinMake(String pin, java.security.SecureRandom r) {
+        if (!pinValid(pin)) throw new IllegalArgumentException("pin");
+        byte[] salt = new byte[16]; r.nextBytes(salt);
+        java.util.Base64.Encoder e = java.util.Base64.getEncoder().withoutPadding();
+        return "p2$" + PIN_ITER + "$" + e.encodeToString(salt) + "$" + e.encodeToString(pbkdf2(pin, salt, PIN_ITER));
+    }
+    static boolean pinOk(String pin, String stored) {
+        if (!pinValid(pin) || stored == null) return false;
+        String[] p = stored.split("\\$"); if (p.length != 4 || !p[0].equals("p2")) return false;
+        try {
+            int it = Integer.parseInt(p[1]); if (it < 1000 || it > 1_000_000) return false;
+            java.util.Base64.Decoder d = java.util.Base64.getDecoder();
+            return java.security.MessageDigest.isEqual(pbkdf2(pin, d.decode(p[2]), it), d.decode(p[3]));
+        } catch (Exception e) { return false; }
+    }
+    /** after 5 wrong PINs: wait 30 s, then twice as long after every further wrong one (at most an hour) */
+    static long lockWaitMs(int fails) { return fails < 5 ? 0 : Math.min(3_600_000L, 30_000L << Math.min(7, fails - 5)); }
 
     private static String decode(String p) {
         try { return java.net.URLDecoder.decode(p.replace("+", "%2B"), "UTF-8"); } catch (Exception e) { return p; }

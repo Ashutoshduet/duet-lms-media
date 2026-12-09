@@ -56,7 +56,7 @@ public class LmsTest {
             }
         } : null);
         LmsStore.retryMs = 100;
-        try { store(); review(); } finally { srv.stop(0); }
+        try { store(); review(); b24(); } finally { srv.stop(0); }
         System.out.println(pass + " passed, " + fail + " failed  [jvm]");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -317,6 +317,132 @@ public class LmsTest {
         ok("r12 [phone] a 429 answer is waited out (Retry-After) and the file still downloads; it is not counted as failed", st(s, "L:bz").equals("done") && s.get(bz) != null && same(s.fileOf(s.get(bz)), A) && tookB >= 1800 && busyLeft.get() <= 0,
             st(s, "L:bz") + " in " + tookB + " ms");
     }
+
+    /* ======================= Build 24: sheet links, reminders, children on one phone, classroom share ======================= */
+    static void b24() throws Exception {
+        // sheet / share links: our own address on duetpower.in only
+        ok("b1 a worksheet / lab chart / sheet code / share QR address → the LMS page that opens it",
+            "https://duetpower.in/lms/?go=l.act-relay".equals(LmsCore.goTarget("https://duetpower.in/lms/go/?l=act-relay"))
+            && "https://duetpower.in/lms/?go=r.c_solar".equals(LmsCore.goTarget("https://www.duetpower.in/lms/go/?r=c_solar"))
+            && "https://duetpower.in/lms/?go=c.FWEP99".equals(LmsCore.goTarget("https://duetpower.in/lms/go/index.html?c=fwe-p99"))
+            && "https://duetpower.in/lms/?go=s.192.168.1.5:8765.ACDEFH34".equals(LmsCore.goTarget("https://duetpower.in/lms/go/?s=192.168.1.5:8765&k=acde-fh34")));
+        ok("b2 anything else is not a sheet link (another path or site, a bad id, script in the id, a bad share code)",
+            LmsCore.goTarget("https://duetpower.in/lms/?l=x") == null && LmsCore.goTarget("https://evil.example/lms/go/?l=act") == null && LmsCore.goTarget("https://duetpower.in/lms/go/?l=../api") == null
+            && LmsCore.goTarget("https://duetpower.in/lms/go/?l=%3Cscript%3E") == null && LmsCore.goTarget("https://duetpower.in/lms/go/?s=evil.example:80&k=ACDEFH34") == null
+            && LmsCore.goTarget("https://duetpower.in/lms/go/?s=192.168.1.5:8765&k=ABCDEFGH") == null && LmsCore.goTarget("https://duetpower.in/lms/gox/?l=act") == null && LmsCore.goTarget(null) == null);
+        ok("b3 a sheet link opened inside the app is loaded as its LMS page (NAV_FIX); in a frame it stays", LmsCore.nav("https://duetpower.in/lms/go/?l=act-relay", true, true) == LmsCore.NAV_FIX
+            && LmsCore.nav("https://duetpower.in/lms/go/?l=act-relay", false, false) == LmsCore.NAV_IN && "https://duetpower.in/lms/?go=l.act-relay".equals(LmsCore.fixUrl("https://duetpower.in/lms/go/?l=act-relay")) && LmsCore.BASE.equals(LmsCore.fixUrl("https://duetpower.in/lms")));
+        // reminders
+        java.util.TimeZone ist = java.util.TimeZone.getTimeZone("Asia/Kolkata");
+        java.util.Calendar c = java.util.Calendar.getInstance(ist); c.clear(); c.set(2026, java.util.Calendar.DECEMBER, 9, 22, 30); long t2230 = c.getTimeInMillis();
+        c.set(2026, java.util.Calendar.DECEMBER, 10, 7, 0); long t0700 = c.getTimeInMillis(); c.set(2026, java.util.Calendar.DECEMBER, 9, 12, 0); long noon = c.getTimeInMillis();
+        ok("b4 quiet hours over midnight (21:00–07:00): 22:30 is quiet and moves to 07:00 next morning; noon is not quiet; from = to means never",
+            LmsCore.inQuiet(t2230, 1260, 420, ist) && LmsCore.afterQuiet(t2230, 1260, 420, ist) == t0700 && !LmsCore.inQuiet(noon, 1260, 420, ist) && LmsCore.afterQuiet(noon, 1260, 420, ist) == noon && !LmsCore.inQuiet(t2230, 600, 600, ist));
+        java.util.List<LmsCore.Slot> tt = new java.util.ArrayList<>(); tt.add(new LmsCore.Slot(1 << 4, 10 * 60 + 30, "Science"));   // Thursday 10:30
+        c.set(2026, java.util.Calendar.DECEMBER, 9, 8, 0); long wed8 = c.getTimeInMillis();               // Wednesday 9 Dec 2026, 08:00
+        java.util.List<LmsCore.Rem> cr = LmsCore.classRems("p0", tt, wed8, ist, 2, "Class starts in 10 minutes: {n}");
+        c.set(2026, java.util.Calendar.DECEMBER, 10, 10, 20); long thu1020 = c.getTimeInMillis();
+        ok("b5 a class on Thursdays at 10:30 → a reminder on Thursday 10 Dec at 10:20, with its name", cr.size() == 1 && cr.get(0).at == thu1020 && cr.get(0).id.equals("c:0:2026-12-10") && cr.get(0).text.equals("Class starts in 10 minutes: Science"), cr.isEmpty() ? "none" : cr.get(0).id + " " + cr.get(0).at);
+        java.util.List<LmsCore.Rem> all = new java.util.ArrayList<>(cr);
+        all.add(new LmsCore.Rem("p0", "d:act-relay:2026-12-10", t2230, "Work due tomorrow", "x", "")); all.add(new LmsCore.Rem("p0", "m:act-servo:1", wed8 - 3 * 86_400_000L, "Teacher checked", "y", ""));
+        java.util.List<LmsCore.Rem> now = new java.util.ArrayList<>();
+        long next = LmsCore.due(all, new java.util.HashSet<>(), t2230, true, 1260, 420, ist, now);
+        ok("b6 at 22:30 in the quiet hours nothing shows; the due-work reminder waits for 07:00 (the next alarm); a 3-day-old one is dropped", now.isEmpty() && next == t0700, next + " " + now.size());
+        now.clear(); next = LmsCore.due(all, new java.util.HashSet<>(java.util.Arrays.asList("p0|c:0:2026-12-10")), t0700, true, 1260, 420, ist, now);
+        ok("b7 at 07:00 the due-work reminder shows; the class reminder already shown is not shown twice; nothing else waits", now.size() == 1 && now.get(0).id.startsWith("d:") && next == 0, now.size() + " " + next);
+        java.util.List<LmsCore.Slot> early = new java.util.ArrayList<>(); early.add(new LmsCore.Slot(1 << 4, 7 * 60 + 5, "Yoga"));
+        java.util.List<LmsCore.Rem> er = LmsCore.classRems("p0", early, wed8, ist, 2, null); now.clear();
+        ok("b8 a class reminder in the quiet hours (06:55) is left out, never moved", er.size() == 1 && LmsCore.when(er.get(0), wed8, true, 1260, 420, ist) == -1 && LmsCore.when(er.get(0), wed8, false, 1260, 420, ist) == er.get(0).at);
+        java.util.List<LmsCore.Rem> rr = new java.util.ArrayList<>(); java.util.List<LmsCore.Slot> ts = new java.util.ArrayList<>();
+        LmsCore.planDecode("p1", LmsCore.planEncode(all.subList(1, 3), tt) + "R\tx:evil\t1\ta\tb\tc\nS\t3\t9999\tbad\n", rr, ts);
+        ok("b9 a child's plan kept in the settings and read back (only d:/m: reminders and real times)", rr.size() == 2 && rr.get(0).pid.equals("p1") && rr.get(0).id.equals("d:act-relay:2026-12-10") && ts.size() == 1 && ts.get(0).min == 630 && ts.get(0).label.equals("Science"), rr.size() + " " + ts.size());
+        ok("b10 a reminder opens its lesson through our own sheet link; anything odd gives no link", LmsCore.remGo("act-relay").equals("https://duetpower.in/lms/go/?l=act-relay") && LmsCore.remGo("../x").isEmpty() && LmsCore.minuteOf("07:05") == 425 && LmsCore.minuteOf("25:00") == -1);
+        java.util.Map<String, String> w = new java.util.HashMap<>(); w.put("nRemClass", "10 मिनट में क्लास शुरू: {n}"); w.put("evil", "x");
+        ok("b11 the reminders' words in the LMS language are among the app's own few words (nothing else)", LmsCore.words(w).size() == 1 && LmsCore.wordsDecode(LmsCore.wordsEncode(LmsCore.words(w))).get("nRemClass").contains("मिनट"));
+        // children on one phone
+        java.util.List<LmsCore.Prof> ps = LmsCore.profsDecode("pabc123\tBina\t1\np0\tAsha\t0\nbad id\tX\t2\npabc123\tdup\t3\n");
+        ok("b12 the children list: the first child p0 always there, bad and repeated ids left out, at most 6", ps.size() == 2 && ps.get(0).id.equals("pabc123") && ps.get(1).name.equals("Asha") && LmsCore.profsDecode("").get(0).id.equals("p0")
+            && LmsCore.profsDecode("p1aaaaa\tA\t0\np2aaaaa\tB\t0\np3aaaaa\tC\t0\np4aaaaa\tD\t0\np5aaaaa\tE\t0\np6aaaaa\tF\t0\n").size() == 6, ps.size());
+        ok("b13 a child's name: one line, no markup, at most 24 characters; empty → none", "Riya Sharma".equals(LmsCore.profName("  Riya\tSharma ")) && LmsCore.profName("<b>\n") == null && LmsCore.profName("x".repeat(40)).length() == 24 && LmsCore.profName("") == null);
+        ok("b14 the LMS session cookie of a child: read only when it looks like a session id; set again on /lms/ (Secure, HttpOnly)",
+            "abc123,-X".equals(LmsCore.cookieValue("a=1; duetlms2=abc123,-X; b=2", "duetlms2")) && LmsCore.cookieValue("duetlms2=a;b", "duetlms2") != null && LmsCore.cookieValue("duetlms2=<x>", "duetlms2") == null
+            && LmsCore.cookieSet("abc").startsWith("duetlms2=abc; Max-Age=2592000; Path=/lms/; Secure; HttpOnly") && LmsCore.cookieClear().contains("Max-Age=0"));
+        java.security.SecureRandom r = new java.security.SecureRandom();
+        String h1 = LmsCore.pinMake("2468", r), h2 = LmsCore.pinMake("2468", r);
+        ok("b15 the parent PIN is kept only as a salted PBKDF2 hash (two hashes of one PIN differ; the PIN is not in it)", h1.startsWith("p2$40000$") && !h1.equals(h2) && !h1.contains("2468") && LmsCore.pinOk("2468", h1) && LmsCore.pinOk("2468", h2) && !LmsCore.pinOk("2469", h1) && !LmsCore.pinOk("", h1) && !LmsCore.pinOk("2468", "p2$1$x$y"));
+        boolean threw = false; try { LmsCore.pinMake("12a4", r); } catch (IllegalArgumentException e) { threw = true; }
+        ok("b16 a PIN is 4–8 digits; after 5 wrong tries the lock waits 30 s, then twice as long each time, at most an hour", threw && LmsCore.pinValid("1234") && !LmsCore.pinValid("123") && !LmsCore.pinValid("123456789")
+            && LmsCore.lockWaitMs(4) == 0 && LmsCore.lockWaitMs(5) == 30000 && LmsCore.lockWaitMs(6) == 60000 && LmsCore.lockWaitMs(40) == 3_600_000L);
+        // classroom share: codes, checks, the list
+        String code = ShareCore.newCode(r);
+        ok("b17 a share code: 8 signs that are hard to mix up; typed with a dash, spaces or small letters it is the same code", code.length() == 8 && code.chars().allMatch(ch -> ShareCore.ALPHA.indexOf(ch) >= 0)
+            && code.equals(ShareCore.normCode(" " + code.substring(0, 4).toLowerCase() + "-" + code.substring(4) + " ")) && ShareCore.normCode("ABCDEFGH") == null && ShareCore.normCode("ACDE-FH3") == null && "ACDE-FH34".equals(ShareCore.showCode("ACDEFH34")));
+        ok("b18 only lesson media may be shared (never a page, a script, JSON or an SVG)", ShareCore.shareable("https://duetpower.in/lms/media/library/a.mp4?v=3") && ShareCore.shareable("https://upload.wikimedia.org/x/y.JPG")
+            && !ShareCore.shareable("https://duetpower.in/lms/index.html") && !ShareCore.shareable("https://duetpower.in/lms/js/x.js") && !ShareCore.shareable("https://duetpower.in/lms/media/a.svg") && !ShareCore.shareable("http://duetpower.in/a.png") && !ShareCore.shareable("https://duetpower.in/../a.png"));
+        ok("b19 only devices of the local network are answered", ShareCore.localPeer(java.net.InetAddress.getByName("192.168.43.12")) && ShareCore.localPeer(java.net.InetAddress.getByName("10.0.0.7")) && ShareCore.localPeer(java.net.InetAddress.getByName("172.20.1.1"))
+            && ShareCore.localPeer(java.net.InetAddress.getByName("127.0.0.1")) && ShareCore.localPeer(java.net.InetAddress.getByName("fe80::1")) && !ShareCore.localPeer(java.net.InetAddress.getByName("8.8.8.8")) && !ShareCore.localPeer(java.net.InetAddress.getByName("2001:4860::1")));
+        Object j = ShareCore.json("{\"a\":[1,2.5,\"x\\u0041\\n\"],\"b\":{\"c\":true,\"d\":null}}");
+        boolean bad = false; try { ShareCore.json("{\"a\":}"); } catch (java.io.IOException e) { bad = true; }
+        ok("b20 the small JSON reader (the share list)", j instanceof Map && ((List<?>) ((Map<?, ?>) j).get("a")).get(2).equals("xA\n") && bad);
+        // a teacher's share on this computer, and a "student" store that has no internet
+        File tdir = Files.createTempDirectory("duet-share-t").toFile(), sdir = Files.createTempDirectory("duet-share-s").toFile();
+        byte[] P = data(150_000, 7), Q = data(2_500_000, 8);
+        File fp = new File(tdir, "p.jpg"), fq = new File(tdir, "q.mp4"); Files.write(fp.toPath(), P); Files.write(fq.toPath(), Q);
+        ShareCore.Manifest m = new ShareCore.Manifest(); m.sid = "a1b2c3d4e5f6"; m.course = "act"; m.title = "Actuators";
+        String up = "https://duetpower.in/lms/media/library/p.jpg", uq = "https://duetpower.in/lms/media/library/q.mp4?v=2";
+        m.items.add(item(up, fp, "image/jpeg")); m.items.add(item(uq, fq, "video/mp4"));
+        ShareCore.Server srv = new ShareCore.Server(m, "ACDEFH34");
+        int port = srv.start(java.net.InetAddress.getByName("127.0.0.1"), ShareCore.PORT_FROM, ShareCore.PORT_TO);
+        try {
+            boolean wrong = false; try { ShareCore.join("127.0.0.1", port, "ACDEFH33", null, 5000); } catch (java.io.IOException e) { wrong = "code".equals(e.getMessage()); }
+            ShareCore.Remote rem = ShareCore.join("127.0.0.1", port, "acde-fh34", null, 5000);
+            ok("b21 joining: a wrong code is refused (403), the right one gives the checked list (MAC with the code)", wrong && rem.m.items.size() == 2 && rem.sid().equals("a1b2c3d4e5f6") && rem.byUrl.get(uq).sha.equals(ShareCore.sha256(fq)), port);
+            int c1, c2, c3; try (ShareCore.Resp x = ShareCore.get("127.0.0.1", port, "/f/" + rem.byUrl.get(up).sha, null, null, 5000)) { c1 = x.status; }
+            try (ShareCore.Resp x = ShareCore.get("127.0.0.1", port, "/f/../../etc/passwd?t=" + rem.token, null, null, 5000)) { c2 = x.status; }
+            try (ShareCore.Resp x = ShareCore.get("127.0.0.1", port, "/f/" + "0".repeat(64) + "?t=" + rem.token, null, null, 5000)) { c3 = x.status; }
+            ok("b22 no token: 403; any other path or a file not in the list: 404", c1 == 403 && c2 == 404 && c3 == 404, c1 + " " + c2 + " " + c3);
+            // the student's store: no internet at all; the lesson files come from the teacher's device, checked by SHA-256
+            Net off = new Net(); off.on = false;
+            LmsStore st = new LmsStore(sdir, off, "DuetStemLmsApp/test");
+            // half of the video is already here from a broken transfer: it goes on with a byte range
+            String qn = LmsStore.sha1(uq) + LmsStore.ext(uq);
+            Files.write(new File(sdir, qn + ".part").toPath(), Arrays.copyOf(Q, 1_000_000)); Files.write(new File(sdir, qn + ".part.v").toPath(), ("sha256:" + rem.byUrl.get(uq).sha).getBytes("UTF-8"));
+            long out0 = srv.bytes.get();
+            st.setLan(rem);
+            st.enqueue("L:act-bo", "Lesson", "{}", Arrays.asList(up, uq), false, rem.sid());
+            waitSt(st, "L:act-bo", "done", 20000);
+            LmsStore.Entry ep = st.get(up), eq = st.get(uq);
+            ok("b23 with no internet both lesson files come from the teacher's device and are kept under their own addresses (right bytes, type)", "done".equals(st(st, "L:act-bo")) && ep != null && eq != null && same(st.fileOf(ep), P) && same(st.fileOf(eq), Q) && "video/mp4".equals(eq.type), st(st, "L:act-bo"));
+            long sent = srv.bytes.get() - out0;
+            ok("b24 a broken transfer goes on where it stopped (only the rest is sent: Range + If-Range with the SHA-256)", sent == P.length + (Q.length - 1_000_000), sent);
+            // the teacher's file changed after the list was made: the student never keeps it
+            Files.write(fp.toPath(), data(150_000, 99));
+            LmsStore st2 = new LmsStore(Files.createTempDirectory("duet-share-s2").toFile(), off, "DuetStemLmsApp/test");
+            st2.setLan(rem); st2.enqueue("L:act-l298", "Lesson", "{}", Arrays.asList(up), false, rem.sid());
+            waitSt(st2, "L:act-l298", "err", 20000);
+            ok("b25 a file that does not match its SHA-256 is never kept (the lesson says a file did not come)", st2.get(up) == null && "err".equals(st(st2, "L:act-l298")), st(st2, "L:act-l298"));
+            // a busy teacher's device (all places taken): the student's app waits as asked, then gives up for now
+            srv.maxClients = 0; LmsStore.lanWaitMs = 4000; Files.write(fp.toPath(), P);
+            LmsStore st3 = new LmsStore(Files.createTempDirectory("duet-share-s3").toFile(), off, "DuetStemLmsApp/test");
+            st3.setLan(rem); st3.enqueue("L:act-relay", "Lesson", "{}", Arrays.asList(up), false, rem.sid());
+            waitSt(st3, "L:act-relay", "err", 30000);
+            ok("b26 a busy teacher's device answers 503 + Retry-After; the student's app waits, then the lesson says try again", "err".equals(st(st3, "L:act-relay")) && st3.get(up) == null, st(st3, "L:act-relay"));
+            srv.maxClients = ShareCore.MAX_CLIENTS;
+            // 20 wrong tokens: that device is refused for the rest of the share
+            for (int i = 0; i < 20; i++) try (ShareCore.Resp x = ShareCore.get("127.0.0.1", port, "/m?t=" + "0".repeat(32), null, null, 5000)) { /* refused */ }
+            int c4; try (ShareCore.Resp x = ShareCore.get("127.0.0.1", port, "/m?t=" + rem.token, null, null, 5000)) { c4 = x.status; }
+            ok("b27 a device that tried 20 wrong codes is refused for the rest of the share, even with the right one", c4 == 403, c4);
+            // the list proves the code: a device without it cannot pass off its own list
+            ShareCore.Server fake = new ShareCore.Server(m, "HJKMNPRT"); int fport = fake.start(java.net.InetAddress.getByName("127.0.0.1"), 0, 0);
+            boolean refused; try { ShareCore.join("127.0.0.1", fport, "ACDEFH34", null, 5000); refused = false; } catch (java.io.IOException e) { refused = "code".equals(e.getMessage()); }
+            fake.stop();
+            ok("b28 another device with another code: the student's app refuses it", refused);
+            srv.maxMs = 1; ok("b29 the share ends after its time (an hour in the app) or 20 idle minutes", srv.expired(System.currentTimeMillis() + 5) && "time".equals(srv.endWhy));
+        } finally { srv.stop(); }
+        boolean gone; try (ShareCore.Resp x = ShareCore.get("127.0.0.1", port, "/m", null, null, 2000)) { gone = false; } catch (java.io.IOException e) { gone = true; }
+        ok("b30 a stopped share answers nothing any more", gone);
+    }
+    static ShareCore.Item item(String url, File f, String type) throws java.io.IOException { ShareCore.Item it = new ShareCore.Item(); it.url = url; it.file = f; it.size = f.length(); it.type = type; it.sha = ShareCore.sha256(f); return it; }
 
     static void serve(HttpExchange x) throws java.io.IOException {
         String p = x.getRequestURI().getPath(); byte[] body; String type; String tag = null; boolean noTag = false;

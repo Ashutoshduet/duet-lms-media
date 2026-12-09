@@ -20,6 +20,16 @@
 //           download link, also one a script makes; [#12] big page-made files refused, LMS files saved by the app;
 //           [#13] remote OK on quiz options made of divs, left/right seek in a video; [#15] "Download all" skips ready
 //           lessons; [#8] a full device stops the downloads
+//   Build 24 (LMS app 2.0):
+//   PART=i  reminders: off until turned on (the notification question only then), "Work due tomorrow" / "Teacher checked
+//           your work" from the student's own synced hand-ins and due dates, class times, quiet hours, 3 languages,
+//           notifications refused, sign-out clears them
+//   PART=j  several children on one phone: own session, store, browser storage and downloads list; parent PIN (wrong PIN
+//           asked again); removing a child signs them out and removes their data
+//   PART=k  classroom share: the teacher's screen (code, address, our own QR address), only lesson files; a student's
+//           device with no internet finds the teacher, a wrong code is refused, every lesson comes from the teacher's
+//           device; the share QR opens the join screen filled in
+//   PART=l  sheet codes in the app: a worksheet link opens its lesson, a lab chart its Robotics Lab 360 project, a typed code
 // env: SITE (local LMS dir with api/), LOCAL (its http://127.0.0.1:port), APPJS (duet-app.js), WORK (profile, store,
 //      state), VIDEO (a short WebM), ACC (JSON of the test accounts from testdb.php), PHP (command that runs a PHP file),
 //      SHOTS (screenshot dir)
@@ -67,6 +77,20 @@ async function press(l) { await l.evaluate((e) => e.scrollIntoView({ block: 'cen
 async function waitFor(fn, ms = 20000, step = 300) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(step); } return false; }
 
 const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
+// Build 24: a staff member of the local LMS over plain HTTP (sign-in, then requests with the session and the CSRF token)
+async function staff(acc) {
+  const u = new URL(process.env.LOCAL); let cookie = '', csrf = '';
+  const req = (path, body) => new Promise((ok, no) => {
+    const b = Buffer.from(JSON.stringify(body || {}));
+    const q = http.request({ host: u.hostname, port: u.port, path, method: 'POST', headers: { 'content-type': 'application/json', 'content-length': b.length, cookie, 'x-csrf': csrf } }, (s) => {
+      const c = []; s.on('data', (x) => c.push(x)); s.on('end', () => { for (const h of [].concat(s.headers['set-cookie'] || [])) { const m = /^(duetlms2=[^;]+)/.exec(h); if (m) cookie = m[1]; } let j = null; try { j = JSON.parse(Buffer.concat(c).toString('utf8')); } catch (e) { j = { error: 'not json' }; } if (j && j.csrf) csrf = j.csrf; ok(j); });
+    }); q.on('error', no); q.write(b); q.end();
+  });
+  await req('/lms/api/index.php?a=me', {}); await req('/lms/api/index.php?a=login', { username: acc.u, password: acc.p }); await req('/lms/api/index.php?a=me', {});
+  return { post: (ep, a, body) => req(`/lms/api/${ep}.php?a=${a}`, body) };
+}
+// a day in India time (as the LMS counts days), n days from today
+const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString().slice(0, 10);
 (async () => {
   const t0 = Date.now();
   if (PARTS.includes('a')) {
@@ -539,6 +563,187 @@ const PARTS = (process.env.PART || 'a,b,c,d,e,f,g,h').split(',');
     const fin = await waitFor(async () => (await p.locator('#duet-dl button[data-k=del]').count()) > 0, 60000, 500);
     ok('h12 [#8] with room again, "Try again" finishes the lesson', fin && (emu.idx.groups['L:act-bo'] || {}).st === 'done');
     ok('h13 no page errors', !p.errs.length, p.errs.join(' / '));
+    await ctx.close();
+  }
+  /* ======================= Build 24 (LMS app 2.0) ======================= */
+  if (PARTS.includes('i')) {
+    // reminders: worked out from what the app synced (the student's hand-ins and due dates) and from class times typed here
+    const tea = await staff(ACC.tea), tomorrow = istDay(1);
+    const d = await tea.post('school', 'due.set', { klass: '7', lesson: 'act-relay', date: tomorrow });
+    const { ctx, emu, p } = await open('b24i', { mobile: true, vp: { width: 412, height: 915 } });
+    await signIn(p, ACC.stu);
+    const h = await p.evaluate(async () => { const me = await (await fetch('api/index.php?a=me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json(); const r = await fetch('api/school.php?a=sub.save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': me.csrf }, body: JSON.stringify({ lesson: 'act-servo', note: 'My servo sweeps from 0 to 180 degrees' }) }); return [me.user.id, await r.json()]; });
+    const m = await tea.post('school', 'sub.mark', { uid: h[0], lesson: 'act-servo', st: 'ok', stars: 4, cm: 'Good work' });
+    ok('i0 set-up: the teacher sets a due date for tomorrow (class 7); the student hands in a lesson and the teacher checks it', d.ok && h[1].ok && m.ok, JSON.stringify([d, h[1], m]).slice(0, 300));
+    await p.goto(LMS + '#/courses'); await p.waitForTimeout(1500);
+    ok('i1 reminders are off until a person turns them on: no notification question, no plan', emu.permAsked === 0 && !emu.b24.rem.on && !((emu.b24.plans.p0 || {}).items || []).length);
+    await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=rem]', { timeout: 10000 });
+    await p.locator('#duet-panel details[data-sec=rem] summary').click();
+    await p.locator('#duet-panel [data-k=remon]').check();
+    const planned = await waitFor(async () => ((emu.b24.plans.p0 || {}).items || []).length >= 2, 15000);
+    const pl = emu.b24.plans.p0 || { items: [] };
+    const due = pl.items.find((x) => x.id === 'd:act-relay:' + tomorrow), mk = pl.items.find((x) => /^m:act-servo:\d+$/.test(x.id));
+    ok('i2 turning reminders on asks for the notification permission once, then the plan reaches the app', emu.permAsked === 1 && planned && emu.b24.rem.on, JSON.stringify(pl.items.map((x) => x.id)));
+    ok('i3 "Work due tomorrow": the lesson due tomorrow, at 17:00 the day before (device time), opening that lesson', due && new Date(due.at).getHours() === 17 && due.lesson === 'act-relay' && /tomorrow/i.test(due.text) && /due tomorrow/i.test(due.title), JSON.stringify(due));
+    ok('i4 "Teacher checked your work" for the checked hand-in', mk && /checked/i.test(mk.text) && mk.lesson === 'act-servo', JSON.stringify(mk));
+    ok('i5 a lesson already handed in is never reminded as due', !pl.items.some((x) => x.id.startsWith('d:act-servo')));
+    await p.locator('#duet-panel [data-k=ttadd]').click(); await p.waitForSelector('#duet-panel [data-row="0"]');
+    await p.locator('#duet-panel [data-row="0"] [data-k=ttt]').fill('10:30'); await p.locator('#duet-panel [data-row="0"] [data-k=ttn]').fill('Science');
+    await p.locator('#duet-panel [data-row="0"] [data-k=ttn]').press('Tab'); await p.waitForTimeout(400);
+    await p.locator('#duet-panel [data-row="0"] [data-k=ttday][data-d="6"]').click();
+    await waitFor(async () => { const x = emu.b24.plans.p0; return x && x.tt.length === 1 && x.tt[0].n === 'Science' && x.tt[0].t === '10:30' && x.tt[0].days === 126; }, 8000);
+    const tt = (emu.b24.plans.p0.tt || [])[0] || {};
+    ok('i6 a class time (days Mon–Sat, 10:30, "Science") reaches the app for "Class starts in 10 minutes"', tt.t === '10:30' && tt.n === 'Science' && tt.days === 126, JSON.stringify(tt));
+    await p.locator('#duet-panel [data-k=qfrom]').fill('22:00'); await p.locator('#duet-panel [data-k=qfrom]').press('Tab'); await p.waitForTimeout(800);
+    ok('i7 quiet hours changed in the panel are kept by the app', emu.b24.rem.qFrom === 22 * 60 && emu.b24.rem.qOn, JSON.stringify(emu.b24.rem));
+    await p.screenshot({ path: path.join(SHOTS, 'b24-i-reminders-en.png'), fullPage: false });
+    for (const [l, hl, re, wre] of [['hi', 'hi', /कल/, /मिनट/], ['hng', 'en-IN', /kal jama/i, /minute mein class/i]]) {
+      const before = (emu.b24.plans.p0 || {}).at || 0;
+      await p.evaluate(([x, y]) => { localStorage.setItem('duetlms.lang', x); document.documentElement.lang = y; }, [l, hl]);
+      await waitFor(async () => ((emu.b24.plans.p0 || {}).at || 0) > before, 8000);
+      const dd = ((emu.b24.plans.p0 || {}).items || []).find((x) => x.id.startsWith('d:')), w = emu.calls.filter((c) => c.cmd === 'set' && c.a.words).pop();
+      ok(`i8 [${l}] the reminder texts and the app's own notification words follow the LMS language`, dd && re.test(dd.text) && w && wre.test(w.a.words.nRemClass || ''), JSON.stringify([dd && dd.text, w && w.a.words.nRemClass]));
+    }
+    await p.evaluate(() => { localStorage.setItem('duetlms.lang', 'en'); document.documentElement.lang = 'en'; });
+    // an Android 13+ phone whose person said no: the panel says so and opens the app's notification settings
+    emu.perm = false; await p.locator('#duet-panel [data-k=remon]').uncheck(); await p.waitForTimeout(300); emu.permAnswer = false; await p.locator('#duet-panel [data-k=remon]').check(); await p.waitForTimeout(800);
+    const off = await p.locator('#duet-panel [data-k=remperm]').isVisible().catch(() => false);
+    if (off) await p.locator('#duet-panel [data-k=remperm]').click();
+    ok('i9 notifications refused: the panel says they are off and opens Android settings', off && emu.settingsOpened === 1);
+    await p.evaluate(async () => { await fetch('api/index.php?a=logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); });
+    await p.waitForTimeout(1200);
+    const after = emu.b24.plans.p0 || {};
+    ok('i10 signing out clears this child\'s reminders (the plan and the class times)', !(after.items || []).length && !(after.tt || []).length, JSON.stringify(after).slice(0, 200));
+    ok('i11 no page errors', !p.errs.length, p.errs.join(' / '));
+    await ctx.close();
+  }
+  if (PARTS.includes('j')) {
+    // several children on one phone: own sign-in, own store, own downloads list, parent PIN, removing a child
+    const { ctx, emu, p } = await open('b24j', { mobile: true, vp: { width: 412, height: 915 } });
+    await signIn(p, ACC.stu);
+    await p.evaluate(() => localStorage.setItem('duetlms.b24test', 'asha-only'));
+    await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=kids]');
+    await p.locator('#duet-panel details[data-sec=kids] summary').click();
+    await p.locator('#duet-panel [data-k=kadd]').click();
+    await p.locator('#duet-ask.form input').fill('Asha'); await p.locator('#duet-ask.form button[type=submit]').click();
+    await p.locator('#duet-ask.form input').fill('Bina'); await p.locator('#duet-ask.form button[type=submit]').click();
+    await p.waitForSelector('#duet-ask button[data-v="1"]'); await p.screenshot({ path: path.join(SHOTS, 'b24-j-add-child-en.png') });
+    await p.locator('#duet-ask button[data-v="1"]').click();
+    await p.waitForTimeout(2500);
+    const bina = emu.b24.list.find((x) => x.name === 'Bina');
+    ok('j1 a second child is added and switched to: the app keeps Asha\'s session and starts Bina signed out', bina && emu.b24.active === bina.id && !!emu.b24.ck.p0 && await p.locator('input[type=password]').isVisible().catch(() => false), JSON.stringify(emu.profJson()));
+    const ls = await p.evaluate(() => ({ live: localStorage.getItem('duetlms.b24test'), kept: localStorage.getItem('duetapp.p.p0.duetlms.b24test'), mk: localStorage.getItem('duetapp.prof') }));
+    ok('j2 Asha\'s browser storage is put aside for her (never seen by Bina)', ls.live === null && ls.kept === 'asha-only' && ls.mk === bina.id, JSON.stringify(ls));
+    await signIn(p, ACC.stu2);
+    const dbs = await p.evaluate(async () => (indexedDB.databases ? (await indexedDB.databases()).map((x) => x.name) : []));
+    const binaMe = await p.evaluate((n) => new Promise((ok) => { const r = indexedDB.open(n); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('me'); q.onsuccess = () => ok(q.result && q.result.user && q.result.user.username); }; r.onerror = () => ok(null); }), 'duet-app-' + bina.id);
+    const ashaMe = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('duet-app'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('me'); q.onsuccess = () => ok(q.result && q.result.user && q.result.user.username); }; r.onerror = () => ok(null); }));
+    ok('j3 each child has their own store on the phone (Asha: duet-app, Bina: duet-app-<id>), each with their own sign-in', dbs.includes('duet-app-' + bina.id) && binaMe === ACC.stu2.u && ashaMe === ACC.stu.u, JSON.stringify([dbs, binaMe, ashaMe]));
+    await p.goto(LMS + '#/course/act'); await p.waitForSelector('#duet-dl button[data-k=get]', { timeout: 15000 });
+    await p.evaluate(() => DuetApp._store()); const binaL = (await p.evaluate(() => DuetApp._mediaOf('act-bo')));
+    await p.evaluate(() => { const b = document.querySelector('#duet-dl'); b && b.scrollIntoView(); });
+    // only one lesson for Bina (from its lesson page)
+    await p.goto(LMS + '#/lesson/act-bo'); await p.waitForSelector('#duet-dl button[data-k=get]', { timeout: 15000 }); await p.locator('#duet-dl button[data-k=get]').click();
+    await waitFor(async () => (emu.idx.groups['L:act-bo@' + bina.id] || {}).st === 'done', 60000, 500);
+    ok('j4 Bina\'s download is in her own list ("L:act-bo@<id>"), the files once on the phone', (emu.idx.groups['L:act-bo@' + bina.id] || {}).st === 'done' && binaL.every((u) => emu.idx.files[u]), Object.keys(emu.idx.groups).join(','));
+    // the parent lock
+    await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=kids]');
+    await p.locator('#duet-panel details[data-sec=kids] summary').click(); await p.locator('#duet-panel [data-k=lset]').click();
+    const pins = p.locator('#duet-ask.form input'); await pins.nth(0).fill('2468'); await pins.nth(1).fill('2468'); await p.locator('#duet-ask.form button[type=submit]').click();
+    await waitFor(async () => emu.b24.lock === '2468', 5000);
+    ok('j5 a parent PIN is set (the app keeps it; LmsCore keeps only a PBKDF2 hash – JVM test)', emu.b24.lock === '2468');
+    await p.locator('#duet-panel [data-k=kgo]').first().click();
+    await p.waitForSelector('#duet-ask.form input[type=password]'); await p.locator('#duet-ask.form input').fill('1111'); await p.locator('#duet-ask.form button[type=submit]').click();
+    await p.waitForTimeout(600);
+    const reAsk = await p.locator('#duet-ask.form').innerText().catch(() => '');
+    ok('j6 switching with the lock on asks for the PIN; a wrong PIN is refused and asked again', /wrong/i.test(reAsk) && emu.b24.active === bina.id, reAsk.replace(/\n/g, ' | '));
+    await p.locator('#duet-ask.form input').fill('2468'); await p.locator('#duet-ask.form button[type=submit]').click();
+    await p.waitForTimeout(3000);
+    const state1 = await p.evaluate(() => DuetApp._state());
+    ok('j7 the right PIN switches back to Asha: her session comes back (signed in, no sign-in form) and her storage too', emu.b24.active === 'p0' && state1.uid && !(await p.locator('input[type=password]').isVisible().catch(() => false)) && (await p.evaluate(() => localStorage.getItem('duetlms.b24test'))) === 'asha-only', JSON.stringify(state1));
+    await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel');
+    const mine = await p.locator('#duet-panel').innerText();
+    const ashaG = Object.keys(await p.evaluate(() => DuetApp._store().then((s) => s.groups)));
+    ok('j8 Asha\'s Downloads list does not show Bina\'s lesson (her own list only)', !ashaG.some((x) => x.includes('@')) && !!emu.idx.groups['L:act-bo@' + bina.id], JSON.stringify(ashaG) + ' | ' + mine.slice(0, 120).replace(/\n/g, ' | '));
+    await p.screenshot({ path: path.join(SHOTS, 'b24-j-children-en.png') });
+    // remove Bina: switch to her (PIN), remove (PIN asked once more), she is signed out and her data leaves the phone
+    await p.locator('#duet-panel details[data-sec=kids] summary').click().catch(() => {});
+    await p.locator('#duet-panel [data-k=kgo]').first().click(); await p.locator('#duet-ask.form input').fill('2468'); await p.locator('#duet-ask.form button[type=submit]').click();
+    await p.waitForTimeout(3000);
+    await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=kids]'); await p.locator('#duet-panel details[data-sec=kids] summary').click();
+    await p.locator('#duet-panel [data-k=krem]').click(); await p.locator('#duet-ask button[data-v="1"]').click();
+    await p.waitForSelector('#duet-ask.form input'); await p.locator('#duet-ask.form input').fill('2468'); await p.locator('#duet-ask.form button[type=submit]').click();
+    await p.waitForTimeout(4000);
+    const dbs2 = await p.evaluate(async () => (indexedDB.databases ? (await indexedDB.databases()).map((x) => x.name) : []));
+    const left = await p.evaluate((id) => Object.keys(localStorage).filter((k) => k.startsWith('duetapp.p.' + id + '.')), bina.id);
+    ok('j9 removing Bina: signed out, her session, store, storage and downloads list leave the phone; Asha is back', emu.b24.active === 'p0' && !emu.b24.list.some((x) => x.id === bina.id) && !emu.b24.ck[bina.id] && !dbs2.includes('duet-app-' + bina.id) && !left.length && !emu.idx.groups['L:act-bo@' + bina.id], JSON.stringify([emu.profJson(), dbs2, left]));
+    ok('j10 no page errors', !p.errs.length, p.errs.join(' / '));
+    await ctx.close();
+  }
+  if (PARTS.includes('k')) {
+    // classroom share: the teacher's device shares a downloaded course; a student's device with no internet joins
+    let teacherFiles = [];
+    {
+      const { ctx, emu, p } = await open('b24kt', { vp: { width: 1920, height: 1080 } });
+      await signIn(p, ACC.tea);
+      await p.goto(LMS + '#/course/' + COURSE); await p.waitForSelector('#duet-dl button[data-k=get]', { timeout: 15000 });
+      await p.locator('#duet-dl button[data-k=get]').click();
+      await waitFor(async () => (await p.locator('#duet-dl button[data-k=del]').count()) > 0, 90000, 500);
+      await p.locator('#duet-dl button[data-k=share]').click();
+      await p.waitForSelector('#duet-share [data-code]', { timeout: 15000 });
+      const view = await p.evaluate(() => ({ code: document.querySelector('#duet-share [data-code]').textContent, qr: (document.querySelector('#duet-share svg[data-text]') || {}).getAttribute && document.querySelector('#duet-share svg[data-text]').getAttribute('data-text'), txt: document.querySelector('#duet-share').innerText }));
+      ok('k1 the teacher\'s share screen: the code, the address and a QR to our own address on duetpower.in', view.code === 'ACDE-FH34' && view.qr === 'https://duetpower.in/lms/go/?s=192.168.1.5:8765&k=ACDEFH34' && /192\.168\.1\.5:8765/.test(view.txt), JSON.stringify(view).slice(0, 300));
+      const sh = emu.calls.filter((c) => c.cmd === 'share.start').pop(), stored = Object.keys(emu.idx.files);
+      ok('k2 only the course\'s downloaded lesson files are offered (pictures, video, models – never a page or an SVG)', sh && sh.a.c === COURSE && sh.a.urls.length >= 10 && sh.a.urls.every((u) => stored.includes(u)), sh && sh.a.urls.length);
+      teacherFiles = emu.share.urls.map((u) => ({ u, z: emu.idx.files[u].z }));
+      await p.screenshot({ path: path.join(SHOTS, 'b24-k-share-teacher-panel-en.png') });
+      await p.locator('#duet-share [data-k=stop]').click(); await p.waitForTimeout(500);
+      ok('k3 "Stop sharing" ends it', !emu.share && !(await p.locator('#duet-share').count()));
+      await ctx.close();
+    }
+    const { ctx, emu, p } = await open('b24ks', { mobile: true, vp: { width: 412, height: 915 } });
+    await signIn(p, ACC.stu2);
+    await emu.setOnline(false); await p.waitForTimeout(500);
+    emu.teacher = { host: '192.168.1.5', port: 8765, raw: 'ACDEFH34', sid: 'a1b2c3d4e5f6', c: COURSE, t: 'Actuators', files: teacherFiles };
+    emu.found = [{ name: 'DUET LMS A1B2', host: '192.168.1.5', port: 8765, t: 'Actuators' }];
+    await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=share]');
+    await p.locator('#duet-panel details[data-sec=share] summary').click(); await p.locator('#duet-panel [data-k=join]').click();
+    await p.waitForSelector('#duet-share [data-k=pick]', { timeout: 10000 }); await p.locator('#duet-share [data-k=pick]').click();
+    await p.locator('#duet-share [data-in=code]').fill('ACDE-FH33'); await p.locator('#duet-share [data-k=join]').click(); await p.waitForTimeout(600);
+    const bad = await p.locator('#duet-share .no').innerText();
+    ok('k4 the student finds the teacher\'s device; a wrong code is refused with a clear note', /does not match/i.test(bad) && (await p.locator('#duet-share [data-in=addr]').inputValue()) === '192.168.1.5:8765', bad);
+    await p.locator('#duet-share [data-in=code]').fill('acde fh34'); await p.locator('#duet-share [data-k=join]').click();
+    await p.waitForSelector('#duet-share [data-k=course]', { timeout: 15000 });
+    await p.screenshot({ path: path.join(SHOTS, 'b24-k-share-student-en.png') });
+    const all = await waitFor(async () => ['act-bo', 'act-l298', 'act-relay', 'act-servo'].every((l) => (emu.idx.groups['L:' + l] || {}).st === 'done'), 60000, 500);
+    const lan = emu.net.filter((x) => x.startsWith('LAN ')).length, out = emu.net.filter((x) => /^(200|404) https:\/\/(?!duetpower\.in\/lms\/api)/.test(x)).length;
+    ok('k5 joined with no internet: every lesson of the course comes from the teacher\'s device (via the share), none from the internet', all && lan >= teacherFiles.length && out === 0 && emu.calls.filter((c) => c.cmd === 'dl').every((c) => c.a.via === 'a1b2c3d4e5f6'), `${lan} LAN, ${out} internet`);
+    await p.locator('#duet-share [data-k=course]').click(); await p.waitForTimeout(1500);
+    ok('k6 the course shows every lesson "✓ Offline"', (await p.locator('main a[href^="#/lesson/act-"] .duet-ok').count()) >= 4);
+    await p.goto(LMS + '?go=s.192.168.1.5:8765.ACDEFH34'); await p.waitForSelector('#duet-share [data-in=code]', { timeout: 10000 });
+    const pre = [await p.locator('#duet-share [data-in=addr]').inputValue(), await p.locator('#duet-share [data-in=code]').inputValue(), await p.evaluate(() => location.search)];
+    ok('k7 a share QR (…/lms/go/?s=…&k=…, opened by the app as …/lms/?go=s.…) opens the join screen filled in, and the address bar is cleaned', pre[0] === '192.168.1.5:8765' && pre[1] === 'ACDE-FH34' && pre[2] === '', JSON.stringify(pre));
+    ok('k8 no page errors', !p.errs.length, p.errs.join(' / '));
+    await ctx.close();
+  }
+  if (PARTS.includes('l')) {
+    // sheet codes inside the app (duet-qr.js of the front end + the app)
+    const { ctx, emu, p } = await open('b24l');
+    await signIn(p, ACC.stu);
+    await p.goto(LMS + '?go=l.act-relay'); await waitFor(async () => /#\/lesson\/act-relay/.test(await p.evaluate(() => location.hash)), 10000);
+    ok('l1 a worksheet\'s link (…/lms/?go=l.<lesson>) opens that lesson', /#\/lesson\/act-relay/.test(await p.evaluate(() => location.hash)) && !(await p.evaluate(() => location.search)));
+    const k0 = emu.calls.length;
+    await p.goto(LMS + '?go=r.c_solar'); await p.waitForTimeout(2500);
+    const op = emu.calls.slice(k0).find((c) => c.cmd === 'open');
+    ok('l2 a lab chart\'s link opens the Robotics Lab 360 project (the app opens its own Robotics Lab 360 app when installed)', op && /^https:\/\/duetpower\.in\/robotics\/lab\/\?lesson=c_solar&lang=/.test(op.a.url), JSON.stringify(op));
+    const code = await p.evaluate(() => window.DuetQr && DuetQr.showCode(DuetQr.codeOf('L:act-servo')));
+    await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel [data-k=sheet]'); await p.locator('#duet-panel [data-k=sheet]').click();
+    await p.waitForSelector('#dqr-code input'); await p.locator('#dqr-code input').fill('ZZZ-ZZZ'); await p.locator('#dqr-code button[type=submit]').click(); await p.waitForTimeout(800);
+    const badC = await p.locator('#dqr-code .dqr-bad').innerText();
+    await p.locator('#dqr-code input').fill(code.toLowerCase()); await p.locator('#dqr-code button[type=submit]').click();
+    await waitFor(async () => /#\/lesson\/act-servo/.test(await p.evaluate(() => location.hash)), 10000);
+    ok('l3 the "Open a sheet code" box: an unknown code says so, a typed code (any case) opens its lesson', /No sheet/i.test(badC) && /#\/lesson\/act-servo/.test(await p.evaluate(() => location.hash)), `${code} ${badC}`);
+    ok('l4 no page errors', !p.errs.length, p.errs.join(' / '));
     await ctx.close();
   }
   const n = res.filter((x) => x).length;

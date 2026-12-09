@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DUET STEM LMS (Build 8). Permissions: the internet and the network state only. No camera, storage, location,
+<!-- DUET STEM LMS (Build 8). Permissions: the internet and the network state. No camera, storage, location,
      contacts, microphone or advertising id: a photo for "hand in your work" is taken by the phone's own camera app,
-     files are picked with the system picker, reports go to Downloads through the system. -->
+     files are picked with the system picker, reports go to Downloads through the system.
+     Build 24 adds two, both only for the reminders a person turns on: POST_NOTIFICATIONS (Android 13+ asks only when
+     reminders are switched on) and RECEIVE_BOOT_COMPLETED (to set those reminders again after the phone restarts; the
+     receiver is switched off while reminders are off). Classroom share needs no permission (sockets on the local network,
+     DNS-SD through Android's own service). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <!-- classroom panels and TV boxes: no touch screen needed (a remote or a mouse works), a TV launcher entry with a banner -->
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -36,7 +42,24 @@
         <category android:name="android.intent.category.LAUNCHER" />
         <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
       </intent-filter>
+      <!-- Build 24: the QR of a printed DUET STEM worksheet / lab chart and of a classroom share – our own address on
+           duetpower.in only (https://duetpower.in/lms/go/?…); not verified App Links: the phone may ask which app opens it,
+           and lms/go/index.html offers the app from the browser -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" android:host="duetpower.in" android:pathPrefix="/lms/go" />
+      </intent-filter>
     </activity>
+    <!-- Build 24: local reminders (no push server): the alarm, and setting it again after a restart (off until reminders are on) -->
+    <receiver android:name=".LmsNotify$Alarm" android:exported="false" />
+    <receiver android:name=".LmsNotify$Boot" android:exported="true" android:enabled="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
     <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
       <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/lms_files" />
     </provider>

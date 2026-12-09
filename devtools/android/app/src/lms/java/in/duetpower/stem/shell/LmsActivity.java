@@ -104,7 +104,7 @@ public class LmsActivity extends ComponentActivity {
     private ConnectivityManager cm;
     private ConnectivityManager.NetworkCallback netCb;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ExecutorService bg = Executors.newFixedThreadPool(2);
+    private final ExecutorService bg = Executors.newFixedThreadPool(4);   // Build 24: a share search or a share list being made waits without holding up the rest
     private View fullView; private WebChromeClient.CustomViewCallback fullCb;
     private ValueCallback<Uri[]> pickCb; private Uri cameraUri;
     private long lastBack;
@@ -113,6 +113,17 @@ public class LmsActivity extends ComponentActivity {
     private final Object saveQLock = new Object();
     private boolean pickerOpen;
     private final Set<String> myIds = Collections.synchronizedSet(new HashSet<>());
+    // Build 24: classroom share, reminders (the notification question), children on one phone
+    private LmsShare share;
+    private volatile String permId;                         // the page's request waiting for the notification question
+    private volatile String tap;                            // a reminder tapped for another child (the page asks to switch)
+    private volatile String ticket = ""; private volatile long ticketAt;
+    private static final java.security.SecureRandom RND = new java.security.SecureRandom();
+    private final ActivityResultLauncher<String> notifPerm = registerForActivityResult(new ActivityResultContracts.RequestPermission(), (granted) -> {
+        String id = permId; permId = null;
+        if (granted) LmsNotify.schedule(this);
+        if (id != null) reply(id, LmsNotify.stateJson(this));
+    });
 
     private final ActivityResultLauncher<Intent> pick = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (r) -> {
         ValueCallback<Uri[]> cb = pickCb; pickCb = null; if (cb == null) return;
@@ -144,6 +155,7 @@ public class LmsActivity extends ComponentActivity {
         dlListener = (json) -> event("dl", json);
         store.setListener(dlListener);
         server = new LmsServer(this, store);
+        share = new LmsShare(this, store, this::event);
         // files waiting for "save as" (Android 8–9): after a fresh start nothing waits any more; after the screen was
         // made again the picker's answer comes to this screen
         pickerOpen = saved != null && saved.getBoolean("pickerOpen", false);
@@ -191,7 +203,7 @@ public class LmsActivity extends ComponentActivity {
                 String u = r.getUrl().toString();
                 switch (LmsCore.nav(u, r.isForMainFrame(), r.hasGesture())) {
                     case LmsCore.NAV_IN: return false;
-                    case LmsCore.NAV_FIX: v.loadUrl(LmsCore.slashFix(u)); return true;
+                    case LmsCore.NAV_FIX: v.loadUrl(LmsCore.fixUrl(u)); return true;   // /lms → /lms/; a sheet / share link → its page
                     case LmsCore.NAV_FILE: toPage("_file", u); return true;          // a PDF / photo of the LMS: its viewer, from the device when downloaded
                     case LmsCore.NAV_OUT: toPage("_out", u); return true;            // another site: the page asks first (an adult check for students)
                     default: return true;
@@ -214,7 +226,9 @@ public class LmsActivity extends ComponentActivity {
             // a download of another site is a way out of the app like any link
             if (url.startsWith(LmsCore.ORIGIN + "/")) toPage("_download", url); else toPage("_out", url);
         });
-        web.loadUrl(LmsCore.START);   // always a fresh start (a restored web view can come back blank)
+        // always a fresh start (a restored web view can come back blank); a sheet's QR or a reminder opens its lesson
+        String first = intentTarget(getIntent(), saved == null);
+        web.loadUrl(first != null ? first : LmsCore.START);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { back(); }
@@ -236,6 +250,27 @@ public class LmsActivity extends ComponentActivity {
         store.kick();
     }
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putBoolean("pickerOpen", pickerOpen); }
+
+    /* ---------------- Build 24: a sheet's QR, a share's QR or a reminder opens the app ---------------- */
+    /** the LMS page an opening intent asks for (…/lms/go/?…), or null; a reminder of another child waits for the page */
+    private String intentTarget(Intent i, boolean fresh) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null || !fresh) return null;
+        String g = LmsCore.goTarget(i.getData().toString()), pid = i.getStringExtra("duet.prof");
+        if (pid != null && LmsCore.profIdOk(pid) && !pid.equals(activeProf())) { tap = "{\"pid\":" + LmsCore.q(pid) + ",\"go\":" + LmsCore.q(g == null ? "" : g) + "}"; return null; }
+        if (g == null && pid != null) return LmsCore.START;
+        return g;
+    }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i); setIntent(i);
+        String g = intentTarget(i, true);
+        if (tap != null) { String t = tap; tap = null; event("remTap", t); return; }
+        if (g != null && web != null) web.loadUrl(g);
+    }
+    @Override protected void onStop() {
+        super.onStop();
+        // a classroom share lasts only while its screen is shown (never in the background)
+        if (!isChangingConfigurations() && share != null && share.sharing()) bg.execute(() -> share.stop("away"));
+    }
 
     private void toPage(String fn, String url) { if (web != null) web.evaluateJavascript("window.DuetApp&&DuetApp." + fn + "&&DuetApp." + fn + "(" + LmsCore.q(url) + ")", null); }
 
@@ -355,7 +390,8 @@ public class LmsActivity extends ComponentActivity {
         @JavascriptInterface public String info(String key) {
             if (!LmsCore.keyOk(key, server.key)) return "{}";
             return "{\"platform\":\"android\",\"app\":" + LmsCore.q(BuildConfig.VERSION_NAME) + ",\"vc\":" + BuildConfig.VERSION_CODE + ",\"online\":" + online + ",\"unmetered\":" + unmetered
-                + ",\"wifiOnly\":" + store.wifiOnly + ",\"zoom\":" + prefs.getInt("zoom", 100) + ",\"api\":" + Build.VERSION.SDK_INT + ",\"tv\":" + isTv() + "}";
+                + ",\"wifiOnly\":" + store.wifiOnly + ",\"zoom\":" + prefs.getInt("zoom", 100) + ",\"api\":" + Build.VERSION.SDK_INT + ",\"tv\":" + isTv()
+                + ",\"prof\":" + LmsCore.q(activeProf()) + ",\"profN\":" + profs().size() + ",\"b24\":1}";
         }
         // every frame of the page can see this object (Android's rule), so each call must carry the key that only the
         // LMS page itself received with index.html (LmsServer): a video or 3D site in a frame cannot use it
@@ -386,7 +422,9 @@ public class LmsActivity extends ComponentActivity {
                 if (store.free() < 50L * 1024 * 1024) { reply(id, "{\"error\":\"space\"}"); return; }
                 JSONArray u = a.optJSONArray("urls"); List<String> l = new ArrayList<>(); if (u != null) for (int i = 0; i < u.length(); i++) l.add(u.optString(i));
                 JSONObject d = a.optJSONObject("data");
-                store.enqueue(a.optString("id"), a.optString("title"), d == null ? "{}" : d.toString(), l, a.optBoolean("mobile"));
+                // Build 24: "via" = the classroom share joined in this app run (its files from the teacher's device)
+                String via = a.optString("via", ""); ShareCore.Remote lr = store.lan();
+                store.enqueue(a.optString("id"), a.optString("title"), d == null ? "{}" : d.toString(), l, a.optBoolean("mobile"), !via.isEmpty() && lr != null && via.equals(lr.sid()) ? via : null);
                 reply(id, "{\"ok\":true}"); return;
             }
             case "stop": store.stop(a.optString("id")); reply(id, "{\"ok\":true}"); return;
@@ -428,8 +466,182 @@ public class LmsActivity extends ComponentActivity {
                 reply(id, "{\"ok\":true}"); return;
             }
             case "open": { String u = a.optString("url"); ui.post(() -> openOut(u)); reply(id, "{\"ok\":true}"); return; }
+            default:
+                if (cmd.startsWith("rem.")) { reminders(id, cmd, a); return; }
+                if (cmd.startsWith("prof.")) { profiles(id, cmd, a); return; }
+                if (cmd.startsWith("share.")) { classShare(id, cmd, a); return; }
+                if (cmd.equals("tap")) { String t = tap; tap = null; reply(id, t == null ? "{}" : t); return; }
+                reply(id, "{\"error\":\"unknown\"}");
+        }
+    }
+
+    /* ---------------- Build 24: reminders ---------------- */
+    private void reminders(String id, String cmd, JSONObject a) {
+        switch (cmd) {
+            case "rem.state": reply(id, LmsNotify.stateJson(this)); return;
+            case "rem.set": {
+                if (a.has("qOn") || a.has("qFrom") || a.has("qTo")) LmsNotify.setQuiet(this, a.optBoolean("qOn", true), LmsCore.minuteOf(a.optString("qFrom")), LmsCore.minuteOf(a.optString("qTo")));
+                if (a.has("on")) {
+                    boolean on = a.optBoolean("on");
+                    LmsNotify.setOn(this, on);
+                    // Android 13+: the notification question comes only now, when a person turns reminders on
+                    if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        permId = id; ui.post(() -> { try { notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS); } catch (Exception e) { String x = permId; permId = null; if (x != null) reply(x, LmsNotify.stateJson(this)); } });
+                        return;
+                    }
+                }
+                reply(id, LmsNotify.stateJson(this)); return;
+            }
+            case "rem.plan": {
+                // only the child whose page this is can set their plan
+                if (!activeProf().equals(a.optString("pid"))) { reply(id, "{\"ok\":false,\"err\":\"prof\"}"); return; }
+                List<LmsCore.Rem> rems = new ArrayList<>(); List<LmsCore.Slot> tt = new ArrayList<>(); String pid = activeProf();
+                JSONArray it = a.optJSONArray("items");
+                if (it != null) for (int i = 0; i < it.length() && rems.size() < LmsCore.REM_MAX; i++) {
+                    JSONObject r = it.optJSONObject(i); if (r == null) continue;
+                    String rid = r.optString("id"); if (!rid.matches("[dm]:[A-Za-z0-9_:.|-]{1,118}")) continue;
+                    rems.add(new LmsCore.Rem(pid, rid, r.optLong("at"), r.optString("title"), r.optString("text"), LmsCore.remGo(r.optString("lesson"))));
+                }
+                JSONArray t = a.optJSONArray("tt");
+                if (t != null) for (int i = 0; i < t.length() && tt.size() < LmsCore.SLOT_MAX; i++) {
+                    JSONObject x = t.optJSONObject(i); if (x == null) continue;
+                    int m = LmsCore.minuteOf(x.optString("t")); if (m < 0) continue;
+                    tt.add(new LmsCore.Slot(x.optInt("days"), m, x.optString("n")));
+                }
+                LmsNotify.setPlan(this, pid, LmsCore.planEncode(rems, tt));
+                reply(id, "{\"ok\":true,\"n\":" + rems.size() + ",\"tt\":" + tt.size() + "}"); return;
+            }
+            case "rem.settings": {
+                ui.post(() -> { try { startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())); } catch (Exception e) { /* none */ } });
+                reply(id, "{\"ok\":true}"); return;
+            }
             default: reply(id, "{\"error\":\"unknown\"}");
         }
+    }
+
+    /* ---------------- Build 24: several children on one phone ---------------- */
+    private String activeProf() { String x = prefs.getString("prof.active", "p0"); return LmsCore.profIdOk(x) ? x : "p0"; }
+    private List<LmsCore.Prof> profs() { return LmsCore.profsDecode(prefs.getString("prof.list", "")); }
+    private String profJson() {
+        StringBuilder b = new StringBuilder("{\"active\":").append(LmsCore.q(activeProf())).append(",\"list\":[");
+        List<LmsCore.Prof> l = profs();
+        for (int i = 0; i < l.size(); i++) { LmsCore.Prof p = l.get(i); if (i > 0) b.append(','); b.append("{\"id\":").append(LmsCore.q(p.id)).append(",\"name\":").append(LmsCore.q(p.name)).append(",\"c\":").append(p.color).append('}'); }
+        long wait = Math.max(0, prefs.getLong("lockUntil", 0) - System.currentTimeMillis());
+        return b.append("],\"lock\":").append(prefs.contains("lock")).append(",\"wait\":").append(wait).append(",\"max\":").append(LmsCore.PROF_MAX).append('}').toString();
+    }
+    /** the parent lock: no lock, a one-time pass from prof.check (2 minutes), or the PIN itself; wrong PINs make it wait */
+    private String gate(JSONObject a) {
+        String stored = prefs.getString("lock", null);
+        if (stored == null) return null;
+        String tk = a.optString("ticket");
+        if (!tk.isEmpty() && LmsCore.keyOk(tk, ticket) && System.currentTimeMillis() - ticketAt < 120_000L) { ticket = ""; return null; }
+        if (a.optString("pin").isEmpty()) return "{\"ok\":false,\"err\":\"pin\",\"wait\":0}";   // the page asks the parent first (not a wrong try)
+        long until = prefs.getLong("lockUntil", 0);
+        if (System.currentTimeMillis() < until) return "{\"ok\":false,\"err\":\"wait\",\"wait\":" + (until - System.currentTimeMillis()) + "}";
+        if (LmsCore.pinOk(a.optString("pin"), stored)) { prefs.edit().putInt("lockFails", 0).putLong("lockUntil", 0).apply(); return null; }
+        int f = prefs.getInt("lockFails", 0) + 1; long w = LmsCore.lockWaitMs(f);
+        prefs.edit().putInt("lockFails", f).putLong("lockUntil", w > 0 ? System.currentTimeMillis() + w : 0).apply();
+        return "{\"ok\":false,\"err\":\"pin\",\"wait\":" + w + "}";
+    }
+    private void profiles(String id, String cmd, JSONObject a) {
+        List<LmsCore.Prof> l = profs();
+        switch (cmd) {
+            case "prof.list": reply(id, profJson()); return;
+            case "prof.check": {
+                String g = gate(a); if (g != null) { reply(id, g); return; }
+                byte[] k = new byte[16]; RND.nextBytes(k); ticket = ShareCore.hex(k); ticketAt = System.currentTimeMillis();
+                reply(id, "{\"ok\":true,\"ticket\":" + LmsCore.q(ticket) + "}"); return;
+            }
+            case "prof.add": {
+                String g = gate(a); if (g != null) { reply(id, g); return; }
+                String n = LmsCore.profName(a.optString("name")); if (n == null) { reply(id, "{\"ok\":false,\"err\":\"name\"}"); return; }
+                if (l.size() >= LmsCore.PROF_MAX) { reply(id, "{\"ok\":false,\"err\":\"max\"}"); return; }
+                String pid; do pid = LmsCore.newProfId(RND); while (findProf(l, pid) != null);
+                l.add(new LmsCore.Prof(pid, n, l.size() % 8));
+                prefs.edit().putString("prof.list", LmsCore.profsEncode(l)).commit();
+                reply(id, profJson().replaceFirst("\\{", "{\"added\":" + LmsCore.q(pid) + ",")); return;
+            }
+            case "prof.rename": {
+                LmsCore.Prof p = findProf(l, a.optString("id")); String n = LmsCore.profName(a.optString("name"));
+                if (p == null || n == null) { reply(id, "{\"ok\":false,\"err\":\"name\"}"); return; }
+                if (!p.id.equals(activeProf())) { String g = gate(a); if (g != null) { reply(id, g); return; } }   // only the child shown now renames themself freely
+                p.name = n; prefs.edit().putString("prof.list", LmsCore.profsEncode(l)).commit(); reply(id, profJson()); return;
+            }
+            case "prof.switch": {
+                LmsCore.Prof p = findProf(l, a.optString("id")); if (p == null) { reply(id, "{\"ok\":false,\"err\":\"id\"}"); return; }
+                if (p.id.equals(activeProf())) { reply(id, profJson()); return; }
+                String g = gate(a); if (g != null) { reply(id, g); return; }
+                swapSession(p.id, false, () -> reply(id, profJson())); return;
+            }
+            case "prof.remove": {
+                // the child shown now, after the page signed them out (their data on the device is gone by then); the first
+                // child of the phone stays (it can be renamed)
+                String cur = activeProf();
+                if (!cur.equals(a.optString("id")) || cur.equals("p0")) { reply(id, "{\"ok\":false,\"err\":\"id\"}"); return; }
+                String g = gate(a); if (g != null) { reply(id, g); return; }
+                List<LmsCore.Prof> rest = new ArrayList<>(); for (LmsCore.Prof p : l) if (!p.id.equals(cur)) rest.add(p);
+                prefs.edit().putString("prof.list", LmsCore.profsEncode(rest)).remove("prof.ck." + cur).commit();
+                LmsNotify.dropProfile(this, cur);
+                swapSession(rest.get(0).id, true, () -> reply(id, profJson())); return;
+            }
+            case "prof.lock": {
+                String g = gate(a); if (g != null) { reply(id, g); return; }
+                if (a.optBoolean("off")) { prefs.edit().remove("lock").putInt("lockFails", 0).putLong("lockUntil", 0).commit(); reply(id, profJson()); return; }
+                String np = a.optString("newPin"); if (!LmsCore.pinValid(np)) { reply(id, "{\"ok\":false,\"err\":\"newpin\"}"); return; }
+                prefs.edit().putString("lock", LmsCore.pinMake(np, RND)).putInt("lockFails", 0).putLong("lockUntil", 0).commit();
+                reply(id, profJson()); return;
+            }
+            default: reply(id, "{\"error\":\"unknown\"}");
+        }
+    }
+    private static LmsCore.Prof findProf(List<LmsCore.Prof> l, String pid) { for (LmsCore.Prof p : l) if (p.id.equals(pid)) return p; return null; }
+    /**
+     * the LMS sign-in of one child for another: the session cookie of the child shown now is kept for them in the app's
+     * private settings (dropped when they were removed), the other child's comes back, and the page (which moved its own
+     * saved things) loads again. Nothing else of the web view is shared between them (duet-app.js keeps each child's data
+     * in their own store).
+     */
+    private void swapSession(String to, boolean dropCurrent, Runnable then) {
+        String from = activeProf();
+        ui.post(() -> {
+            CookieManager cm = CookieManager.getInstance();
+            String cur = LmsCore.cookieValue(cm.getCookie(LmsCore.BASE), LmsCore.SESSION_COOKIE);
+            SharedPreferences.Editor e = prefs.edit();
+            if (dropCurrent || cur == null) e.remove("prof.ck." + from); else e.putString("prof.ck." + from, cur);
+            String next = prefs.getString("prof.ck." + to, null);
+            e.putString("prof.active", to).commit();
+            cm.setCookie(LmsCore.BASE, LmsCore.cookieClear(), (v1) -> {
+                Runnable done = () -> { cm.flush(); bg.execute(then); };
+                if (next != null && LmsCore.cookieValue(LmsCore.SESSION_COOKIE + "=" + next, LmsCore.SESSION_COOKIE) != null) cm.setCookie(LmsCore.BASE, LmsCore.cookieSet(next), (v2) -> done.run());
+                else done.run();
+            });
+        });
+    }
+
+    /* ---------------- Build 24: classroom share ---------------- */
+    private void classShare(String id, String cmd, JSONObject a) {
+        try {
+            switch (cmd) {
+                case "share.start": {
+                    JSONArray u = a.optJSONArray("urls"); List<String> l = new ArrayList<>(); if (u != null) for (int i = 0; i < u.length() && i < ShareCore.MAX_FILES; i++) l.add(u.optString(i));
+                    reply(id, share.start(a.optString("c"), a.optString("t"), l)); return;
+                }
+                case "share.status": reply(id, share.status()); return;
+                case "share.stop": share.stop("teacher"); reply(id, "{\"on\":false}"); return;
+                case "share.find": reply(id, "{\"list\":" + share.find(Math.max(1500, Math.min(8000, a.optLong("ms", 5000)))) + "}"); return;
+                case "share.join": {
+                    ShareCore.Remote r = share.join(a.optString("host"), a.optInt("port"), a.optString("code"));
+                    StringBuilder b = new StringBuilder("{\"ok\":true,\"sid\":").append(LmsCore.q(r.m.sid)).append(",\"c\":").append(LmsCore.q(r.m.course)).append(",\"t\":").append(LmsCore.q(r.m.title)).append(",\"files\":[");
+                    for (int i = 0; i < r.m.items.size(); i++) { ShareCore.Item it = r.m.items.get(i); if (i > 0) b.append(','); b.append("{\"u\":").append(LmsCore.q(it.url)).append(",\"z\":").append(it.size).append('}'); }
+                    reply(id, b.append("]}").toString()); return;
+                }
+                case "share.leave": share.leave(); reply(id, "{\"ok\":true}"); return;
+                default: reply(id, "{\"error\":\"unknown\"}");
+            }
+        } catch (IOException e) {
+            String m = e.getMessage() == null ? "" : e.getMessage();
+            reply(id, "{\"ok\":false,\"err\":" + LmsCore.q(m.matches("code|proof|busy|nothing|addr|list|http") ? m : "net") + "}");
+        } catch (InterruptedException e) { reply(id, "{\"ok\":false,\"err\":\"net\"}"); }
     }
 
     /** a small file the page made itself (a class report as CSV: a blob of at most 10 MB) into the phone's Downloads */
@@ -586,6 +798,7 @@ public class LmsActivity extends ComponentActivity {
     }
     @Override protected void onDestroy() {
         store.dropListener(dlListener);                    // the store stays (one per app); this screen lets go of it
+        if (share != null && !isChangingConfigurations()) { LmsShare sh = share; new Thread(() -> sh.stop("away"), "duet-share-stop").start(); }
         try { if (netCb != null) cm.unregisterNetworkCallback(netCb); } catch (Exception ignored) { /* gone */ }
         if (web != null) { web.loadUrl("about:blank"); root.removeView(web); web.destroy(); web = null; }
         bg.shutdown();
