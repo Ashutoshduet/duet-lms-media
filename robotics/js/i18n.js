@@ -9,6 +9,12 @@ export function t(key, a) { const o = T[key] || CPP[key]; if (!o) return key; re
 const t3 = (en, hi, hg) => ({ en, hi, hg });
 
 export const T = {
+  // Build 17: Hand in to my LMS (the LMS's own page does the rest, in the LMS's words)
+  hiBtn: t3('📤 Hand in', '📤 जमा करें', '📤 Jama karo'), hiTitle: t3('Hand in to my LMS: your code and a picture of the bench, to a lesson you pick in the DUET STEM LMS', 'मेरे LMS में जमा करें: आपका कोड और बेंच की तस्वीर, DUET STEM LMS में आपके चुने पाठ में', 'Mere LMS mein jama karo: aapka code aur bench ki photo, DUET STEM LMS mein aapke chune lesson mein'),
+  hiBlocked: t3('The LMS page could not open. Allow pop-ups for this site, then tap Hand in again.', 'LMS का पेज नहीं खुल सका। इस साइट के लिए पॉप-अप की अनुमति दें, फिर “जमा करें” दोबारा दबाएँ।', 'LMS ka page nahi khul saka. Is site ke liye pop-ups allow karo, phir “Jama karo” dobara dabao.'),
+  hiNothing: t3('There is nothing to hand in yet – write some code first.', 'अभी जमा करने को कुछ नहीं है – पहले कुछ कोड लिखें।', 'Abhi jama karne ko kuch nahi hai – pehle kuch code likho.'),
+  hiOpen: t3('Your work is in the LMS page – pick the lesson there and confirm.', 'आपका काम LMS के पेज में है – वहाँ पाठ चुनकर पक्का करें।', 'Aapka kaam LMS ke page mein hai – wahan lesson chun kar pakka karo.'),
+  hiDone: t3('Handed in to your LMS ✓', 'आपके LMS में जमा हो गया ✓', 'Aapke LMS mein jama ho gaya ✓'),
   // screen-reader names of the top bar's icon buttons (Build 12)
   a11yHome: t3('Home', 'होम', 'Home'), a11yLang: t3('Language', 'भाषा', 'Bhasha'), a11ySound: t3('Sound', 'आवाज़', 'Awaaz'), a11yFold: t3('Fold', 'छोटा करें', 'Chhota karo'), a11yBaud: t3('Baud rate', 'बॉड रेट', 'Baud rate'),
   title: t3('Robotics Lab 360', 'रोबोटिक्स लैब 360', 'Robotics Lab 360'),
