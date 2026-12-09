@@ -511,7 +511,7 @@ function csv() {
 const SIGNAL_MS = 25000;
 function offTrack(s) {
   const st = s.st || {}; if (!s.online) return s.gone ? 'gone' : 'sleep';
-  if (s.via === 'p2p' && Date.now() - (s.seen || 0) > SIGNAL_MS) return 'sleep';
+  if (s.via === 'p2p' && Date.now() - (s.seen || 0) > SIGNAL_MS) return st.away ? 'away' : 'sleep'; // (an app in the background may go quiet: it said so first)
   if (!s.app || st.frozen) return '';
   if (st.away) return 'away';
   const T = S.target;
