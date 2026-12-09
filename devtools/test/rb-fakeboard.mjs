@@ -62,9 +62,23 @@ export class FakeBoardPort {
     return err('COMMAND');
   }
 }
+/** a fake Arduino bootloader (STK500v1, Optiboot-like) on a fake port: what the installer writes lands in memory */
+export class FakeStkPort {
+  constructor({ wrongSignature = false, corruptRead = false } = {}) { this.memory = new Uint8Array(32768).fill(255); this.signals = []; this.writes = []; this.opened = null; this.closed = false; this.wrongSignature = wrongSignature; this.corruptRead = corruptRead; }
+  async open(o) {
+    this.opened = o; this.closed = false; let address = 0, controller; const self = this;
+    this.readable = new ReadableStream({ start(c) { controller = c; } });
+    this.writable = new WritableStream({ write(bytes) {
+      self.writes.push(bytes); let reply = [0x14, 0x10];
+      switch (bytes[0]) { case 0x75: reply = [0x14, 0x1e, 0x95, self.wrongSignature ? 0 : 0x0f, 0x10]; break; case 0x55: address = (bytes[1] + bytes[2] * 256) * 2; break; case 0x64: self.memory.set(bytes.subarray(4, 4 + bytes[1] * 256 + bytes[2]), address); break; case 0x74: { const data = self.memory.slice(address, address + bytes[1] * 256 + bytes[2]); if (self.corruptRead) data[0] ^= 1; reply = [0x14, ...data, 0x10]; break; } }
+      controller.enqueue(Uint8Array.from(reply)); } });
+  }
+  async close() { this.closed = true; }
+  async setSignals(s) { this.signals.push(s); }
+}
 export class FakeSerial extends EventTarget {
-  constructor(port) { super(); this.port = port; this.allowed = true; this.asked = 0; }
-  async requestPort() { this.asked++; if (this.cancel) { const e = new Error('No port selected by the user.'); e.name = 'NotFoundError'; throw e; } return this.port; }
+  constructor(port) { super(); this.port = port; this.allowed = true; this.asked = 0; this.queue = []; }
+  async requestPort() { this.asked++; if (this.cancel) { const e = new Error('No port selected by the user.'); e.name = 'NotFoundError'; throw e; } return this.queue.shift() || this.port; }
   async getPorts() { return this.allowed ? [this.port] : []; }
   unplug() { this.port.remove(); const e = new Event('disconnect'); e.port = this.port; this.dispatchEvent(e); }
 }
