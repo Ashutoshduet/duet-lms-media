@@ -289,7 +289,10 @@ function sanitize(r, roll, app) {
 // time in the class (Build 23: also per app, in VR and per day, for the lab use report; older saved classes have only ms)
 const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function addTime(a, s, ms, now) {
-  if (!(ms > 0)) return; a.ms = (a.ms || 0) + ms; a.last = now; const vr = !!(s.st && s.st.vr);
+  if (!(ms > 0)) return;
+  // a class saved before Build 23 has only a total: it becomes the day it was last used, so a report still counts it
+  if (!a.days && a.ms > 0) { const old = a.apps || (a.app ? { [a.app]: a.ms } : {}); a.days = { [dayKey(a.last || a.first || now)]: [a.ms, a.vr || 0, { ...old }] }; if (!a.apps) a.apps = old; }
+  a.ms = (a.ms || 0) + ms; a.last = now; const vr = !!(s.st && s.st.vr);
   if (s.app) (a.apps || (a.apps = {}))[s.app] = (a.apps[s.app] || 0) + ms; if (vr) a.vr = (a.vr || 0) + ms;
   const dk = dayKey(now), d = (a.days || (a.days = {}))[dk] || (a.days[dk] = [0, 0, {}]); d[0] += ms; if (vr) d[1] += ms; if (s.app) { d[2] = d[2] || {}; d[2][s.app] = (d[2][s.app] || 0) + ms; }
 }

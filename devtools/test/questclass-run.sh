@@ -23,9 +23,11 @@ printf "<?php\n\$CFG['origins'][] = 'http://127.0.0.1:%s';\n\$CFG['data'] = '%s'
 printf "\$o = @file_get_contents(__DIR__ . '/relay-test-now.txt'); if (\$o !== false && \$o !== '') \$CFG['now'] = time() + (int)\$o;\n" >> "$SITE/classrelay/relay-test-config.php"
 echo 0 > "$SITE/classrelay/relay-test-now.txt"; export RELAYDIR="$SITE/classrelay" RELAYDATA="$TMP/relaydata"
 node "$ENV/phpserve.mjs" "$SITE" $PORT > "$TMP/srv-$PORT.log" 2>&1 & SRV=$!
+# Build 23: with QC2_TOOLS (a folder holding node_modules/peer) a PeerJS server on this computer, so no test reaches 0.peerjs.com
+PSRV=; if [ -n "$QC2_TOOLS" ] && [ -d "$QC2_TOOLS/peer" ]; then export PEER=$((PORT + 1000)); NODE_PATH="$NODE_PATH:$QC2_TOOLS" node "$REPO/devtools/test/peerlocal.mjs" $PEER > "$TMP/peer-$PEER.log" 2>&1 & PSRV=$!; fi
 for i in $(seq 1 20); do curl -s -m 5 -o /dev/null http://127.0.0.1:$PORT/class/ && break; sleep 0.5; done
 PT=$P; [ "$P" = "relayui" ] && PT=relay
 IW="$REPO/devtools/node_modules/iwer/build/iwer.min.js"; [ -f "$IW" ] && export IWER=${IWER:-$IW}
 SECONDS=0
 BASE=http://127.0.0.1:$PORT PART=$PT timeout -k 5 ${TMO:-160} node "$REPO/devtools/test/questclass.mjs" "$OUT" > "$TMP/log-$P.txt" 2>&1; RC=$?
-kill $SRV 2>/dev/null; grep -v "^\s*$" "$TMP/log-$P.txt" | cut -c1-300 | tail -${LINES:-70}; echo "[$P] ${SECONDS}s rc=$RC"; exit $RC
+kill $SRV $PSRV 2>/dev/null; grep -v "^\s*$" "$TMP/log-$P.txt" | cut -c1-300 | tail -${LINES:-70}; echo "[$P] ${SECONDS}s rc=$RC"; exit $RC

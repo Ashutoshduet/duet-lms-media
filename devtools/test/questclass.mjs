@@ -15,7 +15,7 @@
 import { createRequire } from 'module'; import fs from 'fs'; import { webcrypto as crypto } from 'crypto';
 const require = createRequire(import.meta.url); const { chromium } = require('playwright');
 const out = process.argv[2] || '/tmp/questclass'; fs.mkdirSync(out, { recursive: true });
-const BASE = process.env.BASE || 'http://127.0.0.1:8852', PART = process.env.PART || 'p2p', SLOW = +(process.env.SLOW || 1);
+const BASE = process.env.BASE || 'http://127.0.0.1:8852', PART = process.env.PART || 'p2p', SLOW = +(process.env.SLOW || 1), PEER = +(process.env.PEER || 0);
 let fails = 0, passes = 0; const errors = [];
 const T0 = Date.now(); const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + `[${Math.round((Date.now() - T0) / 1000)}s] ` + m); if (c) passes++; else fails++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,8 +36,12 @@ async function page(path, tag, o = {}) {
     localStorage.setItem('duet.lic.v1', JSON.stringify({ h, u: '2027-12-31', a: ['*'], n: 'Test School', k: '0001', t: Date.now() }));
     if (relayUrl) localStorage.setItem('duet.class.relayUrl', JSON.stringify(relayUrl)); if (via) localStorage.setItem('duet.class.via', JSON.stringify(via));
   } catch (e) { /* */ } }, [H, o.relayUrl || '', o.via || '']);
-  // only this site, the PeerJS server and its STUN servers: nothing else from the internet (fonts, analytics…)
-  await ctx.route(/^https?:\/\//, (r) => { const u = r.request().url(); if (u.startsWith(BASE) || /peerjs\.com/.test(u)) return r.continue(); return r.abort(); });
+  // Build 23: PEER = a PeerJS server on this computer (devtools/test/peerlocal.mjs): the apps and the class page use it instead
+  // of the public 0.peerjs.com, and every request that is not to this computer is aborted
+  if (PEER) await ctx.addInitScript((port) => { let v0; Object.defineProperty(window, 'peerjs', { configurable: true, get() { return v0; }, set(v) {
+    if (v && v.Peer && !v.Peer.local) { const P0 = v.Peer; class P extends P0 { constructor(id, opt) { if (id && typeof id === 'object') { opt = id; id = undefined; } super(id, { ...(opt || {}), host: '127.0.0.1', port, path: '/', secure: false, key: 'peerjs' }); } } P.local = 1; v = { ...v, Peer: P }; } v0 = v; } }); }, PEER);
+  // only this site (and, without PEER, the public PeerJS server and its STUN servers): nothing else from the internet
+  await ctx.route(/^https?:\/\//, (r) => { const u = r.request().url(); if (u.startsWith(BASE) || /^https?:\/\/127\.0\.0\.1:/.test(u) || (!PEER && /peerjs\.com/.test(u))) return r.continue(); return r.abort(); });
   // (a route added later is asked first)
   await ctx.route('**/licences.json*', async (r) => { try { const res = await r.fetch(); const j = await res.json(); j.codes = j.codes || {}; j.codes[H] = { u: '2027-12-31', a: ['*'], n: 0 }; await r.fulfill({ response: res, body: JSON.stringify(j) }); } catch (e) { r.continue(); } });
   for (const [pat, fn] of o.routes || []) await ctx.route(pat, fn);

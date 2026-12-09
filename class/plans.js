@@ -65,13 +65,13 @@ export function makePlans(X) {
   function cleanStep(x) {
     if (!x || typeof x !== 'object') return null; const k = KINDS.includes(x.k) ? x.k : null; if (!k) return null;
     const min = int(x.min, 1, 90) || 5;
-    if (k === 'eyes') { const p = int(x.p, -1, PRESETS.length - 1); return { k, app: '', id: '', min, p: p === undefined ? -1 : p }; }
+    if (k === 'eyes') return { k, app: '', id: '', min, p: Number.isInteger(x.p) && x.p >= 0 && x.p < PRESETS.length ? x.p : -1 }; // (a number out of range: no line, never another message)
     const app = APPS.includes(x.app) ? x.app : null; const id = typeof x.id === 'string' && RX_ID.test(x.id) ? x.id : null;
     if (!app || !id || (k === 'quiz' && !QUIZ_APPS.includes(app))) return null; return { k, app, id, min };
   }
   function cleanPlan(x) {
     if (!x || typeof x !== 'object') return null; const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
-    const steps = (Array.isArray(x.steps) ? x.steps : []).slice(0, 40).map(cleanStep).filter(Boolean);
+    const steps = (Array.isArray(x.steps) ? x.steps : []).slice(0, 200).map(cleanStep).filter(Boolean).slice(0, 40);
     return name && steps.length ? { id: typeof x.id === 'string' && /^[a-z0-9]{6,24}$/.test(x.id) ? x.id : rid(), name, steps, at: int(x.at, 0, 9e12) || Date.now() } : null;
   }
   for (const [k, p] of Object.entries(D.plans)) { const c = cleanPlan(p); if (c && c.id === k) D.plans[k] = c; else delete D.plans[k]; }
