@@ -18,6 +18,8 @@ B=$HOME/b24; PORT=${PORT:-8964}
 [ -n "${HOME:-}" ] && [ "$B" != "/b24" ] || { echo "no HOME"; exit 1; }
 export NODE_PATH=$HOME/b5env/node_modules LD_LIBRARY_PATH=$HOME/libs/usr/lib/aarch64-linux-gnu
 PHPCLI="node $HOME/b5env/phpcli.mjs"; DBD=/tmp/claude-0/b24
+[ -d $B/pw ] || { [ -d $HOME/b22/pw ] && cp -al $HOME/b22/pw $B/pw; }   # the test browsers (hard links of $HOME/b22/pw, made once)
+[ -d $B/pw ] && export PLAYWRIGHT_BROWSERS_PATH=$B/pw
 start_php() {
   mkdir -p /tmp/claude-0/phptmp $DBD
   if curl -s -o /dev/null http://127.0.0.1:$PORT/lms/index.html; then echo "port $PORT is in use"; exit 1; fi
@@ -27,7 +29,7 @@ start_php() {
 case "$1" in
   setup)
     mkdir -p $B && cd $B || exit 1
-    rm -rf "${B:?}/t.new" && mkdir -p $B/t.new && tar -xzf "$2" -C $B/t.new || exit 1
+    rm -rf "${B:?}/t.new" && mkdir -p $B/t.new && tar -xzf "$2" -C $B/t.new --strip-components=1 || exit 1
     [ -f $B/t.new/test/v.webm ] || cp $HOME/play/lms/t/test/v.webm $B/t.new/test/v.webm 2>/dev/null
     rm -rf "${B:?}/t" "${B:?}/site" "${B:?}/work" $DBD && mv $B/t.new $B/t && mkdir -p $B/site/lms $B/work $DBD /tmp/claude-0/phptmp
     cp -r $B/t/front/. $B/site/lms/ && cp -r $B/t/api $B/site/lms/api

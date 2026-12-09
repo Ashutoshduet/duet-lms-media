@@ -64,7 +64,7 @@ public class LmsTest {
     static void core() {
         ok("c1 the LMS page and its files are answered by the app", "index.html".equals(LmsCore.frontRel("https://duetpower.in/lms/")) && "index.html".equals(LmsCore.frontRel("https://duetpower.in/lms/#/course/act"))
             && "assets/index--Y7NmtF0.kit1.js".equals(LmsCore.frontRel("https://duetpower.in/lms/assets/index--Y7NmtF0.kit1.js")) && "content/hng.json".equals(LmsCore.frontRel("https://duetpower.in/lms/content/hng.json?v=kit1"))
-            && "media/covers/kc-arm.svg".equals(LmsCore.frontRel("https://duetpower.in/lms/media/covers/kc-arm.svg")) && "js/duet-app.js".equals(LmsCore.frontRel("https://duetpower.in/lms/js/duet-app.js?v=a2")));
+            && "media/covers/kc-arm.svg".equals(LmsCore.frontRel("https://duetpower.in/lms/media/covers/kc-arm.svg")) && "js/duet-app.js".equals(LmsCore.frontRel("https://duetpower.in/lms/js/duet-app.js?v=a4")));
         ok("c2 the API, lesson media, other folders and other sites go to the network", LmsCore.frontRel("https://duetpower.in/lms/api/index.php?a=me") == null && LmsCore.frontRel("https://duetpower.in/lms/media/library/act-bo.mp4?v=3") == null
             && LmsCore.frontRel("https://duetpower.in/robotics/lab/") == null && LmsCore.frontRel("https://evil.example/lms/index.html") == null && LmsCore.frontRel("https://duetpower.in/lms/assets/../api/x") == null
             && LmsCore.frontRel("https://duetpower.in/lms/content/sub/x.json") == null && LmsCore.frontRel("https://duetpower.in/lmsx/index.html") == null);
@@ -84,7 +84,7 @@ public class LmsTest {
         ok("c7 LMS pages stay in the app, the API and media do not count as pages", LmsCore.isLmsPage("https://duetpower.in/lms/#/lesson/act-bo") && LmsCore.isLmsPage("https://duetpower.in/lms") && !LmsCore.isLmsPage("https://duetpower.in/lms/api/school.php?a=sub.file&id=x") && !LmsCore.isLmsPage("https://duetpower.in/robotics/lab/")
             && !LmsCore.isLmsPage("https://duetpower.in/lms/media/library/guide.pdf") && !LmsCore.isLmsPage("https://duetpower.in/lms/guides/kit.PDF?v=2") && LmsCore.isLmsPage("https://duetpower.in/lms/index.html"));
         String inj = LmsCore.inject("<!doctype html>\n<html lang=\"en-IN\">\n<head>\n  <meta charset=\"utf-8\" />\n<script type=\"module\" src=\"./assets/index.js\"></script></head>", "k123");
-        ok("c8 the app's layer (with this run's key) is the first script in <head>", inj.indexOf("<head><script>window.__duetKey=\"k123\"</script><script src=\"./js/duet-app.js?v=a2\"></script>") > 0 && inj.indexOf("duet-app.js") < inj.indexOf("type=\"module\""), inj.substring(0, Math.min(160, inj.length())));
+        ok("c8 the app's layer (with this run's key) is the first script in <head>", inj.indexOf("<head><script>window.__duetKey=\"k123\"</script><script src=\"./js/duet-app.js?v=a4\"></script>") > 0 && inj.indexOf("duet-app.js") < inj.indexOf("type=\"module\""), inj.substring(0, Math.min(160, inj.length())));
         ok("c9 safe file names for Downloads", LmsCore.safeName("DUET-STEM-class-report-all-2026-12-06.csv").equals("DUET-STEM-class-report-all-2026-12-06.csv") && LmsCore.safeName("../../etc/passwd").equals("_.._etc_passwd") && LmsCore.safeName("..").equals("DUET-STEM-file")
             && LmsCore.safeName("a\u0000b:c?.pdf").equals("a_b_c_.pdf") && LmsCore.safeName(new String(new char[300]).replace('\0', 'x') + ".pdf").length() == 100, LmsCore.safeName("../../etc/passwd"));
         ok("c10 JSON text is safe inside the page", LmsCore.q("a\"b\\c</script>\n ").equals("\"a\\\"b\\\\c\\u003c/script>\\n\\u2028\"") && LmsCore.q(null).equals("null"));
@@ -363,7 +363,7 @@ public class LmsTest {
         java.util.List<LmsCore.Prof> ps = LmsCore.profsDecode("pabc123\tBina\t1\np0\tAsha\t0\nbad id\tX\t2\npabc123\tdup\t3\n");
         ok("b12 the children list: the first child p0 always there, bad and repeated ids left out, at most 6", ps.size() == 2 && ps.get(0).id.equals("pabc123") && ps.get(1).name.equals("Asha") && LmsCore.profsDecode("").get(0).id.equals("p0")
             && LmsCore.profsDecode("p1aaaaa\tA\t0\np2aaaaa\tB\t0\np3aaaaa\tC\t0\np4aaaaa\tD\t0\np5aaaaa\tE\t0\np6aaaaa\tF\t0\n").size() == 6, ps.size());
-        ok("b13 a child's name: one line, no markup, at most 24 characters; empty → none", "Riya Sharma".equals(LmsCore.profName("  Riya\tSharma ")) && LmsCore.profName("<b>\n") == null && LmsCore.profName("x".repeat(40)).length() == 24 && LmsCore.profName("") == null);
+        ok("b13 a child's name: one line, no markup, at most 24 characters; empty → none", "Riya Sharma".equals(LmsCore.profName("  Riya\tSharma ")) && "Riya".equals(LmsCore.profName("<Riya>\n")) && LmsCore.profName(" \n\t ") == null && LmsCore.profName("x".repeat(40)).length() == 24 && LmsCore.profName("") == null);
         ok("b14 the LMS session cookie of a child: read only when it looks like a session id; set again on /lms/ (Secure, HttpOnly)",
             "abc123,-X".equals(LmsCore.cookieValue("a=1; duetlms2=abc123,-X; b=2", "duetlms2")) && LmsCore.cookieValue("duetlms2=a;b", "duetlms2") != null && LmsCore.cookieValue("duetlms2=<x>", "duetlms2") == null
             && LmsCore.cookieSet("abc").startsWith("duetlms2=abc; Max-Age=2592000; Path=/lms/; Secure; HttpOnly") && LmsCore.cookieClear().contains("Max-Age=0"));

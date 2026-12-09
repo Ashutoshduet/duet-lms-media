@@ -830,12 +830,12 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 #duet-share{position:fixed;inset:0;z-index:2350;display:grid;place-items:center;background:rgba(15,23,41,.55);padding:16px;overflow:auto}
 #duet-share .sh{width:min(480px,100%);background:var(--c-surface,#fff);color:var(--c-ink,#0f1729);border-radius:18px;padding:20px;font:500 15.5px/1.45 var(--f-body,system-ui,sans-serif)}#duet-share .sh.wide{width:min(760px,100%)}
 #duet-share h2{font:800 20px/1.2 var(--f-display,system-ui,sans-serif);margin:0 0 8px}#duet-share .s{color:var(--c-muted,#5b6475);font-size:14px}#duet-share .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
-#duet-share .grid{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;margin:10px 0}#duet-share .lbl{font-size:13px;font-weight:700;color:var(--c-muted,#5b6475);margin-top:6px}
-#duet-share .code{font:800 clamp(30px,7vw,56px)/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}#duet-share .addr{font:700 18px/1.4 ui-monospace,Menlo,Consolas,monospace}
-#duet-share .qr svg{width:min(220px,40vw);height:auto;display:block;border:1px solid var(--c-line,#d8dbe3);border-radius:8px}
+#duet-share .sgrid{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center;margin:10px 0}#duet-share .slbl{font-size:13px;font-weight:700;color:var(--c-muted,#5b6475);margin-top:6px}
+#duet-share .scode{font:800 clamp(30px,7vw,56px)/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}#duet-share .saddr{font:700 18px/1.4 ui-monospace,Menlo,Consolas,monospace}
+#duet-share .sqr svg{width:min(220px,40vw);height:auto;display:block;border:1px solid var(--c-line,#d8dbe3);border-radius:8px}
 #duet-share label.f{display:block;margin:10px 0}#duet-share label.f span{display:block;font-size:14px;font-weight:600}#duet-share input{width:100%;box-sizing:border-box;min-height:48px;border-radius:12px;border:1.5px solid var(--c-line-strong,#b9bfcc);padding:0 12px;font:700 20px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;background:var(--c-surface,#fff);color:inherit}
 #duet-share .no{color:var(--c-bad,#b3261e);font-size:14px;min-height:20px;margin:4px 0}#duet-share .dev{display:flex;width:100%;justify-content:flex-start;gap:8px;margin:6px 0}#duet-share .dev small{opacity:.7;font-weight:500}
-@media (max-width:560px){#duet-share .grid{grid-template-columns:1fr}#duet-share .qr svg{width:180px}}
+@media (max-width:560px){#duet-share .sgrid{grid-template-columns:1fr}#duet-share .sqr svg{width:180px}}
 `;
   let bar, fab, priv, panel = null, askEl = null, toastT = 0;
   function el(tag, attrs, html) { const e = document.createElement(tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (html != null) e.innerHTML = html; return e; }
@@ -1230,7 +1230,7 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   /* ======================= Build 24: reminders, children on one phone, classroom share ======================= */
   const ownAccount = () => !!(st.uid && st.role !== 'general' && !/^g\./.test(st.uname || ''));
   const teacherish = () => st.role === 'teacher' || st.role === 'admin' || st.role === 'schooladmin';
-  let rem = null, profs = null, pinMem = { v: '', at: 0 };
+  let rem = null, profs = null;
   async function remState() { rem = await call('rem.state', {}).catch(() => null); return rem; }
   async function profList() { profs = await call('prof.list', {}).catch(() => null); return profs; }
   const kidName = (p) => (p && p.name) || T('kidFirst');
@@ -1284,14 +1284,15 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
       document.body.appendChild(box); const f = box.querySelector('input'); if (f) f.focus();
     });
   }
-  /** a command the parent lock guards: asked again with the parent's PIN when the lock is on (kept here for a minute) */
-  async function withPin(cmd, args) {
-    const a0 = Object.assign({}, args); if (pinMem.v && Date.now() - pinMem.at < 60000) a0.pin = pinMem.v;
+  /** a command the parent lock guards: asked again with the parent's PIN when the lock is on. The PIN is never kept,
+   *  except for the steps of one action (mem: adding a child and switching to them at once) */
+  async function withPin(cmd, args, mem) {
+    const a0 = Object.assign({}, args); if (mem && mem.pin) a0.pin = mem.pin;
     let r = await call(cmd, a0).catch(() => null);
     for (let i = 0; i < 3 && r && r.ok === false && r.err === 'pin' && !(r.wait > 0); i++) {
       const v = await formAsk(T('pinAsk'), [{ label: T('pinAsk'), pin: true }], T('okB'), i ? T('pinBad') : ''); if (!v) return null;
       r = await call(cmd, Object.assign({}, args, { pin: v[0] })).catch(() => null);
-      if (r && r.ok !== false) pinMem = { v: v[0], at: Date.now() };
+      if (r && r.ok !== false && mem) mem.pin = v[0];
     }
     if (r && r.ok === false && (r.err === 'wait' || r.wait > 0)) { toast(T('pinWait', { s: Math.ceil((r.wait || 30000) / 1000) })); return null; }
     if (r && r.ok === false && r.err === 'pin') { toast(T('pinBad')); return null; }
@@ -1299,10 +1300,10 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   }
 
   /* ---- children on this phone ---- */
-  async function switchTo(id) {
+  async function switchTo(id, mem) {
     if (id === PROF) return;
     if (st.pending && st.online) await flush();                           // this child's work goes first when it can
-    const r = await withPin('prof.switch', { id });
+    const r = await withPin('prof.switch', { id }, mem);
     if (!r || r.ok === false || r.active !== id) { if (r && r.ok === false) toast(T('saveFail')); return; }
     lsSwap(PROF, id); location.replace(LMS);
   }
@@ -1315,9 +1316,10 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     }
     const v = await formAsk(T('kidAdd').replace(/^\+\s*/, ''), [{ label: T('kidName'), max: 24 }]); if (!v) return;
     const n = v[0].replace(/\s+/g, ' ').trim(); if (!n) { toast(T('kidBadName')); return; }
-    const r = await withPin('prof.add', { name: n }); if (!r || r.ok === false) { if (r && r.err === 'max') toast(T('kidMax', { n: 6 })); else if (r) toast(T('kidBadName')); return; }
+    const mem = {};
+    const r = await withPin('prof.add', { name: n }, mem); if (!r || r.ok === false) { if (r && r.err === 'max') toast(T('kidMax', { n: 6 })); else if (r) toast(T('kidBadName')); return; }
     profs = r; renderPanel(); render();
-    if (await ask(T('kidAdded', { n }) + ' ' + T('kidSwitchQ', { n }), T('kidSwitch'), T('cancel'))) switchTo(r.added);
+    if (await ask(T('kidAdded', { n }) + ' ' + T('kidSwitchQ', { n }), T('kidSwitch'), T('cancel'))) switchTo(r.added, mem);
   }
   async function renameKid() {
     const p = meKid(); const v = await formAsk(T('kidRename'), [{ label: T('kidName'), max: 24, value: p ? p.name : '' }]); if (!v) return;
@@ -1342,7 +1344,7 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     const v = await formAsk(T(change ? 'lockChange' : 'lockSet'), [{ label: T('pinNew'), pin: true }, { label: T('pinAgain'), pin: true }], T('okB'), T('pinRule')); if (!v) return;
     if (!/^\d{4,8}$/.test(v[0])) { toast(T('pinRule')); return; }
     if (v[0] !== v[1]) { toast(T('pinDiff')); return; }
-    const r = await withPin('prof.lock', { newPin: v[0] }); if (r && r.ok !== false) { profs = r; pinMem = { v: v[0], at: Date.now() }; renderPanel(); toast('✓ ' + T('lockOn')); }
+    const r = await withPin('prof.lock', { newPin: v[0] }); if (r && r.ok !== false) { profs = r; renderPanel(); toast('✓ ' + T('lockOn')); }
   }
   async function lockOff() { const r = await withPin('prof.lock', { off: true }); if (r && r.ok !== false) { profs = r; renderPanel(); toast(T('lockOff')); } }
   /** a reminder tapped: this child's lesson, or the other child's name with a way to switch */
@@ -1399,8 +1401,8 @@ body.duet-float-on{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
     const addr = (d.addr || [])[0] || '', link = addr ? 'https://duetpower.in/lms/go/?s=' + addr + '&k=' + d.raw : '';
     const until = new Date(d.until || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     shareEl.innerHTML = `<div class="sh wide"><h2>📡 ${esc(T('shareH'))}</h2><p class="s"><b>${esc(d.t || '')}</b> · ${esc(T('shareFiles', { n: d.files, s: mb(d.bytes || 0) }))}</p>
-      <div class="grid"><div><div class="lbl">${esc(T('shareCode'))}</div><div class="code" data-code>${esc(d.code)}</div><div class="lbl">${esc(T('shareAddr'))}</div><div class="addr">${(d.addr || []).map((a) => esc(a)).join('<br>') || '–'}</div></div>
-      <div class="qr">${link ? qrSvg(link) : ''}</div></div>
+      <div class="sgrid"><div><div class="slbl">${esc(T('shareCode'))}</div><div class="scode" data-code>${esc(d.code)}</div><div class="slbl">${esc(T('shareAddr'))}</div><div class="saddr">${(d.addr || []).map((a) => esc(a)).join('<br>') || '–'}</div></div>
+      <div class="sqr">${link ? qrSvg(link) : ''}</div></div>
       <p class="s" data-stats>${esc(T('shareStats', { s: d.students || 0, f: d.sent || 0, b: mb(d.out || 0) }))}</p><p class="s">${esc(T('shareHow'))}</p><p class="s"><b>${esc(T('shareUntil', { t: until }))}</b></p>
       <div class="row"><button type="button" class="duet-btn" data-k="stop">${esc(T('shareStop'))}</button></div></div>`;
   }

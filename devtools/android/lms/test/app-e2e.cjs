@@ -90,6 +90,8 @@ async function staff(acc) {
   await req('/lms/api/index.php?a=me', {}); await req('/lms/api/index.php?a=login', { username: acc.u, password: acc.p }); await req('/lms/api/index.php?a=me', {});
   return { post: (ep, a, body) => req(`/lms/api/${ep}.php?a=${a}`, body) };
 }
+// the LMS keeps the language of the person who signs in: the Build 24 parts check English words, so English it is
+const en = (p) => p.evaluate(() => { localStorage.setItem('duetlms.lang', 'en'); document.documentElement.lang = 'en'; }).then(() => p.waitForTimeout(300));
 // a day in India time (as the LMS counts days), n days from today
 const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString().slice(0, 10);
 (async () => {
@@ -308,7 +310,7 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     await p.evaluate(() => { localStorage.setItem('duetlms.lang', 'en'); document.documentElement.setAttribute('lang', 'en'); });
     await waitFor(async () => { const w = wSets().pop(); return !!w && w.a.lang === 'en'; }, 5000, 100);
     ok('e5b [Build 12] the app gets its toast and chooser words in the LMS language: on start, then Hinglish, हिन्दी and English when the LMS switches',
-      !!w0 && gotHng && /dabao/.test(w1.a.words.nBack) && /jama karo/i.test(w1.a.words.nChoose) && /जमा करें/.test(w2.a.words.nChoose) && /Hand in a photo/.test(wSets().pop().a.words.nChoose) && Object.keys(w1.a.words).length === 6,
+      !!w0 && gotHng && /dabao/.test(w1.a.words.nBack) && /jama karo/i.test(w1.a.words.nChoose) && /जमा करें/.test(w2.a.words.nChoose) && /Hand in a photo/.test(wSets().pop().a.words.nChoose) && Object.keys(w1.a.words).length === 9 && /minute mein class/i.test(w1.a.words.nRemClass),   // Build 24: + the 3 reminder words
       JSON.stringify([w1 && w1.a, w2 && w2.a.words.nChoose]));
     // delete the course's downloads from the panel
     const nBefore = Object.keys(emu.idx.files).length;
@@ -571,8 +573,8 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     // reminders: worked out from what the app synced (the student's hand-ins and due dates) and from class times typed here
     const tea = await staff(ACC.tea), tomorrow = istDay(1);
     const d = await tea.post('school', 'due.set', { klass: '7', lesson: 'act-relay', date: tomorrow });
-    const { ctx, emu, p } = await open('b24i', { mobile: true, vp: { width: 412, height: 915 } });
-    await signIn(p, ACC.stu);
+    const { ctx, emu, p } = await open('b24i', { mobile: true, vp: { width: 412, height: 915 }, lang: 'en' });
+    await signIn(p, ACC.stu); await en(p);
     const h = await p.evaluate(async () => { const me = await (await fetch('api/index.php?a=me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json(); const r = await fetch('api/school.php?a=sub.save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': me.csrf }, body: JSON.stringify({ lesson: 'act-servo', note: 'My servo sweeps from 0 to 180 degrees' }) }); return [me.user.id, await r.json()]; });
     const m = await tea.post('school', 'sub.mark', { uid: h[0], lesson: 'act-servo', st: 'ok', stars: 4, cm: 'Good work' });
     ok('i0 set-up: the teacher sets a due date for tomorrow (class 7); the student hands in a lesson and the teacher checks it', d.ok && h[1].ok && m.ok, JSON.stringify([d, h[1], m]).slice(0, 300));
@@ -620,8 +622,8 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
   }
   if (PARTS.includes('j')) {
     // several children on one phone: own sign-in, own store, own downloads list, parent PIN, removing a child
-    const { ctx, emu, p } = await open('b24j', { mobile: true, vp: { width: 412, height: 915 } });
-    await signIn(p, ACC.stu);
+    const { ctx, emu, p } = await open('b24j', { mobile: true, vp: { width: 412, height: 915 }, lang: 'en' });
+    await signIn(p, ACC.stu); await en(p);
     await p.evaluate(() => localStorage.setItem('duetlms.b24test', 'asha-only'));
     await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=kids]');
     await p.locator('#duet-panel details[data-sec=kids] summary').click();
@@ -635,7 +637,7 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     ok('j1 a second child is added and switched to: the app keeps Asha\'s session and starts Bina signed out', bina && emu.b24.active === bina.id && !!emu.b24.ck.p0 && await p.locator('input[type=password]').isVisible().catch(() => false), JSON.stringify(emu.profJson()));
     const ls = await p.evaluate(() => ({ live: localStorage.getItem('duetlms.b24test'), kept: localStorage.getItem('duetapp.p.p0.duetlms.b24test'), mk: localStorage.getItem('duetapp.prof') }));
     ok('j2 Asha\'s browser storage is put aside for her (never seen by Bina)', ls.live === null && ls.kept === 'asha-only' && ls.mk === bina.id, JSON.stringify(ls));
-    await signIn(p, ACC.stu2);
+    await signIn(p, ACC.stu2); await en(p);
     const dbs = await p.evaluate(async () => (indexedDB.databases ? (await indexedDB.databases()).map((x) => x.name) : []));
     const binaMe = await p.evaluate((n) => new Promise((ok) => { const r = indexedDB.open(n); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('me'); q.onsuccess = () => ok(q.result && q.result.user && q.result.user.username); }; r.onerror = () => ok(null); }), 'duet-app-' + bina.id);
     const ashaMe = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('duet-app'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('me'); q.onsuccess = () => ok(q.result && q.result.user && q.result.user.username); }; r.onerror = () => ok(null); }));
@@ -685,8 +687,8 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     // classroom share: the teacher's device shares a downloaded course; a student's device with no internet joins
     let teacherFiles = [];
     {
-      const { ctx, emu, p } = await open('b24kt', { vp: { width: 1920, height: 1080 } });
-      await signIn(p, ACC.tea);
+      const { ctx, emu, p } = await open('b24kt', { vp: { width: 1920, height: 1080 }, lang: 'en' });
+      await signIn(p, ACC.tea); await en(p);
       await p.goto(LMS + '#/course/' + COURSE); await p.waitForSelector('#duet-dl button[data-k=get]', { timeout: 15000 });
       await p.locator('#duet-dl button[data-k=get]').click();
       await waitFor(async () => (await p.locator('#duet-dl button[data-k=del]').count()) > 0, 90000, 500);
@@ -702,12 +704,13 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
       ok('k3 "Stop sharing" ends it', !emu.share && !(await p.locator('#duet-share').count()));
       await ctx.close();
     }
-    const { ctx, emu, p } = await open('b24ks', { mobile: true, vp: { width: 412, height: 915 } });
-    await signIn(p, ACC.stu2);
+    const { ctx, emu, p } = await open('b24ks', { mobile: true, vp: { width: 412, height: 915 }, lang: 'en' });
+    await signIn(p, ACC.stu2); await en(p);
     await emu.setOnline(false); await p.waitForTimeout(500);
     emu.teacher = { host: '192.168.1.5', port: 8765, raw: 'ACDEFH34', sid: 'a1b2c3d4e5f6', c: COURSE, t: 'Actuators', files: teacherFiles };
     emu.found = [{ name: 'DUET LMS A1B2', host: '192.168.1.5', port: 8765, t: 'Actuators' }];
-    await p.locator('#duet-fab').click(); await p.waitForSelector('#duet-panel details[data-sec=share]');
+    // offline the bar at the bottom has the Downloads button (the floating one is hidden then)
+    await p.locator('#duet-bar [data-k=panel]').click(); await p.waitForSelector('#duet-panel details[data-sec=share]');
     await p.locator('#duet-panel details[data-sec=share] summary').click(); await p.locator('#duet-panel [data-k=join]').click();
     await p.waitForSelector('#duet-share [data-k=pick]', { timeout: 10000 }); await p.locator('#duet-share [data-k=pick]').click();
     await p.locator('#duet-share [data-in=code]').fill('ACDE-FH33'); await p.locator('#duet-share [data-k=join]').click(); await p.waitForTimeout(600);
@@ -730,8 +733,8 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
   }
   if (PARTS.includes('l')) {
     // sheet codes inside the app (duet-qr.js of the front end + the app)
-    const { ctx, emu, p } = await open('b24l');
-    await signIn(p, ACC.stu);
+    const { ctx, emu, p } = await open('b24l', { lang: 'en' });
+    await signIn(p, ACC.stu); await en(p);
     await p.goto(LMS + '?go=l.act-relay'); await waitFor(async () => /#\/lesson\/act-relay/.test(await p.evaluate(() => location.hash)), 10000);
     ok('l1 a worksheet\'s link (…/lms/?go=l.<lesson>) opens that lesson', /#\/lesson\/act-relay/.test(await p.evaluate(() => location.hash)) && !(await p.evaluate(() => location.search)));
     const k0 = emu.calls.length;
@@ -744,7 +747,7 @@ const istDay = (n) => new Date(Date.now() + 330 * 60000 + n * 864e5).toISOString
     const badC = await p.locator('#dqr-code .dqr-bad').innerText();
     await p.locator('#dqr-code input').fill(code.toLowerCase()); await p.locator('#dqr-code button[type=submit]').click();
     await waitFor(async () => /#\/lesson\/act-servo/.test(await p.evaluate(() => location.hash)), 10000);
-    ok('l3 the "Open a sheet code" box: an unknown code says so, a typed code (any case) opens its lesson', /No sheet/i.test(badC) && /#\/lesson\/act-servo/.test(await p.evaluate(() => location.hash)), `${code} ${badC}`);
+    ok('l3 the "Open a sheet code" box: an unknown code says so, a typed code (any case) opens its lesson', /No sheet|कोई शीट नहीं|koi sheet nahi/i.test(badC) && /#\/lesson\/act-servo/.test(await p.evaluate(() => location.hash)), `${code} ${badC}`);
     ok('l4 no page errors', !p.errs.length, p.errs.join(' / '));
     await ctx.close();
   }
