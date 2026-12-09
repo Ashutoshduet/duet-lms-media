@@ -210,9 +210,9 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
     const b0 = await p.evaluate(() => XR.state()); await press(p, 9, 600); const b1 = await p.evaluate(() => XR.state());
     const sc0 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
     await p.evaluate(() => XR.space().go('planets')); await sleep(2500); const sc1 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
-    await press(p, 1, 600); await sleep(2500); const sc2 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
-    ok('p5b the controller in the Phone VR box: Start re-centres the view, B goes back from a scene (the planets tour) to the lobby',
-      b0.mode === 'cardboard' && b0.gaze && !b0.needCal && b1.needCal && sc0 === 'lobby' && sc1 === 'planets' && sc2 === 'lobby' && !p.errs.length, JSON.stringify({ b0: [b0.mode, b0.gaze, b0.needCal], b1: b1.needCal, scenes: [sc0, sc1, sc2], after: (await p.evaluate(() => XR.state())).mode, fps: await p.evaluate(async () => { let n = 0; const t = performance.now(); await new Promise((r) => { const f = () => { n++; if (performance.now() - t > 1000) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); return n; }), errs: p.errs.slice(0, 2) }));
+    await press(p, 1, 600); await sleep(800); const scB = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; }); if (scB !== 'lobby') await press(p, 1, 600); /* (a planet card open on the tour: the first B closes it) */ await sleep(2500); const sc2 = await p.evaluate(() => { const H = XR.space().H; return H.scene && H.scene.id; });
+    ok('p5b the controller in the Phone VR box: Start re-centres the view, B closes the planet card, then goes back from the planets tour to the lobby',
+      b0.mode === 'cardboard' && b0.gaze && !b0.needCal && b1.needCal && sc0 === 'lobby' && sc1 === 'planets' && sc2 === 'lobby' && !p.errs.length, JSON.stringify({ b0: [b0.mode, b0.gaze, b0.needCal], b1: b1.needCal, scenes: [sc0, sc1, scB, sc2], after: (await p.evaluate(() => XR.state())).mode, fps: await p.evaluate(async () => { let n = 0; const t = performance.now(); await new Promise((r) => { const f = () => { n++; if (performance.now() - t > 1000) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); return n; }), errs: p.errs.slice(0, 2) }));
     errs.push(...p.errs); await ctx.close();
   }
   if (APP === 'space' && want('p6')) {
