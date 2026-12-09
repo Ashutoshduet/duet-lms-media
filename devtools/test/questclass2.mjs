@@ -160,7 +160,8 @@ async function tBoard() {
   const P = await page('/class/', 'teacher-phone', { ...PHONE, teacherData: await T.evaluate(() => JSON.stringify(window.DUETCLASS.D)) }); await sleep(800);
   await seed(P, [['1', 'drone', 'p2p', { act: 'village:lesson', step: 2, of: 6 }]]); await P.evaluate(() => window.DUETCLASS.boardOpen('1'));
   await P.evaluate((img) => window.DUETCLASS.handle(window.DUETCLASS.S.students.get('1'), { t: 'snap', img }), JPEG); await sleep(200); await shot(P, 'b23-board-phone');
-  ok(await P.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'phone: the board fits');
+  const wide = await P.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.tagName + '.' + e.className + '#' + e.id).slice(0, 6));
+  ok(await P.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'phone: the board fits ' + JSON.stringify(wide));
 }
 
 // ---------------------------------------------------------------- the Devices tab and the lab use report
