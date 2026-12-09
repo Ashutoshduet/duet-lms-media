@@ -428,9 +428,12 @@ async function xr() {
   await T.evaluate(() => { const s = window.DUETCLASS.S.students.get('1'); s.conn.send({ t: 'cmd', do: 'nudge' }); });
   ok(await waitFor(Q, () => window.CL.hud && window.CL.hud.g.visible && /^n\|.*come back/.test(window.CL.hud.key), null, 8000), 'the call to come back stands in front of the eyes');
   await sleep(600); await shot(Q, 'b23-xr-nudge');
-  const vis = await Q.evaluate(() => { const d = window.xrdev; try { if ('visibilityState' in d) { d.visibilityState = 'visible-blurred'; return true; } } catch (e) { /* */ } return false; });
-  if (vis) ok(await waitFor(T, () => (window.DUETCLASS.S.students.get('1').st || {}).away === 2, null, 8000), 'the headset\'s own menu over the app: "away"');
-  else console.log('NOTE IWER here cannot change the session\'s visibility: the "away" in VR was checked by code review only');
+  const vis = await Q.evaluate(() => { const d = window.xrdev; if (typeof d.updateVisibilityState !== 'function') return false; d.updateVisibilityState('visible-blurred'); return true; });
+  if (vis) {
+    ok(await waitFor(T, () => (window.DUETCLASS.S.students.get('1').st || {}).away === 2, null, 8000), 'the headset\'s own menu over the app (visible-blurred): the teacher sees "away"');
+    await Q.evaluate(() => window.xrdev.updateVisibilityState('visible'));
+    ok(await waitFor(T, () => !(window.DUETCLASS.S.students.get('1').st || {}).away, null, 8000), 'back in the app: no longer away');
+  } else ok(false, 'IWER cannot change the session\'s visibility here');
 }
 
 // ---------------------------------------------------------------- the student side of each real app

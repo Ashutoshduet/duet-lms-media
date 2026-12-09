@@ -44,6 +44,8 @@ export function makeQ(q, right, wrong, extra = {}, seed) {
 // a JPEG under 16 000 characters: PeerJS (1.5) drops a JSON message of 16 300 bytes or more ("message too big")
 // (a big, busy picture – the classroom board's 640×360 – that does not fit even at low quality is sent smaller)
 const smallJpeg = (cv) => {
+  // the board's bigger picture: WebP first where the browser makes it (Chromium, Meta Quest Browser: about a third smaller)
+  if (cv.width >= 600) for (const q of [0.55, 0.35]) { const d = cv.toDataURL('image/webp', q); if (d.startsWith('data:image/webp') && d.length < 16000) return d; }
   for (const q of [0.62, 0.45, 0.3, 0.2]) { const d = cv.toDataURL('image/jpeg', q); if (d.length < 16000) return d; }
   if (cv.width < 400) return null; const c2 = document.createElement('canvas'); c2.width = Math.round(cv.width * 0.75); c2.height = Math.round(cv.height * 0.75);
   c2.getContext('2d').drawImage(cv, 0, 0, c2.width, c2.height); for (const q of [0.45, 0.3, 0.2]) { const d = c2.toDataURL('image/jpeg', q); if (d.length < 16000) return d; } return null;
