@@ -1,5 +1,6 @@
 // DUET STEM subscription codes.
-//   issue : node duetlic.mjs issue --name "School name" --until 2027-03-31 --apps science[,space,body,drone|*] [--n 1] [--count 40]
+//   issue : node duetlic.mjs issue --name "School name" --until 2027-03-31 --apps science[,space,body,drone,robotics,jugnu|*] [--n 1] [--count 40]
+//           (app ids: science physics chemistry biology maths body space drone robotics, and jugnu = DUET Jugnu's Android app, Build 27; * = all)
 //           --n: devices each code works on (default 1; 0 = any number); --count: how many codes (e.g. one per tablet)
 //           --pendrive: a code for one DUET STEM pen drive (one device, activates without the internet; the device takes
 //           its place in the register when it is first online). Issue the codes BEFORE building the APKs and the drives.

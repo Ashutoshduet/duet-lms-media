@@ -20,7 +20,13 @@ import java.nio.file.Paths;
  *   c2  everything else is refused: no video in the request, another host or a look-alike, http, no request at all
  *   c3  MainActivity asks CamRule for every page request and grants only CamRule.grant() (also after Android's question);
  *       the Bridge's hasChrome() only looks at Chrome, and AndroidManifest.xml lets the app see that one package (source check)
- * usage: javac -d out Links.java CamRule.java LinksTest.java && java -cp out in.duetpower.stem.shell.LinksTest <MainActivity.java> [AndroidManifest.xml]
+ *   n1  (DUET Jugnu, Build 27) NetRule: an app without netAllow is not limited (the other DUET apps, unchanged)
+ *   n2  with netAllow the page loads only its own pages and https on the listed hosts; data:/blob: of the page itself
+ *   n3  MainActivity asks NetRule for every request that is not the app's own and answers the rest "blocked" (source check)
+ *   f1  FileTypes: pictures and sounds are filtered by type; projects (.duet, .sb3) and other files show every file
+ *   f2  FileTypes: the "save to" name has no folders or odd characters; the MIME type is plain or application/octet-stream
+ *   f3  MainActivity: the file picker, saving and printing only in an io app; still only three startActivity calls (source check)
+ * usage: javac -d out Links.java CamRule.java NetRule.java FileTypes.java LinksTest.java && java -cp out in.duetpower.stem.shell.LinksTest <MainActivity.java> [AndroidManifest.xml]
  */
 public final class LinksTest {
     static int pass, fail;
@@ -89,6 +95,42 @@ public final class LinksTest {
                 && hcb.contains("getApplicationInfo(\"com.android.chrome\", 0).enabled") && !hcb.contains("startActivity")
                 && (man.isEmpty() || (count(man, "<queries>") == 1 && count(man, "<package android:name=") == 1 && man.contains("<package android:name=\"com.android.chrome\" />")
                     && !man.contains("QUERY_ALL_PACKAGES") && !man.contains("<intent>"))));
+        }
+        final String NA = "script.google.com,script.googleusercontent.com";
+        ok("n1 NetRule: no netAllow = no limit (the other DUET apps)",
+            NetRule.allowed("https://example.org/x", H, "") && NetRule.allowed("http://example.org/x", H, null) && NetRule.allowed("https://duetpower.in/", H, "  "));
+        ok("n2 NetRule with netAllow: the app's own pages and https on the listed hosts only",
+            NetRule.allowed("https://appassets.androidplatform.net/duetblox/index.html", H, NA)
+            && NetRule.allowed("https://script.google.com/macros/s/X/exec?h=1", H, NA) && NetRule.allowed("https://SCRIPT.googleusercontent.com/macros/echo?x", H, NA)
+            && NetRule.allowed("data:image/png;base64,AAAA", H, NA) && NetRule.allowed("blob:https://appassets.androidplatform.net/1", H, NA)
+            && !NetRule.allowed("https://synthesis-service.scratch.mit.edu/synth?text=hi", H, NA) && !NetRule.allowed("https://teachablemachine.withgoogle.com/models/x/", H, NA)
+            && !NetRule.allowed("http://script.google.com/macros/s/X/exec", H, NA) && !NetRule.allowed("https://script.google.com.evil.example/", H, NA)
+            && !NetRule.allowed("https://script.google.com@evil.example/", H, NA) && !NetRule.allowed("ws://localhost:20111/", H, NA)
+            && !NetRule.allowed("http://192.168.1.5:8080/api", H, NA) && !NetRule.allowed("file:///sdcard/x", H, NA) && !NetRule.allowed(null, H, NA)
+            && !NetRule.allowed("https:///x", H, NA));
+        if (a.length > 0) {
+            String m = new String(Files.readAllBytes(Paths.get(a[0])), StandardCharsets.UTF_8);
+            ok("n3 MainActivity: every request that is not the app's own goes through NetRule; the rest is answered \"blocked\"",
+                m.contains("if (ContentServer.HOST.equals(r.getUrl().getHost())) return server.serve(r);")
+                && m.contains("if (!NetRule.allowed(r.getUrl().toString(), ContentServer.HOST, BuildConfig.NET_ALLOW)) return ContentServer.blocked();"));
+        }
+        ok("f1 FileTypes: pictures and sounds by type; .duet / .sb3 / other files show every file",
+            FileTypes.mimes(new String[]{".duet,.sb3"}).length == 0 && FileTypes.mimes(null).length == 0 && FileTypes.mimes(new String[]{""}).length == 0
+            && java.util.Arrays.equals(FileTypes.mimes(new String[]{"image/*"}), new String[]{"image/*"})
+            && java.util.Arrays.equals(FileTypes.mimes(new String[]{".png, .JPG", ".jpeg"}), new String[]{"image/png", "image/jpeg"})
+            && java.util.Arrays.equals(FileTypes.mimes(new String[]{"audio/*"}), new String[]{"audio/*"})
+            && FileTypes.mimes(new String[]{".png,.duet"}).length == 0 && FileTypes.mimes(new String[]{"application/json"}).length == 0);
+        ok("f2 FileTypes: a safe name and type for Android's save screen",
+            FileTypes.saveName("../../etc/x.duet").equals("etcx.duet") && FileTypes.saveName("").equals("DUET Jugnu file") && FileTypes.saveName(null).equals("DUET Jugnu file")
+            && FileTypes.saveName("My project: 1?.duet").equals("My project 1.duet") && FileTypes.saveName("x".repeat(200)).length() == 120
+            && FileTypes.saveMime("text/plain; charset=utf-8").equals("text/plain") && FileTypes.saveMime("application/zip").equals("application/zip")
+            && FileTypes.saveMime("weird").equals("application/octet-stream") && FileTypes.saveMime(null).equals("application/octet-stream"));
+        if (a.length > 0) {
+            String m = new String(Files.readAllBytes(Paths.get(a[0])), StandardCharsets.UTF_8);
+            ok("f3 MainActivity: file picker, saving and printing only in an io app; still only three startActivity calls",
+                m.contains("if (!BuildConfig.IO) return false;") && m.contains("if (!BuildConfig.IO) return \"\";") && count(m, "if (!BuildConfig.IO) return;") == 1
+                && m.contains("new Intent(Intent.ACTION_OPEN_DOCUMENT)") && m.contains("new Intent(Intent.ACTION_CREATE_DOCUMENT)")
+                && count(m, "startActivity(") == 3 && !m.contains("READ_EXTERNAL_STORAGE") && !m.contains("WRITE_EXTERNAL_STORAGE"));
         }
         System.out.println(pass + " passed, " + fail + " failed  [LinksTest]");
         if (fail > 0) System.exit(1);

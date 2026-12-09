@@ -38,6 +38,10 @@ TEXT = {
   'space': {'bg': '#0B0D2A',
           'en': ('Solar System 360', 'Planets, moons, stars, spacecraft and real landings in 3D and 360°', 'Works offline  ·  English  ·  हिन्दी  ·  Hinglish'),
           'hi': ('Solar System 360', 'ग्रह, चंद्रमा, तारे, अंतरिक्ष यान और असली लैंडिंग – 3D और 360° में', 'बिना इंटरनेट भी  ·  English  ·  हिन्दी  ·  Hinglish')},
+  # Build 27: DUET Jugnu – the Jugnu green of its website (#146956)
+  'jugnu': {'bg': '#146956',
+          'en': ('DUET Jugnu', 'Code with blocks, Python and AI', 'Free demo  ·  Offline  ·  English  ·  हिन्दी  ·  Hinglish'),
+          'hi': ('DUET जुगनू', 'चित्र-ब्लॉक, Python और AI से कोडिंग', 'मुफ़्त डेमो  ·  बिना इंटरनेट भी  ·  English  ·  हिन्दी  ·  Hinglish')},  # (short lines: the phone pictures start at x 628)
   'robotics': {'bg': '#0E3A2F',
           'en': ('Robotics Lab 360', 'Build circuits, write code and watch them work in 3D', 'Classes 1–12  ·  Works offline  ·  English  ·  हिन्दी  ·  Hinglish'),
           'hi': ('Robotics Lab 360', 'सर्किट बनाइए, कोड लिखिए और 3D में चलता देखिए', 'कक्षा 1–12  ·  बिना इंटरनेट भी  ·  English  ·  हिन्दी  ·  Hinglish')},

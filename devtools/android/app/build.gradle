@@ -20,6 +20,11 @@ android {
     buildConfigField 'String', 'REMOTE_BASE', '"' + cfg.getProperty('remoteBase', 'https://ashutoshduet.github.io/duet-lms-media/') + '"'
     buildConfigField 'String', 'BG', '"' + cfg.getProperty('bg', '#0b0f17') + '"'
     buildConfigField 'boolean', 'UPDATES', cfg.getProperty('updates', 'true')
+    // DUET Jugnu (Google Play, Dec 2026): its pages live at /duetblox/ (webRoot); the page reaches no website but the code
+    // register (netAllow, NetRule.java; empty = no limit, the other apps); file picker, saving and printing (io)
+    buildConfigField 'String', 'WEB_ROOT', '"' + cfg.getProperty('webRoot', '/app/') + '"'
+    buildConfigField 'String', 'NET_ALLOW', '"' + cfg.getProperty('netAllow', '') + '"'
+    buildConfigField 'boolean', 'IO', cfg.getProperty('io', 'false')
     manifestPlaceholders = [orientation: cfg.getProperty('orientation', 'sensorLandscape')]
   }
   signingConfigs { upload { if (kf.exists()) { storeFile file(keys.getProperty('storeFile')); storePassword keys.getProperty('storePassword'); keyAlias keys.getProperty('keyAlias'); keyPassword keys.getProperty('keyPassword') } } }

@@ -4,6 +4,10 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.content.ClipData;
+import android.print.PrintAttributes;
+import android.print.PrintManager;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
@@ -35,6 +39,35 @@ public class MainActivity extends ComponentActivity {
     private ContentServer server;
     private PermissionRequest pendingCam;
     private volatile boolean vrBox; // the page is in VR box mode: the volume buttons press instead of changing the volume
+    // DUET Jugnu (app.properties io=true): the page's "choose a file" buttons, its downloads and printing use Android's own
+    // file picker, "save to" screen and print screen – no storage permission, nothing leaves the phone by itself
+    private ValueCallback<Uri[]> pendingFiles;
+    private final ActivityResultLauncher<Intent> pickFiles = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (r) -> {
+        ValueCallback<Uri[]> cb = pendingFiles; pendingFiles = null; if (cb == null) return;
+        Uri[] out = null; Intent d = r.getData();
+        if (r.getResultCode() == RESULT_OK && d != null) {
+            ClipData c = d.getClipData();
+            if (c != null && c.getItemCount() > 0) { out = new Uri[c.getItemCount()]; for (int i = 0; i < out.length; i++) out[i] = c.getItemAt(i).getUri(); }
+            else if (d.getData() != null) out = new Uri[]{d.getData()};
+        }
+        cb.onReceiveValue(out); // null: the student closed the picker
+    });
+    private final java.util.Map<String, java.io.File> saving = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, String[]> savingAs = new java.util.concurrent.ConcurrentHashMap<>(); // token -> {name, MIME type}
+    private String pendingSave; private String pendingSaveName;
+    private final ActivityResultLauncher<Intent> saveFile = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), (r) -> {
+        String token = pendingSave, name = pendingSaveName; pendingSave = null; pendingSaveName = null; if (token == null) return;
+        java.io.File f = saving.remove(token); boolean ok = false, cancelled = true;
+        Uri to = r.getData() == null ? null : r.getData().getData();
+        if (r.getResultCode() == RESULT_OK && to != null && f != null) {
+            cancelled = false;
+            try (java.io.InputStream in = new java.io.FileInputStream(f); java.io.OutputStream os = getContentResolver().openOutputStream(to, "wt")) {
+                if (os != null) { byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) os.write(b, 0, n); ok = true; }
+            } catch (Exception e) { ok = false; }
+        }
+        if (f != null) f.delete();
+        savedEvent(ok, cancelled, name);
+    });
     // the camera for "Camera AR": Android asks the student once; the page gets the camera only after that
     private final ActivityResultLauncher<String> askCamera = registerForActivityResult(new ActivityResultContracts.RequestPermission(), (ok) -> {
         PermissionRequest r = pendingCam; pendingCam = null; if (r == null) return;
@@ -47,6 +80,8 @@ public class MainActivity extends ComponentActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         server = new ContentServer(this);
+        // half-made downloads of an earlier run (the app was closed while Android's "save to" screen was open) go
+        java.io.File[] old = new java.io.File(getCacheDir(), "saving").listFiles(); if (old != null) for (java.io.File f : old) f.delete();
         // a phone with USB debugging switched on (a developer's test phone) lets a computer measure the 3D inside the app
         // (Chrome DevTools: frame rate, memory, errors); students' phones normally have it off
         try { if (android.provider.Settings.Global.getInt(getContentResolver(), android.provider.Settings.Global.ADB_ENABLED, 0) == 1) WebView.setWebContentsDebuggingEnabled(true); } catch (Exception ignored) { /* setting not readable */ }
@@ -74,10 +109,23 @@ public class MainActivity extends ComponentActivity {
                     else { if (pendingCam != null) pendingCam.deny(); pendingCam = r; askCamera.launch(Manifest.permission.CAMERA); }
                 });
             }
+            // <input type=file>: Android's own picker (pictures and sounds filtered by type, projects show every file)
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (!BuildConfig.IO) return false;
+                if (pendingFiles != null) pendingFiles.onReceiveValue(null);
+                pendingFiles = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                String[] m = FileTypes.mimes(p.getAcceptTypes()); if (m.length > 0) i.putExtra(Intent.EXTRA_MIME_TYPES, m);
+                if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { pickFiles.launch(i); } catch (Exception e) { pendingFiles = null; cb.onReceiveValue(null); }
+                return true;
+            }
         });
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 if (ContentServer.HOST.equals(r.getUrl().getHost())) return server.serve(r);
+                // DUET Jugnu (netAllow): the page reaches no other website except the DUET STEM code register (NetRule)
+                if (!NetRule.allowed(r.getUrl().toString(), ContentServer.HOST, BuildConfig.NET_ALLOW)) return ContentServer.blocked();
                 return null;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -132,6 +180,13 @@ public class MainActivity extends ComponentActivity {
         return super.dispatchKeyEvent(e);
     }
 
+    /** tells the page how a save to the device ended (src/app-gate/android.js shows it in the app's language) */
+    private void savedEvent(boolean ok, boolean cancelled, String name) {
+        if (web == null) return;
+        String n = org.json.JSONObject.quote(name == null ? "" : name);
+        web.evaluateJavascript("dispatchEvent(new CustomEvent('duet-native-save',{detail:{ok:" + ok + ",cancelled:" + (cancelled && !ok) + ",name:" + n + "}}))", null);
+    }
+
     @Override public void onWindowFocusChanged(boolean hasFocus) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars(); }
     @Override protected void onPause() { super.onPause(); web.onPause(); web.pauseTimers(); }   // in the background: no 3D, no timers
     @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); }
@@ -168,6 +223,48 @@ public class MainActivity extends ComponentActivity {
                 Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 try { startActivity(new Intent(i).setPackage("com.android.chrome")); }
                 catch (Exception e) { try { startActivity(i); } catch (Exception ignored) { /* no browser */ } }
+            });
+        }
+        // DUET Jugnu (io=true): a download of the page, in parts (base64), then Android's "save to" screen
+        @JavascriptInterface public String saveStart(String name, String mime) {
+            if (!BuildConfig.IO) return "";
+            try {
+                java.io.File dir = new java.io.File(getCacheDir(), "saving"); dir.mkdirs();
+                String token = java.util.UUID.randomUUID().toString();
+                java.io.File f = new java.io.File(dir, token);
+                if (!f.createNewFile()) return "";
+                saving.put(token, f); savingAs.put(token, new String[]{FileTypes.saveName(name), FileTypes.saveMime(mime)});
+                return token;
+            } catch (Exception e) { return ""; }
+        }
+        @JavascriptInterface public boolean saveChunk(String token, String base64) {
+            java.io.File f = token == null ? null : saving.get(token); if (f == null || base64 == null) return false;
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f, true)) {
+                byte[] b = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                if (f.length() + b.length > 512L * 1024 * 1024) return false;   // a project file is far smaller: something is wrong
+                o.write(b); return true;
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public void saveEnd(String token) {
+            java.io.File f = token == null ? null : saving.get(token); if (f == null) return;
+            String[] nm = savingAs.remove(token); if (nm == null) nm = new String[]{"DUET Jugnu file", "application/octet-stream"};
+            final String[] as = nm;
+            runOnUiThread(() -> {
+                if (pendingSave != null) { java.io.File old = saving.remove(pendingSave); if (old != null) old.delete(); }
+                pendingSave = token; pendingSaveName = as[0];
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(as[1]).putExtra(Intent.EXTRA_TITLE, as[0]);
+                try { saveFile.launch(i); } catch (Exception e) { pendingSave = null; saving.remove(token); f.delete(); savedEvent(false, false, as[0]); }
+            });
+        }
+        // DUET Jugnu (io=true): window.print() – Android's print screen (a printer or "Save as PDF")
+        @JavascriptInterface public void print(String title) {
+            if (!BuildConfig.IO) return;
+            runOnUiThread(() -> {
+                try {
+                    PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE); if (pm == null || web == null) return;
+                    String job = (title == null || title.isEmpty() ? getString(R.string.app_name) : title).replaceAll("[\\p{Cntrl}]", "");
+                    pm.print(job, web.createPrintDocumentAdapter(job), new PrintAttributes.Builder().build());
+                } catch (Exception e) { /* no print service on this device */ }
             });
         }
         @JavascriptInterface public void openExternal(String url) {

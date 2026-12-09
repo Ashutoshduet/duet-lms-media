@@ -33,6 +33,15 @@ APPS = {
   'biology':   dict(id='in.duetpower.stem.biologylab', name='Biology Lab 360', icon=REPO + '/biology/icons/icon-512.png', fit=1.0, bg='#0d1118', updates=False, emblem=True, icon_bg='#2E5E2A'),  # Play: the emblem on Biology green
   # the DUET STEM LMS: the live LMS (duetpower.in/lms) with offline lessons; portrait on phones, landscape on panels
   'lms':     dict(id='in.duetpower.stem.lms', name='DUET STEM LMS', icon=None, fit=1.0, bg='#1B2A41', lms=True),
+  # DUET Jugnu (Google Play, Dec 2026; Build 27): the files of a built duetblox-platform – DUET_JUGNU_PACK = the out folder
+  # of its tools/android/app-pack.mjs (duetblox/… + app-pack.json, every file checked here against its SHA-256) – served
+  # at /duetblox/ as on the website (webRoot). updates=False: like the labs, what is in the AAB is what users get (Jugnu's
+  # pages are not in this repository's GitHub Pages). The free demo and the DUET STEM school code are inside the pages
+  # (duetblox-platform src/app-gate, app id "jugnu"). netAllow: the page reaches no website but the code register
+  # (NetRule.java); io: Android's file picker, "save to" screen and print screen (no storage permission). The camera
+  # (image and pose training) is asked for only when the student uses it; no microphone permission. Phones turn freely.
+  'jugnu':   dict(id='in.duetpower.stem.jugnu', name='DUET Jugnu', icon=None, fit=1.0, bg='#f7f9f6', updates=False, emblem=True, icon_bg='#146956',
+                  jugnu=True, webRoot='/duetblox/', netAllow='script.google.com,script.googleusercontent.com', io=True, orientation='fullUser'),
 }
 # the 3D / 360° viewer libraries the LMS loads from public CDNs (three.js and its loaders, Pannellum; MIT licences): the
 # build reads their exact addresses from the bundled front end, so the copies inside the app are always the ones this
@@ -157,9 +166,30 @@ def banner(c):
     d.text((152, y + 4), 'DUET STEM', font=f2, fill='#9fb3c8')
     b.convert('RGB').save(f'{res}/tv_banner.png')
 
+def content_jugnu(dst):
+    """DUET Jugnu: every file of the app pack (duetblox-platform tools/android/app-pack.mjs), checked against its SHA-256"""
+    import hashlib
+    src = os.environ.get('DUET_JUGNU_PACK') or sys.exit('DUET_JUGNU_PACK: the out folder of duetblox-platform tools/android/app-pack.mjs')
+    pack = json.load(open(os.path.join(src, 'app-pack.json'))); files = {}
+    if pack.get('format') != 'duet-jugnu-app-pack' or pack.get('basePath') != '/duetblox/': sys.exit('not a DUET Jugnu app pack: ' + src)
+    for f in pack['files']:
+        p = f['path']; s = os.path.join(src, 'duetblox', p)
+        if '..' in p.split('/') or p.startswith('/'): sys.exit('bad path in the app pack: ' + p)
+        h = hashlib.sha256(open(s, 'rb').read()).hexdigest()
+        if os.path.getsize(s) != f['bytes'] or h != f['sha256']: sys.exit('changed since the app pack was made: ' + p)
+        os.makedirs(os.path.dirname(f'{dst}/app/{p}'), exist_ok=True)
+        try: os.link(s, f'{dst}/app/{p}')          # the same bytes, no second copy on the build disk
+        except OSError: shutil.copy2(s, f'{dst}/app/{p}')
+        files[p] = [h[:12], f['bytes']]
+    man = {'v': 'jugnu-' + pack['version'], 't': 0, 'files': files}
+    json.dump(man, open(f'{dst}/app/offline.json', 'w'), separators=(',', ':'))   # the shell's list of what the install carries
+    shutil.copy2(f'{REPO}/licences.json', f'{dst}/licences.json')                  # the code list (hashes only) for the first start offline
+    return man
+
 def content(app):
     dst = os.path.join(R, 'webcontent/src/main/assets'); shutil.rmtree(dst, ignore_errors=True); os.makedirs(dst + '/app')
     if APPS[app].get('lms'): shutil.rmtree(dst + '/app'); return content_lms(dst)
+    if APPS[app].get('jugnu'): return content_jugnu(dst)
     if app in ('maths', 'physics', 'chemistry', 'biology'): return content_maths(dst, app)
     man = json.load(open(f'{REPO}/{app}/offline.json')); ex = APPS[app].get('exclude', ())
     if ex: man['files'] = {p: v for p, v in man['files'].items() if not any(p == e or (e.endswith('/') and p.startswith(e)) for e in ex)}
@@ -204,10 +234,10 @@ def main():
     app = sys.argv[1]; vc = sys.argv[2] if len(sys.argv) > 2 else '1'; vn = sys.argv[3] if len(sys.argv) > 3 else '1.0.0'; c = APPS[app]
     if c.get('lms') or c.get('emblem'): c['icon'] = lms_icon(os.path.join(OUT, app, 'icon-1024.png'))
     src_aab = os.environ.get('DUET_ASSETS_FROM')
-    if not c.get('lms') and not src_aab: subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
+    if not c.get('lms') and not c.get('jugnu') and not src_aab: subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
     man = content_from(src_aab) if src_aab else content(app); icons(c); banner(c)
     extra = 'lms=true\nremoteBase=https://duetpower.in/\n' if c.get('lms') else ''
-    open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation={'fullUser' if c.get('lms') else 'sensorLandscape'}\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + ('camera=false\n' if c.get('camera') is False else '') + extra + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
+    open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation={c.get('orientation', 'fullUser' if c.get('lms') else 'sensorLandscape')}\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + ('camera=false\n' if c.get('camera') is False else '') + extra + ''.join(f'{k}={c[k]}\n' for k in ('webRoot', 'netAllow') if c.get(k)) + ('io=true\n' if c.get('io') else '') + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
     subprocess.run(['/opt/gradle/bin/gradle', '-q', '--no-daemon', ':app:bundleRelease'], cwd=R, check=True)
     od = f'{OUT}/{app}'; os.makedirs(od, exist_ok=True)
     aab = f'{od}/{c["id"]}-{vn}-{vc}.aab'; shutil.copy2(os.path.join(R, 'app/build/outputs/bundle/release/app-release.aab'), aab)

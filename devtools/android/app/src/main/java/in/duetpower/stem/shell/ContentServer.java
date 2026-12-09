@@ -20,13 +20,15 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Serves the web app from inside the install, at https://appassets.androidplatform.net/app/...
+ * Serves the web app from inside the install, at https://appassets.androidplatform.net/app/... (DUET Jugnu: at
+ * /duetblox/..., the folder its pages were built for – app.properties webRoot; the files sit in the install's app/ all the same)
  * Files come from the bundled copy, or from a newer version the Updater saved earlier (only the files that
  * changed). The school code list is read live when online and from the bundled copy otherwise.
  */
 final class ContentServer {
     static final String HOST = "appassets.androidplatform.net";
-    static final String START = "https://" + HOST + "/app/index.html";
+    static final String ROOT = BuildConfig.WEB_ROOT;                 // "/app/" (DUET Jugnu: "/duetblox/")
+    static final String START = "https://" + HOST + ROOT + "index.html";
 
     private final AssetManager assets;
     private final Map<String, String> bundled;   // path -> hash of the copy inside the install
@@ -52,8 +54,8 @@ final class ContentServer {
         if (path == null) return null;
         try {
             if (path.equals("/licences.json") || path.equals("/app/licences.json")) return licences("1".equals(req.getUrl().getQueryParameter("live"))); // (Maths Lab: its pages sit one folder deeper)
-            if (!path.startsWith("/app/")) return notFound();
-            String rel = path.substring(5);
+            if (!path.startsWith(ROOT)) return notFound();
+            String rel = path.substring(ROOT.length());
             if (rel.isEmpty() || rel.endsWith("/")) rel += "index.html";
             if (rel.equals("sw.js") || rel.endsWith("/sw.js")) return notFound(); // the app itself keeps the files: no service worker
             InputStream in; long size;
@@ -138,6 +140,11 @@ final class ContentServer {
         } catch (Exception e) { return true; }
     }
 
+    /** an address the page may not load (NetRule): answered here, so the request never reaches the internet */
+    static WebResourceResponse blocked() {
+        return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+    }
+
     private static WebResourceResponse notFound() {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
     }
@@ -169,6 +176,8 @@ final class ContentServer {
             case "ttf": return "font/ttf";
             case "wasm": return "application/wasm";
             case "txt": return "text/plain";
+            case "zip": case "sb3": case "duet": return "application/zip";
+            case "py": return "text/x-python";
             default: return "application/octet-stream";
         }
     }
