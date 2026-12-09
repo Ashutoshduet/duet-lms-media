@@ -73,7 +73,8 @@ networks that block WebRTC, Hinglish and large text on the teacher's page, and "
   student page `devtools/test/qc2/student.html`; the class files of Build 22 under OLD for old/new together):
   t-track t-board t-dev t-plan t-run p2p-a p2p-b p2p-c lead relay compat-a compat-b xr shot-<app>[-hi|-hg] follow-<app>.
   `devtools/test/offlinecheck.mjs <repo>` checks every offline list. Build 7's `questclass-run.sh` uses the local PeerJS
-  server when QC2_TOOLS is set.
+  server when QC2_TOOLS is set. On the owner's computer (9 Dec 2026): Build 23 231 checks, Build 7's pieces again 385, all
+  passed; no test reached the internet (a PeerJS server on the computer, every other request aborted).
 
 ## How it works
 - `science/js/classnet.js` (all six apps, no imports): the link. WebRTC data channels through PeerJS (MIT,
