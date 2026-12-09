@@ -91,7 +91,11 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
         if ((await R.gate(p)).active) await R.toDemo(p);
         out[l] = await p.evaluate(async () => { const b = document.getElementById('b-senslog'); if (!b) return { btn: false }; b.click(); await new Promise((r) => setTimeout(r, 500));
           const panel = document.getElementById('sl-panel'); const go = panel && panel.querySelector('[data-a=go]'); if (go) go.click();
-          await new Promise((r) => setTimeout(r, 3500)); const csv = panel.querySelector('[data-a=csv]'); const label = csv ? csv.textContent.trim() : null; if (csv && !csv.disabled) csv.click();
+          await new Promise((r) => setTimeout(r, 2500));
+          // the blink lesson has no sensor on its bench (its pins read "nothing connected"): three bench readings are put in the
+          // log as the bench would, to test the CSV button
+          if (app.sensorLog.log.values.length < 2) { for (const [t, v] of [[1, 1.25], [2, 2.5], [3, 3.75]]) app.sensorLog.log.add({ t, v, unit: 'V', src: 'bench', mark: '' }); app.sensorLog.set({}); }
+          await new Promise((r) => setTimeout(r, 300)); const csv = panel.querySelector('[data-a=csv]'); const label = csv ? csv.textContent.trim() : null; if (csv && !csv.disabled) csv.click();
           await new Promise((r) => setTimeout(r, 900)); let clip = ''; try { clip = await navigator.clipboard.readText(); } catch (e) { clip = 'ERR ' + e.message; }
           const t = document.getElementById('toast'); return { btn: true, open: !panel.hidden, rows: panel.querySelectorAll('tbody tr, table tr').length, label, clip: clip.split('\n').slice(0, 2).join(' | ').slice(0, 120), toast: t ? t.innerText.trim() : '' }; });
         out[l].errs = p.errs.slice(0, 2); errs.push(...out[l].errs); await ctx.close();
