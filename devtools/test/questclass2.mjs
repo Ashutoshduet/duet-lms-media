@@ -331,7 +331,7 @@ async function p2pB() {
   // so here, a computer drawing the 3D view in software at a few frames a second, the frames set the pace; a headset draws
   // 72–90 frames a second)
   const cost = await D.evaluate(() => window.CL.link.snapMs || 0); const per = Math.max(700, cost * 12) + 1000 / Math.max(1, fps); const want = 1000 / per;
-  ok(sz.length >= 4 && rate >= want * 0.8 && 1 / rate < 1.5, `a picture every ${(1 / rate).toFixed(2)} s (${sz.length} in ${span.toFixed(1)} s), faster than "Watch" (1.5 s); this computer: ${fps.toFixed(1)} frames a second, ${cost} ms a picture, so every ${(per / 1000).toFixed(2)} s expected`);
+  ok(sz.length >= 6 && 1 / rate < 1.3 && rate >= want * 0.6, `a picture every ${(1 / rate).toFixed(2)} s (${sz.length} in ${span.toFixed(1)} s), faster than "Watch" (1.5 s); this computer: ${fps.toFixed(1)} frames a second, ${cost} ms a picture, so every ${(per / 1000).toFixed(2)} s expected`);
   ok(sz.every((x) => x[1] < 16000), 'every picture under 16 000 characters (largest ' + Math.max(...sz.map((x) => x[1])) + ')');
   ok(await T.evaluate(() => (document.querySelector('#boardimg')?.naturalWidth || 0) >= 480), 'the board shows a big picture: ' + await T.evaluate(() => document.querySelector('#boardimg')?.naturalWidth + '×' + document.querySelector('#boardimg')?.naturalHeight));
   await shot(T, 'b23-p2p-board');
