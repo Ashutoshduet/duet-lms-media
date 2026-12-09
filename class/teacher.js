@@ -6,6 +6,7 @@
 // Everything the page learns is kept in this browser (localStorage): the class list, the names the teacher types for roll
 // numbers (names never leave this browser), attendance and every result, so a report can be printed or exported later.
 import { PRESETS, APPS, APP_NAMES, relay, relayDown, cleanRoll } from '../science/js/classnet.js';
+import { makePlans } from './plans.js'; // (Build 23: Period Plans)
 
 const PREFIX = 'duetstem-class-v1-';
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
@@ -82,6 +83,45 @@ const W = {
   del: t3('Delete', 'हटाएँ', 'Delete'),
   delQ: t3('Delete class {c} with its results and attendance from this browser? This cannot be undone.', 'क्लास {c} को उसके नतीजों और हाज़िरी के साथ इस ब्राउज़र से हटाएँ? यह वापस नहीं होगा।', 'Class {c} ko uske results aur attendance ke saath is browser se delete karein? Ye wapas nahi hoga.'),
   lowBatt: t3('Battery low', 'बैटरी कम', 'Battery kam'), close: t3('Close', 'बंद करें', 'Band karein'),
+  // Build 23: On track (who is not in the class activity, and bring them back)
+  onT: t3('{n} on track', '{n} सही राह पर', '{n} on track'), offT: t3('{n} off track', '{n} राह से हटे', '{n} off track'),
+  offOnly: t3('Show only off track', 'सिर्फ़ राह से हटे दिखाएँ', 'Sirf off track dikhao'), allBack: t3('Bring everyone back', 'सबको वापस लाएँ', 'Sabko wapas laao'),
+  back1: t3('Bring back', 'वापस लाएँ', 'Wapas laao'), backN: t3('Brought back {n}', '{n} को वापस लाया', '{n} ko wapas laaya'),
+  trkApp: t3('In another app: {a}', 'दूसरे ऐप में: {a}', 'Doosre app mein: {a}'), trkAct: t3('Somewhere else in the app', 'ऐप में कहीं और', 'App mein kahin aur'),
+  trkIdle: t3('No touch for {m} min', '{m} मिनट से कुछ नहीं छुआ', '{m} minute se kuch nahi chhua'), trkAway: t3('App in the background or headset off the face', 'ऐप पीछे है या हेडसेट चेहरे से हटा है', 'App peeche hai ya headset chehre se hata hai'),
+  trkSleep: t3('No signal: headset off or asleep', 'सिग्नल नहीं: हेडसेट बंद है या सो गया है', 'Signal nahi: headset band hai ya so gaya hai'),
+  trkWake: t3('Wake the headset (press its power button) and open the app: it joins again by itself.', 'हेडसेट जगाइए (पावर बटन दबाइए) और ऐप खोलिए: वह अपने आप फिर जुड़ जाएगा।', 'Headset jagaiye (power button dabaiye) aur app kholiye: wo apne aap phir jud jayega.'),
+  trkNone: t3('Everyone is on track.', 'सब सही राह पर हैं।', 'Sab on track hain.'),
+  trkRelay: t3('Through the relay: it cannot tell "no touch" or "in the background".', 'रिले से: "कुछ नहीं छुआ" या "पीछे है" पता नहीं चलता।', 'Relay se: "kuch nahi chhua" ya "peeche hai" pata nahi chalta.'),
+  nudge: t3('Asked {n} to come back', '{n} से वापस आने को कहा', '{n} ko wapas aane ko kaha'),
+  // Build 23: the classroom board (one headset's live picture, large)
+  board: t3('Show on the board', 'बोर्ड पर दिखाएँ', 'Board par dikhao'), boardS: t3('Board', 'बोर्ड', 'Board'),
+  boardOff: t3('Only on the direct link: the relay carries no pictures.', 'सिर्फ़ सीधे जुड़ाव पर: रिले तस्वीरें नहीं ले जाता।', 'Sirf direct link par: relay pictures nahi le jaata.'),
+  boardWait: t3('Waiting for the picture…', 'तस्वीर का इंतज़ार…', 'Picture ka intezaar…'), boardNone: t3('No student on the direct link to show.', 'दिखाने के लिए सीधे जुड़ा कोई विद्यार्थी नहीं।', 'Dikhane ke liye direct juda koi student nahi.'),
+  prev: t3('Previous', 'पिछला', 'Pichhla'), next: t3('Next', 'अगला', 'Agla'), cycle: t3('Change every 20 s', 'हर 20 सेकंड बदलें', 'Har 20 second badlo'),
+  perSec: t3('{n} pictures a second', '{n} तस्वीरें प्रति सेकंड', '{n} pictures per second'), oldApp: t3('older app version: a slower picture', 'पुराना ऐप संस्करण: धीमी तस्वीर', 'purana app version: dheemi picture'),
+  // Build 23: the Devices tab (the headsets and screens of this class) and the lab use report
+  devs: t3('Devices', 'डिवाइस', 'Devices'), devT: t3('Device', 'डिवाइस', 'Device'), ver: t3('Version', 'संस्करण', 'Version'), batt: t3('Battery', 'बैटरी', 'Battery'),
+  net: t3('Network', 'नेटवर्क', 'Network'), used: t3('Minutes in class', 'क्लास में मिनट', 'Class mein minute'), vrMin: t3('Minutes in VR', 'VR में मिनट', 'VR mein minute'),
+  devN: t3('{n} devices', '{n} डिवाइस', '{n} devices'), updN: t3('{n} need an update', '{n} को अपडेट चाहिए', '{n} ko update chahiye'), lowN: t3('{n} battery low', '{n} की बैटरी कम', '{n} ki battery kam'),
+  upToDate: t3('Up to date', 'नया संस्करण', 'Latest version'), updWait: t3('Update ready: open the app once with internet', 'अपडेट तैयार: ऐप एक बार इंटरनेट के साथ खोलिए', 'Update ready: app ek baar internet ke saath kholiye'),
+  updOld: t3('Older app: needs an update', 'पुराना ऐप: अपडेट चाहिए', 'Purana app: update chahiye'), updStore: t3('Update it from the app store, or open the web app once with internet.', 'ऐप स्टोर से अपडेट कीजिए, या वेब ऐप एक बार इंटरनेट के साथ खोलिए।', 'App store se update kijiye, ya web app ek baar internet ke saath kholiye.'),
+  saving: t3('Saving for offline: {n}%', 'ऑफ़लाइन के लिए सेव: {n}%', 'Offline ke liye save: {n}%'), unknownV: t3('Not known', 'पता नहीं', 'Pata nahi'),
+  delay: t3('delay {n} ms', 'देरी {n} ms', 'delay {n} ms'), est: t3('browser estimate', 'ब्राउज़र का अनुमान', 'browser ka andaaza'),
+  wifiNote: t3('Wi-Fi signal bars: no browser lets a web app read them. Shown instead: the delay of each link to this page (measured now) and, where the browser gives one (Chrome-based browsers, Meta Quest Browser), its own network estimate. Safari, Firefox and students on the relay show neither.',
+    'Wi-Fi सिग्नल की डंडियाँ: कोई ब्राउज़र वेब ऐप को इन्हें पढ़ने नहीं देता। इसकी जगह: इस पेज तक हर जुड़ाव की देरी (अभी नापी गई) और, जहाँ ब्राउज़र देता है (Chrome वाले ब्राउज़र, Meta Quest Browser), उसका अपना नेटवर्क अनुमान। Safari, Firefox और रिले वाले विद्यार्थियों के लिए दोनों नहीं।',
+    'Wi-Fi signal bars: koi browser web app ko inhe padhne nahi deta. Iski jagah: is page tak har link ki delay (abhi naapi gayi) aur, jahan browser deta hai (Chrome wale browsers, Meta Quest Browser), uska apna network andaaza. Safari, Firefox aur relay wale students ke liye dono nahi.'),
+  idNote: t3('Device ids are random numbers each app makes for itself: no names, no serial numbers.', 'डिवाइस आईडी हर ऐप का अपना बनाया हुआ रैंडम नंबर है: कोई नाम नहीं, कोई सीरियल नंबर नहीं।', 'Device ID har app ka apna banaya hua random number hai: koi naam nahi, koi serial number nahi.'),
+  usage: t3('Lab use report', 'लैब उपयोग रिपोर्ट', 'Lab use report'), usageCsv: t3('Usage CSV', 'उपयोग CSV', 'Usage CSV'),
+  students: t3('Students', 'विद्यार्थी', 'Students'), totalMin: t3('Total minutes', 'कुल मिनट', 'Total minute'), perApp: t3('Minutes per app', 'हर ऐप में मिनट', 'Har app mein minute'),
+  finishedN: t3('Activities finished', 'पूरी हुई गतिविधियाँ', 'Poori hui activities'), avgMin: t3('Average minutes a student', 'हर विद्यार्थी के औसत मिनट', 'Har student ke average minute'),
+  days: t3('Days', 'दिन', 'Din'), range: t3('Dates', 'तारीख़ें', 'Dates'), kindQ: t3('Kind', 'प्रकार', 'Kind'),
+  noDev: t3('No device has joined yet.', 'अभी कोई डिवाइस नहीं जुड़ा।', 'Abhi koi device nahi juda.'),
+  proof: t3('Kept only in this browser. Roll numbers and device ids only; the names are the ones you typed on this page.', 'सिर्फ़ इसी ब्राउज़र में रखी है। सिर्फ़ रोल नंबर और डिवाइस आईडी; नाम वही जो आपने इस पेज पर लिखे।', 'Sirf isi browser mein rakhi hai. Sirf roll number aur device ID; naam wahi jo aapne is page par likhe.'),
+  K_quest3: t3('Meta Quest 3', 'Meta Quest 3', 'Meta Quest 3'), K_quest3s: t3('Meta Quest 3S', 'Meta Quest 3S', 'Meta Quest 3S'), K_quest2: t3('Meta Quest 2', 'Meta Quest 2', 'Meta Quest 2'), K_questpro: t3('Meta Quest Pro', 'Meta Quest प्रो', 'Meta Quest Pro'),
+  K_quest: t3('Meta Quest', 'Meta Quest', 'Meta Quest'), K_questapp: t3('Quest (Android app)', 'Quest (Android ऐप)', 'Quest (Android app)'), K_pico: t3('Pico headset', 'Pico हेडसेट', 'Pico headset'),
+  K_ios: t3('iPhone / iPad', 'आईफ़ोन / आईपैड', 'iPhone / iPad'), K_phone: t3('Phone', 'फ़ोन', 'Phone'), K_tablet: t3('Tablet', 'टैबलेट', 'Tablet'), K_androidapp: t3('Android app', 'Android ऐप', 'Android app'),
+  K_chromebook: t3('Chromebook', 'क्रोमबुक', 'Chromebook'), K_computer: t3('Computer or panel', 'कंप्यूटर या पैनल', 'Computer ya panel'),
 };
 const SUBJ = { chemistry: t3('Chemistry', 'रसायन', 'Chemistry'), physics: t3('Physics', 'भौतिकी', 'Physics'), biology: t3('Biology', 'जीव विज्ञान', 'Biology'), maths: t3('Maths', 'गणित', 'Maths') };
 const KIND = { journey: t3('Guided journeys', 'गाइडेड यात्राएँ', 'Guided journeys'), lab: t3('Organ lab', 'अंग प्रयोगशाला', 'Organ lab'), sys: t3('Body systems: name the parts', 'शरीर तंत्र: अंगों के नाम', 'Body systems: parts ke naam'), split: t3('Split an organ into its parts', 'अंग को हिस्सों में खोलें', 'Organ ko hisson mein kholo'),
@@ -119,7 +159,8 @@ const titleOf = (id, fallback, app) => {
 };
 
 // ------------------------------------------------------------ live state
-const S = { peer: null, net: 'off', students: new Map(), tab: 'live', live: D.live !== false, frozen: null, locked: false, watching: null, resRange: 'today', inUseTries: 0, removed: {}, appF: '' };
+const S = { peer: null, net: 'off', students: new Map(), tab: 'live', live: D.live !== false, frozen: null, locked: false, watching: null, resRange: 'today', inUseTries: 0, removed: {}, appF: '',
+  board: null, offOnly: false, pingN: 0 }; // (Build 23: the roll number on the classroom board; only the students off track)
 const RH = { ok: null, seq: 0, q: [], fail: 0, gen: 0 }; // the relay
 const cls = () => (D.cur && D.classes[D.cur]) || null;
 const randKey = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -136,7 +177,7 @@ function recode(old) {
   closeLinks(); delete D.classes[old]; const code = newCode(); D.classes[code] = { ...C, created: Date.now(), last: Date.now() }; D.cur = code; S.fresh = code; S.inUseTries = 0;
   save(); host(); render(); toast(t('recoded', { o: old, c: code })); return true;
 }
-function openClass(code) { if (!D.classes[code]) return; closeLinks(); D.cur = code; D.classes[code].last = Date.now(); save(); S.students.clear(); S.frozen = null; S.target = null; host(); render(); }
+function openClass(code) { if (!D.classes[code]) return; if (S.board) boardClose(); closeLinks(); D.cur = code; D.classes[code].last = Date.now(); save(); S.students.clear(); S.frozen = null; S.target = null; host(); render(); }
 function closeLinks() { if (S.peer) { try { S.peer.destroy(); } catch (e) {} S.peer = null; } RH.gen++; RH.ok = null; RH.err = ''; RH.q = []; }
 
 // ------------------------------------------------------------ the class's own peer: students connect to it
@@ -164,7 +205,7 @@ function accept(c) {
   c.on('open', () => {
     let s = S.students.get(roll); const old = s && s.conn; if (old && old !== c) { try { old.close(); } catch (e) {} }
     if (!s) { s = { roll, st: {}, img: null }; S.students.set(roll, s); }
-    Object.assign(s, { conn: c, via: 'p2p', app: APPS.includes(meta.app) ? meta.app : s.app || '', online: true, seen: Date.now(), since: Date.now() });
+    Object.assign(s, { conn: c, via: 'p2p', app: APPS.includes(meta.app) ? meta.app : s.app || '', online: true, seen: Date.now(), since: Date.now(), v: int(meta.v, 0, 99) || 0, rtt: null });
     // (a name sent by an older app version is not kept: names are typed on this page only)
     joined(s);
   });
@@ -174,20 +215,21 @@ function accept(c) {
 }
 // a student has come (either way): the welcome, attendance, and the class activity when they are in its app
 function joined(s) {
-  const C = cls(); if (C) { const a = C.att[s.roll] || (C.att[s.roll] = { first: Date.now(), last: Date.now(), ms: 0 }); a.last = Date.now(); a.app = s.app; a.via = s.via; save(); }
-  send(s, { t: 'welcome', name: (C && C.name) || '', watch: S.watching === s.roll ? 1500 : S.live ? 5000 : 0, big: S.watching === s.roll, frozen: S.frozen });
+  s.gone = false; const C = cls(); if (C) { const a = C.att[s.roll] || (C.att[s.roll] = { first: Date.now(), last: Date.now(), ms: 0 }); a.last = Date.now(); a.app = s.app; a.via = s.via; save(); }
+  send(s, { t: 'welcome', name: (C && C.name) || '', watch: S.board === s.roll ? 700 : S.watching === s.roll ? 1500 : S.live ? 5000 : 0, big: S.board === s.roll ? 2 : S.watching === s.roll, frozen: S.frozen });
   s.waitTarget = !!S.target; refreshStudents(); // (the class activity: once the app has said where it is)
 }
 // the class activity for a student who has just joined: open it, unless the app is there already (a Wi-Fi drop must not
 // restart it); a student in another app is reminded once to open that app
 function followTarget(s) {
-  const T = S.target; if (!T || !s.app || Date.now() - T.at > 3600e3) return;
+  const T = S.target; if (!T || !s.app || T.kind === 'eyes' || Date.now() - T.at > 3600e3) return; // (a talk: the welcome has paused the app already)
+  if (T.kind === 'quiz' && canOpen(s, T.app, T.id)) { if (!(s.st && s.st.quiz && !s.st.quiz.done)) send(s, { t: 'cmd', do: 'quiz', id: T.id, app: T.app }); return; } // (Build 23: a Period Plan's quiz)
   if (s.app === T.app && (s.st || {}).act === T.id) return;
   if (!canOpen(s, T.app, T.id)) { if (s.askedFor === T.at) return; s.askedFor = T.at; }
   sendOpen1(s, T.app, T.id, T.title);
 }
 // a student came or went: only the student cards and the count change (the buttons above them stay, so a click on them is never lost)
-function refreshStudents() { renderCount(); if (S.tab === 'live') { const g = $('#grid'); const ss = shown(); const ord = ss.map((s) => s.roll).join('|'); if (g && g.dataset.ord === ord) for (const s of ss) renderCard(s); else renderTab(); } else if (S.tab === 'att') renderAtt(); }
+function refreshStudents() { renderCount(); if (S.tab === 'live') { const g = $('#grid'); const ss = shown(); const ord = ss.map((s) => s.roll).join('|'); if (g && g.dataset.ord === ord) { for (const s of ss) renderCard(s); renderTrk(); } else renderTab(); } else if (S.tab === 'att') renderAtt(); if (S.board) boardHead(); }
 const typing = () => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.roster != null); };
 function renderAtt() { if (!typing()) renderTab(); } // (a name being typed is never redrawn away)
 function send(s, m) {
@@ -209,21 +251,33 @@ function cleanSt(x) {
   if (!isObj(x)) return {}; const str = (v, k) => (typeof v === 'string' ? v.slice(0, k) : undefined);
   const o = { act: str(x.act, 80), title: str(x.title, 120), mode: str(x.mode, 40), step: int(x.step, 0, 999), of: int(x.of, 0, 999),
     state: typeof x.state === 'string' && /^[a-z]{1,12}$/.test(x.state) ? x.state : undefined, lang: typeof x.lang === 'string' && /^[a-z]{2}$/.test(x.lang) ? x.lang : undefined,
-    vr: !!x.vr, help: !!x.help, frozen: !!x.frozen };
+    vr: !!x.vr, help: !!x.help, frozen: !!x.frozen, idle: int(x.idle, 0, 3600) || undefined, away: int(x.away, 0, 2) || undefined }; // (idle, away: Build 23, direct link only)
   if (isObj(x.batt) && int(x.batt.l, 0, 100) !== undefined) o.batt = { l: int(x.batt.l, 0, 100), c: !!x.batt.c };
   if (isObj(x.quiz)) o.quiz = { i: int(x.quiz.i, 0, 99) || 0, n: int(x.quiz.n, 0, 99) || 0, score: int(x.quiz.score, 0, 99) || 0, done: !!x.quiz.done };
   for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o;
 }
+// Build 23: what an app tells the Devices tab (direct link only): a random id it made for itself, the kind of device, the
+// version it has saved, how much of it is saved, the browser's own network estimate. Each field of its kind, or dropped.
+const tokOf = (v, re) => (typeof v === 'string' && re.test(v) ? v : undefined);
+function cleanInfo(x) {
+  if (!isObj(x)) return {}; const n = isObj(x.net) ? x.net : null;
+  const o = { dev: tokOf(x.dev, /^[a-z0-9]{10}$/), kind: tokOf(x.kind, /^[a-z0-9]{1,12}$/), ver: tokOf(x.ver, /^[a-z0-9]{2,16}-[a-f0-9]{6,16}$/), saved: int(x.saved, 0, 100),
+    net: n ? { t: tokOf(n.t, /^[a-z]{1,12}$/), e: tokOf(n.e, /^[a-z0-9-]{1,8}$/), d: typeof n.d === 'number' && Number.isFinite(n.d) ? Math.max(0, Math.min(10000, Math.round(n.d * 10) / 10)) : undefined, r: int(n.r, 0, 60000) } : undefined };
+  if (o.net) { for (const k of Object.keys(o.net)) if (o.net[k] === undefined) delete o.net[k]; if (!Object.keys(o.net).length) delete o.net; }
+  for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o;
+}
 function handle(s, m) {
   if (!isObj(m)) return; s.seen = Date.now(); const C = cls(); const roll = s.roll;
-  if (m.t === 'hello') { if (APPS.includes(m.app)) { if (s.app !== m.app) s.waitTarget = !!S.target; s.app = m.app; } s.sub = typeof m.sub === 'string' && /^[a-z]{1,12}$/.test(m.sub) ? m.sub : ''; renderCard(s); }
+  if (m.t === 'hello') { if (APPS.includes(m.app)) { if (s.app !== m.app) s.waitTarget = !!S.target; s.app = m.app; } s.sub = typeof m.sub === 'string' && /^[a-z]{1,12}$/.test(m.sub) ? m.sub : ''; s.v = int(m.v, 0, 99) || s.v || 0; renderCard(s); }
+  else if (m.t === 'info') { s.info = cleanInfo(m); const a = C && C.att[roll]; if (a) { for (const k of ['dev', 'kind', 'ver']) if (s.info[k]) a[k] = s.info[k]; save(); } if (S.tab === 'dev') renderTab(); }
+  else if (m.t === 'pong') { if (s.ping && m.n === s.ping.n) { const ms = Date.now() - s.ping.at; s.rtt = s.rtt == null ? ms : Math.round(s.rtt * 0.6 + ms * 0.4); s.ping = null; if (S.tab === 'dev') renderTab(); } }
   else if (m.t === 'st') { const was = !!(s.st && s.st.help); s.st = cleanSt(m.s); if (s.st.help && !was) { beep(); toast(`✋ ${t('roll')} ${roll}${nameOf(roll) ? ' · ' + nameOf(roll) : ''} ${t('wantsHelp')}`); }
-    if (s.waitTarget) { s.waitTarget = false; followTarget(s); } if (!!s.st.help !== was && S.tab === 'live') renderTab(); else renderCard(s); renderCount(); } // (a raised hand moves the card to the front)
-  else if (m.t === 'snap') { if (okImg(m.img)) { s.img = m.img; s.imgAt = Date.now(); renderThumb(s); if (S.watching === roll) { const b = $('#bigimg'); if (b) b.src = m.img; } } }
+    if (s.waitTarget) { s.waitTarget = false; followTarget(s); } if (!!s.st.help !== was && S.tab === 'live') renderTab(); else { renderCard(s); renderTrk(); } renderCount(); if (S.board === roll) boardHead(); } // (a raised hand moves the card to the front)
+  else if (m.t === 'snap') { if (okImg(m.img)) { s.img = m.img; s.imgAt = Date.now(); renderThumb(s); if (S.watching === roll) { const b = $('#bigimg'); if (b) b.src = m.img; } if (S.board === roll) boardPic(s); } }
   else if (m.t === 'res' && isObj(m.r) && C) { const r = sanitize(m.r, roll, s.app); if (!r.rid) return; // (checked first: the copy kept, shown and confirmed is the clean one)
     const had = C.results.find((x) => x.rid === r.rid); if (!had) { C.results.push(r); save(); if (S.tab === 'results') renderTab(); } send(s, { t: 'ack', rid: r.rid }); s.lastRes = had || r; renderCard(s); }
   else if (m.t === 'ask' && C && typeof m.q === 'string') { (C.asks || (C.asks = [])).push({ roll, q: m.q.slice(0, 300), found: !!m.found, at: Date.now() }); if (C.asks.length > 500) C.asks = C.asks.slice(-500); save(); if (S.tab === 'results') renderTab(); }
-  else if (m.t === 'bye') { s.online = false; tickAtt(s); refreshStudents(); }
+  else if (m.t === 'bye') { s.online = false; s.gone = true; tickAtt(s); refreshStudents(); }
 }
 function sanitize(r, roll, app) {
   const n = (x, hi = 1e6) => int(typeof x === 'string' && x.trim() !== '' ? +x : x, 0, hi) || 0; const str = (x, k = 400) => (typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, k) : '');
@@ -232,12 +286,21 @@ function sanitize(r, roll, app) {
     stars: r.stars != null ? n(r.stars, 3) : undefined,
     items: Array.isArray(r.items) ? r.items.filter(isObj).slice(0, 40).map((i) => ({ q: str(i.q), pick: str(i.pick), right: str(i.right), ok: !!i.ok, lq: i.lq ? str(i.lq) : undefined, lpick: i.lpick ? str(i.lpick) : undefined, lright: i.lright ? str(i.lright) : undefined })) : [] };
 }
-function tickAtt(s) { const C = cls(); if (!C || !s.since) return; const a = C.att[s.roll] || (C.att[s.roll] = { first: s.since, last: Date.now(), ms: 0 }); a.ms += Date.now() - s.since; a.last = Date.now(); s.since = 0; save(); }
+// time in the class (Build 23: also per app, in VR and per day, for the lab use report; older saved classes have only ms)
+const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function addTime(a, s, ms, now) {
+  if (!(ms > 0)) return; a.ms = (a.ms || 0) + ms; a.last = now; const vr = !!(s.st && s.st.vr);
+  if (s.app) (a.apps || (a.apps = {}))[s.app] = (a.apps[s.app] || 0) + ms; if (vr) a.vr = (a.vr || 0) + ms;
+  const dk = dayKey(now), d = (a.days || (a.days = {}))[dk] || (a.days[dk] = [0, 0, {}]); d[0] += ms; if (vr) d[1] += ms; if (s.app) { d[2] = d[2] || {}; d[2][s.app] = (d[2][s.app] || 0) + ms; }
+}
+function tickAtt(s) { const C = cls(); if (!C || !s.since) return; const now = Date.now(); const a = C.att[s.roll] || (C.att[s.roll] = { first: s.since, last: now, ms: 0 }); addTime(a, s, now - s.since, now); s.since = 0; save(); }
 setInterval(() => { const C = cls(); if (!C) return; const now = Date.now();
-  for (const s of S.students.values()) if (s.online && s.since) { const a = C.att[s.roll]; if (a) { a.ms += now - s.since; a.last = now; } s.since = now;
+  for (const s of S.students.values()) if (s.online && s.since) { const a = C.att[s.roll]; if (a) addTime(a, s, now - s.since, now); s.since = now;
     // silent for 1.5 minutes: the direct link is dead even if it looks open (its close may never come): the student is away
     if (s.via === 'p2p' && now - s.seen > 90000) { const c = s.conn; s.conn = null; s.online = false; tickAtt(s); if (c) { try { c.close(); } catch (e) {} } } }
-  save(); renderCount(); if (S.tab === 'live') refreshStudents(); if (S.tab === 'att') renderAtt(); }, 10000);
+  save(); renderCount(); if (S.tab === 'live') refreshStudents(); if (S.tab === 'att') renderAtt(); else if (S.tab === 'dev') renderTab(); }, 10000);
+// Build 23: the delay of each direct link (a ping every 15 s; an app of Build 23 or later answers at once, an older one never)
+setInterval(() => { for (const s of S.students.values()) if (s.online && s.via === 'p2p' && s.conn && s.conn.open) { s.ping = { n: ++S.pingN, at: Date.now() }; send(s, { t: 'ping', n: s.ping.n }); } }, 15000);
 const online = () => [...S.students.values()].filter((s) => s.online && (s.via === 'relay' || (s.conn && s.conn.open)));
 const nameOf = (roll) => { const C = cls(); return (C && C.roster[roll]) || ''; };
 // to everyone: each direct link gets it; the relay keeps one copy for all its students ("*"), however many there are
@@ -246,7 +309,7 @@ function broadcast(m, filter) {
   const x = nr ? relayDown(m) : null; if (x) { relayQ('*', x); n += nr; } return n;
 }
 function relayQ(to, m) { RH.q.push({ to, m }); if (RH.q.length > 1000) RH.q.splice(0, RH.q.length - 1000); kickRelay(); }
-function setLive(on) { S.live = on; D.live = on; save(); broadcast({ t: 'watch', every: on ? 5000 : 0 }, (s) => s.roll !== S.watching); render(); }
+function setLive(on) { S.live = on; D.live = on; save(); broadcast({ t: 'watch', every: on ? 5000 : 0 }, (s) => s.roll !== S.watching && s.roll !== S.board); render(); }
 
 // ------------------------------------------------------------ the relay (only when the DUET STEM relay is there)
 async function relayOpen(code, keepQ) {
@@ -307,17 +370,19 @@ function render() {
     <div class="controls">
       <button class="btn ${S.frozen ? 'on' : ''}" data-a="eyes">${S.frozen ? '▶ ' + esc(t('resume')) : '👀 ' + esc(t('eyes'))}</button>
       <button class="btn pri" data-a="send">📤 ${esc(t('send'))}</button>
+      <button class="btn" data-a="plan">⏱ ${esc(PLAN.word('plans'))}</button>
       <button class="btn" data-a="quiz">📝 ${esc(t('quiz'))}</button>
       <button class="btn" data-a="msg">💬 ${esc(t('msg'))}</button>
       <button class="btn" data-a="lang">🌐 ${esc(t('lang'))}</button>
       <button class="btn ${S.live ? 'on' : ''}" data-a="screens">🖼 ${esc(t('screens'))}</button>
+      <button class="btn" data-a="board">📺 ${esc(t('boardS'))}</button>
       <button class="btn ${S.locked ? 'on' : ''}" data-a="lock">🔒 ${esc(t('lock'))}</button>
       <button class="btn bad" data-a="end">⏹ ${esc(t('end'))}</button>
     </div>
-    <div id="target"></div>
-    <nav class="tabs"><button data-tab="live" class="${S.tab === 'live' ? 'on' : ''}">${esc(t('live'))}</button><button data-tab="results" class="${S.tab === 'results' ? 'on' : ''}">${esc(t('results'))}</button><button data-tab="att" class="${S.tab === 'att' ? 'on' : ''}">${esc(t('att'))}</button></nav>
+    <div id="run"></div><div id="target"></div>
+    <nav class="tabs"><button data-tab="live" class="${S.tab === 'live' ? 'on' : ''}">${esc(t('live'))}</button><button data-tab="results" class="${S.tab === 'results' ? 'on' : ''}">${esc(t('results'))}</button><button data-tab="att" class="${S.tab === 'att' ? 'on' : ''}">${esc(t('att'))}</button><button data-tab="dev" class="${S.tab === 'dev' ? 'on' : ''}">${esc(t('devs'))}</button></nav>
     <div id="tab"></div>`;
-  renderNet(); renderCount(); renderTarget(); renderTab();
+  renderNet(); renderCount(); PLAN.renderRun(); renderTarget(); renderTab();
 }
 function setupHTML() {
   const old = Object.entries(D.classes).sort((a, b) => b[1].last - a[1].last).slice(0, 12);
@@ -337,20 +402,20 @@ function renderCount() {
 }
 function renderTarget() {
   const el = $('#target'); if (!el) return; const T = S.target;
-  el.innerHTML = T ? `<div class="target"><span>📌 <b>${esc(t('target'))}:</b> ${ICON[T.app]} ${esc(appName(T.app))} · ${esc(titleOf(T.id, T.title, T.app))} <small>(${esc(t('targetSub'))})</small></span><button class="btn sm" data-a="untarget">✕ ${esc(t('clear'))}</button></div>` : '';
+  el.innerHTML = T ? `<div class="target"><span>📌 <b>${esc(t('target'))}:</b> ${T.kind === 'eyes' ? '👀 ' + esc(T.title) : `${T.kind === 'quiz' ? '📝 ' : ''}${ICON[T.app]} ${esc(appName(T.app))} · ${esc(titleOf(T.id, T.title, T.app))} <small>(${esc(t('targetSub'))})</small>`}</span><button class="btn sm" data-a="untarget">✕ ${esc(t('clear'))}</button></div>` : '';
 }
-function renderTab() { const el = $('#tab'); if (!el) return; if (S.tab === 'live') { el.innerHTML = liveHTML(); const g = $('#grid'); if (g) g.dataset.ord = shown().map((s) => s.roll).join('|'); } else if (S.tab === 'results') el.innerHTML = resultsHTML(); else el.innerHTML = attHTML(); }
+function renderTab() { const el = $('#tab'); if (!el) return; if (S.tab === 'live') { el.innerHTML = liveHTML(); const g = $('#grid'); if (g) g.dataset.ord = shown().map((s) => s.roll).join('|'); } else if (S.tab === 'results') el.innerHTML = resultsHTML(); else if (S.tab === 'dev') { loadLatest(); el.innerHTML = devHTML(); } else el.innerHTML = attHTML(); }
 const byRoll = (a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0) || String(a).localeCompare(String(b));
 // raised hands first, then by roll number; only the app chosen above the cards (all when none)
 const hand = (s) => !!(s.online && s.st && s.st.help);
 const sorted = () => [...S.students.values()].sort((a, b) => hand(b) - hand(a) || byRoll(a.roll, b.roll));
-const shown = () => sorted().filter((s) => !S.appF || s.app === S.appF);
+const shown = () => sorted().filter((s) => (!S.appF || s.app === S.appF) && (!S.offOnly || offTrack(s)));
 function liveHTML() {
   const all = [...S.students.values()]; if (!all.length) return `<div class="empty">${esc(t('none'))}</div>`;
   const n = {}; for (const s of all) if (s.app) n[s.app] = (n[s.app] || 0) + 1; if (S.appF && !n[S.appF]) S.appF = '';
   const hands = all.filter(hand).length; const apps = APPS.filter((a) => n[a]);
   const bar = `<div class="row filt">${apps.length > 1 ? `<div class="seg" role="group" aria-label="${esc(t('app'))}"><button data-a="appf" data-v="" class="${S.appF ? '' : 'on'}">${esc(t('all'))} ${all.length}</button>${apps.map((a) => `<button data-a="appf" data-v="${a}" class="${S.appF === a ? 'on' : ''}" aria-label="${esc(appName(a))} ${n[a]}">${ICON[a]} ${n[a]}</button>`).join('')}</div>` : ''}${hands ? `<button class="btn sm warn" data-a="lowerall">✋ ${esc(t('lowerAll'))} (${hands})</button>` : ''}</div>`;
-  const ss = shown(); return bar + `<div class="grid" id="grid">${ss.map(cardHTML).join('')}</div>`;
+  const ss = shown(); return bar + `<div id="trk">${trkHTML()}</div><div class="grid" id="grid">${ss.map(cardHTML).join('')}</div>`;
 }
 function stLine(s) {
   const st = s.st || {}; if (!s.online) return t('left') + ' · ' + ago(s.seen);
@@ -359,14 +424,15 @@ function stLine(s) {
 }
 const ago = (ts) => { const s = Math.round((Date.now() - (ts || 0)) / 1000); return s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
 function cardHTML(s) {
-  const st = s.st || {}; const qz = st.quiz; const nm = nameOf(s.roll); const lr = s.lastRes; const who = `${t('roll')} ${s.roll}`;
-  return `<article class="card ${st.help ? 'help' : ''} ${s.online ? '' : 'off'}" data-roll="${esc(s.roll)}">
+  const st = s.st || {}; const qz = st.quiz; const nm = nameOf(s.roll); const lr = s.lastRes; const who = `${t('roll')} ${s.roll}`; const why = offTrack(s);
+  return `<article class="card ${st.help ? 'help' : ''} ${s.online ? '' : 'off'} ${why ? 'offtrk' : ''}" data-roll="${esc(s.roll)}">
     <div class="thumb">${okImg(s.img) && s.via !== 'relay' ? `<img src="${esc(s.img)}" alt="">` : `<span>${ICON[s.app] || '👤'}</span>`}<span class="b">${ICON[s.app] || ''} ${st.vr ? 'VR' : esc(t('screen'))}</span>${st.batt ? `<span class="b bt${st.batt.l < 20 && !st.batt.c ? ' low' : ''}"${st.batt.l < 20 && !st.batt.c ? ` title="${esc(t('lowBatt'))}"` : ''}>${st.batt.c ? '⚡' : '🔋'} ${esc(st.batt.l)}%</span>` : ''}${s.via === 'relay' ? `<span class="b rl">⇄ ${esc(t('relay'))}</span>` : ''}${st.help ? '<span class="hand">✋</span>' : ''}${st.frozen ? '<span class="frz">👀</span>' : ''}</div>
     <div class="ci"><div class="who"><i></i>${esc(t('roll'))} ${esc(s.roll)}<span class="nm">${esc(nm)}</span></div>
       <div class="ap">${esc(appName(s.app))}${s.sub && s.sub !== s.app && s.sub !== 'science' ? ' · ' + esc(L2(SUBJ[s.sub]) || s.sub) : ''}</div>
       <div class="act">${esc(st.act ? titleOf(st.act, st.title, s.app) : st.title || '')}</div><div class="st">${esc(stLine(s))}</div>
+      ${why ? `<div class="trk">⚠ ${esc(whyText(s, why))}</div>` : ''}
       ${qz ? `<div class="qz">📝 ${esc(qz.done ? t('quizD', { s: qz.score, n: qz.n }) : t('quizP', { i: Math.min(qz.i + 1, qz.n), n: qz.n, s: qz.score }))}</div>` : lr ? `<div class="qz" style="color:var(--mute)">${lr.kind === 'quiz' ? '📝' : '✓'} ${esc(titleOf(lr.id, lr.title, lr.app || s.app))}: ${esc(scTxt(lr))}</div>` : ''}</div>
-    <div class="ca">${st.help ? `<button class="btn sm warn" data-a="lower">✋ ${esc(t('lower'))}</button>` : ''}<button class="btn sm" data-a="watch" ${s.online && s.via !== 'relay' ? '' : 'disabled'} title="${esc(t('watch'))}">👁 ${esc(t('watch'))}</button><button class="btn sm" data-a="msg1" ${s.online ? '' : 'disabled'} title="${esc(t('msg'))}" aria-label="${esc(t('msg'))} · ${esc(who)}">💬</button><button class="btn sm" data-a="send1" ${s.online ? '' : 'disabled'} title="${esc(t('send'))}" aria-label="${esc(t('send'))} · ${esc(who)}">📤</button>${QUIZ_APPS.includes(s.app) ? `<button class="btn sm" data-a="quiz1" ${s.online ? '' : 'disabled'} title="${esc(t('quiz'))}" aria-label="${esc(t('quiz'))} · ${esc(who)}">📝</button>` : ''}${s.online ? `<button class="btn sm" data-a="remove" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))} · ${esc(who)}">⏏</button>` : `<button class="btn sm bad" data-a="forget" title="${esc(t('forget'))}" aria-label="${esc(t('forget'))} · ${esc(who)}">✕</button>`}</div></article>`;
+    <div class="ca">${st.help ? `<button class="btn sm warn" data-a="lower">✋ ${esc(t('lower'))}</button>` : ''}${canBack(s, why) ? `<button class="btn sm pri" data-a="back1" title="${esc(t('back1'))}" aria-label="${esc(t('back1'))} · ${esc(who)}">↩ ${esc(t('back1'))}</button>` : ''}<button class="btn sm" data-a="watch" ${s.online && s.via !== 'relay' ? '' : 'disabled'} title="${esc(t('watch'))}">👁 ${esc(t('watch'))}</button><button class="btn sm" data-a="board1" ${s.online && s.via !== 'relay' ? '' : 'disabled'} title="${esc(s.via === 'relay' ? t('boardOff') : t('board'))}" aria-label="${esc(t('board'))} · ${esc(who)}">📺</button><button class="btn sm" data-a="msg1" ${s.online ? '' : 'disabled'} title="${esc(t('msg'))}" aria-label="${esc(t('msg'))} · ${esc(who)}">💬</button><button class="btn sm" data-a="send1" ${s.online ? '' : 'disabled'} title="${esc(t('send'))}" aria-label="${esc(t('send'))} · ${esc(who)}">📤</button>${QUIZ_APPS.includes(s.app) ? `<button class="btn sm" data-a="quiz1" ${s.online ? '' : 'disabled'} title="${esc(t('quiz'))}" aria-label="${esc(t('quiz'))} · ${esc(who)}">📝</button>` : ''}${s.online ? `<button class="btn sm" data-a="remove" title="${esc(t('remove'))}" aria-label="${esc(t('remove'))} · ${esc(who)}">⏏</button>` : `<button class="btn sm bad" data-a="forget" title="${esc(t('forget'))}" aria-label="${esc(t('forget'))} · ${esc(who)}">✕</button>`}</div></article>`;
 }
 // a card is patched part by part, and only where its text changed: a button being pressed is never replaced under the pointer
 function renderCard(s) {
@@ -417,8 +483,194 @@ function attHTML() {
 function csv() {
   const rows = [['date', 'time', 'class', 'code', 'roll', 'name', 'app', 'kind', 'id', 'title', 'score', 'total', 'percent', 'stars', 'seconds', 'language']];
   const C = cls(); for (const r of resList()) { const d = new Date(r.at); rows.push([d.toLocaleDateString(), d.toLocaleTimeString(), C.name || '', D.cur, r.roll, nameOf(r.roll), r.app, r.kind, r.id, titleOf(r.id, r.title, r.app), r.kind === 'quiz' ? r.score : r.done, r.kind === 'quiz' ? r.total : r.steps, Math.round(pct(r) * 100), r.stars ?? '', r.secs, r.lang]); }
-  const txt = '﻿' + rows.map((r) => r.map((x) => { const s = String(x ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })); a.download = `duet-class-${D.cur}-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  download(`duet-class-${D.cur}-${new Date().toISOString().slice(0, 10)}.csv`, rows); // (Build 23: a cell that starts like a formula is kept as text)
+}
+
+// ------------------------------------------------------------ Build 23: On track – who is not in the class activity
+// The class activity is what "Send to activity" or the running Period Plan chose (S.target). A student is off track when
+// in another app, somewhere else in the app, not touching anything for 2 minutes, with the app in the background or the
+// headset off the face (those two: direct link only), or when the app has gone silent (headset off or asleep).
+const SIGNAL_MS = 25000;
+function offTrack(s) {
+  const st = s.st || {}; if (!s.online) return s.gone ? 'gone' : 'sleep';
+  if (s.via === 'p2p' && Date.now() - (s.seen || 0) > SIGNAL_MS) return 'sleep';
+  if (!s.app || st.frozen) return '';
+  if (st.away) return 'away';
+  const T = S.target;
+  if (T && T.kind !== 'eyes' && Date.now() - T.at < 3600e3) {
+    if (T.app !== s.app && !canOpen(s, T.app, T.id)) return 'app';
+    const base = String(T.id || '').replace(/^ch:/, '');
+    if (T.kind === 'quiz' ? !(st.quiz && !st.quiz.done) && st.act !== base : base && st.act !== base) return 'act';
+  }
+  if ((st.idle || 0) >= 120) return 'idle';
+  return '';
+}
+function whyText(s, why) {
+  if (why === 'app') return t('trkApp', { a: appName(s.app) }); if (why === 'act') return t('trkAct'); if (why === 'idle') return t('trkIdle', { m: Math.floor(((s.st || {}).idle || 0) / 60) });
+  if (why === 'away') return t('trkAway'); if (why === 'sleep') return t('trkSleep'); return t('left');
+}
+// a student off track who can be reached: brought back to the class activity, or (in the right place but idle or in the
+// background) asked to come back – that call goes on the direct link only, an older app simply ignores it
+const canBack = (s, why) => !!why && s.online && why !== 'sleep' && why !== 'gone' && ((why === 'app' || why === 'act') ? !!S.target : s.via === 'p2p');
+function bringBack(s) {
+  const why = offTrack(s); if (!canBack(s, why)) return ''; const T = S.target;
+  if (T && (why === 'app' || why === 'act')) {
+    if (T.kind === 'quiz' && canOpen(s, T.app, T.id)) return send(s, { t: 'cmd', do: 'quiz', id: T.id, app: T.app }) ? 'open' : '';
+    return sendOpen1(s, T.app, T.id, T.title);
+  }
+  return send(s, { t: 'cmd', do: 'nudge' }) ? 'nudge' : '';
+}
+function bringAll() {
+  let n = 0, m = 0, k = 0; for (const s of S.students.values()) { const r = bringBack(s); if (r === 'open') n++; else if (r === 'ask') m++; else if (r === 'nudge') k++; }
+  if (!n && !m && !k) toast(t('nobody')); else toast([n ? t('backN', { n }) : '', m ? t('askedApp', { m, a: appName(S.target && S.target.app) }) : '', k ? t('nudge', { n: k }) : ''].filter(Boolean).join(' · '));
+  refreshStudents();
+}
+function trkHTML() {
+  const all = [...S.students.values()]; if (!all.length) return '';
+  let on = 0; const off = []; for (const s of all) { const w = offTrack(s); if (w) off.push([s, w]); else if (s.online) on++; }
+  if (!S.target && !off.length) return '';
+  const relay = all.some((s) => s.online && s.via === 'relay'); const any = off.some(([s, w]) => canBack(s, w));
+  return `<div class="trkbar" role="status"><span class="ok">✓ ${esc(t('onT', { n: on }))}</span>${off.length ? `<span class="bad">⚠ ${esc(t('offT', { n: off.length }))}</span>` : `<span class="mute">${esc(t('trkNone'))}</span>`}
+    <button class="btn sm ${S.offOnly ? 'on' : ''}" data-a="offonly" aria-pressed="${S.offOnly}">${esc(t('offOnly'))}</button>${any ? `<button class="btn sm pri" data-a="allback">↩ ${esc(t('allBack'))}</button>` : ''}
+    ${off.some(([, w]) => w === 'sleep') ? `<small class="mute">${esc(t('trkWake'))}</small>` : ''}${relay ? `<small class="mute">⇄ ${esc(t('trkRelay'))}</small>` : ''}</div>`;
+}
+function renderTrk() { const el = $('#trk'); if (!el || S.tab !== 'live') return; const h = trkHTML(); if (el.innerHTML !== h && !el.contains(document.activeElement)) el.innerHTML = h; else if (el.innerHTML !== h) { const keep = document.activeElement && document.activeElement.dataset.a; el.innerHTML = h; const b = keep && el.querySelector(`[data-a="${keep}"]`); if (b) b.focus(); } }
+
+// ------------------------------------------------------------ Build 23: one headset on the classroom board
+// The live picture of one roll number, as large as the screen (a 65"/75" panel), faster than the small pictures (every
+// 0.7 s instead of 5 s; up to 640×360, each picture still under 16 000 characters). Direct link only: the relay never
+// carries a picture. The board shows the roll number, the app and the activity – never a name.
+const boardList = () => sorted().filter((s) => s.online && s.via === 'p2p' && s.conn && s.conn.open);
+function watchBack(roll) { const s = S.students.get(roll); if (s) send(s, { t: 'watch', every: S.watching === roll ? 1500 : S.live ? 5000 : 0, big: S.watching === roll }); }
+function boardOpen(roll) {
+  const list = boardList(); if (!roll) roll = (list[0] || {}).roll; const s = roll && S.students.get(roll);
+  if (!s) { toast(t('boardNone')); return; } if (s.via === 'relay') { toast(t('boardOff')); return; }
+  if (S.board && S.board !== roll) watchBack(S.board);
+  S.board = roll; S.boardF = { n: 0, t0: Date.now(), last: 0, max: 0 }; send(s, { t: 'watch', every: 700, big: 2 });
+  let el = $('#board');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'board'; el.className = 'board'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el);
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (!b) return; const a = b.dataset.b; if (a === 'close') boardClose(); else if (a === 'prev' || a === 'next') boardStep(a === 'next' ? 1 : -1); else if (a === 'cycle') { S.boardCycle = !S.boardCycle; boardHead(); } });
+    try { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* not allowed here */ }
+  }
+  el.innerHTML = `<div class="bh"><div class="bw" id="bwho"></div><div class="bt" id="bwhat"></div><div class="br" id="brate"></div>
+    <div class="bb"><button class="btn" data-b="prev" aria-label="${esc(t('prev'))}" title="${esc(t('prev'))}">◀</button><button class="btn" data-b="next" aria-label="${esc(t('next'))}" title="${esc(t('next'))}">▶</button><button class="btn" data-b="cycle" id="bcyc" aria-pressed="false">⟳ ${esc(t('cycle'))}</button><button class="btn" data-b="close" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">✕</button></div></div>
+    <div class="bimg"><img id="boardimg" alt=""><p id="bwait">${esc(t('boardWait'))}</p></div>`;
+  if (okImg(s.img)) boardPic(s, true); boardHead();
+}
+function boardPic(s, first) {
+  const im = $('#boardimg'); if (!im) return; im.src = s.img; const w = $('#bwait'); if (w) w.hidden = true;
+  if (first) return; const F = S.boardF; F.n++; F.last = Date.now(); F.max = Math.max(F.max, s.img.length); boardHead();
+}
+function boardHead() {
+  const s = S.board && S.students.get(S.board); if (!s || !$('#board')) return; const st = s.st || {};
+  const who = $('#bwho'), what = $('#bwhat'), rate = $('#brate'), cy = $('#bcyc');
+  if (who) who.textContent = `${t('roll')} ${s.roll}`; // (the roll number only: the board is seen by the whole class)
+  if (what) what.textContent = `${ICON[s.app] || ''} ${appName(s.app)} · ${titleOf(st.act, st.title, s.app) || ''} · ${s.online ? stLine(s) : t('trkSleep')}`;
+  const F = S.boardF || { n: 0, t0: Date.now() }; const secs = Math.max(1, (Date.now() - F.t0) / 1000);
+  if (rate) rate.textContent = F.n > 1 ? t('perSec', { n: (F.n / secs).toFixed(1) }) + ` · ≤ ${Math.round((F.max || 0) / 1000)}k` + (s.v && s.v < 3 ? ' · ' + t('oldApp') : '') : '';
+  if (cy) { cy.classList.toggle('on', !!S.boardCycle); cy.setAttribute('aria-pressed', String(!!S.boardCycle)); }
+}
+function boardStep(d) { const list = boardList(); if (!list.length) return; const i = list.findIndex((x) => x.roll === S.board); boardOpen(list[(i + d + list.length) % list.length].roll); }
+function boardClose() {
+  const r = S.board; S.board = null; S.boardCycle = false; if (r) watchBack(r); const el = $('#board'); if (el) el.remove();
+  try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* none */ }
+}
+setInterval(() => { if (!S.board) return; if (S.boardCycle && Date.now() - S.boardF.t0 > 20000) boardStep(1); else boardHead(); }, 1000);
+document.addEventListener('keydown', (e) => { if (!S.board) return; if (e.key === 'Escape') boardClose(); else if (e.key === 'ArrowRight') boardStep(1); else if (e.key === 'ArrowLeft') boardStep(-1); });
+
+// ------------------------------------------------------------ Build 23: the Devices tab and the lab use report
+// Each device of the class: its kind, a random id the app made for itself (never a name or a serial number), the app and
+// whether it has the newest version saved, battery, the link (direct with its delay, or relay), VR or screen, the minutes
+// in this class. The newest versions come from the website itself (the first bytes of each app's offline list).
+const VER_DIR = { sl360: 'science', ml360: 'maths', pl360: 'physics', cl360: 'chemistry', bl360: 'biology', hb360: 'body', dsim: 'drone', rl360: 'robotics', solarsystem: 'space' };
+const LATEST = {}; let latestAt = 0;
+function loadLatest() {
+  if (Date.now() - latestAt < 300000) return; latestAt = Date.now();
+  for (const [pre, dir] of Object.entries(VER_DIR)) {
+    fetch(dir === 'space' ? '../space/sw.js' : `../${dir}/offline.json`, { cache: 'no-cache', headers: { Range: 'bytes=0-1023' } }).then((r) => (r.ok ? r.text() : '')).then((tx) => {
+      const m = tx.slice(0, 4096).match(dir === 'space' ? /const VERSION="([a-z0-9]{2,16}-[a-f0-9]{6,16})"/ : /"v":"([a-z0-9]{2,16}-[a-f0-9]{6,16})"/);
+      if (m && LATEST[pre] !== m[1]) { LATEST[pre] = m[1]; if (S.tab === 'dev') renderTab(); }
+    }).catch(() => {});
+  }
+}
+// k: ok · wait (a newer version is published) · old (an app from before Build 23) · save (still saving for offline) · unk
+function verState(v, ver, saved) {
+  if (v && v < 3) return { k: 'old', txt: t('updOld') };
+  if (!ver) return { k: 'unk', txt: t('unknownV') };
+  const latest = LATEST[ver.split('-')[0]];
+  if (latest && latest !== ver) return { k: 'wait', txt: t('updWait') };
+  if (saved != null && saved < 100) return { k: 'save', txt: t('saving', { n: saved }) };
+  return { k: latest ? 'ok' : 'unk', txt: latest ? t('upToDate') : ver };
+}
+function devRows() {
+  const C = cls(); if (!C) return []; const rolls = new Set([...Object.keys(C.att), ...S.students.keys()]);
+  return [...rolls].sort(byRoll).map((roll) => {
+    const a = C.att[roll] || {}, s = S.students.get(roll), info = (s && s.info) || {};
+    const ms = (a.ms || 0) + (s && s.online && s.since ? Date.now() - s.since : 0);
+    return { roll, s, a, dev: info.dev || a.dev || '', kind: info.kind || a.kind || '', ver: info.ver || a.ver || '', saved: info.saved, v: (s && s.v) || 0, app: (s && s.app) || a.app || '', ms, vr: a.vr || 0, net: info.net, online: !!(s && s.online) };
+  });
+}
+const kindName = (k) => (k && W['K_' + k] ? t('K_' + k) : '');
+function netTxt(r) {
+  const s = r.s; if (!s || !s.online) return ''; if (s.via === 'relay') return '⇄ ' + t('relay');
+  const n = r.net; const est = n ? [n.t, n.e, n.d != null ? n.d + ' Mb/s' : ''].filter(Boolean).join(' ') : '';
+  return `${t('direct')}${s.rtt != null ? ' · ' + t('delay', { n: s.rtt }) : ''}${est ? ` · ${t('est')}: ${est}` : ''}`;
+}
+function devHTML() {
+  const rows = devRows(); if (!rows.length) return `<div class="empty">${esc(t('noDev'))}</div>`;
+  const vs = rows.map((r) => verState(r.v, r.ver, r.saved)); const upd = vs.filter((v) => v.k === 'old' || v.k === 'wait').length;
+  const low = rows.filter((r) => r.online && r.s.st && r.s.st.batt && r.s.st.batt.l < 20 && !r.s.st.batt.c).length;
+  const ndev = new Set(rows.map((r) => r.dev || 'roll:' + r.roll)).size;
+  const head = `<div class="row noprint"><div class="seg" id="range"><button data-r="today" class="${S.resRange === 'today' ? 'on' : ''}">${esc(t('today'))}</button><button data-r="all" class="${S.resRange === 'all' ? 'on' : ''}">${esc(t('allTime'))}</button></div>
+    <span class="chip">📱 ${esc(t('devN', { n: ndev }))}</span>${upd ? `<span class="chip warn">⬆ ${esc(t('updN', { n: upd }))}</span>` : ''}${low ? `<span class="chip bad">🔋 ${esc(t('lowN', { n: low }))}</span>` : ''}
+    <button class="btn sm" data-a="ucsv">⬇ ${esc(t('usageCsv'))}</button><button class="btn sm" data-a="uprint">🖨 ${esc(t('usage'))}</button></div>`;
+  const tbl = `<div class="mx noprint"><table class="devt"><thead><tr><th>${esc(t('roll'))}</th><th>${esc(t('devT'))}</th><th>${esc(t('app'))}</th><th>${esc(t('ver'))}</th><th>${esc(t('batt'))}</th><th>${esc(t('net'))}</th><th>VR</th><th>${esc(t('used'))}</th><th>${esc(t('lastSeen'))}</th></tr></thead><tbody>
+    ${rows.map((r, i) => { const st = (r.s && r.s.st) || {}, b = r.online && st.batt, v = vs[i];
+      return `<tr class="${r.online ? '' : 'off'}" data-roll="${esc(r.roll)}"><td><b>${esc(r.roll)}</b></td><td>${esc(kindName(r.kind))}${r.dev ? ` <code title="${esc(t('idNote'))}">#${esc(r.dev.slice(-4))}</code>` : ''}</td><td>${ICON[r.app] || ''} ${esc(appName(r.app))}</td>
+        <td><span class="vs ${v.k}" title="${esc(v.k === 'old' || v.k === 'wait' ? t('updStore') : r.ver)}">${esc(v.txt)}</span></td>
+        <td>${b ? `<span class="${b.l < 20 && !b.c ? 'lowb' : ''}">${b.c ? '⚡' : '🔋'} ${esc(b.l)}%</span>` : ''}</td><td class="nt">${esc(netTxt(r))}</td><td>${r.online ? (st.vr ? 'VR' : esc(t('screen'))) : ''}</td>
+        <td>${Math.round(r.ms / 60000)}</td><td>${r.online ? '● ' + esc(t('live')) : r.a.last ? esc(new Date(r.a.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : ''}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="mute small noprint">📶 ${esc(t('wifiNote'))}</p><p class="mute small noprint">🔒 ${esc(t('idNote'))}</p>`;
+  return head + tbl + usageHTML();
+}
+// the lab use report (proof of use for a CSR lab): per student and day, from this browser's own records
+function usageData() {
+  const C = cls(); if (!C) return null; const today = dayKey(Date.now()); const all = S.resRange === 'all';
+  const rows = []; const tot = { ms: 0, vr: 0, apps: {}, fin: 0, days: new Set(), devs: new Set(), rolls: new Set() };
+  const fin = {}; for (const r of resList()) if (r.kind !== 'quiz' ? r.ok : true) { const k = r.roll + '|' + dayKey(r.at); fin[k] = (fin[k] || 0) + 1; }
+  for (const [roll, a] of Object.entries(C.att).sort((x, y) => byRoll(x[0], y[0]))) {
+    // older records (before Build 23) have only a total: it counts for the day the student was last seen
+    const days = a.days && Object.keys(a.days).length ? a.days : { [dayKey(a.last || a.first || Date.now())]: [a.ms || 0, a.vr || 0, a.apps || (a.app ? { [a.app]: a.ms || 0 } : {})] };
+    for (const [dk, d] of Object.entries(days)) { if (!all && dk !== today) continue; const [ms, vr, apps = {}] = d; if (!ms) continue;
+      const f = fin[roll + '|' + dk] || 0; rows.push({ day: dk, roll, name: nameOf(roll), dev: a.dev || '', kind: a.kind || '', ms, vr, apps, fin: f });
+      tot.ms += ms; tot.vr += vr; tot.fin += f; tot.days.add(dk); tot.rolls.add(roll); tot.devs.add(a.dev || 'roll:' + roll); for (const [ap, x] of Object.entries(apps)) tot.apps[ap] = (tot.apps[ap] || 0) + x; }
+  }
+  return { C, rows, tot };
+}
+const mins = (ms) => Math.round((ms || 0) / 60000);
+function usageHTML() {
+  const U = usageData(); if (!U) return ''; const { C, rows, tot } = U; const n = tot.rolls.size;
+  const days = [...tot.days].sort(); const span = days.length ? (days[0] === days[days.length - 1] ? days[0] : `${days[0]} – ${days[days.length - 1]}`) : '';
+  return `<section class="print-only usage"><h1>${esc(t('usage'))}: ${esc(C.name || '')} · ${esc(D.cur)}</h1><p>${esc(t('range'))}: ${esc(span)} · ${new Date().toLocaleString()}</p>
+    <table class="sum"><tbody><tr><th>${esc(t('students'))}</th><td>${n}</td><th>${esc(t('devs'))}</th><td>${tot.devs.size}</td><th>${esc(t('days'))}</th><td>${tot.days.size}</td></tr>
+    <tr><th>${esc(t('totalMin'))}</th><td>${mins(tot.ms)}</td><th>${esc(t('vrMin'))}</th><td>${mins(tot.vr)}</td><th>${esc(t('avgMin'))}</th><td>${n ? mins(tot.ms / n) : 0}</td></tr>
+    <tr><th>${esc(t('finishedN'))}</th><td>${tot.fin}</td><th>${esc(t('perApp'))}</th><td colspan="3">${APPS.filter((a) => tot.apps[a]).map((a) => `${ICON[a]} ${esc(appName(a))} ${mins(tot.apps[a])}`).join(' · ')}</td></tr></tbody></table>
+    <table><thead><tr><th>${esc(t('range'))}</th><th>${esc(t('roll'))}</th><th>${esc(t('name'))}</th><th>${esc(t('devT'))}</th><th>${esc(t('used'))}</th><th>${esc(t('vrMin'))}</th><th>${esc(t('perApp'))}</th><th>${esc(t('finishedN'))}</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td>${esc(r.day)}</td><td>${esc(r.roll)}</td><td>${esc(r.name)}</td><td>${esc(kindName(r.kind))}${r.dev ? ' #' + esc(r.dev.slice(-4)) : ''}</td><td>${mins(r.ms)}</td><td>${mins(r.vr)}</td><td>${APPS.filter((a) => r.apps[a]).map((a) => `${ICON[a]} ${mins(r.apps[a])}`).join(' ')}</td><td>${r.fin}</td></tr>`).join('')}</tbody></table>
+    <p class="small">${esc(t('proof'))}</p></section>`;
+}
+// a cell that a spreadsheet would run as a formula (=, +, -, @ first) is kept as text
+const csvCell = (x) => { let s = String(x ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function download(name, rows) {
+  const txt = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function usageCsv() {
+  const U = usageData(); if (!U) return; const { C, rows } = U;
+  const out = [['date', 'class', 'code', 'roll', 'name', 'device_id', 'device_kind', 'minutes', 'vr_minutes', ...APPS.map((a) => a + '_minutes'), 'activities_finished']];
+  for (const r of rows) out.push([r.day, C.name || '', D.cur, r.roll, r.name, r.dev, r.kind, mins(r.ms), mins(r.vr), ...APPS.map((a) => mins(r.apps[a])), r.fin]);
+  download(`duet-lab-use-${D.cur}-${new Date().toISOString().slice(0, 10)}.csv`, out); return out;
 }
 
 // ------------------------------------------------------------ dialogs
@@ -434,8 +686,10 @@ const relayCount = (list) => list.filter((s) => s.via === 'relay').length;
 
 // pick an activity (to open it or to quiz on it). Open: any app (students in other apps get "open this app");
 // quiz: the apps with quizzes.
-function picker(mode, roll) {
-  const list = targets(roll); const apps = mode === 'quiz' ? QUIZ_APPS : APPS;
+// Build 23: 'pick' / 'qpick' choose an activity (or a quiz) for a Period Plan step: onPick(app, id) instead of sending it
+function picker(mode, roll, onPick) {
+  const qz = mode === 'quiz' || mode === 'qpick', pick = mode === 'pick' || mode === 'qpick';
+  const list = targets(roll); const apps = qz ? QUIZ_APPS : APPS;
   const counts = {}; for (const s of list) if (s.app) counts[s.app] = (counts[s.app] || 0) + 1;
   let app = (roll && apps.includes((S.students.get(roll) || {}).app) && S.students.get(roll).app) || [...apps].sort((a, b) => (counts[b] || 0) - (counts[a] || 0))[0];
   if (!counts[app] && S.lastApp && apps.includes(S.lastApp)) app = S.lastApp;
@@ -446,27 +700,28 @@ function picker(mode, roll) {
     const items = CAT[app] || []; const subKey = (i) => (app === 'robotics' ? 'g:' + (i.g || '') : i.s || i.k);
     const subs = app === 'drone' ? [] : [...new Set(items.map(subKey))].filter(Boolean); const clss = [...new Set(items.map((i) => i.c).filter(Boolean))].sort((a, b) => a - b);
     const ql = q.toLowerCase();
-    let shown = items.filter((i) => (sub === 'all' || subKey(i) === sub) && (!cl || i.c === cl) && (!ql || (L2(i.t) + ' ' + (i.t.en || '') + ' ' + L2(i.ch) + ' ' + i.id).toLowerCase().includes(ql)) && (mode !== 'quiz' || (app === 'body' ? i.k === 'sys' || i.k === 'lab' || i.k === 'split' : i.v > 0)));
+    let shown = items.filter((i) => (sub === 'all' || subKey(i) === sub) && (!cl || i.c === cl) && (!ql || (L2(i.t) + ' ' + (i.t.en || '') + ' ' + L2(i.ch) + ' ' + i.id).toLowerCase().includes(ql)) && (!qz || (app === 'body' ? i.k === 'sys' || i.k === 'lab' || i.k === 'split' : i.v > 0)));
     let more = 0; if (app === 'robotics' && !ql && sub === 'all') { const all = shown.length; shown = shown.filter((i) => i.c || i.g !== 'bank'); more = all; } // the project bank (thousands): found by search
     const groups = new Map(); for (const i of shown.slice(0, 400)) { const g = groupOf(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); }
     const gl = [...groups.entries()]; if (app === 'robotics') gl.sort((a, b) => (a[1][0].c || 99) - (b[1][0].c || 99));
-    const listH = gl.map(([g, is]) => `<div class="chh">${esc(g)}${mode === 'quiz' && is[0].ch && app !== 'body' ? ` <button class="btn sm" data-x="chq" data-id="${esc(is[0].id)}">📝 ${esc(t('chQuiz'))}</button>` : ''}</div>${is.map((i) => `<div class="it"><div class="t">${esc(L2(i.t))}${i.s ? `<small>${esc(L2(SUBJ[i.s]))}</small>` : i.g === 1 ? `<small>🎮 ${esc(t('game'))}</small>` : ''}</div><button class="btn sm ${mode === 'quiz' ? '' : 'pri'}" data-x="${mode === 'quiz' ? 'q1' : 'o1'}" data-id="${esc(i.id)}">${mode === 'quiz' ? '📝 ' + esc(t('quiz')) : esc(t('open')) + ' ›'}</button></div>`).join('')}`).join('')
+    const listH = gl.map(([g, is]) => `<div class="chh">${esc(g)}${qz && is[0].ch && app !== 'body' ? ` <button class="btn sm" data-x="chq" data-id="${esc(is[0].id)}">📝 ${esc(t('chQuiz'))}</button>` : ''}</div>${is.map((i) => `<div class="it"><div class="t">${esc(L2(i.t))}${i.s ? `<small>${esc(L2(SUBJ[i.s]))}</small>` : i.g === 1 ? `<small>🎮 ${esc(t('game'))}</small>` : ''}</div><button class="btn sm ${qz ? '' : 'pri'}" data-x="${qz ? 'q1' : 'o1'}" data-id="${esc(i.id)}">${pick ? '＋ ' + esc(PLAN.word('add')) : qz ? '📝 ' + esc(t('quiz')) : esc(t('open')) + ' ›'}</button></div>`).join('')}`).join('')
       + (more > shown.length ? `<p class="mute">🔎 ${esc(t('more', { n: more }))}</p>` : '');
     if (listOnly && $('#items')) { $('#items').innerHTML = listH; return; }
     const others = list.filter((s) => s.app && s.app !== app && !(app === 'science' && s.app === 'maths') && !(app === 'maths' && s.app === 'science')).length;
-    $('#dlg-b').innerHTML = `${mode === 'quiz' ? `<button class="btn pri wide" data-x="cur">📝 ${esc(t('quizCur'))}</button><p class="mute center">${esc(t('quizOr'))}</p>` : ''}
+    $('#dlg-b').innerHTML = `${mode === 'quiz' ? `<button class="btn pri wide" data-x="cur">📝 ${esc(t('quizCur'))}</button><p class="mute center">${esc(t('quizOr'))}</p>` : ''}${pick ? `<button class="btn sm" data-x="pback">‹ ${esc(PLAN.word('cancel'))}</button>` : ''}
       <div class="chips apps">${apps.map((a) => `<button data-x="app" data-v="${a}" class="${a === app ? 'on' : ''}">${ICON[a]} ${esc(appName(a))}${counts[a] ? ` <b>${counts[a]}</b>` : ''}</button>`).join('')}</div>
       <input type="search" id="q" placeholder="${esc(t('search'))}" value="${esc(q)}" aria-label="${esc(t('search'))}">
       ${subs.length > 1 ? `<div class="chips"><button data-x="sub" data-v="all" class="${sub === 'all' ? 'on' : ''}">${esc(t('all'))}</button>${subs.map((s) => `<button data-x="sub" data-v="${esc(s)}" class="${sub === s ? 'on' : ''}">${esc(L2(SUBJ[s] || KIND[s] || KIND[String(s).slice(2)]) || s)}</button>`).join('')}</div>` : ''}
       ${clss.length > 1 ? `<div class="chips"><button data-x="cls" data-v="0" class="${!cl ? 'on' : ''}">${esc(t('cls'))}: ${esc(t('all'))}</button>${clss.map((c) => `<button data-x="cls" data-v="${c}" class="${cl === c ? 'on' : ''}">${c}</button>`).join('')}</div>` : ''}
-      ${mode === 'quiz' ? `<p class="mute">${esc(t('quizApps'))}</p>` : others ? `<p class="warnline">📲 ${esc(t('noApp'))}</p>` : ''}
+      ${qz ? `<p class="mute">${esc(t('quizApps'))}</p>` : others && !pick ? `<p class="warnline">📲 ${esc(t('noApp'))}</p>` : ''}
       <div id="items">${listH}</div>`;
     const qi = $('#q'); if (qi && document.activeElement !== qi && !matchMedia('(pointer:coarse)').matches) setTimeout(() => { if (qi.isConnected) { qi.focus(); const n = qi.value.length; qi.setSelectionRange(n, n); } }, 30);
   };
   const who = roll ? `${t('roll')} ${roll}` : t('everyone');
-  openDlg(`${mode === 'quiz' ? '📝 ' + t('quiz') : '📤 ' + t('send')} · ${who}`, '', (x, b) => {
+  openDlg(pick ? `⏱ ${PLAN.word('plans')} · ${qz ? '📝 ' + t('quiz') : '📤 ' + PLAN.word('addAct')}` : `${qz ? '📝 ' + t('quiz') : '📤 ' + t('send')} · ${who}`, '', (x, b) => {
     if (x === 'app') { app = b.dataset.v; S.lastApp = app; sub = 'all'; cl = 0; q = ''; draw(); }
     else if (x === 'sub') { sub = b.dataset.v; draw(); } else if (x === 'cls') { cl = +b.dataset.v; draw(); }
+    else if (pick) { if (x === 'o1' || x === 'q1' || x === 'chq') onPick(app, (x === 'chq' ? 'ch:' : '') + b.dataset.id); else if (x === 'pback') onPick(null); }
     else if (x === 'o1') { sendOpen(roll, app, b.dataset.id); closeDlg(); }
     else if (x === 'q1' || x === 'chq') { const id = (x === 'chq' ? 'ch:' : '') + b.dataset.id; const n = sendTo(roll, { t: 'cmd', do: 'quiz', id, app }); toast(t('sentTo', { n })); closeDlg(); }
     else if (x === 'cur') { const n = sendTo(roll, { t: 'cmd', do: 'quiz' }, (s) => QUIZ_APPS.includes(s.app)); toast(t('sentTo', { n })); closeDlg(); }
@@ -540,6 +795,7 @@ function classesDlg() {
       else if (x === 'del') { const c = b.dataset.c; if (c !== D.cur && D.classes[c] && confirm(t('delQ', { c }))) { delete D.classes[c]; save(); classesDlg(); if (!D.cur) render(); } } });
 }
 async function endClass() {
+  if (S.board) boardClose(); PLAN.stop(true);
   broadcast({ t: 'cmd', do: 'end' }); for (const s of S.students.values()) tickAtt(s); S.frozen = null; S.target = null;
   const code = D.cur, C = cls(), useRelay = !!(C && C.tk && (RH.ok || RH.opened === code)); const left = RH.q.splice(0);
   const x = useRelay ? (RH.closing = { code, tk: C.tk, down: left, seq: RH.seq }) : null;
@@ -565,15 +821,19 @@ document.addEventListener('click', (e) => {
   else if (a === 'reopen') openClass(b.dataset.c);
   else if (a === 'eyes') { if (S.frozen) { S.frozen = null; broadcast({ t: 'cmd', do: 'unfreeze' }); render(); } else eyesDlg(); }
   else if (a === 'send') picker('open'); else if (a === 'quiz') picker('quiz'); else if (a === 'msg') msgDlg(); else if (a === 'lang') langDlg();
+  else if (a === 'plan') PLAN.open(); else if (a.startsWith('pl-')) PLAN.click(a); else if (a === 'board') boardOpen(); else if (a === 'board1') boardOpen(roll);
+  else if (a === 'back1') { const s = S.students.get(roll); const r = s && bringBack(s); toast(r === 'open' ? t('backN', { n: 1 }) : r === 'ask' ? t('askedApp', { m: 1, a: appName(S.target && S.target.app) }) : r === 'nudge' ? t('nudge', { n: 1 }) : t('nobody')); }
+  else if (a === 'allback') bringAll(); else if (a === 'offonly') { S.offOnly = !S.offOnly; renderTab(); }
+  else if (a === 'ucsv') usageCsv(); else if (a === 'uprint') window.print();
   else if (a === 'screens') setLive(!S.live);
   else if (a === 'lock') { S.locked = !S.locked; kickRelay(); render(); }
   else if (a === 'untarget') { S.target = null; renderTarget(); }
   else if (a === 'end') { if (confirm(t('endQ'))) endClass(); }
   else if (a === 'lower') { const s = S.students.get(roll); send(s, { t: 'cmd', do: 'help_off' }); if (s) { s.st.help = false; renderTab(); } } // (the whole tab: the 'Lower all hands (N)' count changes too)
   else if (a === 'watch') watchDlg(roll); else if (a === 'msg1') msgDlg(roll); else if (a === 'send1') picker('open', roll); else if (a === 'quiz1') picker('quiz', roll);
-  else if (a === 'forget') { S.students.delete(roll); renderTab(); }
+  else if (a === 'forget') { S.students.delete(roll); if (S.board === roll) boardClose(); renderTab(); }
   else if (a === 'remove') { const s = S.students.get(roll); if (!s || !confirm(t('removeQ', { r: roll }))) return; // (their app is told the class has ended for it)
-    send(s, { t: 'cmd', do: 'end' }); tickAtt(s); S.students.delete(roll); S.removed[roll] = Date.now() + 30000; /* (longer than the relay's 25 s 'fresh' window) */ const c = s.conn; if (c) setTimeout(() => { try { c.close(); } catch (x) {} }, 600); refreshStudents(); }
+    send(s, { t: 'cmd', do: 'end' }); tickAtt(s); S.students.delete(roll); if (S.board === roll) boardClose(); S.removed[roll] = Date.now() + 30000; /* (longer than the relay's 25 s 'fresh' window) */ const c = s.conn; if (c) setTimeout(() => { try { c.close(); } catch (x) {} }, 600); refreshStudents(); }
   else if (a === 'appf') { S.appF = b.dataset.v || ''; renderTab(); }
   else if (a === 'lowerall') { broadcast({ t: 'cmd', do: 'help_off' }); for (const s of S.students.values()) if (s.st) s.st.help = false; renderTab(); }
   else if (a === 'detail') detailDlg(b.dataset.rid);
@@ -583,5 +843,10 @@ document.addEventListener('change', (e) => { const r = e.target.dataset && e.tar
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'c-name') startClass(e.target.value); });
 window.addEventListener('beforeunload', () => { for (const s of S.students.values()) tickAtt(s); try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} });
 
+// Build 23: the Period Plans (class/plans.js) work through these
+const PLAN = makePlans({ S, D, APPS, QUIZ_APPS, PRESETS, ICON, esc, L2, appName, t, save, toast, openDlg, closeDlg, picker, render, renderTarget, broadcast, send, sendOpen, sendOpen1, canOpen, online, cls, titleOf, itemOf, get CAT() { return CAT; } });
+PLAN.onOpen();
 render(); if (D.cur && D.classes[D.cur]) host();
-window.DUETCLASS = { S, D, RH, broadcast, cls, catLoad, sendOpen, canOpen, itemOf, handle, startClass, relayCome, online, endClass, get CAT() { return CAT; } }; // for tests
+setTimeout(() => PLAN.fromLink(), 300); // (a shared plan's link: #plan=…)
+window.DUETCLASS = { S, D, RH, broadcast, cls, catLoad, sendOpen, canOpen, itemOf, handle, startClass, relayCome, online, endClass, get CAT() { return CAT; },
+  PLAN, offTrack, bringBack, bringAll, boardOpen, boardClose, devRows, verState, usageData, usageCsv, LATEST, cleanInfo }; // for tests

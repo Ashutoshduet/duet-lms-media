@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let state = { have: 0, total: PATHS.length, bytes: 0, bytesTotal: TOTAL_BYTES, ready: false, offline: false };
 
 async function tell(extra) {
-  const msg = Object.assign({ type: state.ready ? 'ready' : 'progress' }, state, extra || {});
+  const msg = Object.assign({ type: state.ready ? 'ready' : 'progress', v: VERSION }, state, extra || {}); // (v: the class link tells the teacher's Devices tab which version this device has saved)
   for (const c of await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })) c.postMessage(msg);
 }
 async function sha(buf) {

@@ -51,13 +51,22 @@ const W = {
   goappVR: { en: 'Press the Meta button, open {a} from your Library and join with the same code.', hi: 'Meta बटन दबाइए, लाइब्रेरी से {a} खोलिए और इसी कोड से जुड़िए।', hg: 'Meta button dabaiye, Library se {a} kholiye aur isi code se judiye.' },
   openApp: { en: 'Open {a}', hi: '{a} खोलिए', hg: '{a} kholiye' },
   cantOpen: { en: 'Your teacher opened something this app cannot open here.', hi: 'टीचर ने कुछ ऐसा खोला जो यह ऐप यहाँ नहीं खोल सकता।', hg: 'Teacher ne kuch aisa khola jo ye app yahan nahi khol sakta.' },
+  soon: { en: 'Next activity in {n} min', hi: '{n} मिनट में अगली गतिविधि', hg: '{n} minute mein agli activity' },
+  nudge: { en: 'Your teacher is asking you to come back to the class activity.', hi: 'टीचर आपको क्लास की गतिविधि पर वापस बुला रहे हैं।', hg: 'Teacher aapko class ki activity par wapas bula rahe hain.' },
   noQuiz: { en: 'Your teacher started a quiz: it runs in Science Lab, Maths Lab and Human Body.', hi: 'टीचर ने क्विज़ शुरू किया: यह साइंस लैब, मैथ्स लैब और ह्यूमन बॉडी में चलता है।', hg: 'Teacher ne quiz shuru kiya: ye Science Lab, Maths Lab aur Human Body mein chalta hai.' },
   done: { en: 'done', hi: 'पूरा', hg: 'poora' },
 };
-// a JPEG under 16 000 characters: PeerJS (1.5) drops a JSON message of 16 300 bytes or more ("message too big")
-const smallJpeg = (cv) => { let d = null; for (const q of [0.62, 0.45, 0.3, 0.2]) { d = cv.toDataURL('image/jpeg', q); if (d.length < 16000) return d; } return null; };
+// a JPEG under 16 000 characters: PeerJS (1.5) drops a JSON message of 16 300 bytes or more ("message too big"). A big,
+// busy picture (the classroom board's 640×360) that does not fit even at low quality is sent smaller.
+const smallJpeg = (cv) => {
+  for (const q of [0.62, 0.45, 0.3, 0.2]) { const d = cv.toDataURL('image/jpeg', q); if (d.length < 16000) return d; }
+  if (cv.width < 400) return null; const c2 = document.createElement('canvas'); c2.width = Math.round(cv.width * 0.75); c2.height = Math.round(cv.height * 0.75);
+  c2.getContext('2d').drawImage(cv, 0, 0, c2.width, c2.height); for (const q of [0.45, 0.3, 0.2]) { const d = c2.toDataURL('image/jpeg', q); if (d.length < 16000) return d; } return null;
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const tx = (o, L) => (o && (o[L] || o.en)) || '';
+// two soft notes, so a student whose eyes are elsewhere hears the teacher's call (Build 23)
+export function chime() { try { const a = new AudioContext(), g = a.createGain(); g.gain.value = 0.07; g.connect(a.destination); [660, 880].forEach((f, i) => { const o = a.createOscillator(); o.frequency.value = f; o.connect(g); o.start(a.currentTime + i * 0.18); o.stop(a.currentTime + i * 0.18 + 0.16); }); setTimeout(() => a.close(), 900); } catch (e) { /* no sound here */ } }
 const HEADSET = typeof navigator !== 'undefined' && /OculusBrowser|Quest|Pico|Vive|Wolvic/i.test(navigator.userAgent || '');
 // the apps' own web addresses (same site), for "open the other app" on a screen; in a headset the student opens it from the Library
 const APP_URL = { science: '../science/', maths: '../maths/', body: '../body/', space: '../space/', drone: '../drone/', robotics: '../robotics/' };
@@ -132,6 +141,8 @@ export class ClassLite {
       this.say(this.prompt.text + (this.xr || HEADSET ? ' ' + this.t('goappVR').split('{a}').join(an) : ''), '📲', true, !this.xr && !HEADSET ? m.app : null);
     }
     else if (m.do === 'quiz') this.say(this.t('noQuiz'), 'ℹ', true);
+    else if (m.do === 'nudge') { this.say(this.t('nudge'), '👋', true); chime(); } // (Build 23: "Bring back" for a student in the right place but idle or away)
+    else if (m.do === 'soon') this.say(this.t('soon').replace('{n}', String(Math.max(1, Math.min(60, Math.round((+m.s || 60) / 60))))), '⏱', true); // (Build 23: the teacher's Period Plan moves on soon)
     else if (m.do === 'lang' && m.l) { if (W.cls[m.l]) cstore.set('lang', m.l); this.ad.setLang && this.ad.setLang(m.l); }
     else if (m.do === 'msg') this.say(this.link.msg ? this.link.msg.text : '', '💬', true);
     else if (m.do === 'ended') { this.say(this.t('ended'), '👋'); this.ad.freeze && this.ad.freeze(false); if (this.page === 'class') this.closePage(); if (this.vrPage === 'class') this.vrPage = null; }
@@ -306,6 +317,7 @@ export class ClassLite {
   frame(dt) {
     this.link.frame();
     const T = this.ad.THREE, R = this.ad.renderer, S = this.ad.scene; if (!T || !R || !S || !R.xr) return;
+    try { this.link.xrTick(R, R.xr.isPresenting ? this.xrCam() : null); } catch (e) {} // (Build 23: activity and "away" in the headset)
     const xr = R.xr.isPresenting, f = !!this.link.frozen, nt = this.note && performance.now() < this.note.until ? this.note : null;
     if (!xr || (!f && !nt)) { if (this.hud) this.hud.g.visible = false; return; }
     const H = this.hud || this.makeHud(T, S);

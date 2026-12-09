@@ -64,6 +64,8 @@ const W = {
   openApp: { en: 'Open {a}', hi: '{a} खोलिए', hg: '{a} kholiye' },
   goappVR: { en: 'Press the Meta button, open {a} from your Library and join with the same code.', hi: 'Meta बटन दबाइए, लाइब्रेरी से {a} खोलिए और इसी कोड से जुड़िए।', hg: 'Meta button dabaiye, Library se {a} kholiye aur isi code se judiye.' },
   ended: { en: 'Your teacher has ended the class.', hi: 'टीचर ने क्लास ख़त्म कर दी है।', hg: 'Teacher ne class khatam kar di hai.' },
+  soon: { en: 'Next activity in {n} min', hi: '{n} मिनट में अगली गतिविधि', hg: '{n} minute mein agli activity' },
+  nudge: { en: 'Your teacher is asking you to come back to the class activity.', hi: 'टीचर आपको क्लास की गतिविधि पर वापस बुला रहे हैं।', hg: 'Teacher aapko class ki activity par wapas bula rahe hain.' },
   qStart: { en: 'Quiz from your teacher: on the panel on your right', hi: 'टीचर का क्विज़: दाईं ओर के पैनल पर', hg: 'Teacher ka quiz: right side wale panel par' },
   qNoAct: { en: 'Your teacher started a quiz, but it could not be made here.', hi: 'टीचर ने क्विज़ शुरू किया, पर यहाँ नहीं बन सका।', hg: 'Teacher ne quiz shuru kiya, par yahan nahi ban saka.' },
   actDone: { en: 'activity', hi: 'गतिविधि', hg: 'activity' },
@@ -168,6 +170,8 @@ export class ClassUI {
       const an = tx(APP_NAMES[m.app], L); const vr = this.xr || HEADSET; const text = this.t(m.title ? 'goapp' : 'goapp0').split('{a}').join(an).replace('{t}', String(m.title || '').slice(0, 80));
       this.say(text + (vr ? ' ' + this.t('goappVR').split('{a}').join(an) : ''), '📲', true, vr ? null : m.app); }
     else if (m.do === 'ended') { this.say(this.t('ended'), '👋'); this.ad.freeze && this.ad.freeze(false); if (this.page === 'class') this.closePage(); }
+    else if (m.do === 'nudge') { this.say(this.t('nudge'), '👋', true); try { const a = new AudioContext(), g = a.createGain(); g.gain.value = 0.07; g.connect(a.destination); [660, 880].forEach((f, i) => { const o = a.createOscillator(); o.frequency.value = f; o.connect(g); o.start(a.currentTime + i * 0.18); o.stop(a.currentTime + i * 0.18 + 0.16); }); setTimeout(() => a.close(), 900); } catch (e) { /* no sound here */ } } // (Build 23: "Bring back")
+    else if (m.do === 'soon') this.say(this.t('soon').replace('{n}', String(Math.max(1, Math.min(60, Math.round((+m.s || 60) / 60))))), '⏱', true); // (Build 23: the teacher's Period Plan moves on soon)
     void L; this.refresh();
   }
   // a message: a banner on the screen; in the headset, a card in front of the eyes for a few seconds
@@ -454,6 +458,7 @@ export class ClassUI {
   frame(dt) {
     this.link.frame();
     if (!this.ad.renderer || !this.ad.scene) return;
+    try { const R = this.ad.renderer; this.link.xrTick(R, R.xr.isPresenting ? R.xr.getCamera() : null); } catch (e) {} // (Build 23: activity and "away" in the headset)
     const xr = this.xr, f = !!this.link.frozen, nt = this.note && performance.now() < this.note.until ? this.note : null;
     if (!xr || (!f && !nt)) { if (this.hud) this.hud.g.visible = false; return; }
     const H = this.hud || this.makeHud();

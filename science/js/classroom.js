@@ -42,7 +42,12 @@ export function makeQ(q, right, wrong, extra = {}, seed) {
 }
 
 // a JPEG under 16 000 characters: PeerJS (1.5) drops a JSON message of 16 300 bytes or more ("message too big")
-const smallJpeg = (cv) => { let d = null; for (const q of [0.62, 0.45, 0.3, 0.2]) { d = cv.toDataURL('image/jpeg', q); if (d.length < 16000) return d; } return null; };
+// (a big, busy picture – the classroom board's 640×360 – that does not fit even at low quality is sent smaller)
+const smallJpeg = (cv) => {
+  for (const q of [0.62, 0.45, 0.3, 0.2]) { const d = cv.toDataURL('image/jpeg', q); if (d.length < 16000) return d; }
+  if (cv.width < 400) return null; const c2 = document.createElement('canvas'); c2.width = Math.round(cv.width * 0.75); c2.height = Math.round(cv.height * 0.75);
+  c2.getContext('2d').drawImage(cv, 0, 0, c2.width, c2.height); for (const q of [0.45, 0.3, 0.2]) { const d = c2.toDataURL('image/jpeg', q); if (d.length < 16000) return d; } return null;
+};
 // ---------------------------------------------------------------- what the student sees, as a small JPEG (for the teacher's screen)
 const SNAP = { rt: null, cv: null, cam: new THREE.PerspectiveCamera(70, 16 / 9, 0.02, 60), px: null };
 export function snapView(renderer, scene, camera, w = 192, h = 108) {

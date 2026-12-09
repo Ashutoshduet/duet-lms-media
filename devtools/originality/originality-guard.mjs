@@ -53,6 +53,10 @@ export const BANNED = [
     'Build 15 names – say DUET Compass (DUET कम्पास), Class Spotlight (क्लास स्पॉटलाइट), Puzzle Galaxy (पज़ल गैलेक्सी)'],
   [/[·•]\s*(?:Ankur|Paudha|Bargad)\b|★[★☆]{2}\s*(?:Ankur|Paudha|Bargad)\b|\b(?:Ankur|Paudha|Bargad)\s*(?:\(Class|[–-]\s*(?:the\s+(?:first|second|third)|pehla|doosra|teesra))|[·•]\s*(?:अंकुर|पौधा|बरगद)(?=$|[\s(,.।])|(?:अंकुर|पौधा|बरगद)\s*[–-]\s*(?:पहला|दूसरा|तीसरा)\s+स्तर/,
     'Build 15 level names – say Spark / Rise / Summit (स्पार्क / राइज़ / समिट)'],
+  // Build 23 (Quest Class 2.0): the class page's Period Plans, On track, classroom board and Devices tab are our own – never a
+  // headset-management product's name or its feature words
+  [/\bClassVR\b|\bClassView\b|\bAttention Mode\b|\bpoints? of interest\b|\bManageXR\b|\bArborXR\b|\bMeta for Education\b|\bplaylists?\b/i,
+    'Build 23: another headset-management product’s name or wording – say Period Plan, On track, the classroom board, Devices'],
 ];
 // only in the competition's own files (configured as "challenge"): category words STEMROBO's league uses
 export const BANNED_CHALLENGE = [[/\bleague\b|(?<!Meta\s)\bQuest\b|\bhackathon\b/i, 'never League / Quest / Hackathon as a challenge name']];

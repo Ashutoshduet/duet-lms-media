@@ -16,8 +16,13 @@
 // picture and sends only the ready messages, as for any student on the relay.
 // The status goes out on a timer, results are kept on the device and sent again until the teacher's page confirms them,
 // and the app joins again by itself when it is reopened within 3 hours.
+// Build 23 (CLASS_VER 3), direct link only (the relay and an older teacher's page simply never see these): an "info"
+// message for the teacher's Devices tab (a random id made on this device – never a name –, the kind of device, the app's
+// saved version, the browser's own network estimate), how long nobody has touched the app and whether it is in the
+// background (for "On track"), an answer to the teacher's ping (the delay of the link), and a bigger, faster picture
+// while the teacher shows this student on the classroom board ("big" 2: still under 16 000 characters a picture).
 
-export const CLASS_VER = 2;
+export const CLASS_VER = 3;
 const PREFIX = 'duetstem-class-v1-';
 export const classPeerId = (code) => PREFIX + String(code).replace(/\D/g, '');
 export const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
@@ -52,6 +57,28 @@ export const cstore = {
 export const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const sidOf = () => { let s = ''; try { const a = new Uint8Array(12); crypto.getRandomValues(a); s = [...a].map((x) => x.toString(36).padStart(2, '0')).join(''); } catch (e) { s = rid() + rid(); } return s.slice(0, 24); };
 const LOCAL = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+// a random id for this install of the app (made here, kept here; never a name, never sent through the relay): the
+// teacher's Devices tab tells two headsets apart with it
+export function deviceId() {
+  let d = cstore.get('dev', ''); if (typeof d === 'string' && /^[a-z0-9]{10}$/.test(d)) return d;
+  d = sidOf().replace(/[^a-z0-9]/g, '').slice(0, 10).padEnd(10, '0'); cstore.set('dev', d); return d;
+}
+// the kind of device, from the browser's name (no model number beyond the headset family, nothing that names anyone)
+export function deviceKind() {
+  if (typeof navigator === 'undefined') return ''; const ua = navigator.userAgent || '';
+  if (RELAY_ONLY()) return /Quest|Oculus/i.test(ua) ? 'questapp' : 'androidapp';
+  if (/Quest 3S/i.test(ua)) return 'quest3s'; if (/Quest 3/i.test(ua)) return 'quest3'; if (/Quest Pro/i.test(ua)) return 'questpro'; if (/Quest 2/i.test(ua)) return 'quest2';
+  if (/OculusBrowser|Quest/i.test(ua)) return 'quest'; if (/Pico/i.test(ua)) return 'pico'; if (/iPhone|iPad/i.test(ua)) return 'ios';
+  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? 'phone' : 'tablet'; if (/CrOS/.test(ua)) return 'chromebook'; if (/Windows|Macintosh|Linux/i.test(ua)) return 'computer'; return '';
+}
+// the browser's own estimate of the network (Chrome-based browsers, Meta Quest Browser too; not Safari or Firefox). No
+// browser lets a web page read the Wi-Fi signal itself: the teacher's page also measures the delay of the link (ping).
+export function netInfo() {
+  const c = typeof navigator !== 'undefined' && navigator.connection; if (!c) return null;
+  const o = { t: typeof c.type === 'string' && /^[a-z]{1,12}$/.test(c.type) ? c.type : undefined, e: typeof c.effectiveType === 'string' && /^[a-z0-9-]{1,8}$/.test(c.effectiveType) ? c.effectiveType : undefined,
+    d: Number.isFinite(c.downlink) ? Math.round(c.downlink * 10) / 10 : undefined, r: Number.isFinite(c.rtt) ? Math.round(c.rtt) : undefined };
+  for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return Object.keys(o).length ? o : null;
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // a roll number: 1–8 letters, digits or "-", with a digit and at most 2 letters ("12", "8B-12"): never a name
@@ -142,12 +169,58 @@ export class ClassLink {
     let had = false; for (const r of this.results) if (r && 'name' in r) { delete r.name; had = true; } if (had) cstore.set('results', this.results);
     if (cstore.get('name', '')) cstore.set('name', '');
     this.batt = null; this.retry = 0; this.rq = []; this.sid = sidOf();
+    // Build 23: when the student last touched the app (screen, keys, controller, head turned), the app's saved version
+    this.lastIn = Date.now(); this.xrAway = 0; this.ver = ''; this.saved = null;
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      const poke = () => this.activity(); for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel']) document.addEventListener(ev, poke, { capture: true, passive: true });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) this.activity(); this.tick(true); });
+    }
+    this.askVersion();
     if (typeof navigator !== 'undefined' && navigator.getBattery) navigator.getBattery().then((b) => { const f = () => { this.batt = { l: Math.round(b.level * 100), c: b.charging }; }; f(); b.addEventListener('levelchange', f); b.addEventListener('chargingchange', f); }).catch(() => {});
     // still in a class when the app opened again within 3 hours of the last time it was connected: join again by itself
     // (this does not renew the 3 hours; it stops after the class code is not found twice)
     const was = cstore.get('in', 0); if (this.code && this.roll && was && Date.now() - was < 3 * 3600e3) setTimeout(() => { if (this.state === 'off') this.join(this.code, this.roll, true); }, 600);
   }
   get on() { return this.state === 'on'; }
+  // the student did something (the apps also call this for a controller press or a turn of the head in VR)
+  activity() { const was = this.idleS(); this.lastIn = Date.now(); if (was) this.tick(true); }
+  idleS() { return Math.min(3600, Math.floor((Date.now() - this.lastIn) / 30000) * 30); } // (in steps of 30 s: the status changes at most twice a minute)
+  // the version of the app saved on this device: the offline worker says it (or, in the Android app, its own file list)
+  askVersion() {
+    if (typeof navigator === 'undefined') return;
+    try {
+      const SW = navigator.serviceWorker;
+      if (SW && SW.addEventListener && !RELAY_ONLY()) {
+        SW.addEventListener('message', (e) => { const d = e.data || {}; if (typeof d.v !== 'string' || !/^[a-z0-9]{2,16}-[a-f0-9]{6,16}$/.test(d.v)) return;
+          const sv = d.ready ? 100 : d.total ? Math.floor(((d.bytesTotal ? d.bytes / d.bytesTotal : (d.have || d.done || 0) / d.total)) * 100) : null;
+          if (d.v !== this.ver || sv !== this.saved) { this.ver = d.v; this.saved = sv; this.sendInfo(true); } });
+        const ask = () => { try { if (SW.controller) SW.controller.postMessage('status'); } catch (e) {} };
+        ask(); if (SW.ready) SW.ready.then(ask).catch(() => {});
+      } else if (RELAY_ONLY() && typeof fetch !== 'undefined') fetch('offline.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j.v === 'string' && /^[a-z0-9]{2,16}-[a-f0-9]{6,16}$/.test(j.v)) { this.ver = j.v; this.saved = 100; } }).catch(() => {});
+    } catch (e) {}
+  }
+  // called every frame by the app's class code with its renderer and the head's camera: a controller press or a turn of the
+  // head counts as activity; the headset's own menu over the app, or the headset off the face, counts as "away"
+  xrTick(renderer, head) {
+    const xr = renderer && renderer.xr; const on = !!(xr && xr.isPresenting); this.xrOn = on;
+    const ses = on && xr.getSession ? xr.getSession() : null;
+    if (ses !== this._ses) {
+      this._ses = ses; this.xrAway = 0; this._fw = null;
+      if (ses && ses.addEventListener) { const poke = () => this.activity(); ses.addEventListener('selectstart', poke); ses.addEventListener('squeezestart', poke);
+        ses.addEventListener('visibilitychange', () => { if (this._ses !== ses) return; this.xrAway = ses.visibilityState && ses.visibilityState !== 'visible' ? 2 : 0; if (!this.xrAway) this.activity(); this.tick(true); }); }
+    }
+    const e = on && head && head.matrixWorld && head.matrixWorld.elements; if (!e) return;
+    const f = [e[8], e[9], e[10]], l = this._fw; // the head's own axis: a turn of more than about 20° is the student doing something
+    if (!l) this._fw = f; else if (l[0] * f[0] + l[1] * f[1] + l[2] * f[2] < 0.94) { this._fw = f; this.activity(); }
+  }
+  // for the teacher's Devices tab (direct link only; an older teacher's page ignores it)
+  // (sent when it changes – at most every 15 s, at once for a new version – and once a minute anyway)
+  sendInfo(force) {
+    if (this.state !== 'on' || this.via !== 'p2p') return;
+    const m = { t: 'info', dev: deviceId(), kind: deviceKind(), ver: this.ver || undefined, saved: this.saved == null ? undefined : this.saved, net: netInfo() || undefined };
+    const j = JSON.stringify(m), age = Date.now() - (this._infoT || 0); if (!force && age < (j === this._info ? 60000 : 15000)) return;
+    this._info = j; this._infoT = Date.now(); this.send(m);
+  }
   get inClass() { return this.state !== 'off'; }
   get relayAllowed() { const r = this.o.relay; try { return typeof r === 'function' ? !!r() : r !== false; } catch (e) { return false; } }
   changed() { this.o.changed && this.o.changed(); }
@@ -193,6 +266,7 @@ export class ClassLink {
   up(gen) {
     clearTimeout(this._fb); this.state = 'on'; this.err = ''; this.retry = 0; this.auto = false; cstore.set('in', Date.now());
     this.send({ t: 'hello', roll: this.roll, app: this.o.app, sub: this.o.sub, v: CLASS_VER }); // (no device details: the roll number and the app only)
+    this.sendInfo(true); // (Build 23, direct link only: the random device id, the kind of device, the saved version)
     this.lastSt = ''; this.tick(true); this.flush(); this.changed();
     clearInterval(this._iv); this._iv = setInterval(() => { if (gen === this.gen) this.tick(false); }, 1000); // the status goes out on a timer, so it keeps going while the page is hidden
   }
@@ -275,6 +349,7 @@ export class ClassLink {
       this.changed(); return;
     }
     if (m.t === 'watch') { this.setWatch(m.every || 0, m.big); return; }
+    if (m.t === 'ping') { if (this.via === 'p2p' && Number.isFinite(m.n)) this.send({ t: 'pong', n: m.n }); this.sendInfo(); return; } // (Build 23: the teacher's page times the link)
     if (m.t === 'cmd') {
       this.fastUntil = performance.now() + 20000; // the teacher is busy: on the relay, look for the next command sooner
       if (m.do === 'freeze') this.frozen = { msg: this.textOf(m) };
@@ -291,18 +366,28 @@ export class ClassLink {
     if (m && typeof m.msg === 'string' && m.msg.trim()) return m.msg.trim().slice(0, 300);
     const p = m && PRESETS[m.p]; if (!p) return ''; const L = (this.o.lang && this.o.lang()) || 'en'; return p[L] || p.en;
   }
-  setWatch(ms, big) { this.watch = ms && this.via !== 'relay' ? Math.max(1200, ms) : 0; this.big = !!big; this.nextSnap = 0; }
+  // big: true = the teacher's bigger picture (480×270); 2 = the classroom board (up to 640×360, faster; Build 23)
+  setWatch(ms, big) { this.big = big === 2 ? 2 : !!big; this.watch = ms && this.via !== 'relay' ? Math.max(this.big === 2 ? 600 : 1200, ms) : 0; this.nextSnap = 0; }
   raiseHand(on = !this.help) { this.help = on; this.tick(true); this.changed(); }
   // called by the app every frame (cheap): the picture of what the student sees, while the teacher's page asks for it
   frame() {
     if (this.state !== 'on' || this.via !== 'p2p') return; const now = performance.now();
-    if (this.watch && now > (this.nextSnap || 0)) { this.nextSnap = now + this.watch; const big = this.big; const img = this.o.snap && this.o.snap(big ? 480 : 192, big ? 270 : 108); if (img) this.send({ t: 'snap', img }); }
+    if (this.watch && now > (this.nextSnap || 0)) {
+      const big = this.big; this.nextSnap = now + this.watch; if (!this.o.snap) return;
+      let img = this.o.snap(big === 2 ? 640 : big ? 480 : 192, big === 2 ? 360 : big ? 270 : 108); if (!img && big === 2) img = this.o.snap(480, 270);
+      // a slow device makes its pictures less often, so the app itself stays smooth (in VR above all)
+      const cost = performance.now() - now; this.snapMs = Math.round(cost); this.nextSnap = now + Math.max(this.watch, cost * (this.xrOn ? 20 : 12));
+      if (img && img.length < 16000) this.send({ t: 'snap', img }); // (PeerJS drops a message of 16 300 bytes or more)
+    }
   }
   tick(force) {
     if (this.state !== 'on') return;
     let s = {}; try { s = this.o.status() || {}; } catch (e) {}
     s.help = this.help; s.batt = this.batt; s.frozen = !!this.frozen;
-    const j = JSON.stringify(s); const now = Date.now();
+    // Build 23: seconds without a touch (steps of 30 s), and in the background (1: the app is hidden; 2: the headset's own
+    // menu is over it or the headset is off the face). The relay drops both (relayUp below): direct link only.
+    const idle = this.idleS(); if (idle) s.idle = idle; const away = typeof document !== 'undefined' && document.hidden ? 1 : this.xrAway ? 2 : 0; if (away) s.away = away;
+    const j = JSON.stringify(s); const now = Date.now(); this.sendInfo();
     if (!force && j === this.lastSt && now - (this.lastStT || 0) < 10000) return;
     this.lastSt = j; this.lastStT = now; this.send({ t: 'st', s });
   }

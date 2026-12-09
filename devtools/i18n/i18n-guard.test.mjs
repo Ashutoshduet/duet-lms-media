@@ -33,7 +33,7 @@ const T3_TWO = new RegExp(`\\bt3\\(\\s*(${STR})\\s*,\\s*(${STR})\\s*\\)`, 'g');
 const unq = x => new Function(`return ${x}`)();
 
 // the page scripts whose words students and teachers see (lesson and part data included)
-const FILES = ['class/teacher.js', ...readdirSync(new URL('robotics/js/', ROOT)).filter(f => f.endsWith('.js')).map(f => `robotics/js/${f}`),
+const FILES = ['class/teacher.js', 'class/plans.js', ...readdirSync(new URL('robotics/js/', ROOT)).filter(f => f.endsWith('.js')).map(f => `robotics/js/${f}`),
   ...['space/js/classlite.js', 'drone/js/classlite.js', 'robotics/js/classlite.js'].filter(f => existsSync(new URL(f, ROOT)))];
 
 test('every t3() text of Robotics Lab 360 and the Quest class pages has English, हिन्दी and Hinglish', () => {
