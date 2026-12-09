@@ -28,6 +28,8 @@ export function installClass(app) {
       },
       open: (id) => { if (id === 'free') { app.openFree(); return app.mode === 'free'; } if (!BY_ID[id]) return false; app.openLesson(id); if (app.xr && app.xr.ui) app.xr.ui.tab = 'step'; return app.lessonId === id; },
       titleOf: (id) => (BY_ID[id] ? BY_ID[id].title[L.lang] || BY_ID[id].title.en : id),
+      // Build 23: the teacher leads the class – the same lesson step (the step's parts glow on the bench, as always)
+      goStep: (i) => { const r = app.rt; if (app.mode === 'lesson' && r.lesson && i !== r.i) { r.go(i); app.afterStep(); if (app.xr && app.xr.ui) app.xr.ui.tab = 'step'; } },
       freeze: () => { if (app.stage.kick) app.stage.kick(); },
       dirty: () => { if (app.stage.kick) app.stage.kick(); },
     });

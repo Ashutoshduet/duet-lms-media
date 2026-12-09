@@ -151,6 +151,9 @@ class App {
       docs: () => bodyDocs(), suggest: () => bodySuggest(this), here: () => { const h = [this.classCurrent()]; const p = this.sel && partInfo(this.sel.pid, 'en'); if (p) h.push('part:' + p.id); return h; },
       freeze: (on) => { if (on) { this.playing = false; this.audio.stopSpeech(); } this.refreshUI(); },
       onQuizShow: (q) => this.quizShow(q && q.part), onQuizEnd: () => this.quizShow(null),
+      // Build 23: the teacher leads the class – the same step of a journey or organ lab, the same part (its own glow and view)
+      goStep: (i) => { if (this.mode === 'journey' && this.journey && i !== this.stepIdx) this.showStep(i); else if (this.mode === 'lab' && this.labId && i !== this.lab.step) this.labStep(i); },
+      point: (pid) => { if (typeof pid === 'string' && pid) this.classOpen('part:' + pid); },
       answer: (ok) => { try { this.audio.tone ? this.audio.tone(ok ? 880 : 220, 0.15) : 0; } catch (e) {} } });
     this.setupXR();
     if (QUEST) this.xrGuard = new XRGuard(this); // Meta Quest: frame-rate guard in VR (xrguard.js)
