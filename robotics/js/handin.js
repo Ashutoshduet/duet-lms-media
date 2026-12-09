@@ -41,7 +41,9 @@ export function collect(app) {
 }
 export function installHandIn(app) {
   const btn = document.getElementById('b-handin'); if (!btn) return;
-  const lms = lmsOrigin(); if (!lms) { btn.hidden = true; return; }
+  // inside the DUET Android app (window.DuetNative) there is no second window: window.open would send the LMS page to the
+  // phone's browser, which cannot hear back from the app – so the button is not shown there (Google Play, Dec 2026)
+  const lms = lmsOrigin(); if (!lms || (typeof window !== 'undefined' && window.DuetNative)) { btn.hidden = true; return; }
   let live = null;   // one hand-in at a time
   btn.onclick = () => {
     if (live) live.stop();

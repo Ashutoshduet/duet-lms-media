@@ -34,6 +34,10 @@ const S = {
   realOff: t3('No real board connected: connect one with 🔌 Real board, or log from the 360 bench.', 'कोई असली बोर्ड नहीं जुड़ा: 🔌 असली बोर्ड से जोड़िए, या 360 बेंच से लॉग कीजिए।', 'Koi asli board nahi juda: 🔌 Asli board se jodiye, ya 360 bench se log kijiye.'),
   realErr: t3('The real board did not answer: {why}', 'असली बोर्ड ने जवाब नहीं दिया: {why}', 'Asli board ne jawab nahi diya: {why}'),
   saved: t3('CSV saved: {f}', 'CSV सेव हुई: {f}', 'CSV save hui: {f}'),
+  // inside the DUET Android app a web view cannot save a file: the CSV is copied, to paste into a spreadsheet or a note
+  csvCopy: t3('⧉ Copy CSV', '⧉ CSV कॉपी कीजिए', '⧉ CSV copy kijiye'),
+  copied: t3('CSV copied: paste it into a spreadsheet or a note.', 'CSV कॉपी हो गई: इसे किसी स्प्रेडशीट या नोट में पेस्ट कीजिए।', 'CSV copy ho gayi: ise kisi spreadsheet ya note mein paste kijiye.'),
+  copyFail: t3('This phone did not let the app copy the CSV: the table above has the same numbers.', 'इस फ़ोन ने ऐप को CSV कॉपी नहीं करने दी: ऊपर की तालिका में वही संख्याएँ हैं।', 'Is phone ne app ko CSV copy nahi karne di: upar ki table mein wahi numbers hain.'),
   tryH: t3('Try this', 'यह करके देखिए', 'Ye karke dekhiye'),
   taskSolar: t3('Log the reading every second for one minute while you move the room-light slider slowly from dark to bright and back. Maths: find the lowest, highest and average reading, and the range (highest − lowest). Science: why does the reading follow the light? Mark the moment it gets dark enough for the lamp to switch on.', 'रूम-लाइट स्लाइडर को धीरे-धीरे अँधेरे से उजाले और वापस ले जाते हुए एक मिनट तक हर सेकंड रीडिंग लॉग कीजिए। गणित: सबसे कम, सबसे ज़्यादा और औसत रीडिंग, और रेंज (सबसे ज़्यादा − सबसे कम) निकालिए। विज्ञान: रीडिंग रोशनी के साथ क्यों बदलती है? जिस पल इतना अँधेरा हो कि लैंप जल जाए, उस पल पर निशान लगाइए।', 'Room-light slider ko dheere-dheere andhere se ujaale aur wapas le jaate hue ek minute tak har second reading log kijiye. Maths: sabse kam, sabse zyada aur average reading, aur range (sabse zyada − sabse kam) nikaaliye. Science: reading roshni ke saath kyon badalti hai? Jis pal itna andhera ho ki lamp jal jaye, us pal par nishaan lagaiye.'),
   taskAgri: t3('Log the soil (or water) reading every second. Start dry, then "water" the plant (its slider) and mark the moment. Maths: how many seconds from dry to wet, and how fast did the reading change per second? Science: which reading would you choose to start and stop the pump, and why?', 'मिट्टी (या पानी) की रीडिंग हर सेकंड लॉग कीजिए। सूखी मिट्टी से शुरू कीजिए, फिर पौधे को "पानी दीजिए" (उसका स्लाइडर) और उस पल पर निशान लगाइए। गणित: सूखे से गीले तक कितने सेकंड लगे, और हर सेकंड में रीडिंग कितनी बदली? विज्ञान: पंप चालू और बंद करने के लिए आप कौन-सी रीडिंग चुनेंगे, और क्यों?', 'Mitti (ya paani) ki reading har second log kijiye. Sookhi mitti se shuru kijiye, phir paudhe ko "paani dijiye" (uska slider) aur us pal par nishaan lagaiye. Maths: sookhe se geele tak kitne second lage, aur har second mein reading kitni badli? Science: pump on aur off karne ke liye aap kaun si reading chunenge, aur kyon?'),
@@ -82,6 +86,14 @@ export class SensorLog {
 }
 
 // ------------------------------------------------------------ the panel
+// the DUET Android app (its web view has no downloads)
+const IN_APP = () => typeof window !== 'undefined' && !!window.DuetNative;
+/** copy text (the Android web view: the async clipboard first, then a hidden text box); true when it was copied */
+export async function copyText(text) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch (e) { /* try the text box */ }
+  try { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return !!ok; } catch (e) { return false; }
+}
 export function installSensorLog(app) {
   const tabs = document.getElementById('s-tabs'); if (!tabs) return null;
   const btn = document.createElement('button'); btn.id = 'b-senslog'; btn.className = 'tab'; btn.type = 'button';
@@ -137,7 +149,7 @@ export function installSensorLog(app) {
         <label>${esc(tx(S.every))} <select data-a="every">${EVERY.map((e) => `<option value="${e}"${e === V.every ? ' selected' : ''}>${esc(tx(S.sec, { n: String(e) }))}</option>`).join('')}</select></label></div>
       <div class="sl-row"><button class="btn${V.on && !V.paused ? '' : ' go'}" data-a="go">${esc(tx(!V.on ? S.start : V.paused ? S.resume : S.pause))}</button>
         <input data-a="note" maxlength="40" placeholder="${esc(tx(S.markPh))}" value="${esc(V.note)}"><button class="btn" data-a="mark"${V.on ? '' : ' disabled'}>${esc(tx(S.mark))}</button>
-        <button class="btn" data-a="csv"${log.rows.length ? '' : ' disabled'}>${esc(tx(S.csv))}</button><button class="btn" data-a="clear"${log.rows.length ? '' : ' disabled'}>${esc(tx(S.clear))}</button></div>
+        <button class="btn" data-a="csv"${log.rows.length ? '' : ' disabled'}>${esc(tx(IN_APP() ? S.csvCopy : S.csv))}</button><button class="btn" data-a="clear"${log.rows.length ? '' : ' disabled'}>${esc(tx(S.clear))}</button></div>
       <div class="sl-stats" id="sl-stats"></div><canvas id="sl-g" width="1060" height="280" aria-hidden="true"></canvas>
       <p class="sl-note" id="sl-msg" role="status"></p><div class="sl-tab"><table><thead><tr><th>${esc(tx(S.time))}</th><th>${esc(tx(S.value))}</th><th>${esc(tx(S.note))}</th></tr></thead><tbody id="sl-rows"></tbody></table></div>`;
     panel.querySelector('[data-a=x]').onclick = () => toggle(false);
@@ -196,7 +208,9 @@ export function installSensorLog(app) {
   function resume() { V.t0 = performance.now() - V.tPaused * 1000; V.paused = false; schedule(); render(); }
   function download() {
     const head = [tx(S.time), tx(S.value), 'unit', 'source', tx(S.note)];
-    const csv = toCsv(log.rows, head), blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const csv = toCsv(log.rows, head);
+    if (IN_APP()) { copyText(csv).then((ok) => app.toast(tx(ok ? S.copied : S.copyFail), ok ? '' : 'bad', 6000)); return csv; }
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const name = `sensor-log-${(app.lessonId || 'free').replace(/[^\w-]/g, '')}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); app.toast(tx(S.saved, { f: name }), '', 4000);
