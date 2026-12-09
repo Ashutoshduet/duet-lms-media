@@ -3,6 +3,8 @@
 //   drone   d1 (without SIZES) the code screen's free-demo line in English, हिन्दी and Hinglish ("Gaon ka map, camera drone, free flight")
 //           d2 phones held sideways (16:9 and 20:9): the task list of every mission ends above the right stick's
 //              PITCH · ROLL label (full version switched on in this browser only with a made-up test code)
+//   body    b2 the credits name the voices as they are now (Hindi and Hinglish: Google Cloud Text-to-Speech; no Priyamvada /
+//              non-commercial voice), and a Hindi and a Hinglish narration clip play from inside the app (no request out)
 //   body    b1 Brain lab on an 800 × 450 phone held sideways in Hinglish: the 8 buttons fit and the step text shows its 4th
 //              line whole (it scrolls after that)
 //   robotics r1 🔌 Real board inside the Android app: the button is there and says, in English, हिन्दी and Hinglish, that
@@ -63,7 +65,19 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
     if (sizes.length) ok(`d2 phones held sideways (${sizes.map((s) => s.join('×')).join(', ')}; touch sticks on): every mission's task list ends above PITCH · ROLL (or beside it) and the task to do now is in view`,
       rows.every(([, r]) => good(r)), JSON.stringify(rows.map(([s, r]) => [s, r && r.m, r && r.n, r && r.gap, r && r.scroll, good(r) ? 'ok' : 'BAD'])));
   }
-  if (APP === 'body') {
+  if (APP === 'body' && want('b2')) {
+    const urls = []; const { ctx, p } = await open({ name: 'x-credits', urls, ...full });
+    const cr = await p.evaluate(() => { const c = document.getElementById('credits'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
+    const play = {};
+    for (const l of ['hi', 'hg']) { await setLang(p, l); play[l] = await p.evaluate(async (l) => { const a = new Audio('audio/' + l + '/' + (await (await fetch('offline.json')).json() && Object.keys((await (await fetch('offline.json')).json()).files).find((f) => f.startsWith('audio/' + l + '/')).slice(9))); a.muted = true;
+        try { await a.play(); await new Promise((r) => setTimeout(r, 700)); return { t: +a.currentTime.toFixed(2), d: +a.duration.toFixed(2), src: a.src.split('/app/')[1] }; } catch (e) { return { err: e.message }; } }, l); }
+    const out = urls.filter((u) => !u.startsWith('https://appassets.androidplatform.net/') && !/^(data|blob):/.test(u));
+    ok('b2 the credits say Hindi and Hinglish are made with Google Cloud Text-to-Speech (English: Piper + LJ Speech), with no Priyamvada / non-commercial voice; a Hindi and a Hinglish clip play from inside the app; nothing leaves the app',
+      /Hindi and Hinglish made for DUET STEM with Google Cloud Text-to-Speech/.test(cr) && /LJ Speech/.test(cr) && !/Priyamvada|PravalX|BY-NC|non-commercial/i.test(cr) && ['hi', 'hg'].every((l) => play[l].t > 0.2 && play[l].d > 1) && !out.length && !p.errs.length,
+      JSON.stringify({ credits: (cr.match(/Teacher voices:[^.]*\.[^.]*\./) || [''])[0], play, out: out.slice(0, 3), errs: p.errs.slice(0, 2) }));
+    errs.push(...p.errs); await ctx.close();
+  }
+  if (APP === 'body' && want('b1')) {
     const { ctx, p } = await open({ name: 'x-brain', vp: { width: 800, height: 450 }, dsf: 2, ...full });
     await setLang(p, 'hg');
     const r = await run(p, `await app.openLab('brain'); await new Promise((r) => setTimeout(r, 2500));
