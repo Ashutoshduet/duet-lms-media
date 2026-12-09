@@ -407,6 +407,8 @@ function renderTarget() {
   const el = $('#target'); if (!el) return; const T = S.target;
   el.innerHTML = T ? `<div class="target"><span>📌 <b>${esc(t('target'))}:</b> ${T.kind === 'eyes' ? '👀 ' + esc(T.title) : `${T.kind === 'quiz' ? '📝 ' : ''}${ICON[T.app]} ${esc(appName(T.app))} · ${esc(titleOf(T.id, T.title, T.app))} <small>(${esc(t('targetSub'))})</small>`}</span><button class="btn sm" data-a="untarget">✕ ${esc(t('clear'))}</button></div>` : '';
 }
+// the class activity changed: its bar, and who is on track (Build 23)
+function targetChanged() { renderTarget(); refreshStudents(); }
 function renderTab() { const el = $('#tab'); if (!el) return; if (S.tab === 'live') { el.innerHTML = liveHTML(); const g = $('#grid'); if (g) g.dataset.ord = shown().map((s) => s.roll).join('|'); } else if (S.tab === 'results') el.innerHTML = resultsHTML(); else if (S.tab === 'dev') { loadLatest(); el.innerHTML = devHTML(); } else el.innerHTML = attHTML(); }
 const byRoll = (a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0) || String(a).localeCompare(String(b));
 // raised hands first, then by roll number; only the app chosen above the cards (all when none)
@@ -753,7 +755,7 @@ function sendOpen(roll, app, id) {
     const r = sendOpen1(s, app, id, title); if (r === 'open') n++; else if (r === 'ask') { m++; if (!roll) s.askedFor = at; } }
   for (const [a, list] of groups) { const open = canOpen(list[0], app, id); const x = relayDown(open ? { t: 'cmd', do: 'open', id, app } : { t: 'cmd', do: 'goapp', app, id });
     if (!x) continue; relayQ('@' + a, x); if (open) n += list.length; else { m += list.length; for (const s of list) s.askedFor = at; } }
-  if (!roll) { S.target = { app, id, title, at }; renderTarget(); }
+  if (!roll) { S.target = { app, id, title, at }; targetChanged(); }
   if (!n && !m) toast(t('nobody')); else toast(t('opened', { n }) + (m ? ' · ' + t('askedApp', { m, a: appName(app) }) : ''));
 }
 function sendTo(roll, m, filter) { const list = targets(roll).filter((s) => (filter ? filter(s) : canOpen(s, m.app || s.app, m.id))); let n = 0; for (const s of list) if (send(s, m)) n++; if (!n) toast(t('nobody')); return n; }
@@ -830,7 +832,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'ucsv') usageCsv(); else if (a === 'uprint') window.print();
   else if (a === 'screens') setLive(!S.live);
   else if (a === 'lock') { S.locked = !S.locked; kickRelay(); render(); }
-  else if (a === 'untarget') { S.target = null; renderTarget(); }
+  else if (a === 'untarget') { S.target = null; targetChanged(); }
   else if (a === 'end') { if (confirm(t('endQ'))) endClass(); }
   else if (a === 'lower') { const s = S.students.get(roll); send(s, { t: 'cmd', do: 'help_off' }); if (s) { s.st.help = false; renderTab(); } } // (the whole tab: the 'Lower all hands (N)' count changes too)
   else if (a === 'watch') watchDlg(roll); else if (a === 'msg1') msgDlg(roll); else if (a === 'send1') picker('open', roll); else if (a === 'quiz1') picker('quiz', roll);
@@ -847,7 +849,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.
 window.addEventListener('beforeunload', () => { for (const s of S.students.values()) tickAtt(s); try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} });
 
 // Build 23: the Period Plans (class/plans.js) work through these
-const PLAN = makePlans({ S, D, APPS, QUIZ_APPS, PRESETS, ICON, esc, L2, appName, t, save, toast, openDlg, closeDlg, picker, render, renderTarget, broadcast, send, sendOpen, sendOpen1, canOpen, online, cls, titleOf, itemOf, get CAT() { return CAT; } });
+const PLAN = makePlans({ S, D, APPS, QUIZ_APPS, PRESETS, ICON, esc, L2, appName, t, save, toast, openDlg, closeDlg, picker, render, renderTarget: targetChanged, broadcast, send, sendOpen, sendOpen1, canOpen, online, cls, titleOf, itemOf, get CAT() { return CAT; } });
 PLAN.onOpen();
 render(); if (D.cur && D.classes[D.cur]) host();
 setTimeout(() => PLAN.fromLink(), 300); // (a shared plan's link: #plan=…)
