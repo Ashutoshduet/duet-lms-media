@@ -168,9 +168,9 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
   if (APP === 'space' && want('p4')) {
     const r = {};
     for (const angle of [0, 90]) {
-      // angle 0: the sensors' permission left unanswered (Chromium's requestPermission() says "prompt"); angle 90: granted, as
-      // the Android web view grants the motion sensors
-      const { ctx, p } = await open({ name: 'x-box-' + angle, vp: { width: 800, height: 450 }, dsf: 2, store: full.store, route: async (c) => { await full.route(c); if (angle) { await c.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer'], { origin: 'https://appassets.androidplatform.net' }); await c.addInitScript((a) => { try { Object.defineProperty(ScreenOrientation.prototype, 'angle', { get: () => a, configurable: true }); } catch (e) {} try { Object.defineProperty(window, 'orientation', { get: () => a, configurable: true }); } catch (e) {} }, angle); } } });
+      // angle 0 (the screen's angle forced to 0, as if upright) with the sensors' permission left unanswered (Chromium's
+      // requestPermission() says "prompt"); angle 90 (the phone held sideways, as the app runs) with it granted
+      const { ctx, p } = await open({ name: 'x-box-' + angle, vp: { width: 800, height: 450 }, dsf: 2, store: full.store, route: async (c) => { await full.route(c); if (angle) await c.grantPermissions(['accelerometer', 'gyroscope', 'magnetometer'], { origin: 'https://appassets.androidplatform.net' }); { await c.addInitScript((a) => { try { Object.defineProperty(ScreenOrientation.prototype, 'angle', { get: () => a, configurable: true }); } catch (e) {} try { Object.defineProperty(window, 'orientation', { get: () => a, configurable: true }); } catch (e) {} }, angle); } } });
       await xrOpen(p); await p.locator('#xrModes [data-mode=cardboard]').click(); await sleep(2500);
       const s0 = await p.evaluate(() => XR.state());
       await ori(p, 0, 80, 0); await sleep(200); const s1 = await p.evaluate(() => XR.state());
@@ -184,7 +184,7 @@ const full = { store: { 'duet.lic.v1': JSON.stringify({ h: H, u: '2099-12-31', a
     const a = r[0], b = r[90];
     ok('p4 Phone VR box (800 × 450): the Space Lab in gaze mode; the motion sensors turn the view; a sideways screen (angle 90) is taken into account; Re-centre re-centres on the next reading',
       a.mode === 'cardboard' && a.hub && a.gaze && !a.gyro0 && a.gyro1 && JSON.stringify(a.q1) !== JSON.stringify(a.q2) && a.cBtn && a.needCalAfterBtn && !a.needCalAfterEv && a.calChanged
-      && b.angle === 90 && b.gyro1 && JSON.stringify(b.q1) !== JSON.stringify(a.q1) && !a.errs.length && !b.errs.length, JSON.stringify(r));
+      && a.angle === 0 && b.angle === 90 && b.gyro1 && JSON.stringify(b.q1) !== JSON.stringify(a.q1) && !a.errs.length && !b.errs.length, JSON.stringify(r));
   }
   const PADINIT = () => { window.__pad = { id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
     try { Object.defineProperty(navigator, 'getGamepads', { value: () => [window.__pad], configurable: true }); } catch (e) {} };
