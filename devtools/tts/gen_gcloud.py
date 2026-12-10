@@ -90,7 +90,7 @@ def hindi_jobs(apps=APPS, langs=('hi', 'hg'), body_hg_copy=False):
         if not os.path.exists(p): sys.exit('jobs.json is missing: run "node jobs.mjs" in this folder first')
         for j in json.load(open(p, encoding='utf-8')):
             if j['lang'] != 'hi': continue
-            j.update(app='science', say=say_fix(speak(j['text'], 'hi')), out=os.path.join(OUT, j['key'] + '.mp3'), bitrate=BITRATE); jobs.append(j)
+            j.update(app='science', say=say_fix(speak(j['text'], 'hi', lab=True)), out=os.path.join(OUT, j['key'] + '.mp3'), bitrate=BITRATE); jobs.append(j)
     if set(apps) & {'body', 'space'}:
         p = os.path.join(HERE, 'quest-jobs.json')
         if not os.path.exists(p): sys.exit('quest-jobs.json is missing: run "node quest_jobs.mjs" in this folder first')
@@ -190,7 +190,7 @@ def encode(wav, out, bitrate, pre='', gain=None):
 
 def synth(key, text, out, bitrate=BITRATE):
     """one narration line; Google now and then sends back silence: asked again (3 tries), never saved silent"""
-    pre = 'highpass=f=60,afade=t=in:d=0.03'
+    pre = 'highpass=f=60,afade=t=in:d=0.03,apad=pad_dur=0.25'  # a quarter second more after the last word (labs review 10 Dec: the end must never sound cut)
     with tempfile.TemporaryDirectory() as d:
         w = os.path.join(d, 'g.wav')
         for n in range(3):

@@ -35,17 +35,115 @@ NAMED = re.compile(rf'(?<!{W})({W}+(?: {W}+)?) \x01(?=\1(?!{W}))')
 def unmark(t): return NAMED.sub('\x01', t).replace('\x01', '').replace('\x02', '')
 
 
-def speak(t, L):
-    MULT = '×' in t
-    t = FORMULA_IN_PARENS.sub('', t)  # "oxygen molecules (O₂)" -> "oxygen molecules"
+# ---- Hindi only (Google voice, listening review of the labs, 10 Dec 2026): what the reviewer heard said wrong ----
+LETTER_NAMES = {'A': 'ए', 'B': 'बी', 'C': 'सी', 'D': 'डी', 'E': 'ई', 'F': 'एफ', 'G': 'जी', 'H': 'एच', 'I': 'आई', 'J': 'जे', 'K': 'के', 'L': 'एल', 'M': 'एम',
+                'N': 'एन', 'O': 'ओ', 'P': 'पी', 'Q': 'क्यू', 'R': 'आर', 'S': 'एस', 'T': 'टी', 'U': 'यू', 'V': 'वी', 'W': 'डब्ल्यू', 'X': 'एक्स', 'Y': 'वाई', 'Z': 'ज़ेड'}
+SUBS = str.maketrans('₀₁₂₃₄₅₆₇₈₉', '0123456789')
+# a formula given in brackets after its name ("हाइड्रोजन क्लोराइड (HCl)") is left out; brackets that are part of a formula
+# (Ca(OH)₂, Pb(NO₃)₂, Al₂(SO₄)₃, (NH₄)₂SO₄: a letter before "(" or a subscript after ")") stay, so the formula is read whole
+FORMULA_GLOSS_HI = re.compile(r'(?<![A-Za-z₀-₉)])\s*\(–?(?:[A-Z][a-z]?|[₀-₉²³⁺⁻·x]|\((?:[A-Z][a-z]?|[₀-₉])+\))+\)(?![₀-₉²³⁺⁻A-Za-z(])')
+FTOK = r'\d*(?:[A-Z][a-z]?|[₀-₉])+'
+EQUATION = re.compile(rf'(?<![A-Za-z\d₀-₉]){FTOK}(?:\s*[+→]\s*{FTOK})+(?![A-Za-z₀-₉⁺⁻²³(])')
+ELEMENTS = set('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Ti Cr Mn Fe Co Ni Cu Zn Br Ag Sn I Ba Pt Au Hg Pb'.split())
+FORMULA_TOKEN = re.compile(r'(?<![A-Za-z\u0900-\u097F])(\d*)((?:[A-Z][a-z]?[₀-₉]*)+)(?![A-Za-z])')
+
+def spell(tok):
+    """a formula said letter by letter: 2AgCl -> "2 ए जी सी एल", Cl₂ -> "सी एल 2" (Ag, Na, Fe … are never said as a syllable)"""
+    m = re.match(r'(\d*)(.*)', tok); out = [m.group(1)] if m.group(1) else []
+    for ch in m.group(2):
+        if ch.isalpha(): out.append(LETTER_NAMES[ch.upper()])
+        elif ch in '₀₁₂₃₄₅₆₇₈₉': out.append(ch.translate(SUBS))
+    return ' '.join(out)
+
+def is_formula(body):
+    parts = re.findall(r'[A-Z][a-z]?', body)
+    return bool(parts) and all(p in ELEMENTS for p in parts) and (any(len(p) == 2 for p in parts) or re.search('[₀-₉]', body))
+
+def prep_hi(t):
+    """before the formulas and symbols are turned into words"""
+    # ions given in brackets after the name ("सोडियम एथॉक्साइड (C₂H₅O⁻ Na⁺)") are left out like a single formula
+    t = re.sub(r'(?<=[\u0900-\u097F])\s*\((?:[A-Z][a-z]?|[₀-₉²³⁺⁻·])+(?: (?:[A-Z][a-z]?|[₀-₉²³⁺⁻·])+)+\)', '', t)
+    for f, n in LAB_NAMES_HI: t = t.replace(f, '\x01' + n + '\x02')
+    t = t.replace('±', ' प्लस-माइनस ')
+    t = re.sub(r'(?<![A-Za-z])([A-Za-z])\(([A-Za-z])\)', r'\1 \2', t)                                    # p(x), P(E) -> "पी एक्स", "पी ई"
+    t = re.sub(r'(?<![A-Za-z])R([sp])(?![A-Za-z])', r'R \1', t)                                            # Rs, Rp -> "आर एस", "आर पी"
+    t = t.replace('ₙ', ' n')                                                                                # aₙ -> "ए एन"
+    t = re.sub(r'([0-9A-Za-z)])([⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁻]+)(?![⁺⁻²³])', power, t)                                        # 2⁴ -> "2 की घात 4"
+    t = re.sub(r'₹\s?(\d[\d,]*(?:\.\d+)?)', r'\1 रुपये', t)                                                # ₹735 -> 735 रुपये
+    t = re.sub(r'(?<![\d,.])\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d|,\d)', lambda m: m.group(0).replace(',', ''), t)   # 99,985 -> 99985 (said as one number)
+    if '√(' not in t:
+        # a bracket to a power: (a + b)² -> "a + b पूरे का वर्ग"; brackets side by side are multiplied: "(a + b), गुणा, (a − b)"
+        t = re.sub(r'\(([^()]+)\)([²³])(\s*=)?', lambda m: m.group(1) + (' पूरे का वर्ग' if m.group(2) == '²' else ' पूरे का घन') + (', =' if m.group(3) else ''), t)
+        t = re.sub(r'\)\s*(?:×\s*)?\(', '), गुणा, (', t)
+    t = t.replace('एक H₂O ', 'पानी के एक अणु ')
+    # a name in Latin letters right after the same name in Devanagari ("रियो (Rhoeo)") is said once
+    t = re.sub(r'([\u0900-\u097F]+)\s*\(([A-Z][a-z]{2,})\)', lambda m: m.group(1) if m.group(1)[0] in INITIAL.get(m.group(2)[0].lower(), '') else m.group(0), t)
+    # an equation whose formulas have no names here is said letter by letter, the same way all through:
+    # "2AgCl → 2Ag + Cl₂" -> "2 ए जी सी एल से 2 ए जी प्लस सी एल 2" (equations with names, as in IONS, are left to IONS)
+    names = dict(IONS['hi'])
+    def eq(m):
+        x = m.group(0)
+        if '→' not in x or x in names: return x
+        toks = re.findall(FTOK, x)
+        if all(re.sub(r'^\d+', '', k) in names for k in toks): return x
+        return re.sub(FTOK, lambda k: spell(k.group(0)), x).replace('→', 'से').replace('+', 'प्लस')
+    return EQUATION.sub(eq, t)
+
+# the Devanagari letters a Latin name can start with ("रियो (Rhoeo)": the same name twice)
+INITIAL = {'a': 'अआऐए', 'b': 'ब', 'c': 'कसच', 'd': 'डद', 'e': 'एइई', 'f': 'फ', 'g': 'गज', 'h': 'ह', 'i': 'इई', 'j': 'ज', 'k': 'क', 'l': 'ल', 'm': 'म',
+           'n': 'न', 'o': 'ओऑ', 'p': 'पफ', 'q': 'क', 'r': 'र', 's': 'सश', 't': 'टतथ', 'u': 'उऊय', 'v': 'वब', 'w': 'व', 'x': 'ज़', 'y': 'य', 'z': 'ज़ज'}
+
+def power(m):
+    """a power written small: 2⁴, 2¹⁰, rⁿ⁻¹ -> "2 की घात 4", "r की घात n − 1" (², ³ alone are वर्ग / घन; ion charges stay)"""
+    e = m.group(2)
+    if e in ('²', '³') or e[0] == '⁻' or e[-1] == '⁻': return m.group(0)
+    return m.group(1) + ' की घात ' + e.translate(str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ', '0123456789n')).replace('⁻', ' − ')
+
+# formulas the labs' lines use that IONS has no name for (or that IONS would read wrong: CO₂ as "सी" + O₂ = "सीऑक्सीजन",
+# FeSO₄ as FeS + "ओ₄"); NaHCO₃ is spelled as the line spells its name, so "…हाइड्रोजनकार्बोनेट, NaHCO₃" says it once
+LAB_NAMES_HI = [('H₃O⁺', 'हाइड्रोनियम आयन'), ('C₂H₅O⁻', 'एथॉक्साइड आयन'), ('NaHCO₃', 'सोडियम हाइड्रोजनकार्बोनेट'), ('FeSO₄', 'आयरन सल्फ़ेट'),
+                ('MnO₂', 'मैंगनीज़ डाइऑक्साइड'), ('CuO', 'कॉपर ऑक्साइड'), ('CO₂', 'सी ओ टू')]
+
+LN = '|'.join(sorted(set(LETTER_NAMES.values()), key=len, reverse=True))
+
+def post_hi(t):
+    """after the formulas and symbols are words: what is still in Latin letters"""
+    # a formula left (no name here) is spelled: AgCl -> ए जी सी एल
+    t = FORMULA_TOKEN.sub(lambda m: apart(m, spell(m.group(0))) if is_formula(m.group(2)) else m.group(0), t)
+    # "/" between letters or words is "बटा": T वर्ग/L -> टी वर्ग बटा एल, AD/DB -> AD बटा DB
+    t = re.sub(r'(?<=[A-Za-z\u0900-\u097F²³)\d])\s*/\s*(?=[A-Za-z(])|(?<=[A-Za-z)])\s*/\s*(?=[\u0900-\u097F\d])', ' बटा ', t)
+    # "/" between letters already said by their names: सी/ए -> सी बटा ए
+    t = re.sub(rf'(?<![\u0900-\u097F])({LN})\s*/\s*(?=(?:{LN})(?![\u0900-\u097F])|\d|\()', r'\1 बटा ', t)
+    # two variables written together in algebra (3ab, 4ac, bd) are said letter by letter
+    t = re.sub(r'(?<![A-Za-z])(ab|ac|ad|bc|bd|cd|xy|ax|bx|ay|by)(?![A-Za-z])', lambda m: apart(m, ' '.join(LETTER_NAMES[c.upper()] for c in m.group(1))), t)
+    # a single Latin letter (a variable or a point) is said by its name, apart from the words around it: T -> टी, 2F -> 2 एफ
+    t = re.sub(r'(?<![A-Za-z])([A-Za-z])(?![A-Za-z])', lambda m: apart(m, LETTER_NAMES[m.group(1).upper()]), t)
+    return re.sub(r'  +', ' ', t)
+
+def apart(m, word):
+    """word in place of m, with a space before / after it only where it would touch a letter or digit"""
+    s = m.string; a = s[m.start() - 1] if m.start() else ' '; b = s[m.end()] if m.end() < len(s) else ' '
+    w = r'[\w\u0900-\u0963\u0966-\u097F]'  # a letter or digit (not the danda । ॥)
+    return (' ' if re.match(w, a) else '') + word + (' ' if re.match(w, b) else '')
+
+NAMED_AFTER = re.compile(rf'(?<!{W})({W}+ {W}+), \x01[^\x01\x02]*?\1\x02')  # "पानी वाला आयरन ऑक्साइड, Fe₂O₃·xH₂O" -> the name once
+
+
+def speak(t, L, lab=False):
+    """lab=True: a line of the labs (Science, Physics, Chemistry, Biology, Maths Lab 360); the Hindi rules of the labs'
+    listening review (prep_hi / post_hi) apply to their lines only, so Human Body 360's Hindi is said as before"""
+    MULT = '×' in t; H = L == 'hi' and lab
+    if H: t = prep_hi(t)
+    t = (FORMULA_GLOSS_HI if H else FORMULA_IN_PARENS).sub('', t)  # "oxygen molecules (O₂)" -> "oxygen molecules"
     for a, b in IONS[L]: t = t.replace(a, '\x01' + b + '\x02')
+    if H: t = NAMED_AFTER.sub(r'\1', t)
     t = unmark(t)
     for a, b in MATH[L]: t = re.sub(a, b, t)
     t = re.sub(r'10⁻([⁰¹²³⁴⁵⁶⁷⁸⁹]+)', lambda m: ('10 to the power minus ' if L == 'en' else '10 की घात माइनस ') + m.group(1).translate(str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹', '0123456789')), t)
     for a, b in PHYS[L]: t = re.sub(a, b, t)
     t = re.sub(r'\s+', ' ', t).strip()
     for a, b in FIX[L]: t = t.replace(a, b)
-    if L == 'hi': t = re.sub(r'(?<![A-Za-z])ABC(?![A-Za-z])', 'ए बी सी', t); t = re.sub(r'(?<![A-Za-z])([abcdxyhlmnrtABCDHOPQV])(?![A-Za-z])', lambda m: LETTERS_HI[m.group(1)], t)
+    if L == 'hi': t = re.sub(r'(?<![A-Za-z])ABC(?![A-Za-z])', (lambda m: apart(m, 'ए बी सी')) if H else 'ए बी सी', t); t = re.sub(r'(?<![A-Za-z])([abcdxyhlmnrtABCDHOPQV])(?![A-Za-z])', lambda m: apart(m, LETTERS_HI[m.group(1)]) if H else LETTERS_HI[m.group(1)], t)
     AT = lambda m: '\x01' + ATOMS[L][m.group(1)] + '\x02'
     if L == 'en': t = re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca|[OHCIKSN])(?![A-Za-z₀-₉])', AT, t) if re.search(r'\b(?:atoms?|ions?|molecules?)\b', t) else t
     else: t = re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca|[OHCIKSN])(?![A-Za-z₀-₉])', AT, t) if re.search(r'(परमाणु|आयन|अणु|एटम|मॉलिक्यूल|आयनों)', t) else re.sub(r'(?<![A-Za-z])(Mg|Fe|Cu|Zn|Al|Pb|Na|Cl|Ba|Ca)(?![A-Za-z₀-₉])', AT, t) # single letters (I, N, O, S, C …) are physics symbols unless atoms are being talked about
@@ -55,4 +153,5 @@ def speak(t, L):
     # (धीरे-धीरे, अलग अलग, छोटे छोटे, साथ साथ, बार बार, एक एक, "smaller and smaller") and Indian numbers (1,00,00,000)
     # stay as they are; not in sums like 3 × 3 × 8
     if not MULT: t = re.sub(rf'(?<!{W})({W}+(?: {W}+)?),\s+\1(?!{W})', r'\1', t)
+    if H: t = post_hi(t)
     return t
