@@ -69,8 +69,15 @@ def prep_hi(t):
     t = re.sub(r'(?<![A-Za-z])R([sp])(?![A-Za-z])', r'R \1', t)                                            # Rs, Rp -> "आर एस", "आर पी"
     t = t.replace('ₙ', ' n')                                                                                # aₙ -> "ए एन"
     t = re.sub(r'([0-9A-Za-z)])([⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁻]+)(?![⁺⁻²³])', power, t)                                        # 2⁴ -> "2 की घात 4"
-    t = re.sub(r'₹\s?(\d[\d,]*(?:\.\d+)?)', r'\1 रुपये', t)                                                # ₹735 -> 735 रुपये
     t = re.sub(r'(?<![\d,.])\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d|,\d)', lambda m: m.group(0).replace(',', ''), t)   # 99,985 -> 99985 (said as one number)
+    t = re.sub(r'₹\s*(\d+(?:\.\d+)?)', r'\1 रुपये', t)                                                      # ₹735 -> 735 रुपये (a comma after it stays a comma)
+    # a sum that ends in rupees: the last "रुपये" is not the last word (review round 2: the voice swallowed it there)
+    t = re.sub(r'(\d) रुपये = (\d+(?:\.\d+)?) रुपये(\s*[।.!?])', r'\1 रुपये, = \2 रुपये हैं\3', t)
+    t = re.sub(r'(?<=, )(\d+(?:\.\d+)?) रुपये([।.])\s*$', r'\1 रुपये का\2', t)                              # "10 टिकट, 100 रुपये।" -> "… 100 रुपये का।"
+    # letters joined by a dash are two names, not a minus: "T² – L ग्राफ़" -> "T² और L का ग्राफ़"; N–S -> N-S
+    t = re.sub(r'(?<![A-Za-z])([A-Za-z][²³]?)\s*–\s*([A-Za-z][²³]?)(?![A-Za-z])(\s*ग्राफ़)', r'\1 और \2 का\3', t)
+    t = re.sub(r'(?<![A-Za-z])([A-Za-z])–([A-Za-z])(?![A-Za-z])', r'\1-\2', t)
+    t = re.sub(r'(?<!\S)–(?=[A-Z])', '', t)                                                                      # "–OH ग्रुप" -> "OH ग्रुप" (not a minus)
     if '√(' not in t:
         # a bracket to a power: (a + b)² -> "a + b पूरे का वर्ग"; brackets side by side are multiplied: "(a + b), गुणा, (a − b)"
         t = re.sub(r'\(([^()]+)\)([²³])(\s*=)?', lambda m: m.group(1) + (' पूरे का वर्ग' if m.group(2) == '²' else ' पूरे का घन') + (', =' if m.group(3) else ''), t)
@@ -104,6 +111,7 @@ def power(m):
 LAB_NAMES_HI = [('H₃O⁺', 'हाइड्रोनियम आयन'), ('C₂H₅O⁻', 'एथॉक्साइड आयन'), ('NaHCO₃', 'सोडियम हाइड्रोजनकार्बोनेट'), ('FeSO₄', 'आयरन सल्फ़ेट'),
                 ('MnO₂', 'मैंगनीज़ डाइऑक्साइड'), ('CuO', 'कॉपर ऑक्साइड'), ('CO₂', 'सी ओ टू')]
 
+CAPS_WORDS = {'TARE', 'RAVI'}
 LN = '|'.join(sorted(set(LETTER_NAMES.values()), key=len, reverse=True))
 
 def post_hi(t):
@@ -116,6 +124,9 @@ def post_hi(t):
     t = re.sub(rf'(?<![\u0900-\u097F])({LN})\s*/\s*(?=(?:{LN})(?![\u0900-\u097F])|\d|\()', r'\1 बटा ', t)
     # two variables written together in algebra (3ab, 4ac, bd) are said letter by letter
     t = re.sub(r'(?<![A-Za-z])(ab|ac|ad|bc|bd|cd|xy|ax|bx|ay|by)(?![A-Za-z])', lambda m: apart(m, ' '.join(LETTER_NAMES[c.upper()] for c in m.group(1))), t)
+    # capital letters are points or short forms, said letter by letter (AD, ON, IN, UP would be read as English words):
+    # AD -> ए डी, ADE -> ए डी ई, LED -> एल ई डी, ABCD -> ए बी सी डी; real words in capitals (TARE, RAVI) stay words
+    t = re.sub(r'(?<![A-Za-z])([A-Z]{2,4})(?![A-Za-z])', lambda m: m.group(0) if m.group(1) in CAPS_WORDS else apart(m, ' '.join(LETTER_NAMES[c] for c in m.group(1))), t)
     # a single Latin letter (a variable or a point) is said by its name, apart from the words around it: T -> टी, 2F -> 2 एफ
     t = re.sub(r'(?<![A-Za-z])([A-Za-z])(?![A-Za-z])', lambda m: apart(m, LETTER_NAMES[m.group(1).upper()]), t)
     return re.sub(r'  +', ' ', t)
