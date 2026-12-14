@@ -53,7 +53,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 5 | 15 Data Through Pictures | w5_mango_pictograph | |
 | 6 | 1 Patterns in Mathematics | w6_odd_squares, m6_triangular_numbers | |
 | 6 | 2 Lines and Angles | w6_angle_turn, m6_paper_protractor | |
-| 6 | 3 Number Play | w6_kaprekar | |
+| 6 | 3 Number Play | w6_kaprekar, m6_taller_neighbours | |
 | 6 | 4 Data Handling and Presentation | w6_fruit_bars | |
 | 6 | 5 Prime Time | w6_prime_chairs | |
 | 6 | 6 Perimeter and Area | w6_fence_rope, w6_triangle_inside | |
@@ -100,7 +100,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 9 | 8 Predicting What Comes Next | w9_grow_patterns, m9_tower_of_hanoi | |
 | 9 | 9 Propositions and their Converses | | |
 | 9 | 10 How Quantities Combine: Understanding Data | | |
-| 9 | 11 The World of Algorithms | | |
+| 9 | 11 The World of Algorithms | m9_euclid_squares | |
 | 9 | 12 Quadrilaterals | m9_midpoint_quad | |
 | 9 | 13 Two Variables, One Line | m9_two_variable_line | |
 | 9 | 14 Math of Space: Surface Area and Volume | m9_orange_peel | |
