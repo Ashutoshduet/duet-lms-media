@@ -2137,6 +2137,37 @@ html[lang="hi"] body,html[lang="hi"] body *{letter-spacing:normal!important}
   <div class="lb-cap"><b id="lbTitle"></b><p id="lbText"></p><small id="lbCredit"></small></div>
 </div>
 
+<script>/* Safety reminder (Google Play Families policy, AR): shown every time Camera AR, the phone VR box or AR / mixed reality
+   starts – before the camera, fullscreen, the split screen or Chrome opens: a parent or teacher watching, and an eye on the
+   surroundings. Nothing starts until "OK, start"; "Go back" (or Esc) starts nothing. Resolves true / false. */
+(function(){
+  var SAFE={t:{en:'Safety first',hi:'पहले सुरक्षा',hg:'Pehle safety'},
+    l:[{en:'Use AR and VR only with a parent or teacher watching.',hi:'AR और VR का इस्तेमाल सिर्फ़ माता-पिता या टीचर की निगरानी में करें।',hg:'AR aur VR sirf parent ya teacher ki nigrani mein use karein.'},
+       {en:'Be aware of your surroundings: stay in a clear, safe space, away from stairs, roads, water, sharp things and other people.',hi:'अपने आसपास का ध्यान रखें: खुली, सुरक्षित जगह पर रहें — सीढ़ियों, सड़क, पानी, नुकीली चीज़ों और दूसरे लोगों से दूर।',hg:'Apne aas-paas ka dhyan rakhein: khuli, safe jagah par rahein — seedhiyon, sadak, paani, nukeeli cheezon aur doosre logon se door.'},
+       {en:'Do not walk around while you look at the screen.',hi:'स्क्रीन देखते हुए इधर-उधर न चलें।',hg:'Screen dekhte hue idhar-udhar na chalein.'},
+       {en:'Take a break every 10–15 minutes, and stop at once if you feel dizzy or unwell.',hi:'हर 10–15 मिनट में ब्रेक लें, और चक्कर आए या तबीयत ठीक न लगे तो तुरंत रुक जाएँ।',hg:'Har 10–15 minute mein break lein, aur chakkar aaye ya tabiyat theek na lage to turant ruk jaayein.'}],
+    box:{en:'Sit down while you use the VR box.',hi:'VR बॉक्स बैठकर इस्तेमाल करें।',hg:'VR box baith kar use karein.'},
+    ok:{en:'OK, start',hi:'ठीक है, शुरू करें',hg:'Theek hai, shuru karein'},no:{en:'Go back',hi:'वापस जाएँ',hg:'Wapas jaayein'}};
+  window.xrSafety=function(mode){return new Promise(function(resolve){
+    var lang=(window.DuetI18n&&DuetI18n.lang)||'en',L=function(o){return o[lang]||o.en};
+    if(!document.getElementById('xr-safe-css')){var st=document.createElement('style');st.id='xr-safe-css';
+      st.textContent='#xr-safe{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(6,9,14,.78)}'+
+      '#xr-safe .c{max-width:460px;width:100%;max-height:100%;overflow:auto;background:#fff;color:#1b1f27;border-radius:16px;padding:20px 20px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45);font:16px/1.45 system-ui,sans-serif;text-align:left}'+
+      '#xr-safe h2{margin:0 0 10px;font-size:20px;display:flex;align-items:center;gap:8px;color:#1b1f27}#xr-safe ul{margin:0 0 16px;padding-left:20px}#xr-safe li{margin:6px 0}'+
+      '#xr-safe .b{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}#xr-safe button{min-height:44px;padding:0 18px;border-radius:10px;border:0;font:600 16px system-ui,sans-serif;cursor:pointer}'+
+      '#xr-safe .no{background:#e7e9ee;color:#1b1f27}#xr-safe .ok{background:#d9631e;color:#fff}';document.head.appendChild(st)}
+    var old=document.getElementById('xr-safe');if(old&&old._done)old._done(false);
+    var d=document.createElement('div');d.id='xr-safe';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','xr-safe-t');d.setAttribute('translate','no');
+    d.innerHTML='<div class="c"><h2 id="xr-safe-t"><span aria-hidden="true">⚠️</span><span></span></h2><ul></ul><div class="b"><button type="button" class="no"></button><button type="button" class="ok"></button></div></div>';
+    d.querySelector('h2 span:last-child').textContent=L(SAFE.t);var ul=d.querySelector('ul');
+    SAFE.l.concat(mode==='box'?[SAFE.box]:[]).forEach(function(x){var li=document.createElement('li');li.textContent=L(x);ul.appendChild(li)});
+    var ok=d.querySelector('.ok'),no=d.querySelector('.no');ok.textContent=L(SAFE.ok);no.textContent=L(SAFE.no);
+    var key=function(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false)}};
+    var done=function(v){removeEventListener('keydown',key,true);d.remove();resolve(v)};d._done=done;
+    ok.onclick=function(){done(true)};no.onclick=function(){done(false)};addEventListener('keydown',key,true);
+    (document.fullscreenElement||document.body).appendChild(d);try{ok.focus()}catch(e){}
+  })};
+})();</script>
 <script src="duetperf.js"></script>
 <script src="./duetboard.js"></script>
 <script>/* phones: a lighter picture that follows the frame rate (duetperf.js) */function PR2(){return window.DuetPerf?DuetPerf.pr():Math.min(devicePixelRatio,2)}function PRW(r){if(window.DuetPerf)DuetPerf.watch(r);else r.setPixelRatio(Math.min(devicePixelRatio,2));return r}</script>
@@ -2798,7 +2829,7 @@ const ANDROID_APP=!!(window.DuetNative&&DuetNative.openExternal);
 const HAS_CHROME=ANDROID_APP&&(()=>{try{return typeof DuetNative.hasChrome!=="function"||!!DuetNative.hasChrome()}catch(e){return true}})();
 if(ANDROID_APP){document.querySelectorAll("[data-web]").forEach(e=>{e.hidden=true});document.querySelectorAll("[data-app]").forEach(e=>{e.hidden=false})}
 if(ANDROID_APP)document.querySelectorAll('a[href="#sources"]').forEach(a=>{(a.closest("li")||a).hidden=true}); // (no "Original sources" page inside the Android app)
-function openInChromeAR(){const u="https://ashutoshduet.github.io/duet-lms-media/space/?app=ar";try{if(DuetNative.openChrome)DuetNative.openChrome(u);else DuetNative.openExternal(u)}catch(e){location.href=u}}
+async function openInChromeAR(){if(!(await xrSafety("ar")))return;const u="https://ashutoshduet.github.io/duet-lms-media/space/?app=ar";try{if(DuetNative.openChrome)DuetNative.openChrome(u);else DuetNative.openExternal(u)}catch(e){location.href=u}}
 function SaurXR(stage,menuEl,opt){
   opt=opt||{};
   const T=THREE,EMB=!!opt.embedded,RM=matchMedia("(prefers-reduced-motion: reduce)").matches,D2R=Math.PI/180;
@@ -3050,6 +3081,7 @@ function SaurXR(stage,menuEl,opt){
     resize();if(opt.onMode)opt.onMode(m);
   }
   async function enterLook(m){
+    if(!(await xrSafety(m==="cardboard"?"box":"cam")))return; // the safety reminder first (its "OK, start" is the user gesture)
     // must run straight from the click: fullscreen + motion permission need the user gesture
     stage.classList.add("xr-full");
     try{if(stage.requestFullscreen&&!document.fullscreenElement)stage.requestFullscreen().catch(()=>{})}catch(e){}
@@ -3075,6 +3107,7 @@ function SaurXR(stage,menuEl,opt){
   document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&(mode==="cardboard"||mode==="camar")&&opt.exitOnFsLeave)exitLook()});
   async function startXR(kind,trusted){
     if(!navigator.xr){toast("WebXR is not available in this browser.");return}
+    if(kind==="ar"&&trusted!==false&&!(await xrSafety("ar")))return; // the safety reminder before AR / mixed reality
     let s;
     const init=kind==="ar"
       ?(QUEST?{optionalFeatures:["local-floor","hand-tracking"]}:{optionalFeatures:["hit-test","dom-overlay","local-floor"],domOverlay:{root:ov}})
@@ -8171,6 +8204,7 @@ function initPano(){
     gyro=gyro||new THREE.Quaternion();gyro.setFromEuler(eul).multiply(q1).multiply(qd.setFromAxisAngle(zee,-o));
     if(needCal){const f=new THREE.Vector3(0,0,-1).applyQuaternion(gyro);cal.setFromAxisAngle(Yax,-Math.atan2(-f.x,-f.z));needCal=false}}
   async function boxOn(){
+    if(!(await xrSafety("box")))return; // the safety reminder first
     try{if(typeof DeviceOrientationEvent!=="undefined"&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
     addEventListener("deviceorientation",onOri);needCal=true;box=true;st.classList.add("pano-full");
     try{if(st.requestFullscreen)await st.requestFullscreen()}catch(e){}try{screen.orientation.lock("landscape").catch(()=>{})}catch(e){}resize()}
