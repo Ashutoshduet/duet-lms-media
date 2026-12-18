@@ -15,6 +15,51 @@ const DWELL = 1.3; // seconds of looking at a button or a glowing item to press 
 
 export const phoneXRWanted = () => !!window.DuetNative || (matchMedia('(pointer: coarse)').matches && 'DeviceOrientationEvent' in window);
 
+// Safety reminder (Google Play Families policy, AR): shown every time Camera AR, the VR box or headset/phone AR starts,
+// before the camera or the split screen opens: a parent or teacher watching, and an eye on the surroundings.
+// Nothing starts until "OK, start" is pressed; "Go back" (or Esc) starts nothing. Resolves true / false.
+const SAFE = {
+  t: { en: 'Safety first', hi: 'पहले सुरक्षा', hg: 'Pehle safety' },
+  l: [
+    { en: 'Use AR and VR only with a parent or teacher watching.', hi: 'AR और VR का इस्तेमाल सिर्फ़ माता-पिता या टीचर की निगरानी में करें।', hg: 'AR aur VR sirf parent ya teacher ki nigrani mein use karein.' },
+    { en: 'Be aware of your surroundings: stay in a clear, safe space, away from stairs, roads, water, sharp things and other people.', hi: 'अपने आसपास का ध्यान रखें: खुली, सुरक्षित जगह पर रहें — सीढ़ियों, सड़क, पानी, नुकीली चीज़ों और दूसरे लोगों से दूर।', hg: 'Apne aas-paas ka dhyan rakhein: khuli, safe jagah par rahein — seedhiyon, sadak, paani, nukeeli cheezon aur doosre logon se door.' },
+    { en: 'Do not walk around while you look at the screen.', hi: 'स्क्रीन देखते हुए इधर-उधर न चलें।', hg: 'Screen dekhte hue idhar-udhar na chalein.' },
+    { en: 'Take a break every 10–15 minutes, and stop at once if you feel dizzy or unwell.', hi: 'हर 10–15 मिनट में ब्रेक लें, और चक्कर आए या तबीयत ठीक न लगे तो तुरंत रुक जाएँ।', hg: 'Har 10–15 minute mein break lein, aur chakkar aaye ya tabiyat theek na lage to turant ruk jaayein.' },
+  ],
+  box: { en: 'Sit down while you use the VR box.', hi: 'VR बॉक्स बैठकर इस्तेमाल करें।', hg: 'VR box baith kar use karein.' },
+  ok: { en: 'OK, start', hi: 'ठीक है, शुरू करें', hg: 'Theek hai, shuru karein' },
+  no: { en: 'Go back', hi: 'वापस जाएँ', hg: 'Wapas jaayein' },
+};
+export function xrSafety(lang, mode) {
+  return new Promise((resolve) => {
+    const L = (o) => o[lang] || o.en;
+    if (!document.getElementById('pxr-safe-css')) {
+      const st = document.createElement('style'); st.id = 'pxr-safe-css';
+      st.textContent = `#pxr-safe{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(6,9,14,.78)}
+        #pxr-safe .c{max-width:460px;width:100%;max-height:100%;overflow:auto;background:#fff;color:#1b1f27;border-radius:16px;padding:20px 20px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45);font:16px/1.45 system-ui,sans-serif}
+        #pxr-safe h2{margin:0 0 10px;font-size:20px;display:flex;align-items:center;gap:8px}
+        #pxr-safe ul{margin:0 0 16px;padding-left:20px}#pxr-safe li{margin:6px 0}
+        #pxr-safe .b{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+        #pxr-safe button{min-height:44px;padding:0 18px;border-radius:10px;border:0;font:600 16px system-ui,sans-serif}
+        #pxr-safe .no{background:#e7e9ee;color:#1b1f27}#pxr-safe .ok{background:#d9631e;color:#fff}`;
+      document.head.appendChild(st);
+    }
+    const old = document.getElementById('pxr-safe'); if (old) old.remove();
+    const d = document.createElement('div'); d.id = 'pxr-safe';
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'pxr-safe-t');
+    d.innerHTML = '<div class="c"><h2 id="pxr-safe-t"><span aria-hidden="true">⚠️</span><span></span></h2><ul></ul><div class="b"><button type="button" class="no"></button><button type="button" class="ok"></button></div></div>';
+    d.querySelector('h2 span:last-child').textContent = L(SAFE.t);
+    const ul = d.querySelector('ul');
+    for (const x of SAFE.l.concat(mode === 'box' ? [SAFE.box] : [])) { const li = document.createElement('li'); li.textContent = L(x); ul.appendChild(li); }
+    const ok = d.querySelector('.ok'), no = d.querySelector('.no'); ok.textContent = L(SAFE.ok); no.textContent = L(SAFE.no);
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+    const done = (v) => { removeEventListener('keydown', key, true); d.remove(); resolve(v); };
+    ok.onclick = () => done(true); no.onclick = () => done(false);
+    addEventListener('keydown', key, true);
+    document.body.appendChild(d); try { ok.focus(); } catch (e) {}
+  });
+}
+
 export class PhoneXR {
   constructor(app, o = {}) {
     this.app = app; this.o = o; this.on = false; this.mode = null; this.box = false;
@@ -52,7 +97,9 @@ export class PhoneXR {
   // ------------------------------------------------------------ in and out
   async start(mode) {
     if (this.on) this.stop();
-    const app = this.app; app.audio && app.audio.unlock && app.audio.unlock();
+    const app = this.app;
+    if (!(await xrSafety(app.lang, mode))) return false; // the safety reminder first, every time
+    app.audio && app.audio.unlock && app.audio.unlock();
     try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch (e) {}
     addEventListener('deviceorientation', this.onOri, true); addEventListener('keydown', this.onKey, true); addEventListener('resize', this.onResize);
     if (mode === 'cam') {

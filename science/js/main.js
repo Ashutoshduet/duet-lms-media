@@ -13,7 +13,7 @@ import { I18N, DICT } from './exp_i18n.js';
 import { Audio } from './audio.js';
 import { UI } from './ui.js';
 import { XRInput } from './xr.js';
-import { PhoneXR, phoneXRWanted } from './phonexr.js';
+import { PhoneXR, phoneXRWanted, xrSafety } from './phonexr.js';
 import { loadModels, loadLabHDR, furnish, loadPhysModels } from './models.js';
 import { initPhysics } from './physics.js';
 import { ParticleView, HAS_PARTICLES } from './particles.js';
@@ -492,7 +492,9 @@ export class App {
   }
   // AR: the real room is seen (headset passthrough, or the phone camera); only the bench and the experiment are drawn
   async startAR(user) {
-    if ((this._starting && performance.now() - this._starting < 10000) || this.renderer.xr.isPresenting) return; this._starting = performance.now();
+    if ((this._starting && performance.now() - this._starting < 10000) || this.renderer.xr.isPresenting) return;
+    if (user && !(await xrSafety(this.lang, 'ar'))) return; // the safety reminder before AR starts
+    this._starting = performance.now();
     this.audio.unlock(); document.body.classList.remove('xr-wait');
     try {
       const s = await navigator.xr.requestSession('immersive-ar', { optionalFeatures: ['local-floor', 'hand-tracking', 'dom-overlay'], domOverlay: { root: document.body } });

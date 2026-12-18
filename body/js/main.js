@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildAnatomyRoom, lightenRoom } from './room.js';
 import { XRGuard } from './xrguard.js';
 import { setupHands } from './xrhands.js';
-import { PhoneXR, phoneXRWanted } from './phonexr.js';
+import { PhoneXR, phoneXRWanted, xrSafety } from './phonexr.js';
 import { Body, LAYERS, asset } from './body.js';
 import { FlowSystem, PathCurve, Tracer } from './flows.js';
 import { OrganAnimator } from './anim.js';
@@ -1001,6 +1001,7 @@ class App {
     if (!ok) document.body.classList.add('app-xr-wait');
   }
   async enterXR(mode, quiet) {
+    if (mode === 'immersive-ar' && !quiet && !(await xrSafety(this.lang, 'ar'))) return false; // the safety reminder before AR starts
     this.audio.unlock();
     document.body.classList.remove('app-xr-wait');
     if (!navigator.xr) { if (!quiet) this.toast(tx(T.noXR, this.lang)); return false; }
