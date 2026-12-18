@@ -205,7 +205,17 @@ def main():
     if c.get('lms') or c.get('emblem'): c['icon'] = lms_icon(os.path.join(OUT, app, 'icon-1024.png'))
     src_aab = os.environ.get('DUET_ASSETS_FROM')
     if not c.get('lms') and not src_aab: subprocess.run(['python3', REPO + '/devtools/offline/build_sw.py', REPO] + (['science', app] if app in ('maths', 'physics', 'chemistry', 'biology') else [app]), check=True)
-    man = content_from(src_aab) if src_aab else content(app); icons(c); banner(c)
+    man = content_from(src_aab) if src_aab else content(app)
+    ov = os.environ.get('DUET_OVERLAY')  # with DUET_ASSETS_FROM: a small reviewed fix laid over that build's files (replaces files only)
+    if ov:
+        dst = os.path.join(R, 'webcontent/src/main/assets')
+        for d, _, fs in os.walk(ov):
+            for f in fs:
+                s0 = os.path.join(d, f); rel = os.path.relpath(s0, ov); t0 = os.path.join(dst, rel)
+                if not os.path.isfile(t0): sys.exit(f'overlay: {rel} is not in the build')
+                shutil.copy2(s0, t0); print('overlay:', rel)
+        man = json.load(open(os.path.join(dst, 'app', 'offline.json')))
+    icons(c); banner(c)
     extra = 'lms=true\nremoteBase=https://duetpower.in/\n' if c.get('lms') else ''
     open(os.path.join(R, 'app.properties'), 'w').write(f"applicationId={c['id']}\nappName={c['name']}\nappDir={app}\nversionCode={vc}\nversionName={vn}\norientation={'fullUser' if c.get('lms') else 'sensorLandscape'}\nbg={c['bg']}\nupdates={'false' if c.get('updates') is False else 'true'}\n" + ('camera=false\n' if c.get('camera') is False else '') + extra + (f"keyProps={c['keys']}\n" if c.get('keys') else ''))
     subprocess.run(['/opt/gradle/bin/gradle', '-q', '--no-daemon', ':app:bundleRelease'], cwd=R, check=True)
