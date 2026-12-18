@@ -85,10 +85,10 @@ own hands and, where it makes sense, stands inside the shape.
 | 8 | 7 Proportional Reasoning-1 | w8_train_speed, m8_sharbat_ratio | |
 | 8 | P2 1 Fractions in Disguise | w8_percent_floor | |
 | 8 | P2 2 The Baudhayana-Pythagoras Theorem | m8_pythagoras, w8_pythagoras_water | |
-| 8 | P2 3 Proportional Reasoning-2 | w8_harvest_workers | |
+| 8 | P2 3 Proportional Reasoning-2 | w8_harvest_workers, m8_inverse_jars | |
 | 8 | P2 4 Exploring Some Geometric Themes | w8_sierpinski | |
 | 8 | P2 5 Tales by Dots and Lines | w8_level_stacks, m8_balance_mean | |
-| 8 | P2 6 Algebra Play | w8_think_number | |
+| 8 | P2 6 Algebra Play | w8_think_number, m8_calendar_square | |
 | 8 | P2 7 Area | w8_trapezium_field | |
 | 9 | 1 Orienting Yourself: The Use of Coordinates | w9_field_coords | |
 | 9 | 2 Introduction to Linear Polynomials | w9_linear_tank, m9_cup_stack | |
