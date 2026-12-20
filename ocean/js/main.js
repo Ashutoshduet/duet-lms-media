@@ -34,7 +34,7 @@ class App {
     // daylight from above and the dim glow from below; the water code takes away what depth and distance take away
     this.hemi = new THREE.HemisphereLight(0xc8ecff, 0x8a8c7c, 2.5); this.sun = new THREE.DirectionalLight(0xfff8ea, 2.6); this.sun.position.set(-0.25, 1, -0.15);
     this.scene.add(this.hemi, this.sun);
-    this.dome = makeDome(); this.snow = makeSnow(PHONE ? 1400 : 2600); this.rays = makeGodRays(Q ? 16 : 10);
+    this.dome = makeDome(); this.snow = makeSnow(PHONE ? 1400 : 2600); this.rays = makeGodRays(Q > 1 ? 9 : 6);
     this.scene.add(this.dome, this.snow, this.rays);
     this.pos = V(0, -5, 8); this.yaw = 0; this.pitch = -0.15; this.vel = V(); this.keys = {}; this.joy = { x: 0, y: 0, up: 0 };
     this.place = null; this.placeId = null; this.site = {}; this.clock = new THREE.Clock(); this.ray = new THREE.Raycaster();
@@ -107,7 +107,8 @@ class App {
   async goPlace(id, first = false) {
     const pl = PLACES.find((p) => p.id === id); if (!pl && id !== 'ar') return;
     if (pl && window.DuetGate && !DuetGate.allow(!!pl.free)) { if (!this.place && id !== 'reef') return this.goPlace('reef', first); return; }
-    if (this.loadingNow) return; this.loadingNow = true; document.body.classList.add('loading');
+    for (let i = 0; this.loadingNow && i < 300; i++) await new Promise((r) => setTimeout(r, 100)); // one site at a time
+    this.loadingNow = true; document.body.classList.add('loading');
     this.closeCard();
     if (this.place) { this.scene.remove(this.place.group); disposeTree(this.place.group); this.place = null; }
     const ctx = { q: Q, setBio: (v) => this.setBio(v) };
@@ -119,7 +120,7 @@ class App {
     setWater(WATERS[this.place.water] || WATERS.reef); U.uSurf.value = this.place.surf ?? 0; U.uLamp.value = 0; this.setBio(0);
     const s = this.place.start; this.pos.copy(s.p); this.yaw = s.yaw; this.pitch = s.pitch; this.vel.set(0, 0, 0);
     const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow);
-    this.rays.visible = !deepNow && id !== 'ar'; this.dome.visible = id !== 'ar' || !this.xr.on;
+    this.rays.visible = !deepNow && id !== 'ar'; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on));
     this.sound.mode(id);
     if (this.xr.on) this.xrPlace();
     this.drawUI();
@@ -158,7 +159,7 @@ class App {
     const rows = [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['status', d.st ? STATUS[d.st] : null]].filter((r) => r[1]);
     c.querySelector('dl').innerHTML = rows.map(([k, v]) => `<dt>${this.L(UI[k])}</dt><dd>${this.L(v)}</dd>`).join('');
     c.querySelector('.fact b').textContent = this.L(UI.fact); c.querySelector('.fact p').textContent = this.L(d.fact);
-    c.querySelector('.go').textContent = this.L(UI.go); c.querySelector('.go').hidden = !!(this.place && this.place.deep) || !this.place.animals.some((a) => a.id === id);
+    c.querySelector('.go').textContent = this.L(UI.go); c.querySelector('.go').hidden = !!(this.place && this.place.deep) || this.phone.on || !this.place.animals.some((a) => a.id === id);
     c.classList.add('on'); if (!keep) this.onPick(id);
   }
   closeCard() { $('#card').classList.remove('on'); this.cardId = null; }
@@ -235,11 +236,12 @@ class App {
   snapTurn(a) { const eye = V(); this.camera.getWorldPosition(eye); this.player.position.sub(eye).applyAxisAngle(V(0, 1, 0), a).add(eye); this.player.rotation.y += a; this.sound.click(); }
 
   // ------------------------------------------------------------------ VR / AR, VR box, Camera AR
+  // the session (and the phone's fullscreen) starts straight from the "OK, start" press, while the browser still counts it
+  // as the user's own action; the room for AR is built after that
   async startXR(mode) {
     if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return;
-    this.sound.unlock();
-    if (mode === 'ar') { this.preAR = this.placeId; await this.goPlace('ar'); }
-    const ok = await this.xr.start(mode); if (!ok && mode === 'ar') this.goPlace(this.preAR || 'reef');
+    this.sound.unlock(); if (mode === 'ar') this.preAR = this.placeId;
+    const ok = await this.xr.start(mode); if (ok && mode === 'ar') await this.goPlace('ar');
   }
   onXRStart(mode) {
     document.body.classList.add('xr');
@@ -262,8 +264,8 @@ class App {
   }
   async startPhone(mode) {
     if (!(await xrSafety(this.lang, mode))) return;
-    this.sound.unlock(); if (mode === 'cam') { this.preAR = this.placeId; await this.goPlace('ar'); }
-    const ok = await this.phone.start(mode); if (!ok && mode === 'cam') this.goPlace(this.preAR || 'reef');
+    this.sound.unlock(); if (mode === 'cam') this.preAR = this.placeId;
+    const ok = await this.phone.start(mode); if (ok && mode === 'cam') { await this.goPlace('ar'); this.pos.set(0, 1.4, 0.2); }
   }
   onPhoneEnd(mode) { if (mode === 'cam') { this.renderer.setClearColor(0, 1); this.dome.visible = true; this.goPlace(this.preAR || 'reef'); } this.resize(); }
   toggleSound() { this.sound.toggle(); this.drawUI(); }
@@ -286,7 +288,7 @@ class App {
 const visibleUp = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
 function disposeTree(g) {
   // geometries, materials and the textures made for this site go; shared ones (marked keep) and the scans' own stay
-  g.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry && o.geometry.dispose(); const ms = [].concat(o.material || []);
+  g.traverse((o) => { o.userData.dead = true; if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry && o.geometry.dispose(); const ms = [].concat(o.material || []);
     for (const m of ms) { if (!m) continue; for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) { const t = m[k]; if (t && t.isCanvasTexture && !t.userData.keep) t.dispose(); } m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
 }
 

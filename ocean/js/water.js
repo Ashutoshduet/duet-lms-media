@@ -198,8 +198,8 @@ normal = mix(normal, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoot
   vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float facing = max(0.0, dot(normal, upV));
   float caw = uCaus * uMatCaus * facing * exp(-dObj * 0.05);
-  vec3 ca = uwCaustic(vUwW.xz + uSunDir.xz / max(0.2, -uSunDir.y) * vUwW.y);
-  lit = lit * down * mix(vec3(1.0), 0.8 + 0.75 * ca, caw);
+  lit *= down;
+  if (caw > 0.001) { vec3 ca = uwCaustic(vUwW.xz + uSunDir.xz / max(0.2, -uSunDir.y) * vUwW.y); lit *= mix(vec3(1.0), 0.8 + 0.75 * ca, caw); }
   vec3 toF = vUwW - cameraPosition; float L = length(toF);
   if (uLamp > 0.0) {
     float cone = smoothstep(0.72, 0.97, dot(toF / max(L, 1e-4), uCamFwd));
@@ -240,7 +240,7 @@ export function uwize(root, o = {}) {
 // is a mirror of the dark water below. Both seen through the water between you and the surface.
 export function makeDome() {
   const mat = new THREE.ShaderMaterial({
-    uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: true, depthFunc: THREE.LessEqualDepth, fog: false,
     vertexShader: `varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position, 0.0)).xyz; vec4 p = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position,1.0)).xyz, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: `${DECL}
 varying vec3 vD;
@@ -279,7 +279,7 @@ void main(){
   #include <colorspace_fragment>
 }`,
   });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), mat); m.renderOrder = -10; m.frustumCulled = false; m.name = 'dome';
+  const m = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), mat); m.renderOrder = 1000; // drawn after the sea floor and rocks: only the open water is shaded m.frustumCulled = false; m.name = 'dome';
   m.onBeforeRender = (r, s, cam) => { cam.getWorldPosition(m.position); };
   return m;
 }

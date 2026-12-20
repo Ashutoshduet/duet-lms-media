@@ -111,9 +111,9 @@ export class PhoneVR {
     c.clear(); let y = 30; y = c.text(L(d.name), 40, y, 56, '#fff', 700, 960); c.text(d.sci, 40, y, 30, '#9fdcff', 400); y += 50;
     for (const [k, v] of [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['status', d.st ? STATUS[d.st] : null]]) { if (!v) continue; c.text(L(UI[k]) + ':', 40, y, 30, '#f0a34a', 700); y = c.text(L(v), 230, y, 30, '#e8f0f8', 500, 820) + 4; }
     y += 6; c.text(L(UI.fact), 40, y, 32, '#7fe0b0', 700); y += 44; c.text(L(d.fact), 40, y, 31, '#fff', 500, 1000, 1.25); c.done();
+    if (!this.box) { app.showCard(id, true); return; } // Camera AR: the screen card only
     const cam = app.camera, p = new THREE.Vector3(), f = new THREE.Vector3(); cam.getWorldPosition(p); cam.getWorldDirection(f); f.y = 0; f.normalize();
     c.mesh.position.copy(p).addScaledVector(f, 1.0); c.mesh.position.y -= 0.05; c.mesh.lookAt(p.x, c.mesh.position.y, p.z); c.mesh.visible = true;
-    if (!this.box) app.showCard(id, true);
   }
   update(dt) {
     const app = this.app; this.pose();

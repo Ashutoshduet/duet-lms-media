@@ -68,9 +68,10 @@ export class XR {
     const type = mode === 'ar' ? 'immersive-ar' : 'immersive-vr';
     let s; try { s = await navigator.xr.requestSession(type, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] }); } catch (e) { app.toast({ en: 'Could not start: ' + e.message, hi: 'शुरू नहीं हो सका: ' + e.message, hg: 'Shuru nahi ho saka: ' + e.message }); return false; }
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
-    for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); }
+    for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
     for (const p of [this.menu, this.card, this.hud]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; for (const p of [this.menu, this.card, this.hud]) { p.mesh.visible = false; app.scene.remove(p.mesh); } app.onXREnd(); });
+    s.addEventListener('end', () => { this.mode = null; for (const p of [this.menu, this.card, this.hud]) { p.mesh.visible = false; app.scene.remove(p.mesh); }
+      for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
   end() { const s = this.R.xr.getSession(); if (s) s.end(); }
@@ -113,7 +114,8 @@ export class XR {
     c.mesh.visible = true; if (move) this.placePanels('card');
   }
   drawHud(dv) {
-    const h = this.hud, app = this.app; if (!dv) { h.mesh.visible = false; return; } h.mesh.visible = true; h.clear('rgba(6,10,16,0.9)');
+    const h = this.hud, app = this.app; if (!dv) { h.mesh.visible = false; return; } h.mesh.visible = true;
+    const key = [Math.round(dv.depth), dv.stop, dv.lampOn, app.lang, h.hover].join('|'); if (key === this._hudKey) return; this._hudKey = key; h.clear('rgba(6,10,16,0.9)');
     const d = dv.depth; const z = zoneAt(d);
     h.text(Math.round(d).toLocaleString('en-IN') + ' m', 40, 26, 84, '#ffffff', 700); h.text(this.L(ZONES[z]), 40, 130, 34, '#9fdcff', 600);
     const light = 100 * Math.exp(-0.035 * d); h.text(`☀ ${light < 1e-3 ? this.L(UI.noSun) : light.toFixed(light < 1 ? 3 : 0) + '%'}   ⬇ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}   🌡 ${tempAt(d).toFixed(1)} °C`, 40, 190, 34, '#e8f0f8', 500);

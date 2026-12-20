@@ -39,6 +39,7 @@ export function scan(name, o = {}) {
     for (const m of hold.userData.mats) { const u = m.userData.u; if (u) u.uPh.value += dt * Math.PI * 2 * (m.userData.rate || 1) * (hold.userData.beat ?? 1); }
   };
   loadScan(name).then((g) => {
+    if (hold.userData.dead) return; // the dive site was left before the scan arrived
     let skinned = false; g.scene.traverse((m) => { if (m.isSkinnedMesh) skinned = true; });
     const m = skinned ? skClone(g.scene) : g.scene.clone(true);
     const turn = new THREE.Group(); turn.add(m);

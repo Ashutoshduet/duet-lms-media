@@ -25,6 +25,11 @@ export const fbm = (x, y, z, o = 4) => { let a = 0, f = 1, m = 0.5; for (let i =
 // ----------------------------------------------------------------------------- canvas textures
 export function canvasTex(w, h, paint, o = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); paint(x, w, h);
+  if (o.fan) { // cut-out leaves: the colour runs out past the edges (no dark fringe when filtered), alpha from the drawing
+    const im = x.getImageData(0, 0, w, h).data, d = new Uint8Array(w * h * 4);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const s = ((h - 1 - j) * w + i) * 4, t = (j * w + i) * 4; d[t] = d[t + 1] = d[t + 2] = 235; d[t + 3] = im[s + 3]; }
+    const t = new THREE.DataTexture(d, w, h); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = o.data ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 4;
   if (o.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...o.repeat); }
   return t;
@@ -398,7 +403,7 @@ export function seaFanTex(col = '#e8e8e8') {
       if (d < 6) { br(ex, ey, a + 0.18 + r() * 0.15, len * 0.82, w * 0.72, d + 1); br(ex, ey, a - 0.18 - r() * 0.15, len * 0.82, w * 0.72, d + 1); } };
     for (const a0 of [0.9, 1.35, 1.8, 2.25]) br(W / 2, H, a0, H * 0.16, 6, 0);
     x.restore();
-  });
+  }, { fan: true });
 }
 
 // ----------------------------------------------------------------------------- plants: giant kelp, seagrass
