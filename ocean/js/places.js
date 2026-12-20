@@ -151,7 +151,8 @@ export async function reef(ctx) {
   const AO = rockAO(rl);
   P0.add(P.seabed({ size: 220, seg: [90, 130, 170][Qm], height: floor, map: sandTex(), repeat: 34, tint: 0xf2ead8,
     blend: (x, z) => Math.min(1, Math.max(0, (bump(x, z) - 0.35) * 1.4)), map2: photo('reefrock'), normal2: photo('reefrock', true), map2Rep: 3.2, tri: 2.2, ao: (x, z) => AO(x, z) }).mesh);
-  rocks(P0, rl, 'reef', 3, Qm > 0 ? 3 : 2, [0xffffff, 0xe8d8e0, 0xd8e0c0, 0xf0dcc8, 0xd8d0c8, 0xf8f0e0]);
+  { const T = [0xffffff, 0xe8d8e0, 0xd8e0c0, 0xf0dcc8, 0xd8d0c8, 0xf8f0e0]; const nearR = rl.filter((e) => Math.hypot(e[0] - S0.x, e[2] - S0.z) < 16), farR = rl.filter((e) => Math.hypot(e[0] - S0.x, e[2] - S0.z) >= 16);
+    rocks(P0, nearR, 'reef', 3, Qm > 1 ? 3 : 2, T); rocks(P0, farR, 'reef', 3, Qm > 1 ? 2 : 1, T); }
   { const pts = []; for (let i = 0; i < [150, 300, 450][Qm]; i++) { const x = S0.x + (r() - 0.5) * 30, z = S0.z - 8 + (r() - 0.5) * 34; const b = bump(x, z); if (b > 0.1 && b < 1.2) pts.push(V(x, floor(x, z) - 0.01, z)); } rubble(P0, 'reef', pts); }
   // places for corals: on rock tops and on the reef slopes, nearest first (the reef round you is the richest)
   const spots = [];
@@ -165,7 +166,7 @@ export async function reef(ctx) {
   let si = 0; const take = () => spots[(si++) % spots.length];
   const C = (h) => new THREE.Color(h);
   // scanned corals (brain, pencil, branching), many copies each
-  const nBrain = [10, 18, 30][Qm], nFinger = [10, 18, 30][Qm], nPink = [10, 18, 30][Qm];
+  const nBrain = [6, 10, 30][Qm], nFinger = [6, 10, 30][Qm], nPink = [6, 10, 30][Qm];
   const brainTints = [0xc8a878, 0xa8b070, 0xd8b890, 0x9a9c68, 0xb89880], fingerTints = [0xe8d090, 0xd8b868, 0xc8b8a0, 0xb8c088], pinkTints = [0xd89078, 0xb88aa0, 0xe0a070, 0xc87860, 0xd8c0a8];
   const add = async (name, n, tints, sMin, sMax, o = {}) => { const g = await scanInstances(name, n, () => ({ p: take(), s: sMin + r() * (sMax - sMin), ry: r() * TAU, tint: C(tints[Math.floor(r() * tints.length)]).multiplyScalar(1.3) }), o); P0.add(g); return g; };
   // the scanned corals take the places nearest to you first (they are the most real)
@@ -174,7 +175,7 @@ export async function reef(ctx) {
   // staghorn thickets
   const stagTex = tex('stag', () => P.coralTex('#a8865a', '#efe2c4')); const stagMat = uwMat({ map: stagTex, caus: 0.9 });
   const stagGeos = [1, 2, 3].map((s) => P.staghornGeo(s, 0.9));
-  const nStag = [12, 20, 28][Qm]; const stagPos = []; const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
+  const nStag = [8, 12, 28][Qm]; const stagPos = []; const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
   stagGeos.forEach((g, k) => { const n = Math.ceil(nStag / 3); const im = new THREE.InstancedMesh(g, stagMat, n);
     for (let i = 0; i < n; i++) { const p = take(); stagPos.push(p); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.8 + r() * 0.9; M.compose(p, Qq, V(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, C([0xffffff, 0xd8c8b8, 0xd8e0c0, 0xf0e0c8, 0xc8c0d0][Math.floor(r() * 5)])); }
     im.computeBoundingSphere(); P0.add(im); });
@@ -210,13 +211,13 @@ export async function reef(ctx) {
   const clownGeo = P.fishGeo('clown', 0.09); const clownTex = tex('clown', () => P.fishTex('clown'));
   school(P0, 'clownfish', { geo: clownGeo, map: clownTex, n: 3, centre: anemAt.clone().add(V(0, 0.45, 0)), path: (t) => V(Math.sin(t * 0.4) * 0.12, Math.sin(t * 0.7) * 0.06, Math.cos(t * 0.33) * 0.12), shape: [0.25, 0.1, 0.25], speed: 0.1, avoid: 0.5, len: 0.09, amp: 0.25, pull: 3 });
   // reef fish
-  const anthTex = tex('anth', () => P.fishTex('anthias')), anthGeo = P.fishGeo('deep', 0.12);
-  const nAnth = [40, 60, 80][Qm];
+  const anthTex = tex('anth', () => P.fishTex('anthias')), anthGeo = P.fishGeo('deep', 0.12, Qm < 2 ? { N: 6, along: 10 } : {});
+  const nAnth = [30, 45, 80][Qm];
   for (const [x, z] of [[2.2, -8], [-0.5, -13], [-4.2, -1], [4.4, -4]]) { const y = floor(x, z) + 1.2; school(P0, 'anthias', { geo: anthGeo, map: anthTex, n: nAnth, centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.07) * 0.6, Math.sin(t * 0.11) * 0.25, Math.cos(t * 0.05) * 0.6), shape: [1.7, 0.8, 1.7], speed: 0.12, avoid: 1.4, len: 0.11, amp: 0.2, seed: x * 10 | 0, size: [0.7, 1.2], tint: (i, rr) => new THREE.Color().setHSL(0.04 + rr() * 0.04, 0.9, 0.7 + rr() * 0.12) }); }
   const tangTex = tex('tang', () => P.fishTex('tang'));
   school(P0, 'tang', { geo: P.fishGeo('tang', 0.26), map: tangTex, n: [10, 14, 18][Qm], centre: V(0, -6.3, -5), path: (t) => V(Math.cos(t * 0.11) * 3, Math.sin(t * 0.21) * 0.5, Math.sin(t * 0.11) * 7), shape: [2.2, 0.7, 1.6], speed: 0.9, avoid: 2.2, len: 0.26, size: [0.8, 1.1] });
   const fusTex = tex('fus', () => P.fishTex('fusilier'));
-  school(P0, 'fusilier', { geo: P.fishGeo('slim', 0.26), map: fusTex, n: [50, 80, 120][Qm], centre: V(0, -3.6, -8), path: (t) => V(Math.cos(t * 0.06) * 9, Math.sin(t * 0.13) * 0.6, Math.sin(t * 0.06) * 13), shape: [6, 1.4, 3], speed: 1.3, avoid: 2.8, len: 0.26, size: [0.8, 1.2] });
+  school(P0, 'fusilier', { geo: P.fishGeo('slim', 0.26, Qm < 2 ? { N: 6, along: 10 } : {}), map: fusTex, n: [40, 60, 120][Qm], centre: V(0, -3.6, -8), path: (t) => V(Math.cos(t * 0.06) * 9, Math.sin(t * 0.13) * 0.6, Math.sin(t * 0.06) * 13), shape: [6, 1.4, 3], speed: 1.3, avoid: 2.8, len: 0.26, size: [0.8, 1.2] });
   // the big animals: a green turtle, two blacktip sharks, parrotfish, a puffer
   const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; P0.add(tur); P0.ticks.push(cruise(tur, { c: V(0, -5.4, -5), rx: 3.2, rz: 8.5, speed: 0.4, bob: 0.5, a0: 0.3 })); P0.animal('turtle', tur, 0.7, 0); blobShadow(P0, tur, 1.4, floor);
   for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 0.9; P0.add(sh); P0.ticks.push(cruise(sh, { c: V(0, -6 + i * 1.2, -14), rx: 5 + i * 3, rz: 16 + i * 4, speed: 0.9, a0: i * 2.5, dir: i ? -1 : 1, bob: 0.4, roll: 0.15 })); P0.animal('shark', sh, 1.0, 0); blobShadow(P0, sh, 1.8, floor); }
@@ -245,7 +246,7 @@ export async function kelp(ctx) {
   // the forest: tall kelp from holdfasts on the rocks up to the surface
   const kelpMat = uwMat({ map: tex('kelp', () => P.kelpTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 14, amp: 0.045, caus: 0.3, emissive: 0x1a1404 });
   const kGeos = [1, 2, 3].map((s) => P.kelpGeo(13.5 + s * 0.4, s));
-  const nK = [45, 80, 120][Qm]; const kelpPos = [];
+  const nK = [40, 60, 120][Qm]; const kelpPos = [];
   kGeos.forEach((g, k) => { const n = Math.ceil(nK / 3); const im = new THREE.InstancedMesh(g, kelpMat, n); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
     for (let i = 0; i < n; i++) { let x, z; do { x = (r() - 0.5) * 52; z = (r() - 0.5) * 52 - 4; } while (Math.hypot(x, z - 6) < 3.5); const y = floor(x, z); kelpPos.push(V(x, y, z));
       const s = (Math.abs(y) - 0.3) / (13.5 + (k + 1) * 0.4); Q.setFromEuler(E.set(0, r() * TAU, 0)); M.compose(V(x, y, z), Q, V(1, s, 1)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color().setHSL(0.11 + r() * 0.03, 0.55, 0.5 + r() * 0.15)); }
@@ -277,7 +278,7 @@ export async function grass(ctx) {
   P0.add(P.seabed({ size: 200, seg: [70, 100, 130][Qm], height: floor, map: sandTex(), repeat: 32, tint: 0xe8dcc0 }).mesh);
   // the meadow: thousands of clumps, thick in patches, thin over sandy gaps
   const gMat = uwMat({ map: tex('grass', () => P.grassTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 0.5, amp: 0.22, caus: 0.6 });
-  const nG = [1800, 3200, 5000][Qm]; const geos = [1, 2, 3].map((s) => P.grassClumpGeo(s, 10, 0.4 + s * 0.05));
+  const nG = [1500, 2600, 5000][Qm]; const geos = [1, 2, 3].map((s) => P.grassClumpGeo(s, 10, 0.4 + s * 0.05));
   geos.forEach((g) => { const n = Math.ceil(nG / 3); const im = new THREE.InstancedMesh(g, gMat, n); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(); let i = 0;
     while (i < n) { const x = (r() - 0.5) * 34, z = (r() - 0.5) * 34 - 3; const dens = fbm(x * 0.08, 5, z * 0.08, 2) + 0.35; if (dens < 0 || r() > dens * 2.0) continue;
       Q.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.8 + r() * 0.8; M.compose(V(x, floor(x, z) - 0.02, z), Q, V(s * 1.6, s, s * 1.6)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color().setHSL(0.2 + r() * 0.06, 0.5, 0.55 + r() * 0.2)); i++; }
@@ -302,18 +303,18 @@ export async function blue(ctx) {
   P0.floor = () => -400;
   // a southern right whale passing slowly below; dolphins; a whale shark; a giant manta; a bait ball with sharks
   const wh = scan('whale', { play: true }); wh.userData.speed = 0.45; P0.add(wh); P0.ticks.push(cruise(wh, { c: V(0, -24, -22), rx: 34, rz: 22, speed: 1.6, bob: 1.2, a0: 1.2 })); P0.animal('whale', wh, 7, 1.5);
-  for (let i = 0; i < 4; i++) { const d = scan('dolphin', { play: true }); d.userData.speed = 1.3; P0.add(d); const off = i * 0.12; P0.ticks.push(cruise(d, { c: V(0, -8 - (i % 2) * 1.2, -8), rx: 16 + i, rz: 11 + (i % 2) * 2, speed: 3, a0: 0.4 + off, bob: 1.2, bobP: i, roll: 0.25 })); P0.animal('dolphin', d, 1.3, 0.3); }
+  for (let i = 0; i < [2, 3, 4][Qm]; i++) { const d = scan('dolphin', { play: true }); d.userData.speed = 1.3; P0.add(d); const off = i * 0.12; P0.ticks.push(cruise(d, { c: V(0, -8 - (i % 2) * 1.2, -8), rx: 16 + i, rz: 11 + (i % 2) * 2, speed: 3, a0: 0.4 + off, bob: 1.2, bobP: i, roll: 0.25 })); P0.animal('dolphin', d, 1.3, 0.3); }
   const ws = creature(P.whaleSharkGeo(9), { map: tex('ws', () => P.whaleSharkTex()), motion: 'swim', amp: 0.07, k: 2.4, rate: 0.35, side: THREE.DoubleSide });
   P0.add(ws); P0.ticks.push(cruise(ws, { c: V(4, -12, -4), rx: 20, rz: 16, speed: 1.1, dir: -1, bob: 0.6, a0: 3.5 })); P0.animal('whaleshark', ws, 4.5);
   const mt = creature(P.mantaGeo(4.5), { map: tex('manta', () => P.mantaTex()), motion: 'flap', axis: [1, 0, 0], sideAx: [0, 0, 1], half: 2.25, amp: 0.38, rate: 0.3, side: THREE.DoubleSide });
   mt.children[0].material.userData.u.uCtr.value.set(0, 0, 0); P0.add(mt); P0.ticks.push(cruise(mt, { c: V(-3, -15, -10), rx: 15, rz: 12, speed: 1.0, bob: 1.5, a0: 5.2, roll: 0.25 })); P0.animal('manta', mt, 2.4);
   const ball = V(-10, -10, -20);
-  school(P0, 'sardine', { geo: P.fishGeo('slim', 0.2), map: tex('sard', () => P.fishTex('sardine')), n: [140, 240, 360][Qm], centre: ball, path: (t) => V(Math.cos(t * 0.5) * 2.5, Math.sin(t * 0.3) * 0.8, Math.sin(t * 0.5) * 2.5), shape: [3.6, 2.8, 3.6], speed: 1.6, avoid: 3, len: 0.2, pull: 2.4, size: [0.85, 1.15] });
+  school(P0, 'sardine', { geo: P.fishGeo('slim', 0.2, Qm < 2 ? { N: 6, along: 10 } : {}), map: tex('sard', () => P.fishTex('sardine')), n: [140, 220, 360][Qm], centre: ball, path: (t) => V(Math.cos(t * 0.5) * 2.5, Math.sin(t * 0.3) * 0.8, Math.sin(t * 0.5) * 2.5), shape: [3.6, 2.8, 3.6], speed: 1.6, avoid: 3, len: 0.2, pull: 2.4, size: [0.85, 1.15] });
   for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 1.0; P0.add(sh); P0.ticks.push(cruise(sh, { c: ball.clone().add(V(0, i - 0.5, 0)), rx: 7 + i * 2, rz: 6 + i, speed: 1.5, a0: i * 3, dir: i ? -1 : 1, bob: 0.8, roll: 0.25 })); P0.animal('shark', sh, 1.0); }
   // drifting jellyfish and a small group of squid
-  for (let i = 0; i < [3, 5, 7][Qm]; i++) { const j = scan('jellyfish', { motion: 'pulse', amp: 0.16, rate: 0.45, transparent: true, opacity: 0.6, double: true, emissive: 0x1a2a38, depthWrite: false, centreY: true }); const p = V((r() - 0.5) * 16, -4 - r() * 8, -2 - r() * 14); j.position.copy(p);
+  for (let i = 0; i < [2, 3, 7][Qm]; i++) { const j = scan('jellyfish', { motion: 'pulse', amp: 0.16, rate: 0.45, transparent: true, opacity: 0.6, double: true, emissive: 0x1a2a38, depthWrite: false, centreY: true }); const p = V((r() - 0.5) * 16, -4 - r() * 8, -2 - r() * 14); j.position.copy(p);
     const ph = r() * TAU; P0.ticks.push((dt) => { j.tick(dt); j.position.y += Math.sin(U.uTime.value * 0.4 + ph) * 0.004; j.position.x += dt * 0.05; }); P0.add(j); P0.animal('jellyfish', j, 0.35); }
-  for (let i = 0; i < 3; i++) { const s = scan('squid', { motion: 'swim', amp: 0.05, rate: 1.2 }); P0.add(s); P0.ticks.push(cruise(s, { c: V(6 + i * 0.5, -6 - i * 0.3, 2 + i * 0.4), rx: 3, rz: 2, speed: 0.4, a0: i * 0.3, bob: 0.2 })); P0.animal('squid', s, 0.3); }
+  for (let i = 0; i < (Qm > 1 ? 3 : 1); i++) { const s = scan('squid', { motion: 'swim', amp: 0.05, rate: 1.2 }); P0.add(s); P0.ticks.push(cruise(s, { c: V(6 + i * 0.5, -6 - i * 0.3, 2 + i * 0.4), rx: 3, rz: 2, speed: 0.4, a0: i * 0.3, bob: 0.2 })); P0.animal('squid', s, 0.3); }
   P0.start = { p: V(0, -10, 10), yaw: 0, pitch: -0.1 }; P0.bounds = { r: 60, top: -1, bottom: -60 };
   return P0;
 }
