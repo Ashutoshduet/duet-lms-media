@@ -18,7 +18,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export async function deep(ctx) {
   const Qm = ctx.q, r = rng(71);
   const group = new THREE.Group(); group.name = 'place-deep';
-  const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'nautilus', 'combjelly', 'sanjose', 'isopod', 'vampire', 'barreleye', 'gulper', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod'] };
+  const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'nautilus', 'combjelly', 'sanjose', 'isopod', 'vampire', 'barreleye', 'gulper', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod', 'lophelia', 'coldseep', 'brinepool', 'squatlobster'] };
   P0.depth = 2; P0.target = 2; P0.stop = 0; P0.lamp = 0; P0.lampOn = true;
   P0.start = { p: V(0, 0, 0), yaw: 0, pitch: -0.18 }; P0.bounds = { r: 3, top: 1.5, bottom: -1.5 };
   P0.floor = () => -1e5;
@@ -224,6 +224,41 @@ export async function deep(ctx) {
   const fTi = floorPatch(3800, 'mud', 60, 50); at(fTi, 3802.6, 0, 0, -18);
   const bow = T.steelBow(36, 22, 12, { caus: 0, seed: 5, n: [140, 220, 320][Qm] }); bow.rotation.y = -1.21; bow.position.set(-9.6, fTi.userData.h(-9.6, -24.8) - 1.5, -24.8); fTi.add(bow); // the stem rises about 9 m in front of the windows
   { const o = new THREE.Object3D(); o.position.set(32, 7, 0); bow.add(o); P0.animal('titanic', o, 6); }
+
+  // --- 332 m: a thicket of deep-water white coral (Lophelia) on a rocky mound below the scuba line, white and orange colonies
+  { const hold = new THREE.Group(); at(hold, 335.2, -2.6, 0, -3.4);
+    const mound = new THREE.Mesh(P.rockGeo(91, 2, 0.4, 0.5), uwMat({ map: photo('darkrock'), caus: 0, color: 0x8a8278 })); mound.scale.set(2.6, 1.3, 2.2); hold.add(mound);
+    const white = uwMat({ map: P.coralTex('#d8d2c4', '#fbf8f0'), caus: 0, emissive: 0x0e0c0a }), orange = uwMat({ map: P.coralTex('#d07a3a', '#f6c08a'), caus: 0, emissive: 0x0e0602 });
+    for (let i = 0; i < [6, 9, 13][Qm]; i++) { const a = r() * TAU, d = 0.4 + r() * 1.6; const g = new THREE.Mesh(P.staghornGeo(40 + i, 0.55 + r() * 0.35), i % 4 === 3 ? orange : white); g.position.set(Math.cos(a) * d, 0.9 - d * 0.35, Math.sin(a) * d * 0.8); g.rotation.set((r() - 0.5) * 0.5, r() * TAU, (r() - 0.5) * 0.5); hold.add(g); }
+    const o = new THREE.Object3D(); o.position.set(0, 1.3, 0); hold.add(o); o.userData.d = 334; P0.animal('lophelia', o, 1.8); }
+  // --- 1,800 m: a cold seep like India's in the Krishna-Godavari basin: white bacterial mats, a mussel bed round a brine pool,
+  // thin seep tubeworms, hairy white squat lobsters and streams of methane bubbles rising from the mud
+  { const fS = floorPatch(1800, 'mud', 50, 50); at(fS, 1802.6, 0, 0, 0); const h = fS.userData.h;
+    const pool = { x: 1.2, z: -5.2, rx: 1.9, rz: 1.3 };
+    const pg = new THREE.CircleGeometry(1, 40); pg.rotateX(-Math.PI / 2); { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + Math.sin(a * 3) * 0.08; p.setX(i, p.getX(i) * pool.rx * k); p.setZ(i, p.getZ(i) * pool.rz * k); } }
+    const brine = new THREE.Mesh(pg, uwMat({ color: 0x0b1a2a, caus: 0, emissive: 0x050c16, lampMul: 2.2 })); brine.position.set(pool.x, h(pool.x, pool.z) - 0.08, pool.z); fS.add(brine);
+    const mg = new THREE.SphereGeometry(0.045, 8, 5); mg.scale(1.6, 0.6, 0.8); const nM = [90, 150, 220][Qm]; const mus = new THREE.InstancedMesh(mg, uwMat({ color: 0x6a5440, caus: 0 }), nM); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    for (let i = 0; i < nM; i++) { const a = r() * TAU, k = 1.02 + r() * 0.45; const x = pool.x + Math.cos(a) * pool.rx * k, z = pool.z + Math.sin(a) * pool.rz * k; Q.setFromEuler(E.set((r() - 0.5) * 0.8, r() * TAU, (r() - 0.5) * 0.6)); M.compose(V(x, h(x, z) + 0.02, z), Q, V(1, 1, 1).multiplyScalar(0.7 + r() * 0.6)); mus.setMatrixAt(i, M); }
+    mus.computeBoundingSphere(); fS.add(mus);
+    const matTex = P.canvasTex(128, 128, (x, W, H) => { const rr = P.rng(81); x.clearRect(0, 0, W, H); for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(245,240,225,${0.25 + rr() * 0.5})`; x.beginPath(); x.arc(W / 2 + (rr() - 0.5) * W * 0.7, H / 2 + (rr() - 0.5) * H * 0.7, 3 + rr() * 12, 0, TAU); x.fill(); } });
+    const matM = uwMat({ map: matTex, transparent: true, depthWrite: false, caus: 0, emissive: 0x0a0a08 });
+    for (const [x, z, s2] of [[-2.2, -3.6, 1.6], [3.8, -7.2, 2.2], [-0.8, -8.4, 1.4], [-3.5, -6.5, 1.2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(s2 * 1.6, s2), matM); m.rotation.x = -Math.PI / 2; m.rotation.z = r() * TAU; m.position.set(x, h(x, z) + 0.02, z); fS.add(m); }
+    const tw = creature(P.tubewormGeo(77, [12, 18, 26][Qm]), { color: 0xd8ccb0, motion: 'sway', axis: [0, 1, 0], half: 1.5, amp: 0.03, rate: 0.3, side: THREE.FrontSide, caus: 0 }); tw.children[0].material.userData.u.uCtr.value.set(0, 0, 0); tw.position.set(-1.8, h(-1.8, -6.2) - 0.05, -6.2); tw.scale.set(0.7, 1.2, 0.7); fS.add(tw); P0.ticks.push(tw.tick);
+    { const o = new THREE.Object3D(); o.position.set(pool.x, h(pool.x, pool.z) + 0.3, pool.z); fS.add(o); o.userData.d = 1802; P0.animal('brinepool', o, 1.6); }
+    { const o = new THREE.Object3D(); o.position.set(-2.2, h(-2.2, -3.6) + 0.3, -3.6); fS.add(o); o.userData.d = 1802; P0.animal('coldseep', o, 1.4); }
+    // squat lobsters: a small white body, long arms, a coat of bristles
+    const sqG = (() => { const parts = []; const b = new THREE.SphereGeometry(0.035, 10, 6); b.scale(1.3, 0.7, 1); parts.push(b); const t = new THREE.SphereGeometry(0.025, 8, 5); t.scale(1.4, 0.5, 0.9); t.translate(-0.055, -0.005, 0); parts.push(t);
+      for (const sd of [-1, 1]) { const arm = new THREE.CylinderGeometry(0.006, 0.008, 0.11, 5); arm.rotateZ(Math.PI / 2); arm.rotateY(sd * 0.5); arm.translate(0.08, 0, sd * 0.035); parts.push(arm); const cl = new THREE.SphereGeometry(0.012, 6, 4); cl.scale(1.8, 0.7, 1); cl.translate(0.13, 0, sd * 0.06); parts.push(cl);
+        for (let k = 0; k < 3; k++) { const lg = new THREE.CylinderGeometry(0.004, 0.003, 0.07, 4); lg.rotateX(sd * 1.0); lg.translate(0.01 - k * 0.02, -0.02, sd * 0.045); parts.push(lg); } }
+      return T.merge(parts); })();
+    const sqM = uwMat({ color: 0xf2ece0, caus: 0, emissive: 0x0c0a08 });
+    for (let i = 0; i < [3, 5, 7][Qm]; i++) { const sq = new THREE.Group(); sq.add(new THREE.Mesh(sqG, sqM)); sq.scale.setScalar(1.6); const a = r() * TAU; const x = pool.x + Math.cos(a) * pool.rx * 1.25, z = pool.z + Math.sin(a) * pool.rz * 1.25; sq.position.set(x, h(x, z) + 0.04, z); sq.rotation.y = r() * TAU; fS.add(sq);
+      if (i === 0) { sq.userData.d = 1802; P0.animal('squatlobster', sq, 0.25, 0.03); } const ph = r() * 10; P0.ticks.push(() => { sq.rotation.y += Math.sin(U.uTime.value * 0.3 + ph) * 0.002; }); }
+    // methane bubbles rising from two spots in the mud
+    const nB = [16, 24, 36][Qm], bub2 = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 8, 6), uwMat({ color: 0xeaf6ff, transparent: true, opacity: 0.55, caus: 0, emissive: 0x18242c, depthWrite: false, lampMul: 2 }), nB);
+    const vents = [V(-2.6, h(-2.6, -4.2), -4.2), V(3.4, h(3.4, -7.6), -7.6)], bs = []; for (let i = 0; i < nB; i++) bs.push({ v: vents[i % 2], t: r() * 6, sp: 0.5 + r() * 0.4, wob: r() * 10 });
+    bub2.frustumCulled = false; fS.add(bub2);
+    P0.ticks.push((dt) => { for (let i = 0; i < nB; i++) { const b = bs[i]; b.t += dt * b.sp; if (b.t > 7) b.t -= 7; const y = b.t, s2 = 0.6 + y * 0.12; M.compose(V(b.v.x + Math.sin(b.t * 3 + b.wob) * 0.05, b.v.y + y, b.v.z + Math.cos(b.t * 2.6 + b.wob) * 0.05), Q.identity(), V(s2, s2, s2)); bub2.setMatrixAt(i, M); } bub2.instanceMatrix.needsUpdate = true; }); }
 
   // bubbles streaming up past the hull while you move
   const bub = makeBubbles([V(-0.9, -1.2, -1.2), V(0.9, -1.2, -1.2), V(0, -1.4, 0.8)], 120); bub.material.uniforms.uRise.value = 3; group.add(bub);
