@@ -84,11 +84,12 @@ export function uwMat(o = {}) {
   });
   if (o.normalMap && o.normalScale) m.normalScale = new THREE.Vector2(o.normalScale, o.normalScale);
   if (o.blending) m.blending = o.blending;
+  if (o.map2) m.defines = { ...(m.defines || {}), UW_MAP2: '' };
   const own = m.userData.u = {
     uMatCaus: { value: o.caus ?? 0.6 }, uAmp: { value: o.amp ?? 0 }, uK2: { value: o.k ?? 3 }, uPh: { value: Math.random() * 10 },
     uAx: { value: new THREE.Vector3(...(o.axis || [1, 0, 0])) }, uSide: { value: new THREE.Vector3(...(o.sideAx || [0, 0, 1])) },
     uCtr: { value: new THREE.Vector3(...(o.centre || [0, 0, 0])) }, uHalf: { value: o.half ?? 1 }, uLampMul: { value: o.lampMul ?? 1 },
-    uGlow: { value: o.glow ?? 0 },
+    uGlow: { value: o.glow ?? 0 }, uMap2: { value: o.map2 || null }, uNorm2: { value: o.normalMap2 || o.normalMap || null }, uMap2Rep: { value: o.map2Rep ?? 1 },
   };
   const motion = o.motion || ''; m.userData.motion = motion; m.userData.rate = o.rate ?? 1;
   m.onBeforeCompile = (sh) => {
@@ -98,8 +99,14 @@ export function uwMat(o = {}) {
       .replace('#include <common>', `#include <common>
 ${DECL}
 uniform float uAmp, uK2, uPh, uHalf; uniform vec3 uAx, uSide, uCtr;
-varying vec3 vUwW;`)
+varying vec3 vUwW;
+#ifdef UW_MAP2
+attribute float blend; varying float vBlend;
+#endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef UW_MAP2
+vBlend = blend;
+#endif
 #if ${MOT} > 0
 {
   float iph = uPh;
@@ -150,8 +157,19 @@ varying vec3 vUwW;`)
 ${DECL}
 uniform float uMatCaus, uLampMul, uGlow;
 varying vec3 vUwW;
+#ifdef UW_MAP2
+uniform sampler2D uMap2, uNorm2; uniform float uMap2Rep; varying float vBlend;
+#endif
 ${CAUSTIC_GLSL}
 ${FOG_GLSL}`)
+      .replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+#ifdef UW_MAP2
+sampledDiffuseColor = mix(sampledDiffuseColor, texture2D(uMap2, vMapUv * uMap2Rep), smoothstep(0.0, 1.0, vBlend));
+#endif`)
+      .replace('normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+#ifdef UW_MAP2
+normal = mix(normal, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoothstep(0.0, 1.0, vBlend));
+#endif`)
       .replace('#include <opaque_fragment>', `{
   float dObj = max(0.0, uSurf - vUwW.y);
   vec3 down = exp(-uK * dObj) * uSun;
@@ -169,7 +187,7 @@ ${FOG_GLSL}`)
 }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'uw1-' + motion;
+  m.customProgramCacheKey = () => 'uw1-' + motion + (o.map2 ? '-m2' : '');
   m.userData.map0 = o.map || WHITE;
   return m;
 }
@@ -359,7 +377,7 @@ void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.
 // ----------------------------------------------------------------------------- the looks of the different waters
 // K: light lost per metre going down; C: per metre of sight (absorption + haze); water: the water's own glow.
 export const WATERS = {
-  reef:   { K: [0.19, 0.048, 0.030], C: [0.20, 0.058, 0.048], water: [0.018, 0.19, 0.32], sun: 1.0, caus: 1.0, snow: 0.7 },  // clear tropical reef
+  reef:   { K: [0.10, 0.036, 0.028], C: [0.14, 0.052, 0.045], water: [0.018, 0.19, 0.32], sun: 1.0, caus: 1.0, snow: 0.7 },  // clear tropical reef
   kelp:   { K: [0.26, 0.070, 0.075], C: [0.28, 0.10, 0.11], water: [0.035, 0.20, 0.17], sun: 0.9, caus: 0.8, snow: 1.0 },     // green, plankton-rich
   grass:  { K: [0.22, 0.060, 0.055], C: [0.25, 0.085, 0.08], water: [0.035, 0.22, 0.24], sun: 1.0, caus: 1.0, snow: 1.0 },     // shallow coastal bay
   blue:   { K: [0.24, 0.045, 0.020], C: [0.26, 0.050, 0.034], water: [0.008, 0.12, 0.36], sun: 1.0, caus: 0.5, snow: 0.6 },  // open ocean, deep blue

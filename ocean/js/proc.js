@@ -54,14 +54,15 @@ export const rippleNormal = () => RIPPLE || (RIPPLE = normalTex(256, (u, v) => {
 
 // ----------------------------------------------------------------------------- the sea floor
 // size: metres square; height(x, z) gives the floor height; returns { mesh, height }
-export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ripple = 1, repeat = 22 }) {
+export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ripple = 1, repeat = 22, blend, map2, normal2, map2Rep = 1, normal }) {
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * repeat, uv.getY(i) * repeat);
   // the ripples use a second, finer repeat: put them in the normal map at the same uv (the sand map repeats the same)
-  const nm = ripple ? rippleNormal() : null;
-  const m = new THREE.Mesh(g, uwMat({ map, color: tint, normalMap: nm, normalScale: ripple * 0.9, caus: 1 }));
+  if (blend) { const b = new Float32Array(p.count); for (let i = 0; i < p.count; i++) b[i] = blend(p.getX(i), p.getZ(i), p.getY(i)); g.setAttribute('blend', new THREE.BufferAttribute(b, 1)); }
+  const nm = normal || (ripple ? rippleNormal() : null);
+  const m = new THREE.Mesh(g, uwMat({ map, color: tint, normalMap: nm, normalScale: ripple * 0.9, caus: 1, map2: blend ? map2 : null, normalMap2: normal2, map2Rep }));
   m.name = 'seabed'; m.renderOrder = 1;
   return { mesh: m, height };
 }
@@ -331,17 +332,17 @@ export function cucumberGeo(L = 0.25) {
 // ----------------------------------------------------------------------------- sea anemone with tentacles (for clownfish)
 export function anemoneGeo(R = 0.35, n = 90, seed = 4) {
   const r = rng(seed), parts = [];
-  const col = new THREE.CylinderGeometry(R * 0.55, R * 0.7, R * 0.35, 18, 1, false); col.translate(0, R * 0.17, 0); setUV(col, 0.1, 0.5); parts.push(col.toNonIndexed());
+  const col = new THREE.CylinderGeometry(R * 0.6, R * 0.7, R * 0.16, 18, 1, false); col.translate(0, R * 0.08, 0); setUV(col, 0.1, 0.5); parts.push(col.toNonIndexed());
   for (let i = 0; i < n; i++) {
-    const a = r() * TAU, d = Math.sqrt(r()) * R * 0.95, len = R * (0.35 + r() * 0.35);
-    const t = new THREE.CylinderGeometry(R * 0.012, R * 0.035, len, 5, 3, false); t.translate(0, len / 2, 0);
+    const a = r() * TAU, d = Math.sqrt(r()) * R * 0.98, len = R * (0.2 + r() * 0.22);
+    const t = new THREE.CylinderGeometry(R * 0.022, R * 0.04, len, 5, 3, false); t.translate(0, len / 2, 0);
     const uv = t.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.6 + uv.getX(k) * 0.1, uv.getY(k));
-    t.rotateZ((r() - 0.5) * 0.9 + Math.cos(a) * -0.5 * d / R); t.rotateX(Math.sin(a) * 0.5 * d / R); t.translate(Math.cos(a) * d, R * 0.33, Math.sin(a) * d);
+    t.rotateZ((r() - 0.5) * 0.7 - Math.cos(a) * 1.1 * d / R); t.rotateX(Math.sin(a) * 1.1 * d / R); t.translate(Math.cos(a) * d, R * 0.14, Math.sin(a) * d);
     parts.push(t.toNonIndexed());
   }
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
 }
-export function anemoneTex() { return canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#7a3a8a'; x.fillRect(0, 0, W * 0.5, H); const g = x.createLinearGradient(0, H, 0, 0); g.addColorStop(0, '#b7b27c'); g.addColorStop(0.75, '#d6cf96'); g.addColorStop(1, '#f0e8c0'); x.fillStyle = g; x.fillRect(W * 0.5, 0, W * 0.5, H); }); }
+export function anemoneTex() { return canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#9a2a3a'; x.fillRect(0, 0, W * 0.5, H); const g = x.createLinearGradient(0, H, 0, 0); g.addColorStop(0, '#a9a070'); g.addColorStop(0.7, '#c8c088'); g.addColorStop(0.92, '#d8b0c8'); g.addColorStop(1, '#c070b0'); x.fillStyle = g; x.fillRect(W * 0.5, 0, W * 0.5, H); }); }
 
 // ----------------------------------------------------------------------------- staghorn coral (Acropora): branching, pale tips
 export function staghornGeo(seed = 1, size = 0.8) {
@@ -351,11 +352,11 @@ export function staghornGeo(seed = 1, size = 0.8) {
     const c = new THREE.CylinderGeometry(rad * 0.7, rad, len, 6, 1, true); c.translate(0, len / 2, 0);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); c.applyQuaternion(q); c.translate(p.x, p.y, p.z);
     const uv = c.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k), depth / 4 + uv.getY(k) * 0.25); parts.push(c.toNonIndexed());
-    if (depth >= 3 || len < 0.04) { const tip = new THREE.SphereGeometry(rad * 0.75, 5, 4); tip.translate(end.x, end.y, end.z); setUV(tip, 0.5, 0.99); parts.push(tip.toNonIndexed()); return; }
+    if (depth >= 2 || len < 0.04) { const tip = new THREE.SphereGeometry(rad * 0.75, 5, 4); tip.translate(end.x, end.y, end.z); setUV(tip, 0.5, 0.99); parts.push(tip.toNonIndexed()); return; }
     const k = 2 + (r() < 0.4 ? 1 : 0);
     for (let i = 0; i < k; i++) { const nd = dir.clone().add(new THREE.Vector3((r() - 0.5) * 1.2, r() * 0.5, (r() - 0.5) * 1.2)).normalize(); if (nd.y < 0.15) nd.y = 0.15; nd.normalize(); branch(end, nd, len * (0.6 + r() * 0.25), rad * 0.72, depth + 1); }
   };
-  for (let i = 0; i < 4; i++) { const a = r() * TAU; branch(new THREE.Vector3(Math.cos(a) * 0.03, 0, Math.sin(a) * 0.03), new THREE.Vector3(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5).normalize(), size * 0.35, size * 0.035, 0); }
+  for (let i = 0; i < 6; i++) { const a = r() * TAU; branch(new THREE.Vector3(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05), new THREE.Vector3(Math.cos(a) * 0.7, 1, Math.sin(a) * 0.7).normalize(), size * 0.3, size * 0.05, 0); }
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
 }
 export function coralTex(base = '#b59a6a', tip = '#efe6c8') { return canvasTex(64, 256, (x, W, H) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, base); g.addColorStop(0.75, base); g.addColorStop(1, tip); x.fillStyle = g; x.fillRect(0, 0, W, H); const r = rng(8); for (let i = 0; i < 600; i++) { x.fillStyle = `rgba(255,255,240,${r() * 0.25})`; x.fillRect(r() * W, r() * H, 1, 1); } }); }
