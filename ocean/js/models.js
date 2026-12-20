@@ -89,7 +89,7 @@ export async function scanInstances(name, count, place, o = {}) {
   for (const mesh of meshes) {
     // the scans are stored quantised (16-bit, scaled by their node): turn them into plain floats before moving them,
     // or the numbers are clipped and the coral shrinks to nothing
-    const geo = dequantise(mesh.geometry.clone()); geo.applyMatrix4(mesh.matrixWorld); geo.applyMatrix4(fix);
+    const geo = dequantise(mesh.geometry.clone()); geo.userData.keep = false; /* this copy belongs to the site, not the cache */ geo.applyMatrix4(mesh.matrixWorld); geo.applyMatrix4(fix);
     const om = mesh.material; const mat = uwMat({ map: om.map || null, color: om.color ? om.color.getHex() : 0xffffff, caus: o.caus ?? 0.7, motion: o.motion, amp: o.amp, centre: [0, 0, 0], half: (o.h ?? S.h ?? 0.5) });
     if (om.map) om.map.anisotropy = 4;
     for (const list of cells.values()) {
