@@ -205,14 +205,14 @@ export async function deep(ctx) {
   { const be = creature(P.fishGeo('slim', 0.15), { color: 0x6a5040, motion: 'swim', amp: 0.05, rate: 0.5, caus: 0 });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10), uwMat({ color: 0xd8f4ff, transparent: true, opacity: 0.3, depthWrite: false, emissive: 0x0a1418, caus: 0 })); dome.scale.set(1.5, 1, 0.9); dome.position.set(0.045, 0.017, 0); be.add(dome);
     for (const sd of [-1, 1]) { const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.016, 10), new THREE.MeshBasicMaterial({ color: 0x5aff8a })); eye.position.set(0.045, 0.02, sd * 0.006); be.add(eye); }
-    const bh = new THREE.Group(); bh.add(be); at(bh, 700.3, 1.4, 0, -2.2); const ph = r() * 9;
+    const bh = new THREE.Group(); bh.add(be); at(bh, 700.5, 0.15, 0, -1.9); // inside the porthole's view, beside the vampire squid const ph = r() * 9;
     P0.ticks.push((dt) => { be.tick(dt); const t = U.uTime.value + ph; be.position.set(Math.sin(t * 0.08) * 0.2, Math.sin(t * 0.4) * 0.05, 0); be.rotation.y = Math.sin(t * 0.08) * 0.6 + 1.2; });
     P0.animal('barreleye', be, 0.12, 0.02); }
   { const L = 0.8; const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(V(-L * t, Math.sin(t * 5) * 0.03, Math.sin(t * 7 + 1) * 0.06)); }
     const body = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.012, 6); { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = -p.getX(i) / L; const k = Math.max(0.15, 1 - x); p.setY(i, pts[0].y + (p.getY(i) - pts[0].y) * k); } }
     const mouth = new THREE.SphereGeometry(0.06, 16, 10, 0, TAU, 0, Math.PI * 0.85); mouth.scale(0.7, 1.5, 0.8); mouth.rotateZ(Math.PI / 2); mouth.translate(0.075, 0, 0); // the huge mouth opens forwards
     const gu = creature(T.merge([body, mouth]), { color: 0x3a2c34, motion: 'swim', amp: 0.18, k: 6, rate: 0.35, caus: 0, side: THREE.DoubleSide }); const tip = glowSprite(0xff5aa0, 0.06); tip.position.copy(pts[20]); gu.add(tip);
-    const gh = new THREE.Group(); gh.add(gu); at(gh, 1000.6, -1.3, 0, -2.8); const ph = r() * 9;
+    const gh = new THREE.Group(); gh.add(gu); at(gh, 1000.6, -0.6, 0, -2.9); const ph = r() * 9;
     P0.ticks.push((dt) => { gu.tick(dt); const t = U.uTime.value + ph; const a = t * 0.08; gu.position.set(Math.cos(a) * 0.8, Math.sin(t * 0.3) * 0.12, Math.sin(a) * 0.5); gu.rotation.y = Math.atan2(-Math.cos(a) * 0.5, -Math.sin(a) * 0.8); tip.material.opacity = 0.6 + 0.4 * Math.sin(t * 2.3); });
     P0.animal('gulper', gu, 0.4, 0); }
   // --- 2,250 m: a sperm whale hunting in the dark; 2,992 m: two Cuvier's beaked whales
