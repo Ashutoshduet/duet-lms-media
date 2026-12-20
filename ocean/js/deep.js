@@ -201,7 +201,7 @@ export async function deep(ctx) {
       const an = new THREE.CylinderGeometry(0.003, 0.002, S * 0.5, 4); an.rotateZ(-1.2); an.rotateY(sd * 0.5); an.translate(S * 0.62, S * 0.06, sd * S * 0.12); parts.push(an); }
     const isoTex = P.canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#b4a8ae'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(60,50,56,0.6)'; x.lineWidth = 3; for (let k = 1; k < 9; k++) { x.beginPath(); x.moveTo(W * k / 9, 0); x.lineTo(W * k / 9, H); x.stroke(); } });
     const iso = creature(T.merge(parts), { map: isoTex, motion: 'swim', amp: 0.01, rate: 0.3, caus: 0 });
-    iso.position.set(4, ledge.userData.h(4, 9), 9); ledge.add(iso); P0.ticks.push(wander(iso, { box: [2, 6, -1, -0.99, 7, 11], speed: 0.05, floor: ledge.userData.h, above: 0.0, seed: 607, turn: 0.3 })); P0.animal('isopod', iso, 0.25, 0.04); }
+    iso.position.set(0.5, ledge.userData.h(0.5, 16), 16); ledge.add(iso); P0.ticks.push(wander(iso, { box: [-1.5, 1.5, -1, -0.99, 15, 17.5], speed: 0.05, floor: ledge.userData.h, above: 0.0, seed: 607, turn: 0.3 })); P0.animal('isopod', iso, 0.25, 0.04); }
   { const be = creature(P.fishGeo('slim', 0.15), { color: 0x6a5040, motion: 'swim', amp: 0.05, rate: 0.5, caus: 0 });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10), uwMat({ color: 0xd8f4ff, transparent: true, opacity: 0.3, depthWrite: false, emissive: 0x0a1418, caus: 0 })); dome.scale.set(1.5, 1, 0.9); dome.position.set(0.045, 0.017, 0); be.add(dome);
     for (const sd of [-1, 1]) { const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.016, 10), new THREE.MeshBasicMaterial({ color: 0x5aff8a })); eye.position.set(0.045, 0.02, sd * 0.006); be.add(eye); }
@@ -210,8 +210,8 @@ export async function deep(ctx) {
     P0.animal('barreleye', be, 0.12, 0.02); }
   { const L = 0.8; const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(V(-L * t, Math.sin(t * 5) * 0.03, Math.sin(t * 7 + 1) * 0.06)); }
     const body = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.012, 6); { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = -p.getX(i) / L; const k = Math.max(0.15, 1 - x); p.setY(i, pts[0].y + (p.getY(i) - pts[0].y) * k); } }
-    const mouth = new THREE.SphereGeometry(0.06, 16, 10, 0, TAU, 0, Math.PI * 0.85); mouth.scale(1.6, 0.9, 0.7); mouth.rotateZ(-Math.PI / 2); mouth.translate(0.07, 0, 0);
-    const gu = creature(T.merge([body, mouth]), { color: 0x1a1416, motion: 'swim', amp: 0.18, k: 6, rate: 0.35, caus: 0, side: THREE.DoubleSide }); const tip = glowSprite(0xff5aa0, 0.06); tip.position.copy(pts[20]); gu.add(tip);
+    const mouth = new THREE.SphereGeometry(0.06, 16, 10, 0, TAU, 0, Math.PI * 0.85); mouth.scale(0.7, 1.5, 0.8); mouth.rotateZ(Math.PI / 2); mouth.translate(0.075, 0, 0); // the huge mouth opens forwards
+    const gu = creature(T.merge([body, mouth]), { color: 0x3a2c34, motion: 'swim', amp: 0.18, k: 6, rate: 0.35, caus: 0, side: THREE.DoubleSide }); const tip = glowSprite(0xff5aa0, 0.06); tip.position.copy(pts[20]); gu.add(tip);
     const gh = new THREE.Group(); gh.add(gu); at(gh, 1000.6, -1.3, 0, -2.8); const ph = r() * 9;
     P0.ticks.push((dt) => { gu.tick(dt); const t = U.uTime.value + ph; const a = t * 0.08; gu.position.set(Math.cos(a) * 0.8, Math.sin(t * 0.3) * 0.12, Math.sin(a) * 0.5); gu.rotation.y = Math.atan2(-Math.cos(a) * 0.5, -Math.sin(a) * 0.8); tip.material.opacity = 0.6 + 0.4 * Math.sin(t * 2.3); });
     P0.animal('gulper', gu, 0.4, 0); }
