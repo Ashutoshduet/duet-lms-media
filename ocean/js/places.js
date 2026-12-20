@@ -81,48 +81,56 @@ function rocks(P0, list, kind, seed = 1, detail = 3) {
 export async function reef(ctx) {
   const P0 = base('reef', 'reef'); const r = rng(11); const Qm = ctx.q; // quality 0 low, 1 mid, 2 high
   P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'shark', 'anthias', 'tang', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
-  // the reef: a curving band of coral-covered rock across the view, and a few coral heads (bommies) on the sand
+  // the reef: you hang in a sandy channel between two reef walls (spur and groove), with a reef wall across the far end
+  // and coral heads (bommies) on the sand; more reef further out
   const mounds = [];
-  for (let i = 0; i < 22; i++) { const x = -48 + i * 4.6 + (r() - 0.5) * 2; mounds.push([x, -16 + Math.sin(i * 0.55) * 5 + (r() - 0.5) * 3, 4 + r() * 3, 1.6 + r() * 1.6]); }
-  const bommies = [[-6, -2], [5.5, -5], [-1, -9], [10, 2], [-12, 4], [3, 6]];
-  for (const [x, z] of bommies) mounds.push([x, z, 1.8 + r(), 0.9 + r() * 0.6]);
+  for (let z = -30; z <= 14; z += 2.4) {
+    mounds.push([-6.2 + Math.sin(z * 0.21) * 1.6 + (r() - 0.5), z + (r() - 0.5), 3 + r() * 1.2, 2.2 + r() * 1.1]);
+    mounds.push([6.4 + Math.cos(z * 0.17) * 1.6 + (r() - 0.5), z + (r() - 0.5), 3 + r() * 1.2, 2.0 + r() * 1.1]);
+  }
+  for (let x = -10; x <= 10; x += 2.6) mounds.push([x + (r() - 0.5), -19 + Math.sin(x * 0.4) * 1.5, 3.2 + r(), 2.4 + r() * 1.2]);
+  for (let i = 0; i < 26; i++) { const a = r() * TAU, d = 16 + r() * 30; mounds.push([Math.cos(a) * d, Math.sin(a) * d - 6, 3 + r() * 3, 1.5 + r() * 2]); }
+  const bommies = [[-1.8, -3], [2.2, -8], [-0.5, -13], [1.5, 2.5]];
+  for (const [x, z] of bommies) mounds.push([x, z, 1.1 + r() * 0.4, 0.9 + r() * 0.4]);
   const bump = bumps(mounds);
-  const floor = P0.floor = (x, z) => -9.5 + fbm(x * 0.035, 0.3, z * 0.035, 3) * 1.4 + bump(x, z);
+  const floor = P0.floor = (x, z) => -8 + fbm(x * 0.035, 0.3, z * 0.035, 3) * 0.9 + bump(x, z);
   P0.add(P.seabed({ size: 220, seg: [90, 130, 170][Qm], height: floor, map: sandTex(), repeat: 34, tint: 0xf2ead8 }).mesh);
-  // rocks on the mounds
-  const rl = [];
-  for (const [x, z, rad, h] of mounds) { const n = Math.round(rad * 1.6); for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.sqrt(r()) * rad * 0.75, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; const s = (0.6 + r() * 1.3) * Math.min(1.6, rad / 3); rl.push([px, floor(px, pz) - s * 0.25, pz, s, r() * TAU, 0.7 + r() * 0.5]); } }
+  // the reef rock: boulders packed over the mounds (more of them, and smaller, near you)
+  const S0 = V(0, -5.2, 6), rl = [];
+  for (const [x, z, rad, h] of mounds) { const near = Math.hypot(x - S0.x, z - S0.z) < 22; const n = Math.round(rad * (near ? 2.6 : 1.2));
+    for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.sqrt(r()) * rad * 0.8, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; const s = (0.5 + r() * 1.1) * Math.min(1.5, rad / 2.6); rl.push([px, floor(px, pz) - s * 0.3, pz, s, r() * TAU, 0.6 + r() * 0.5]); } }
   rocks(P0, rl, 'reef', 3, Qm > 0 ? 3 : 2);
-  // places for corals: on rock tops and on the mound slopes
+  // places for corals: on rock tops and on the reef slopes, nearest first (the reef round you is the richest)
   const spots = [];
-  for (const [x, y, z, s, , sy] of rl) { const k = 1 + (r() < 0.5 ? 1 : 0); for (let j = 0; j < k; j++) { const a = r() * TAU, d = r() * s * 0.45; spots.push(V(x + Math.cos(a) * d, y + s * 0.72 * (sy ?? 1) * (1 - (d / (s * 0.6)) ** 2) - 0.05, z + Math.sin(a) * d)); } }
-  for (let i = 0; i < 120; i++) { const m = mounds[Math.floor(r() * mounds.length)]; const a = r() * TAU, d = Math.sqrt(r()) * m[2]; const x = m[0] + Math.cos(a) * d, z = m[1] + Math.sin(a) * d; spots.push(V(x, floor(x, z) - 0.05, z)); }
-  for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+  for (const [x, y, z, s, , sy] of rl) { const k = 1 + (r() < 0.6 ? 1 : 0); for (let j = 0; j < k; j++) { const a = r() * TAU, d = r() * s * 0.45; spots.push(V(x + Math.cos(a) * d, y + s * 0.72 * (sy ?? 1) * (1 - (d / (s * 0.6)) ** 2) - 0.05, z + Math.sin(a) * d)); } }
+  for (let i = 0; i < 200; i++) { const m = mounds[Math.floor(r() * mounds.length)]; const a = r() * TAU, d = Math.sqrt(r()) * m[2]; const x = m[0] + Math.cos(a) * d, z = m[1] + Math.sin(a) * d; if (bump(x, z) > 0.5) spots.push(V(x, floor(x, z) - 0.05, z)); }
+  const keyD = new Map(spots.map((p) => [p, Math.hypot(p.x - S0.x, (p.z - S0.z) * 0.8) + r() * 5]));
+  spots.sort((p, q) => keyD.get(p) - keyD.get(q));
   let si = 0; const take = () => spots[(si++) % spots.length];
   const C = (h) => new THREE.Color(h);
   // scanned corals (brain, pencil, branching), many copies each
-  const nBrain = [4, 7, 10][Qm], nFinger = [6, 10, 14][Qm], nPink = [6, 10, 14][Qm];
-  const brainTints = [0xc9b48a, 0xb8c48a, 0xd8b090, 0xa8b878], fingerTints = [0xf2e070, 0xe8c060, 0xc8a0e0], pinkTints = [0xf0a0c0, 0xd890f0, 0xffb080, 0xf08080];
+  const nBrain = [6, 10, 14][Qm], nFinger = [8, 14, 20][Qm], nPink = [8, 14, 20][Qm];
+  const brainTints = [0xd8b880, 0xb8d080, 0xe8a888, 0xa8c878, 0xc8a0d8], fingerTints = [0xffe060, 0xf0b850, 0xd098f0, 0x90e0c0], pinkTints = [0xff90b8, 0xe080ff, 0xffa060, 0xff7070, 0x80c0ff];
   const add = async (name, n, tints, sMin, sMax, o = {}) => { const g = await scanInstances(name, n, () => ({ p: take(), s: sMin + r() * (sMax - sMin), ry: r() * TAU, tint: C(tints[Math.floor(r() * tints.length)]) }), o); P0.add(g); return g; };
-  const brainP = add('braincoral_lo', nBrain, brainTints, 0.5, 1.3), fingerP = add('fingercoral_lo', nFinger, fingerTints, 0.7, 1.4), pinkP = add('pinkcoral_lo', nPink, pinkTints, 0.6, 1.5, { motion: 'sway', amp: 0.02 });
+  const brainP = add('braincoral_lo', nBrain, brainTints, 0.7, 1.6), fingerP = add('fingercoral_lo', nFinger, fingerTints, 0.9, 1.8), pinkP = add('pinkcoral_lo', nPink, pinkTints, 0.9, 1.9, { motion: 'sway', amp: 0.02 });
   // staghorn thickets
   const stagTex = tex('stag', () => P.coralTex('#a88e62', '#d8e4f2')); const stagMat = uwMat({ map: stagTex, caus: 0.9 });
   const stagGeos = [1, 2, 3].map((s) => P.staghornGeo(s, 0.9));
-  const nStag = [12, 20, 30][Qm]; const stagPos = []; const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
+  const nStag = [18, 30, 45][Qm]; const stagPos = []; const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
   stagGeos.forEach((g, k) => { const n = Math.ceil(nStag / 3); const im = new THREE.InstancedMesh(g, stagMat, n);
     for (let i = 0; i < n; i++) { const p = take(); stagPos.push(p); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.7 + r() * 0.8; M.compose(p, Qq, V(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, C([0xffffff, 0xe0d0ff, 0xd0ffe8, 0xffe0c0][Math.floor(r() * 4)])); }
     im.computeBoundingSphere(); P0.add(im); });
   P0.animal('staghorn', new THREE.Object3D().translateX(stagPos[0].x).translateY(stagPos[0].y).translateZ(stagPos[0].z), 0.7);
   // table corals
   const tabMat = uwMat({ map: tex('table', () => P.tableTex()), caus: 1, side: THREE.DoubleSide }); const tabGeo = P.tableCoralGeo(1, 3);
-  const nTab = [4, 6, 8][Qm]; const tabIm = new THREE.InstancedMesh(tabGeo, tabMat, nTab); const tabPos = [];
+  const nTab = [5, 8, 11][Qm]; const tabIm = new THREE.InstancedMesh(tabGeo, tabMat, nTab); const tabPos = [];
   for (let i = 0; i < nTab; i++) { const p = take(); tabPos.push(p); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.6 + r() * 0.7; M.compose(p, Qq, V(s, s, s)); tabIm.setMatrixAt(i, M); tabIm.setColorAt(i, C([0xffffff, 0xd8e8c8, 0xf0d8c0][i % 3])); }
   tabIm.computeBoundingSphere(); P0.add(tabIm);
   const tabRef = new THREE.Object3D(); tabRef.position.copy(tabPos[0]).add(V(0, 0.5, 0)); P0.add(tabRef); P0.animal('tablecoral', tabRef, 0.9);
   // sea fans across the current (lacy, see-through)
   const fanG = new THREE.PlaneGeometry(1, 1, 4, 4); fanG.translate(0, 0.5, 0);
   const fanMat = uwMat({ map: tex('fan', () => P.seaFanTex('#e8e8e8')), side: THREE.DoubleSide, alphaTest: 0.35, transparent: false, motion: 'sway', centre: [0, 0, 0], half: 1, amp: 0.05, caus: 0.4 });
-  const nFan = [6, 9, 12][Qm]; const fanIm = new THREE.InstancedMesh(fanG, fanMat, nFan); const fanPos = [];
+  const nFan = [8, 12, 16][Qm]; const fanIm = new THREE.InstancedMesh(fanG, fanMat, nFan); const fanPos = [];
   for (let i = 0; i < nFan; i++) { const p = take(); fanPos.push(p); Qq.setFromEuler(E.set(0, (r() - 0.5) * 0.5, 0)); const s = 0.7 + r() * 0.9; M.compose(p, Qq, V(s, s, s)); fanIm.setMatrixAt(i, M); fanIm.setColorAt(i, C([0xb0386a, 0xe0782a, 0x8a3ab0, 0xd8b020][i % 4])); }
   fanIm.computeBoundingSphere(); P0.add(fanIm);
   const fanRef = new THREE.Object3D(); fanRef.position.copy(fanPos[0]).add(V(0, 0.6, 0)); P0.add(fanRef); P0.animal('seafan', fanRef, 0.7);
@@ -132,10 +140,10 @@ export async function reef(ctx) {
   // sponges, starfish, octopus (scans)
   const sponges = await Promise.all([0, 1].map(() => null));
   for (let i = 0; i < (Qm ? 2 : 1); i++) { const sp = scan('sponge', { k: 1 + r() * 0.8 }); sp.position.copy(take()); sp.rotation.y = r() * TAU; P0.add(sp); P0.animal('sponge', sp, 0.35, 0.2); }
-  for (let i = 0; i < (Qm ? 2 : 1); i++) { const x = (r() - 0.5) * 10, z = 4 + r() * 6; const st = scan('starfish'); st.position.set(x, floor(x, z) - 0.01, z); st.rotation.y = r() * TAU; P0.add(st); P0.animal('starfish', st, 0.18, 0.02); }
-  const octoAt = V(-4.5, 0, 1.5); octoAt.y = floor(octoAt.x, octoAt.z); const oc = scan('octopus', { motion: 'swim', amp: 0.04, k2: 6, rate: 0.35, face: [0.3, 1] }); oc.position.copy(octoAt); P0.add(oc); P0.animal('octopus', oc, 0.35, 0.1); P0.ticks.push((dt) => oc.tick(dt));
+  for (let i = 0; i < (Qm ? 2 : 1); i++) { const x = (r() - 0.5) * 3, z = 1 + r() * 4; const st = scan('starfish'); st.position.set(x, floor(x, z) - 0.01, z); st.rotation.y = r() * TAU; P0.add(st); P0.animal('starfish', st, 0.18, 0.02); }
+  const octoAt = V(-2.6, 0, 1.0); octoAt.y = floor(octoAt.x, octoAt.z); const oc = scan('octopus', { motion: 'swim', amp: 0.04, k2: 6, rate: 0.35, face: [0.3, 1] }); oc.position.copy(octoAt); P0.add(oc); P0.animal('octopus', oc, 0.35, 0.1); P0.ticks.push((dt) => oc.tick(dt));
   // the anemone with its clownfish, on the nearest bommie
-  const anemAt = V(-6, 0, -2); anemAt.y = floor(-6, -2) + 0.05;
+  const anemAt = V(-1.8, 0, -3); anemAt.y = floor(-1.8, -3) + 0.05;
   const anem = creature(P.anemoneGeo(0.4, [60, 90, 120][Qm]), { map: tex('anem', () => P.anemoneTex()), motion: 'sway', axis: [0, 1, 0], half: 0.5, amp: 0.12, rate: 0.5, side: THREE.FrontSide });
   anem.children[0].material.userData.u.uCtr.value.set(0, 0.1, 0); anem.position.copy(anemAt); P0.add(anem); P0.animal('anemone', anem, 0.45, 0.25);
   const clownGeo = P.fishGeo('clown', 0.09); const clownTex = tex('clown', () => P.fishTex('clown'));
@@ -143,20 +151,20 @@ export async function reef(ctx) {
   // reef fish
   const anthTex = tex('anth', () => P.fishTex('anthias')), anthGeo = P.fishGeo('deep', 0.11);
   const nAnth = [40, 60, 80][Qm];
-  for (const [x, z] of [[5.5, -5], [-1, -9], [10, 2]]) { const y = floor(x, z) + 1.4; school(P0, 'anthias', { geo: anthGeo, map: anthTex, n: nAnth, centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.07) * 0.6, Math.sin(t * 0.11) * 0.25, Math.cos(t * 0.05) * 0.6), shape: [1.7, 0.8, 1.7], speed: 0.12, avoid: 1.4, len: 0.11, amp: 0.2, seed: x * 10 | 0, size: [0.7, 1.2], tint: (i, rr) => new THREE.Color().setHSL(0.03 + rr() * 0.04, 0.8, 0.55 + rr() * 0.1) }); }
+  for (const [x, z] of [[2.2, -8], [-0.5, -13], [-4.2, -1], [4.4, -4]]) { const y = floor(x, z) + 1.2; school(P0, 'anthias', { geo: anthGeo, map: anthTex, n: nAnth, centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.07) * 0.6, Math.sin(t * 0.11) * 0.25, Math.cos(t * 0.05) * 0.6), shape: [1.7, 0.8, 1.7], speed: 0.12, avoid: 1.4, len: 0.11, amp: 0.2, seed: x * 10 | 0, size: [0.7, 1.2], tint: (i, rr) => new THREE.Color().setHSL(0.03 + rr() * 0.04, 0.8, 0.55 + rr() * 0.1) }); }
   const tangTex = tex('tang', () => P.fishTex('tang'));
-  school(P0, 'tang', { geo: P.fishGeo('tang', 0.26), map: tangTex, n: [10, 14, 18][Qm], centre: V(0, -7.4, -6), path: (t) => V(Math.cos(t * 0.09) * 11, Math.sin(t * 0.21) * 0.6, Math.sin(t * 0.09) * 6), shape: [2.2, 0.7, 1.6], speed: 0.9, avoid: 2.2, len: 0.26, size: [0.8, 1.1] });
+  school(P0, 'tang', { geo: P.fishGeo('tang', 0.26), map: tangTex, n: [10, 14, 18][Qm], centre: V(0, -6.3, -5), path: (t) => V(Math.cos(t * 0.11) * 3, Math.sin(t * 0.21) * 0.5, Math.sin(t * 0.11) * 7), shape: [2.2, 0.7, 1.6], speed: 0.9, avoid: 2.2, len: 0.26, size: [0.8, 1.1] });
   const fusTex = tex('fus', () => P.fishTex('fusilier'));
-  school(P0, 'fusilier', { geo: P.fishGeo('slim', 0.26), map: fusTex, n: [50, 80, 120][Qm], centre: V(0, -4.6, -10), path: (t) => V(Math.cos(t * 0.045) * 24, Math.sin(t * 0.13) * 0.8, Math.sin(t * 0.045) * 12), shape: [6, 1.4, 3], speed: 1.3, avoid: 2.8, len: 0.26, size: [0.8, 1.2] });
+  school(P0, 'fusilier', { geo: P.fishGeo('slim', 0.26), map: fusTex, n: [50, 80, 120][Qm], centre: V(0, -3.6, -8), path: (t) => V(Math.cos(t * 0.06) * 9, Math.sin(t * 0.13) * 0.6, Math.sin(t * 0.06) * 13), shape: [6, 1.4, 3], speed: 1.3, avoid: 2.8, len: 0.26, size: [0.8, 1.2] });
   // the big animals: a green turtle, two blacktip sharks, parrotfish, a puffer
-  const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; P0.add(tur); P0.ticks.push(cruise(tur, { c: V(-2, -6.6, -4), rx: 12, rz: 7, speed: 0.45, bob: 0.6 })); P0.animal('turtle', tur, 0.7, 0);
-  for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 0.9; P0.add(sh); P0.ticks.push(cruise(sh, { c: V(0, -7.5 + i * 1.2, -12), rx: 26 + i * 5, rz: 14 + i * 3, speed: 1.1, a0: i * 2.5, dir: i ? -1 : 1, bob: 0.4, roll: 0.15 })); P0.animal('shark', sh, 1.0, 0); }
-  for (let i = 0; i < (Qm ? 3 : 2); i++) { const pf = scan('parrotfish', { motion: 'swim', amp: 0.09, rate: 1.6 }); P0.add(pf); P0.ticks.push(wander(pf, { box: [-14, 14, -8.8, -6.5, -16, 2], speed: 0.45, floor, above: 0.6, seed: 31 + i })); P0.animal('parrotfish', pf, 0.35, 0.1); }
-  const pu = scan('puffer', { motion: 'swim', amp: 0.05, rate: 3 }); P0.add(pu); P0.ticks.push(wander(pu, { box: [-6, 6, -8.6, -7, -4, 6], speed: 0.18, floor, above: 0.5, seed: 77 })); P0.animal('puffer', pu, 0.2, 0.06);
+  const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; P0.add(tur); P0.ticks.push(cruise(tur, { c: V(0, -5.4, -5), rx: 3.2, rz: 8.5, speed: 0.45, bob: 0.5, a0: 0.3 })); P0.animal('turtle', tur, 0.7, 0);
+  for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 0.9; P0.add(sh); P0.ticks.push(cruise(sh, { c: V(0, -6 + i * 1.2, -14), rx: 5 + i * 3, rz: 16 + i * 4, speed: 1.1, a0: i * 2.5, dir: i ? -1 : 1, bob: 0.4, roll: 0.15 })); P0.animal('shark', sh, 1.0, 0); }
+  for (let i = 0; i < (Qm ? 3 : 2); i++) { const pf = scan('parrotfish', { motion: 'swim', amp: 0.09, rate: 1.6 }); P0.add(pf); P0.ticks.push(wander(pf, { box: [-3, 3, -7.4, -5.2, -14, 3], speed: 0.45, floor, above: 0.6, seed: 31 + i })); P0.animal('parrotfish', pf, 0.35, 0.1); }
+  const pu = scan('puffer', { motion: 'swim', amp: 0.05, rate: 3 }); P0.add(pu); P0.ticks.push(wander(pu, { box: [-2, 2, -7.3, -6.2, -4, 4], speed: 0.18, floor, above: 0.5, seed: 77 })); P0.animal('puffer', pu, 0.2, 0.06);
   // brain coral: the nearest one is pickable
   P0.animal('braincoral', await (async () => { await brainP; const o = new THREE.Object3D(); const it = (await brainP).userData.items[0]; o.position.copy(it.p).add(V(0, 0.3, 0)); P0.add(o); return o; })(), 0.6);
   await Promise.all([fingerP, pinkP]);
-  P0.start = { p: V(0, -5.6, 9), yaw: 0, pitch: -0.2 };
+  P0.start = { p: S0.clone(), yaw: 0, pitch: -0.22 };
   P0.bounds = { r: 50, top: -1.0, bottom: -20 };
   return P0;
 }

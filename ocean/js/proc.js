@@ -2,7 +2,7 @@
 // scan exists (whale shark, manta ray, dugong, clownfish, schooling fish, deep-sea animals). Shapes follow the real
 // animals' proportions; colours and patterns are painted from reference photos (described in devtools/OCEAN.md).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { uwMat } from './water.js';
 
 export const TAU = Math.PI * 2;
@@ -87,16 +87,19 @@ export function rockTex(kind = 'reef', seed = 3) {
 }
 // a lumpy boulder: an icosphere pushed out by noise, flattened at the base
 export function rockGeo(seed = 1, detail = 3, rough = 0.35, flat = 0.55) {
-  const g = new THREE.IcosahedronGeometry(1, detail); const p = g.attributes.position, v = new THREE.Vector3(); const o = seed * 13.7;
+  // smooth (shared) vertices, so the boulder is lit as one round lump and not as flat facets
+  let g = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
+  const p = g.attributes.position, v = new THREE.Vector3(); const o = seed * 13.7;
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); const n = fbm(v.x * 1.3 + o, v.y * 1.3, v.z * 1.3 - o, 4); const d = 1 + n * rough * 2 + fbm(v.x * 5 + o, v.y * 5, v.z * 5, 2) * rough * 0.35;
     v.multiplyScalar(d); if (v.y < 0) v.y *= flat * 0.5; v.y *= flat * 1.3; p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();
   // uv from a box projection (rocks are seen from all sides)
-  const uv = g.attributes.uv, n = g.attributes.normal;
+  const n = g.attributes.normal, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (ay > ax && ay > az) uv.setXY(i, x * 0.5, z * 0.5); else if (ax > az) uv.setXY(i, z * 0.5, y * 0.5); else uv.setXY(i, x * 0.5, y * 0.5); }
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = i * 2; if (ay > ax && ay > az) { uv[k] = x * 0.5; uv[k + 1] = z * 0.5; } else if (ax > az) { uv[k] = z * 0.5; uv[k + 1] = y * 0.5; } else { uv[k] = x * 0.5; uv[k + 1] = y * 0.5; } }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
 

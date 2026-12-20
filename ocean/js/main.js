@@ -24,13 +24,13 @@ class App {
     const c = $('#c');
     const R = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: !PHONE, alpha: true, powerPreference: 'high-performance' });
     if (window.DuetPerf) DuetPerf.watch(R); else R.setPixelRatio(Math.min(devicePixelRatio, 2));
-    R.setSize(innerWidth, innerHeight); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = THREE.SRGBColorSpace;
+    R.setSize(innerWidth, innerHeight); R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.0; R.outputColorSpace = THREE.SRGBColorSpace;
     R.xr.enabled = true; R.setClearColor(0x000000, 1);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 600);
     this.player = new THREE.Group(); this.player.add(this.camera); this.scene.add(this.player);
     // daylight from above and the dim glow from below; the water code takes away what depth and distance take away
-    this.hemi = new THREE.HemisphereLight(0xd8f0ff, 0x4a5a50, 1.9); this.sun = new THREE.DirectionalLight(0xfff8ea, 1.7); this.sun.position.set(-0.25, 1, -0.15);
+    this.hemi = new THREE.HemisphereLight(0xd8f0ff, 0x52605a, 2.7); this.sun = new THREE.DirectionalLight(0xfff8ea, 2.6); this.sun.position.set(-0.25, 1, -0.15);
     this.scene.add(this.hemi, this.sun);
     this.dome = makeDome(); this.snow = makeSnow(PHONE ? 1400 : 2600); this.rays = makeGodRays(Q ? 16 : 10);
     this.scene.add(this.dome, this.snow, this.rays);

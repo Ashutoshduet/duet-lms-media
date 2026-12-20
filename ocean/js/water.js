@@ -65,6 +65,9 @@ export const FOG_GLSL = `vec3 uwFog(vec3 col, vec3 wp, float L) {
   float dCam = max(0.0, uSurf - cameraPosition.y), dObj = max(0.0, uSurf - wp.y);
   vec3 ext = exp(-uC * L);
   vec3 ins = uWater * uSun * exp(-uK * mix(dCam, dObj, 0.5));
+  // the water behind is brighter looking up, darker looking down (as the water all round: makeDome)
+  float vy = (wp.y - cameraPosition.y) / max(L, 1e-3);
+  ins *= mix(0.10, 1.0, smoothstep(-0.95, 0.45, vy));
   return col * ext + ins * (1.0 - ext);
 }`;
 
@@ -218,12 +221,12 @@ void main(){
     float cw = 0.6613 + (rip - 0.5) * 0.035;         // Snell's window edge (48.6°), wobbling with the waves
     float win = smoothstep(cw - 0.02, cw + 0.03, cz);
     float ring = exp(-pow((cz - cw) * 28.0, 2.0)) * 0.9;
-    vec3 sky = vec3(0.62, 0.86, 1.0) * (2.6 + 1.6 * rip) + vec3(0.9, 1.0, 1.0) * ring * 2.5;
+    vec3 sky = vec3(0.45, 0.75, 0.95) * (0.9 + 0.7 * rip) + vec3(0.8, 0.95, 1.0) * ring * 1.2;
     float sd = max(0.0, dot(d, -uSunDir));
-    vec3 sun = vec3(1.0, 0.97, 0.88) * (pow(sd, 900.0) * 60.0 + pow(sd, 60.0) * 3.0 + pow(sd, 6.0) * 0.6) * (0.7 + 0.6 * rip);
+    vec3 sun = vec3(1.0, 0.97, 0.88) * (pow(sd, 900.0) * 30.0 + pow(sd, 60.0) * 1.6 + pow(sd, 6.0) * 0.35) * (0.7 + 0.6 * rip);
     vec3 mirror = base * (0.35 + 0.5 * rip);
     vec3 S = mix(mirror, (sky + sun), win) * uSun;
-    vec3 e = exp(-uC * path * 0.55);                 // looking up, the light comes from a bright, nearby surface
+    vec3 e = exp(-uC * path * 0.9);                 // looking up, the light comes from a bright, nearby surface
     col = S * e + col * (1.0 - e);
   }
   gl_FragColor = vec4(col, 1.0);
@@ -356,10 +359,10 @@ void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.
 // ----------------------------------------------------------------------------- the looks of the different waters
 // K: light lost per metre going down; C: per metre of sight (absorption + haze); water: the water's own glow.
 export const WATERS = {
-  reef:   { K: [0.30, 0.058, 0.032], C: [0.36, 0.085, 0.07], water: [0.035, 0.30, 0.42], sun: 1.0, caus: 1.0, snow: 0.7 },  // clear tropical reef
-  kelp:   { K: [0.36, 0.085, 0.09], C: [0.42, 0.15, 0.15], water: [0.05, 0.27, 0.23], sun: 0.9, caus: 0.8, snow: 1.0 },     // green, plankton-rich
-  grass:  { K: [0.34, 0.075, 0.07], C: [0.40, 0.13, 0.12], water: [0.06, 0.30, 0.30], sun: 1.0, caus: 1.0, snow: 1.0 },     // shallow coastal bay
-  blue:   { K: [0.28, 0.050, 0.020], C: [0.32, 0.065, 0.045], water: [0.012, 0.17, 0.44], sun: 1.0, caus: 0.5, snow: 0.6 },  // open ocean, deep blue
+  reef:   { K: [0.19, 0.048, 0.030], C: [0.20, 0.058, 0.048], water: [0.018, 0.19, 0.32], sun: 1.0, caus: 1.0, snow: 0.7 },  // clear tropical reef
+  kelp:   { K: [0.26, 0.070, 0.075], C: [0.28, 0.10, 0.11], water: [0.035, 0.20, 0.17], sun: 0.9, caus: 0.8, snow: 1.0 },     // green, plankton-rich
+  grass:  { K: [0.22, 0.060, 0.055], C: [0.25, 0.085, 0.08], water: [0.035, 0.22, 0.24], sun: 1.0, caus: 1.0, snow: 1.0 },     // shallow coastal bay
+  blue:   { K: [0.24, 0.045, 0.020], C: [0.26, 0.050, 0.034], water: [0.008, 0.12, 0.36], sun: 1.0, caus: 0.5, snow: 0.6 },  // open ocean, deep blue
   room:   { K: [0.05, 0.012, 0.008], C: [0.03, 0.012, 0.01], water: [0.02, 0.16, 0.22], sun: 1.0, caus: 0.9, snow: 0.25 },  // AR: your room, almost clear
   deep:   { K: [0.28, 0.050, 0.022], C: [0.32, 0.07, 0.05], water: [0.012, 0.15, 0.40], sun: 1.0, caus: 0.0, snow: 1.0 },
 };
