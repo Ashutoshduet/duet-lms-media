@@ -38,6 +38,7 @@ html.duet-phone .glass{backdrop-filter:none;-webkit-backdrop-filter:none;backgro
 #tools button,#lang button{height:40px;min-width:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:13.5px}
 #lang{display:flex;gap:2px;padding:3px;border-radius:12px}#lang button{border:0;background:transparent;height:34px;min-width:38px;padding:0 8px}#lang button.on{background:var(--acc2);color:#fff}
 #tools button:hover,#menuBtn:hover{border-color:rgba(240,163,74,.7)}
+#top,#finds{transition:opacity .6s}body.calm #top,body.calm #finds{opacity:.06}body.calm #top:hover,body.calm #finds:hover{opacity:1}
 /* places drawer */
 #side{position:fixed;top:0;left:0;bottom:0;width:min(380px,92vw);z-index:30;transform:translateX(-105%);transition:transform .3s;padding:16px;overflow:auto;border-radius:0 16px 16px 0}
 body.side-on #side{transform:none}

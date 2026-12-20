@@ -54,15 +54,16 @@ export const rippleNormal = () => RIPPLE || (RIPPLE = normalTex(256, (u, v) => {
 
 // ----------------------------------------------------------------------------- the sea floor
 // size: metres square; height(x, z) gives the floor height; returns { mesh, height }
-export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ripple = 1, repeat = 22, blend, map2, normal2, map2Rep = 1, normal, tri }) {
+export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ripple = 1, repeat = 22, blend, map2, normal2, map2Rep = 1, normal, tri, ao }) {
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * repeat, uv.getY(i) * repeat);
   // the ripples use a second, finer repeat: put them in the normal map at the same uv (the sand map repeats the same)
   if (blend) { const b = new Float32Array(p.count); for (let i = 0; i < p.count; i++) b[i] = blend(p.getX(i), p.getZ(i), p.getY(i)); g.setAttribute('blend', new THREE.BufferAttribute(b, 1)); }
+  if (ao) { const c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const k = ao(p.getX(i), p.getZ(i), p.getY(i)); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
   const nm = normal || (ripple ? rippleNormal() : null);
-  const m = new THREE.Mesh(g, uwMat({ map, color: tint, normalMap: nm, normalScale: ripple * 0.6, caus: 1, map2: blend ? map2 : null, normalMap2: normal2, map2Rep, tri: blend ? tri : 0 }));
+  const m = new THREE.Mesh(g, uwMat({ vertexColors: !!ao, map, color: tint, normalMap: nm, normalScale: ripple * 0.6, caus: 1, map2: blend ? map2 : null, normalMap2: normal2, map2Rep, tri: blend ? tri : 0 }));
   m.name = 'seabed'; m.renderOrder = 1;
   return { mesh: m, height };
 }
@@ -90,12 +91,16 @@ export function rockTex(kind = 'reef', seed = 3) {
 export function rockGeo(seed = 1, detail = 3, rough = 0.35, flat = 0.55) {
   // smooth (shared) vertices, so the boulder is lit as one round lump and not as flat facets
   let g = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
-  const p = g.attributes.position, v = new THREE.Vector3(); const o = seed * 13.7;
+  const p = g.attributes.position, v = new THREE.Vector3(); const o = seed * 13.7; const pit = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i); const n = fbm(v.x * 1.3 + o, v.y * 1.3, v.z * 1.3 - o, 4); const d = 1 + n * rough * 2 + fbm(v.x * 5 + o, v.y * 5, v.z * 5, 2) * rough * 0.35;
-    v.multiplyScalar(d); if (v.y < 0) v.y *= flat * 0.5; v.y *= flat * 1.3; p.setXYZ(i, v.x, v.y, v.z);
+    v.multiplyScalar(d); if (v.y < 0) v.y *= flat * 0.5; v.y *= flat * 1.3; p.setXYZ(i, v.x, v.y, v.z); pit[i] = n;
   }
   g.computeVertexNormals();
+  // baked shade: the underside and the hollows get much less light (40–65% darker in the deepest cracks)
+  const col = new Float32Array(p.count * 3), hTop = flat * 1.3 * (1 + rough);
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / hTop; const k = (0.38 + 0.62 * smooth(-0.25, 0.75, y)) * (1 - 0.5 * smooth(0.0, -0.35, pit[i])); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   // uv from a box projection (rocks are seen from all sides)
   const n = g.attributes.normal, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
@@ -166,7 +171,7 @@ export function fishTex(species) {
       fusilier: () => { grad([[0, '#f2f0f5'], [0.28, '#cfd6ea'], [0.36, '#3f7fd8'], [0.43, '#f3d12a'], [0.5, '#f5d52f'], [0.57, '#f3d12a'], [0.64, '#3f7fd8'], [0.72, '#cfd6ea'], [1, '#f2f0f5']]); },
       anthias: () => { grad([[0, '#ffb07a'], [0.3, '#ff8a5c'], [0.45, '#f2604a'], [0.55, '#f2604a'], [0.7, '#ff8a5c'], [1, '#ffb07a']]);
         x.strokeStyle = 'rgba(160,90,230,0.8)'; x.lineWidth = 3; x.beginPath(); x.moveTo(W * 0.78, BH * 0.36); x.lineTo(W * 0.98, BH * 0.43); x.moveTo(W * 0.78, BH * 0.64); x.lineTo(W * 0.98, BH * 0.57); x.stroke(); },
-      tang: () => { grad([[0, '#2c6fe0'], [0.5, '#1d56c8'], [1, '#2c6fe0']]); x.fillStyle = '#0d1630';
+      tang: () => { grad([[0, '#3d6fc4'], [0.5, '#2c5aae'], [1, '#3d6fc4']]); x.fillStyle = '#0d1630';
         const blob = (vy) => { x.beginPath(); x.moveTo(W * 0.2, BH * vy); x.bezierCurveTo(W * 0.45, BH * (vy - 0.12), W * 0.8, BH * (vy - 0.05), W * 0.86, BH * vy); x.bezierCurveTo(W * 0.6, BH * (vy + 0.08), W * 0.4, BH * (vy + 0.05), W * 0.2, BH * vy); x.fill(); };
         blob(0.36); blob(0.64); x.fillStyle = '#f2d52a'; x.fillRect(0, 0, W * 0.08, BH); },
       clown: () => { x.fillStyle = '#f2741e'; x.fillRect(0, 0, W, BH); const bar = (u, w) => { x.fillStyle = '#16130f'; x.fillRect(W * u - 3, 0, W * w + 6, BH); x.fillStyle = '#fbfbf6'; x.fillRect(W * u, 0, W * w, BH); };
@@ -349,14 +354,14 @@ export function staghornGeo(seed = 1, size = 0.8) {
   const r = rng(seed), parts = [];
   const branch = (p, dir, len, rad, depth) => {
     const end = p.clone().addScaledVector(dir, len);
-    const c = new THREE.CylinderGeometry(rad * 0.7, rad, len, 6, 1, true); c.translate(0, len / 2, 0);
+    const c = new THREE.CylinderGeometry(rad * 0.7, rad, len, 5, 1, true); c.translate(0, len / 2, 0);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); c.applyQuaternion(q); c.translate(p.x, p.y, p.z);
     const uv = c.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k), depth / 4 + uv.getY(k) * 0.25); parts.push(c.toNonIndexed());
-    if (depth >= 2 || len < 0.04) { const tip = new THREE.SphereGeometry(rad * 0.75, 5, 4); tip.translate(end.x, end.y, end.z); setUV(tip, 0.5, 0.99); parts.push(tip.toNonIndexed()); return; }
+    if (depth >= 3 || len < 0.035) { const tip = new THREE.SphereGeometry(rad * 0.75, 5, 4); tip.translate(end.x, end.y, end.z); setUV(tip, 0.5, 0.99); parts.push(tip.toNonIndexed()); return; }
     const k = 2 + (r() < 0.4 ? 1 : 0);
     for (let i = 0; i < k; i++) { const nd = dir.clone().add(new THREE.Vector3((r() - 0.5) * 1.2, r() * 0.5, (r() - 0.5) * 1.2)).normalize(); if (nd.y < 0.15) nd.y = 0.15; nd.normalize(); branch(end, nd, len * (0.6 + r() * 0.25), rad * 0.72, depth + 1); }
   };
-  for (let i = 0; i < 6; i++) { const a = r() * TAU; branch(new THREE.Vector3(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05), new THREE.Vector3(Math.cos(a) * 0.7, 1, Math.sin(a) * 0.7).normalize(), size * 0.3, size * 0.05, 0); }
+  for (let i = 0; i < 5; i++) { const a = r() * TAU; branch(new THREE.Vector3(Math.cos(a) * 0.04, 0, Math.sin(a) * 0.04), new THREE.Vector3(Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6).normalize(), size * 0.26, size * 0.032, 0); }
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
 }
 export function coralTex(base = '#b59a6a', tip = '#efe6c8') { return canvasTex(64, 256, (x, W, H) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, base); g.addColorStop(0.75, base); g.addColorStop(1, tip); x.fillStyle = g; x.fillRect(0, 0, W, H); const r = rng(8); for (let i = 0; i < 600; i++) { x.fillStyle = `rgba(255,255,240,${r() * 0.25})`; x.fillRect(r() * W, r() * H, 1, 1); } }); }
@@ -379,12 +384,19 @@ export function tableTex() { return canvasTex(256, 256, (x, W, H) => { const g =
   const r = rng(4); for (let i = 0; i < 2000; i++) { x.fillStyle = `rgba(240,235,210,${r() * 0.3})`; x.fillRect(r() * W, r() * H, 1, 1); } }); }
 
 // sea fan (gorgonian): a flat lacy fan, see-through gaps
-export function seaFanTex(col = '#b0386a') {
-  return canvasTex(256, 256, (x, W, H) => { x.clearRect(0, 0, W, H); const r = rng(6);
-    const br = (px, py, a, len, w, d) => { const ex = px + Math.cos(a) * len, ey = py - Math.sin(a) * len; x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(px, py); x.lineTo(ex, ey); x.stroke();
-      if (d < 7) { br(ex, ey, a + 0.35 + r() * 0.2, len * 0.78, w * 0.75, d + 1); br(ex, ey, a - 0.35 - r() * 0.2, len * 0.78, w * 0.75, d + 1); } };
-    br(W / 2, H, Math.PI / 2, H * 0.22, 7, 0);
-    x.strokeStyle = col; x.lineWidth = 1.2; x.globalAlpha = 0.85; for (let i = 0; i < 900; i++) { const px = r() * W, py = r() * H; const a = r() * TAU; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 5, py + Math.sin(a) * 5); x.stroke(); }
+export function seaFanTex(col = '#e8e8e8') {
+  return canvasTex(512, 512, (x, W, H) => { x.clearRect(0, 0, W, H); const r = rng(6);
+    // the outline: a wide, uneven fan
+    const edge = (a) => H * (0.86 + 0.08 * Math.sin(a * 7 + 1) + 0.05 * Math.sin(a * 17));
+    x.save(); x.beginPath(); x.moveTo(W / 2, H); for (let i = 0; i <= 60; i++) { const a = Math.PI * (0.06 + 0.88 * i / 60); const R = edge(a); x.lineTo(W / 2 - Math.cos(a) * R * 0.62, H - Math.sin(a) * R); } x.closePath(); x.clip();
+    // fine lace
+    x.strokeStyle = col; x.globalAlpha = 0.9; x.lineWidth = 1.3;
+    for (let i = 0; i < 2600; i++) { const px = r() * W, py = r() * H; const a = r() * TAU; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 9, py + Math.sin(a) * 9); x.stroke(); }
+    // main veins from the base, forking
+    x.globalAlpha = 1; const br = (px, py, a, len, w, d) => { const ex = px + Math.cos(a) * len, ey = py - Math.sin(a) * len; x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo((px + ex) / 2 + (r() - 0.5) * 8, (py + ey) / 2, ex, ey); x.stroke();
+      if (d < 6) { br(ex, ey, a + 0.18 + r() * 0.15, len * 0.82, w * 0.72, d + 1); br(ex, ey, a - 0.18 - r() * 0.15, len * 0.82, w * 0.72, d + 1); } };
+    for (const a0 of [0.9, 1.35, 1.8, 2.25]) br(W / 2, H, a0, H * 0.16, 6, 0);
+    x.restore();
   });
 }
 

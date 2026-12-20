@@ -21,8 +21,8 @@ export class School {
       let x, y, z; do { x = r() * 2 - 1; y = r() * 2 - 1; z = r() * 2 - 1; } while (x * x + y * y + z * z > 1);
       this.off.set([x * rx, y * ry, z * rz], i * 3);
       this.p.set([c0.x + x * rx, c0.y + y * ry, c0.z + z * rz], i * 3);
-      this.sz[i] = (o.size ? o.size[0] + r() * (o.size[1] - o.size[0]) : 1); this.ph[i] = r() * 100;
-      if (o.tint) this.mesh.setColorAt(i, o.tint(i, r));
+      this.sz[i] = (o.size ? o.size[0] + r() * (o.size[1] - o.size[0]) : 0.8 + r() * 0.4); this.ph[i] = r() * 100;
+      this.mesh.setColorAt(i, o.tint ? o.tint(i, r) : new THREE.Color().setScalar(0.88 + r() * 0.24));
     }
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.t = r() * 50; this.centre = c0.clone(); this.heading = new THREE.Vector3(1, 0, 0);

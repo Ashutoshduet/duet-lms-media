@@ -18,7 +18,10 @@ export const U = {
   uSurf: { value: 0 },                                    // world height of the sea surface (depth = uSurf − y)
   uK: { value: new THREE.Vector3(0.30, 0.060, 0.030) },   // light lost per metre going down (R, G, B)
   uC: { value: new THREE.Vector3(0.34, 0.11, 0.085) },    // light lost per metre along the line of sight (R, G, B)
-  uWater: { value: new THREE.Color(0.05, 0.32, 0.46) },   // the glow of the water itself near the surface (linear)
+  uWater: { value: new THREE.Color(0.0024, 0.205, 0.283) }, // the water's own glow looking level (linear), at depth uRefD
+  uWaterU: { value: new THREE.Color(0.054, 0.468, 0.584) }, // … looking up
+  uWaterD: { value: new THREE.Color(0.0006, 0.046, 0.087) }, // … looking down
+  uRefD: { value: 6 },
   uSun: { value: 1 },                                     // daylight at the surface (0 at night / in the deep sea)
   uSunDir: { value: new THREE.Vector3(0.25, -1, 0.15).normalize() }, // sunlight's direction under water (refracted)
   uCaus: { value: 1 },                                    // caustic strength
@@ -48,7 +51,8 @@ export function makeCausticTexture(N = 256) {
 U.uCausTex.value = makeCausticTexture();
 
 const DECL = `uniform float uTime, uSurf, uSun, uCaus, uLamp;
-uniform vec3 uK, uC, uWater, uSunDir, uCamFwd;
+uniform vec3 uK, uC, uWater, uWaterU, uWaterD, uSunDir, uCamFwd; uniform float uRefD;
+vec3 uwCol(float vy) { return vy < 0.0 ? mix(uWater, uWaterD, smoothstep(0.0, -0.85, vy)) : mix(uWater, uWaterU, smoothstep(0.0, 0.85, vy)); }
 uniform sampler2D uCausTex;`;
 export const CAUSTIC_GLSL = `vec3 uwCaustic(vec2 p) {
   vec2 a = p * 0.23 + vec2(uTime * 0.021, uTime * 0.013);
@@ -57,17 +61,16 @@ export const CAUSTIC_GLSL = `vec3 uwCaustic(vec2 p) {
   float r = min(texture2D(uCausTex, a + o).r, texture2D(uCausTex, b + o).r);
   float g = min(texture2D(uCausTex, a).r, texture2D(uCausTex, b).r);
   float bl = min(texture2D(uCausTex, a - o).r, texture2D(uCausTex, b - o).r);
-  return vec3(r, g, bl) * 2.2;
+  return vec3(r, g, bl) * 1.6;
 }`;
 
 // the water seen along one line of sight: what is left of a surface's light, and the water's glow added on the way
 export const FOG_GLSL = `vec3 uwFog(vec3 col, vec3 wp, float L) {
   float dCam = max(0.0, uSurf - cameraPosition.y), dObj = max(0.0, uSurf - wp.y);
   vec3 ext = exp(-uC * L);
-  vec3 ins = uWater * uSun * exp(-uK * mix(dCam, dObj, 0.5));
-  // the water behind is brighter looking up, darker looking down (as the water all round: makeDome)
+  // the water behind: brighter looking up, darker looking down (as the water all round: makeDome)
   float vy = (wp.y - cameraPosition.y) / max(L, 1e-3);
-  ins *= mix(0.10, 1.0, smoothstep(-0.95, 0.45, vy));
+  vec3 ins = uwCol(vy) * uSun * exp(-uK * max(0.0, mix(dCam, dObj, 0.5) - uRefD));
   return col * ext + ins * (1.0 - ext);
 }`;
 
@@ -180,7 +183,8 @@ ${CAUSTIC_GLSL}
 ${FOG_GLSL}`)
       .replace('#include <map_fragment>', o.tri ? (o.map2
         ? `vec4 sampledDiffuseColor = mix(texture2D(map, vMapUv), triTex(uMap2, vUwW, vWN, uTri), smoothstep(0.0, 1.0, vBlend)); diffuseColor *= sampledDiffuseColor;`
-        : `vec4 sampledDiffuseColor = triTex(map, vUwW, vWN, uTri); diffuseColor *= sampledDiffuseColor;`)
+        : `vec4 sampledDiffuseColor = triTex(map, vUwW, vWN, uTri); diffuseColor *= sampledDiffuseColor;
+           diffuseColor.rgb *= mix(0.72, 1.18, texture2D(map, vUwW.xz / 9.0 + 0.5).g * 1.4 - 0.2);`)
         : o.map2 ? THREE.ShaderChunk.map_fragment.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `vec4 sampledDiffuseColor = texture2D( map, vMapUv );
 sampledDiffuseColor = mix(sampledDiffuseColor, texture2D(uMap2, vMapUv * uMap2Rep), smoothstep(0.0, 1.0, vBlend));`) : '#include <map_fragment>')
       .replace('#include <normal_fragment_maps>', o.map2 ? THREE.ShaderChunk.normal_fragment_maps.replace('normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
@@ -191,8 +195,9 @@ normal = mix(normal, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoot
   vec3 lit = outgoingLight - totalEmissiveRadiance;
   vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float facing = max(0.0, dot(normal, upV));
-  vec3 ca = uCaus * uMatCaus * facing * uwCaustic(vUwW.xz) * exp(-dObj * 0.06);
-  lit = lit * down + diffuseColor.rgb * ca * down * 0.9;
+  float caw = uCaus * uMatCaus * facing * exp(-dObj * 0.05);
+  vec3 ca = uwCaustic(vUwW.xz + uSunDir.xz / max(0.2, -uSunDir.y) * vUwW.y);
+  lit = lit * down * mix(vec3(1.0), 0.8 + 0.75 * ca, caw);
   vec3 toF = vUwW - cameraPosition; float L = length(toF);
   if (uLamp > 0.0) {
     float cone = smoothstep(0.72, 0.97, dot(toF / max(L, 1e-4), uCamFwd));
@@ -243,22 +248,27 @@ float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
 void main(){
   vec3 d = normalize(vD);
   float dCam = max(0.0, uSurf - cameraPosition.y);
-  vec3 base = uWater * uSun * exp(-uK * dCam);
-  // the water's glow: brightest just above the horizon, much darker straight down
-  vec3 col = base * mix(0.10, 1.0, smoothstep(-0.95, 0.45, d.y));
+  vec3 att = uSun * exp(-uK * max(0.0, dCam - uRefD));
+  vec3 base = uWater * att;
+  vec3 col = uwCol(d.y) * att;
   if (d.y > 0.02 && dCam < 400.0) {
     float cz = d.y;                                  // cos of the angle from straight up
     float path = dCam / cz;                          // metres of water up to the surface along this line
     vec2 sp = cameraPosition.xz + d.xz / cz * dCam;  // where the line meets the surface
-    float rip = vnoise(sp * 0.35 + uTime * vec2(0.20, 0.13)) * 0.6 + vnoise(sp * 1.3 - uTime * vec2(0.31, 0.17)) * 0.4;
-    float cw = 0.6613 + (rip - 0.5) * 0.035;         // Snell's window edge (48.6°), wobbling with the waves
-    float win = smoothstep(cw - 0.02, cw + 0.03, cz);
-    float ring = exp(-pow((cz - cw) * 28.0, 2.0)) * 0.9;
-    vec3 sky = vec3(0.45, 0.75, 0.95) * (0.9 + 0.7 * rip) + vec3(0.8, 0.95, 1.0) * ring * 1.2;
-    float sd = max(0.0, dot(d, -uSunDir));
-    vec3 sun = vec3(1.0, 0.97, 0.88) * (pow(sd, 900.0) * 30.0 + pow(sd, 60.0) * 1.6 + pow(sd, 6.0) * 0.35) * (0.7 + 0.6 * rip);
-    vec3 mirror = base * (0.35 + 0.5 * rip);
-    vec3 S = mix(mirror, (sky + sun), win) * uSun;
+    // the surface from below: two wave layers (1.8 m and 0.25 m) bend the sky into moving fragments, and the edge of
+    // Snell's window (48.6°) wobbles with them
+    vec2 w1 = sp / 1.8 + uTime * vec2(0.06, 0.035) / 1.8, w2 = sp / 0.25 - uTime * vec2(0.18, 0.11) / 0.25;
+    float rip = vnoise(w1) * 0.65 + vnoise(w2) * 0.35;
+    vec2 cz2 = d.xz * 0.08 + vec2(vnoise(w1 + 7.0) - 0.5, vnoise(w1 - 3.0) - 0.5) * 0.06;
+    float cw = 0.6613 + (rip - 0.5) * 0.05;
+    float win = smoothstep(cw - 0.015, cw + 0.02, cz);
+    float frag = texture2D(uCausTex, sp * 0.11 + cz2 + uTime * vec2(0.012, -0.009)).r;
+    vec3 sky = vec3(0.30, 0.62, 0.80) * (0.55 + 0.9 * frag + 0.25 * rip);
+    float ring = exp(-pow((cz - cw) * 30.0, 2.0)) * 0.6;
+    float sd = max(0.0, dot(normalize(d + vec3(cz2.x, 0.0, cz2.y)), -uSunDir));
+    vec3 sun = vec3(1.0, 0.96, 0.86) * (pow(sd, 1400.0) * 40.0 + pow(sd, 90.0) * 1.2 + pow(sd, 8.0) * 0.25) * (0.6 + 0.8 * frag);
+    vec3 mirror = uWater * att * (0.5 + 0.6 * rip);
+    vec3 S = mix(mirror, sky + sun + vec3(0.6, 0.85, 1.0) * ring, win) * uSun;
     vec3 e = exp(-uC * path * 0.9);                 // looking up, the light comes from a bright, nearby surface
     col = S * e + col * (1.0 - e);
   }
@@ -275,7 +285,7 @@ void main(){
 // ----------------------------------------------------------------------------- shafts of sunlight
 // Tall soft planes hanging from the surface, leaning with the sun, turning to face you, their streaks drifting with the
 // waves. Added light (no darkening), fading with depth, with distance, and when you are close to one.
-export function makeGodRays(n = 16) {
+export function makeGodRays(n = 9) {
   const g = new THREE.Group(); g.name = 'godrays';
   const mat = new THREE.ShaderMaterial({
     uniforms: { ...U, uRayAmt: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -285,11 +295,13 @@ uniform float uRayAmt; varying vec2 vUv; varying vec3 vW;
 void main(){
   float u = vUv.x;
   float st = 0.5 + 0.5 * sin(u * 19.0 + uTime * 0.31 + vW.x * 0.07) * sin(u * 7.3 - uTime * 0.23 + vW.z * 0.05);
-  st = pow(st, 2.0) * smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.75, u);
+  float tap = mix(0.18, 0.45, vUv.y);                        // the shaft narrows towards the surface, spreads with depth
+  st = pow(st, 2.0) * smoothstep(0.5 - tap, 0.5 - tap * 0.35, u) * smoothstep(0.5 + tap, 0.5 + tap * 0.35, u);
   float dObj = max(0.0, uSurf - vW.y);
-  float L = distance(vW, cameraPosition);
-  float a = st * smoothstep(0.0, 0.08, vUv.y) * exp(-dObj * 0.045) * smoothstep(2.0, 7.0, L) * exp(-L * 0.035);
-  vec3 c = vec3(0.55, 0.85, 1.0) * exp(-uK * dObj) * uSun * uRayAmt * 0.22;
+  vec3 toP = vW - cameraPosition; float L = length(toP);
+  float sunward = 0.35 + 1.4 * pow(max(0.0, dot(toP / max(L, 1e-3), -uSunDir)), 3.0);
+  float a = st * smoothstep(0.0, 0.12, vUv.y) * exp(-dObj * 0.06) * smoothstep(2.5, 8.0, L) * exp(-L * 0.03) * sunward;
+  vec3 c = vec3(0.55, 0.85, 1.0) * exp(-uK * dObj) * uSun * uRayAmt * 0.09;
   gl_FragColor = vec4(c * a, 1.0);
 }`,
   });
@@ -297,7 +309,7 @@ void main(){
   const rays = [];
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 5;
-    m.userData.r = { a: Math.random() * TAU, d: 4 + Math.random() * 26, w: 1.5 + Math.random() * 5, len: 25 + Math.random() * 25, sp: (Math.random() - 0.5) * 0.02 };
+    m.userData.r = { a: Math.random() * TAU, d: 5 + Math.random() * 22, w: 1.2 + Math.random() * 3.6, len: 22 + Math.random() * 18, sp: (Math.random() - 0.5) * 0.01 };
     rays.push(m); g.add(m);
   }
   g.userData.mat = mat;
@@ -322,7 +334,7 @@ void main(){
 
 // ----------------------------------------------------------------------------- specks in the water (marine snow)
 // A box of specks round you that wraps as you swim, so they never run out; they sink slowly and drift with the current.
-export function makeSnow(n = 2600, box = 26) {
+export function makeSnow(n = 2200, box = 13) {
   const geo = new THREE.BufferGeometry(); const a = new Float32Array(n * 3), s = new Float32Array(n);
   for (let i = 0; i < n; i++) { a[i * 3] = Math.random(); a[i * 3 + 1] = Math.random(); a[i * 3 + 2] = Math.random(); s[i] = Math.random(); }
   geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); geo.setAttribute('seed', new THREE.BufferAttribute(s, 1));
@@ -333,13 +345,13 @@ export function makeSnow(n = 2600, box = 26) {
     vertexShader: `${DECL}
 uniform float uBox, uPx, uSnow, uBio; attribute float seed; varying float vA; varying vec3 vC;
 void main(){
-  vec3 drift = vec3(0.05, -0.035, 0.02) * uTime + vec3(sin(uTime * 0.3 + seed * 30.0), cos(uTime * 0.23 + seed * 17.0), sin(uTime * 0.27 + seed * 9.0)) * 0.06;
+  vec3 drift = vec3(0.035, -0.012, 0.018) * uTime + vec3(sin(uTime * 0.3 + seed * 30.0), cos(uTime * 0.23 + seed * 17.0), sin(uTime * 0.27 + seed * 9.0)) * 0.03 + vec3(0.0, uSurf, 0.0);
   vec3 p = (fract(position + (drift - cameraPosition) / uBox) - 0.5) * uBox + cameraPosition;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   float L = -mv.z;
   gl_Position = projectionMatrix * mv;
-  float sz = (0.012 + 0.03 * seed * seed) * uPx * 900.0 / max(L, 0.1);
-  gl_PointSize = clamp(sz, 1.0, 14.0);
+  float sz = (0.0015 + 0.004 * seed * seed) * uPx * 900.0 / max(L, 0.1);
+  gl_PointSize = clamp(sz, 1.0, 6.0);
   float dObj = max(0.0, uSurf - p.y);
   vec3 sunL = vec3(0.75, 0.95, 1.0) * exp(-uK * dObj) * uSun * 0.9;
   vec3 dir = normalize(p - cameraPosition);
@@ -347,7 +359,7 @@ void main(){
   vec3 lampL = vec3(1.0, 0.97, 0.9) * uLamp * (0.05 + cone * 1.6) / (1.0 + 0.12 * L * L);
   float bio = uBio * step(0.985, fract(seed * 97.0 + floor(uTime * 0.5 + seed * 5.0) * 0.37)) * (0.5 + 0.5 * sin(uTime * 3.0 + seed * 50.0));
   vC = sunL + lampL + vec3(0.2, 0.8, 1.0) * bio * 3.0;
-  vA = uSnow * (0.35 + 0.4 * seed) * smoothstep(uBox * 0.5, uBox * 0.25, L) * smoothstep(0.2, 0.8, L) * exp(-uC.g * L);
+  vA = (uSnow * (0.08 + 0.14 * seed) + uLamp * cone * 0.25 / (1.0 + 0.08 * L * L)) * smoothstep(7.0, 3.5, L) * smoothstep(0.15, 0.5, L) * exp(-uC.g * L) + bio * 0.9;
 }`,
     fragmentShader: `varying float vA; varying vec3 vC;
 void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(vC, vA * (1.0 - r));
@@ -392,13 +404,14 @@ void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.
 // ----------------------------------------------------------------------------- the looks of the different waters
 // K: light lost per metre going down; C: per metre of sight (absorption + haze); water: the water's own glow.
 export const WATERS = {
-  reef:   { K: [0.12, 0.042, 0.024], C: [0.15, 0.056, 0.040], water: [0.012, 0.20, 0.46], sun: 1.0, caus: 1.0, snow: 0.7 },  // clear tropical reef
-  kelp:   { K: [0.26, 0.070, 0.075], C: [0.28, 0.10, 0.11], water: [0.035, 0.20, 0.17], sun: 0.9, caus: 0.8, snow: 1.0 },     // green, plankton-rich
-  grass:  { K: [0.22, 0.060, 0.055], C: [0.25, 0.085, 0.08], water: [0.035, 0.22, 0.24], sun: 1.0, caus: 1.0, snow: 1.0 },     // shallow coastal bay
-  blue:   { K: [0.24, 0.045, 0.020], C: [0.26, 0.050, 0.034], water: [0.008, 0.12, 0.36], sun: 1.0, caus: 0.5, snow: 0.6 },  // open ocean, deep blue
-  room:   { K: [0.05, 0.012, 0.008], C: [0.03, 0.012, 0.01], water: [0.02, 0.16, 0.22], sun: 1.0, caus: 0.9, snow: 0.25 },  // AR: your room, almost clear
-  deep:   { K: [0.28, 0.050, 0.022], C: [0.32, 0.07, 0.05], water: [0.012, 0.15, 0.40], sun: 1.0, caus: 0.0, snow: 1.0 },
+  // K: light lost per metre going down; C: per metre of sight (absorption + 0.045 haze); colours: level / up / down, at refD
+  reef:  { K: [0.18, 0.055, 0.025], C: [0.225, 0.10, 0.07], water: '#087D91', up: '#42B6C9', down: '#023D53', refD: 6, sun: 1.0, caus: 1.0, snow: 1.0 },
+  kelp:  { K: [0.24, 0.075, 0.07], C: [0.30, 0.14, 0.13], water: '#1d6b5e', up: '#5aa58a', down: '#06302a', refD: 7, sun: 0.95, caus: 0.8, snow: 1.3 },
+  grass: { K: [0.20, 0.065, 0.05], C: [0.26, 0.12, 0.10], water: '#2a8b8a', up: '#6cc0b8', down: '#0b4442', refD: 3, sun: 1.0, caus: 1.0, snow: 1.2 },
+  blue:  { K: [0.20, 0.045, 0.018], C: [0.24, 0.085, 0.058], water: '#0a5b8e', up: '#3c9fd0', down: '#021c38', refD: 10, sun: 1.0, caus: 0.5, snow: 0.8 },
+  deep:  { K: [0.20, 0.045, 0.020], C: [0.24, 0.085, 0.06], water: '#0a5b8e', up: '#3c9fd0', down: '#021c38', refD: 0, sun: 1.0, caus: 0.0, snow: 1.2 },
+  room:  { K: [0.04, 0.012, 0.008], C: [0.03, 0.012, 0.01], water: '#06404f', up: '#1a6f80', down: '#022028', refD: 0, sun: 1.0, caus: 0.9, snow: 0.3 },
 };
 export function setWater(w, o = {}) {
-  U.uK.value.set(...w.K); U.uC.value.set(...w.C); U.uWater.value.setRGB(...w.water); U.uSun.value = o.sun ?? w.sun; U.uCaus.value = w.caus; U.uSnow.value = w.snow;
+  U.uK.value.set(...w.K); U.uC.value.set(...w.C); U.uWater.value.set(w.water); U.uWaterU.value.set(w.up); U.uWaterD.value.set(w.down); U.uRefD.value = w.refD; U.uSun.value = o.sun ?? w.sun; U.uCaus.value = w.caus; U.uSnow.value = w.snow;
 }

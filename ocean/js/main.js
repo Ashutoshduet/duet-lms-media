@@ -30,7 +30,7 @@ class App {
     this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 600);
     this.player = new THREE.Group(); this.player.add(this.camera); this.scene.add(this.player);
     // daylight from above and the dim glow from below; the water code takes away what depth and distance take away
-    this.hemi = new THREE.HemisphereLight(0xc8ecff, 0x4a5a5a, 2.5); this.sun = new THREE.DirectionalLight(0xfff8ea, 2.6); this.sun.position.set(-0.25, 1, -0.15);
+    this.hemi = new THREE.HemisphereLight(0xc8ecff, 0x8a8c7c, 2.5); this.sun = new THREE.DirectionalLight(0xfff8ea, 2.6); this.sun.position.set(-0.25, 1, -0.15);
     this.scene.add(this.hemi, this.sun);
     this.dome = makeDome(); this.snow = makeSnow(PHONE ? 1400 : 2600); this.rays = makeGodRays(Q ? 16 : 10);
     this.scene.add(this.dome, this.snow, this.rays);
@@ -70,6 +70,11 @@ class App {
     if (navigator.xr) { navigator.xr.isSessionSupported('immersive-vr').then((ok) => { $('#bVR').hidden = !ok; }).catch(() => {}); navigator.xr.isSessionSupported('immersive-ar').then((ok) => { $('#bAR').hidden = !ok; }).catch(() => {}); }
     const touch = matchMedia('(pointer: coarse)').matches || PHONE; $('#bBox').hidden = $('#bCam').hidden = !touch; document.body.classList.toggle('touch', touch);
     this.drawUI();
+    // the screen buttons fade away while you explore, and come back when the mouse goes near them (or you touch them)
+    this.lastUI = performance.now();
+    const wake = () => { this.lastUI = performance.now(); document.body.classList.remove('calm'); };
+    for (const sel of ['#top', '#finds', '#card', '#side', '#hud', '#gaugeBox']) { const el = $(sel); if (el) { el.addEventListener('pointerenter', wake); el.addEventListener('pointerdown', wake); el.addEventListener('focusin', wake); } }
+    addEventListener('mousemove', (e) => { if (e.clientY < 90 || e.clientY > innerHeight - 150) wake(); });
   }
   setLang(l) { this.lang = l; try { localStorage.setItem('duet.ocean.lang', l); } catch (e) {} document.documentElement.lang = l === 'hi' ? 'hi' : 'en'; this.drawUI(); if (this.cardId) this.showCard(this.cardId, true); if (this.xr.on) { this.xr.drawWrist(); this.xr.drawHud(this.place && this.place.deep ? this.place : null); } }
   drawUI() {
@@ -271,6 +276,8 @@ class App {
     if (this.place) { this.place.update(dt, cam); if (this.place.deep) this.drawDeep(false); }
     if (this.rays.visible) this.rays.update(cam, dt);
     this.sound.update(dt, this.place);
+    const calm = !TEST && performance.now() - this.lastUI > 4500 && !this.cardId && !document.body.classList.contains('side-on') && !(this.place && this.place.deep);
+    if (calm !== document.body.classList.contains('calm')) document.body.classList.toggle('calm', calm);
     if (this.phone.on) this.phone.render(); else this.renderer.render(this.scene, this.camera);
   }
 }
