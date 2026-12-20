@@ -514,6 +514,6 @@ export const HOME = {
   city: 'ruins pillar steps frieze stoneanchor bluestripe grouper octopus starfish sardine lobster gracilaria sealettuce cuttlefish'.split(' '),
   mangrove: 'mangrove breathingroots mudskipper archerfish mullet fiddler horseshoe mudcrab crocodile'.split(' '),
   polar: 'emperor weddell leopardseal crabeater krill icefish seaspider redstar sponge icealgae brinicle seaice'.split(' '),
-  tidepool: 'barnacle mussel limpet chiton ochrestar rockskipper seahare anemone urchin crab octopus coralline sealettuce gracilaria'.split(' '),
+  tidepool: 'barnacle mussel limpet chiton ochrestar rockskipper seahare anemone urchin crab octopus coralline sealettuce gracilaria sargassum'.split(' '),
   deep: 'turtle shark grouper whaleshark staghorn seafan tablecoral anthias jellyfish hatchet lantern blackchin squid sanjose vampire angler atolla spermwhale vent tubeworm shrimp beaked titanic nodules cucumber whalefall brittlestar dumbo snailfish amphipod nautilus combjelly isopod barreleye gulper'.split(' '),
 };
