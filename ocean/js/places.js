@@ -139,8 +139,9 @@ export async function reef(ctx) {
   const floor = P0.floor = (x, z) => -8 + fbm(x * 0.035, 0.3, z * 0.035, 3) * 0.9 + bump(x, z);
   // the reef rock: rocks of many shapes and sizes (0.4–2.5 m) packed over the mounds, more of them near you
   const S0 = V(0, -5.2, 6), rl = [];
-  for (const [x, z, rad, h] of mounds) { const near = Math.hypot(x - S0.x, z - S0.z) < 22; const n = Math.round(rad * (near ? 2.3 : 1.1));
-    for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.sqrt(r()) * rad * 0.85, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; const s = (0.35 + Math.pow(r(), 2) * 1.9) * Math.min(1.3, rad / 2.6); rl.push([px, floor(px, pz) - s * 0.3, pz, s, r() * TAU, 0.5 + r() * 0.6]); } }
+  // near you the reef is mostly coral on low rock; further away bigger rocks give the reef its outline
+  for (const [x, z, rad, h] of mounds) { const dist = Math.hypot(x - S0.x, z - S0.z), near = dist < 14; const n = Math.round(rad * (near ? 1.3 : dist < 24 ? 2 : 1.1));
+    for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.sqrt(r()) * rad * 0.85, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; const s = (near ? 0.3 + Math.pow(r(), 2) * 0.8 : 0.35 + Math.pow(r(), 2) * 1.9) * Math.min(1.3, rad / 2.6); rl.push([px, floor(px, pz) - s * 0.3, pz, s, r() * TAU, 0.5 + r() * 0.6]); } }
   const AO = rockAO(rl);
   P0.add(P.seabed({ size: 220, seg: [90, 130, 170][Qm], height: floor, map: sandTex(), repeat: 34, tint: 0xf2ead8,
     blend: (x, z) => Math.min(1, Math.max(0, (bump(x, z) - 0.35) * 1.4)), map2: photo('reefrock'), normal2: photo('reefrock', true), map2Rep: 3.2, tri: 2.2, ao: (x, z) => AO(x, z) }).mesh);
@@ -151,15 +152,15 @@ export async function reef(ctx) {
   for (const e of rl) { const [x, , z, s] = e; const k = 1 + (r() < 0.6 ? 1 : 0); for (let j = 0; j < k; j++) { const a = r() * TAU, d = r() * s * 0.5, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
     let top = rockTop(e, px, pz); if (top == null) continue; for (const o of rl) { if (o === e || Math.abs(o[0] - px) > o[3] * 1.6 || Math.abs(o[2] - pz) > o[3] * 1.6) continue; const t2 = rockTop(o, px, pz); if (t2 != null && t2 > top) top = t2; }
     spots.push(V(px, top - 0.04, pz)); } }
-  for (let i = 0; i < 200; i++) { const m = mounds[Math.floor(r() * mounds.length)]; const a = r() * TAU, d = Math.sqrt(r()) * m[2]; const x = m[0] + Math.cos(a) * d, z = m[1] + Math.sin(a) * d; if (bump(x, z) <= 0.5) continue; let y = floor(x, z); for (const o of rl) { if (Math.abs(o[0] - x) > o[3] * 1.6 || Math.abs(o[2] - z) > o[3] * 1.6) continue; const t2 = rockTop(o, x, z); if (t2 != null && t2 > y) y = t2; } spots.push(V(x, y - 0.05, z)); }
-  const keyD = new Map(spots.map((p) => [p, Math.hypot(p.x - S0.x, (p.z - S0.z) * 0.8) + r() * 5]));
+  for (let i = 0; i < 700; i++) { const m = mounds[Math.floor(r() * mounds.length)]; const a = r() * TAU, d = Math.sqrt(r()) * m[2]; const x = m[0] + Math.cos(a) * d, z = m[1] + Math.sin(a) * d; if (bump(x, z) <= 0.5) continue; let y = floor(x, z); for (const o of rl) { if (Math.abs(o[0] - x) > o[3] * 1.6 || Math.abs(o[2] - z) > o[3] * 1.6) continue; const t2 = rockTop(o, x, z); if (t2 != null && t2 > y) y = t2; } spots.push(V(x, y - 0.05, z)); }
+  const keyD = new Map(spots.map((p) => [p, Math.hypot(p.x - S0.x, (p.z - S0.z) * 0.7) + r() * 3]));
   spots.sort((p, q) => keyD.get(p) - keyD.get(q));
   let si = 0; const take = () => spots[(si++) % spots.length];
   const C = (h) => new THREE.Color(h);
   // scanned corals (brain, pencil, branching), many copies each
-  const nBrain = [8, 14, 22][Qm], nFinger = [8, 16, 24][Qm], nPink = [8, 16, 24][Qm];
+  const nBrain = [10, 18, 30][Qm], nFinger = [10, 18, 30][Qm], nPink = [10, 18, 30][Qm];
   const brainTints = [0xc8a878, 0xa8b070, 0xd8b890, 0x9a9c68, 0xb89880], fingerTints = [0xe8d090, 0xd8b868, 0xc8b8a0, 0xb8c088], pinkTints = [0xd89078, 0xb88aa0, 0xe0a070, 0xc87860, 0xd8c0a8];
-  const add = async (name, n, tints, sMin, sMax, o = {}) => { const g = await scanInstances(name, n, () => ({ p: take(), s: sMin + r() * (sMax - sMin), ry: r() * TAU, tint: C(tints[Math.floor(r() * tints.length)]) }), o); P0.add(g); return g; };
+  const add = async (name, n, tints, sMin, sMax, o = {}) => { const g = await scanInstances(name, n, () => ({ p: take(), s: sMin + r() * (sMax - sMin), ry: r() * TAU, tint: C(tints[Math.floor(r() * tints.length)]).multiplyScalar(1.3) }), o); P0.add(g); return g; };
   // the scanned corals take the places nearest to you first (they are the most real)
   const brainP = add('braincoral_lo', nBrain, brainTints, 0.7, 1.6), fingerP = add('fingercoral_lo', nFinger, fingerTints, 0.9, 1.8), pinkP = add('pinkcoral_lo', nPink, pinkTints, 0.9, 1.9, { motion: 'sway', amp: 0.02 });
   await Promise.all([brainP, fingerP, pinkP]);
