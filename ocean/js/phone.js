@@ -46,7 +46,7 @@ export class PhoneVR {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.010, 0.014, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false }));
     this.fill = new THREE.Mesh(new THREE.CircleGeometry(0.009, 32), new THREE.MeshBasicMaterial({ color: 0xf0a65a, transparent: true, opacity: 0.95, depthTest: false }));
     for (const m of [this.ring, this.fill]) { m.renderOrder = 99; m.position.z = -0.6; }
-    this.card = new Panel(0.62, 0.5, 1100); this.card.mesh.visible = false;
+    this.card = new Panel(0.62, 0.5, 1100); this.card.mesh.visible = false; this.card.mesh.material.depthTest = false; this.card.mesh.renderOrder = 1001;
     this.onOri = (e) => { if (e.alpha == null && e.beta == null) return; this.ori = e; };
     this.onPop = () => { if (this.on) this.stop(true); };
     const b = document.createElement('div'); b.id = 'pxr'; b.innerHTML = '<button id="pxr-exit" aria-label="Exit">✕</button><button id="pxr-centre" aria-label="Recentre">⟳</button>'; document.body.appendChild(b);

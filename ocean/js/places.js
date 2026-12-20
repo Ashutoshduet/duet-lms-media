@@ -181,7 +181,7 @@ export async function reef(ctx) {
   stagGeos.forEach((g, k) => { const n = Math.ceil(nStag / 3); const im = new THREE.InstancedMesh(g, stagMat, n);
     for (let i = 0; i < n; i++) { const p = take(); stagPos.push(p); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.8 + r() * 0.9; M.compose(p, Qq, V(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, C([0xffffff, 0xd8c8b8, 0xd8e0c0, 0xf0e0c8, 0xc8c0d0][Math.floor(r() * 5)])); }
     im.computeBoundingSphere(); P0.add(im); });
-  for (const p of stagPos.slice(0, 10)) { const o = new THREE.Object3D(); o.position.copy(p).add(V(0, 0.3, 0)); P0.add(o); P0.animal('staghorn', o, 0.6); }
+  for (const p of stagPos) { const o = new THREE.Object3D(); o.position.copy(p).add(V(0, 0.3, 0)); P0.add(o); P0.animal('staghorn', o, 0.6); }
   // table corals
   const tabMat = uwMat({ map: tex('table', () => P.tableTex()), caus: 1, side: THREE.DoubleSide }); const tabGeo = P.tableCoralGeo(1, 3);
   /* one table coral only: made in code it cannot match the scanned corals' realism */ const nTab = 1; const tabIm = new THREE.InstancedMesh(tabGeo, tabMat, nTab); const tabPos = [];
@@ -194,7 +194,7 @@ export async function reef(ctx) {
   const nFan = [8, 12, 16][Qm]; const fanIm = new THREE.InstancedMesh(fanG, fanMat, nFan); const fanPos = [];
   for (let i = 0; i < nFan; i++) { const p = take(); fanPos.push(p); Qq.setFromEuler(E.set(0, (r() - 0.5) * 0.5, 0)); const s = 0.9 + r() * 0.8; M.compose(p, Qq, V(s * 1.2, s, s)); fanIm.setMatrixAt(i, M); fanIm.setColorAt(i, C([0x9a3a4a, 0xc8642a, 0x7a3a6a, 0xc8a040, 0xb85a3a][i % 5])); }
   fanIm.computeBoundingSphere(); P0.add(fanIm);
-  for (const p of fanPos.slice(0, 10)) { const o = new THREE.Object3D(); o.position.copy(p).add(V(0, 0.6, 0)); P0.add(o); P0.animal('seafan', o, 0.65); }
+  for (const p of fanPos) { const o = new THREE.Object3D(); o.position.copy(p).add(V(0, 0.6, 0)); P0.add(o); P0.animal('seafan', o, 0.65); }
   // giant clams set into the reef, mantles open to the sun
   for (let i = 0; i < [2, 3, 4][Qm]; i++) { const hue = [0.58, 0.45, 0.75, 0.52][i]; const cl = creature(P.clamGeo(0.3 + r() * 0.15, i), { map: tex('clam' + i, () => P.clamTex(hue)), side: THREE.DoubleSide, caus: 1 });
     const p = take(); cl.position.copy(p).add(V(0, -0.06, 0)); cl.rotation.y = r() * TAU; P0.add(cl); P0.animal('clam', cl, 0.25, 0.12); }
@@ -228,7 +228,7 @@ export async function reef(ctx) {
   for (let i = 0; i < (Qm ? 3 : 2); i++) { const pf = scan('parrotfish', { motion: 'swim', amp: 0.09, rate: 1.6 }); P0.add(pf); P0.ticks.push(wander(pf, { box: [-3, 3, -7.4, -5.2, -14, 3], speed: 0.45, floor, above: 0.6, seed: 31 + i })); P0.animal('parrotfish', pf, 0.35, 0.1); }
   const pu = scan('puffer', { motion: 'swim', amp: 0.05, rate: 3 }); P0.add(pu); P0.ticks.push(wander(pu, { box: [-2, 2, -7.3, -6.2, -4, 4], speed: 0.18, floor, above: 0.5, seed: 77 })); P0.animal('puffer', pu, 0.2, 0.06);
   // brain coral: the nearest one is pickable
-  for (const it of (await brainP).userData.items.slice(0, 12)) { const o = new THREE.Object3D(); o.position.copy(it.p).add(V(0, 0.3 * it.s, 0)); P0.add(o); P0.animal('braincoral', o, 0.5 * it.s); }
+  for (const it of (await brainP).userData.items) { const o = new THREE.Object3D(); o.position.copy(it.p).add(V(0, 0.3 * it.s, 0)); P0.add(o); P0.animal('braincoral', o, 0.5 * it.s); }
   await Promise.all([fingerP, pinkP]);
   P0.start = { p: S0.clone(), yaw: 0, pitch: -0.22 };
   P0.bounds = { r: 50, top: -1.0, bottom: -20 };
@@ -260,7 +260,7 @@ export async function kelp(ctx) {
   const urch = new THREE.InstancedMesh(P.urchinGeo(0.045, 7), uwMat({ color: 0x5a2a6a, caus: 0.5 }), [20, 35, 50][Qm]); const M = new THREE.Matrix4(), Qq = new THREE.Quaternion();
   const used = new Set(); for (let i = 0; i < urch.count; i++) { const bi = Math.floor(r() * rl.length), b = rl[bi]; used.add(bi); const a = r() * TAU, d = r() * b[3] * 0.4; const x = b[0] + Math.cos(a) * d, z = b[2] + Math.sin(a) * d; M.compose(V(x, b[1] + b[3] * 0.62 * (b[5] ?? 1), z), Qq, V(1, 1, 1)); urch.setMatrixAt(i, M); }
   urch.computeBoundingSphere(); P0.add(urch);
-  for (const bi of [...used].slice(0, 12)) { const b = rl[bi], uRef = new THREE.Object3D(); uRef.position.set(b[0], b[1] + b[3] * 0.62 * (b[5] ?? 1), b[2]); P0.add(uRef); P0.animal('urchin', uRef, Math.max(0.4, b[3] * 0.45)); }
+  for (const bi of used) { const b = rl[bi], uRef = new THREE.Object3D(); uRef.position.set(b[0], b[1] + b[3] * 0.62 * (b[5] ?? 1), b[2]); P0.add(uRef); P0.animal('urchin', uRef, Math.max(0.4, b[3] * 0.45)); }
   // animals
   const garTex = tex('gar', () => P.fishTex('garibaldi')); const garGeo = P.fishGeo('deep', 0.3);
   for (let i = 0; i < 4; i++) { const g = creature(garGeo, { map: garTex, motion: 'swim', amp: 0.14, rate: 1.8 }); P0.add(g); P0.ticks.push(wander(g, { box: [-12, 12, -12, -8, -12, 6], speed: 0.4, floor, above: 0.8, seed: 50 + i })); P0.animal('garibaldi', g, 0.25); }

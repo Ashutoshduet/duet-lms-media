@@ -61,7 +61,15 @@ export class XR {
       this.ctrls.push(st);
     }
   }
-  attachModels() { for (const st of this.ctrls) { if (!st.hand || st.src?.hand || st.grip.userData.model) continue; const m = this.models[st.hand]; if (!m) continue; const mm = m.clone(true); st.grip.add(mm); st.grip.userData.model = mm; } }
+  attachModels() {
+    for (const st of this.ctrls) {
+      const g = st.grip, old = g.userData.model;
+      if (old && old.userData.side !== st.hand) { g.remove(old); g.userData.model = null; } // the hands swapped: wrong model
+      if (g.userData.model) { g.userData.model.visible = !st.src?.hand; continue; } // hidden while a real hand is tracked
+      if (!st.hand || st.src?.hand) continue; const m = this.models[st.hand]; if (!m) continue;
+      const mm = m.clone(true); mm.userData.side = st.hand; g.add(mm); g.userData.model = mm;
+    }
+  }
   get on() { return !!this.R.xr.getSession(); }
   async start(mode) {
     const app = this.app; if (!navigator.xr) return false;
@@ -119,8 +127,8 @@ export class XR {
     const h = this.hud, app = this.app; if (!dv) { h.mesh.visible = false; return; } if (!h.mesh.visible) { h.mesh.visible = true; this.placePanels('hud'); }
     const key = [Math.round(dv.depth), dv.stop, dv.lampOn, app.lang, h.hover].join('|'); if (key === this._hudKey) return; this._hudKey = key; h.clear('rgba(6,10,16,0.9)');
     const d = dv.depth; const z = zoneAt(d);
-    h.text(Math.round(d).toLocaleString('en-IN') + ' m', 40, 26, 84, '#ffffff', 700); h.text(this.L(ZONES[z]), 40, 130, 34, '#9fdcff', 600);
-    const light = 100 * Math.exp(-0.035 * d); h.text(`☀ ${light < 1e-3 ? this.L(UI.noSun) : light.toFixed(light < 1 ? 3 : 0) + '%'}   ⬇ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}   🌡 ${tempAt(d).toFixed(1)} °C`, 40, 190, 34, '#e8f0f8', 500);
+    h.text(Math.round(d).toLocaleString('en-IN') + ' m', 40, 26, 84, '#ffffff', 700); h.text(this.L(ZONES[z]), 40, 130, 34, '#9fdcff', 600, 580);
+    const light = 100 * Math.exp(-0.035 * d); h.text(`☀ ${light < 1e-3 ? this.L(UI.noSun) : light.toFixed(light < 1 ? 3 : 0) + '%'}`, 40, 190, 32, '#e8f0f8', 500, 580); h.text(`⬇ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}`, 40, 240, 32, '#e8f0f8', 500, 580); h.text(`🌡 ${tempAt(d).toFixed(1)} °C`, 40, 290, 32, '#e8f0f8', 500, 580);
     h.button('up', '▲ ' + this.L(UI.up), 640, 24, 300, 100, { cb: () => app.deepGo(-1) }); h.button('down', '▼ ' + this.L(UI.down), 960, 24, 310, 100, { active: true, cb: () => app.deepGo(1) });
     h.button('lamp', '💡 ' + this.L(UI.lamp), 640, 140, 300, 90, { active: dv.lampOn, cb: () => app.toggleLamp() });
     const st = STOPS[dv.stop]; h.text(this.L(st.name), 960, 158, 30, '#f0a34a', 700, 320); h.done();
