@@ -121,8 +121,9 @@ export async function deep(ctx) {
   P0.goStop = (i) => { P0.stop = Math.max(0, Math.min(STOPS.length - 1, i)); P0.target = Math.max(2, stopsAt[P0.stop]); };
   P0.update = (dt, cam) => {
     // ease towards the target depth; long legs go faster (a real dive takes hours: here a few seconds per stop)
+    const now = performance.now(), rdt = Math.min(0.5, (now - (P0._t || now)) / 1000); P0._t = now; // real time, even when frames are slow
     const diff = P0.target - P0.depth; const v = Math.sign(diff) * Math.min(Math.abs(diff) * 0.9 + 2, 900 + Math.abs(diff) * 0.35);
-    P0.depth += Math.abs(v * dt) > Math.abs(diff) ? diff : v * dt;
+    P0.depth += Math.abs(v * rdt) > Math.abs(diff) ? diff : v * rdt;
     P0.moving = Math.abs(diff) > 0.5; bub.visible = P0.moving;
     U.uSurf.value = P0.depth;
     // lamps: on by themselves once it gets dark, unless switched off
