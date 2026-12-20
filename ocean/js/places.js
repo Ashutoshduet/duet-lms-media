@@ -153,7 +153,8 @@ export async function reef(ctx) {
     let top = rockTop(e, px, pz); if (top == null) continue; for (const o of rl) { if (o === e || Math.abs(o[0] - px) > o[3] * 1.6 || Math.abs(o[2] - pz) > o[3] * 1.6) continue; const t2 = rockTop(o, px, pz); if (t2 != null && t2 > top) top = t2; }
     spots.push(V(px, top - 0.04, pz)); } }
   for (let i = 0; i < 700; i++) { const m = mounds[Math.floor(r() * mounds.length)]; const a = r() * TAU, d = Math.sqrt(r()) * m[2]; const x = m[0] + Math.cos(a) * d, z = m[1] + Math.sin(a) * d; if (bump(x, z) <= 0.5) continue; let y = floor(x, z); for (const o of rl) { if (Math.abs(o[0] - x) > o[3] * 1.6 || Math.abs(o[2] - z) > o[3] * 1.6) continue; const t2 = rockTop(o, x, z); if (t2 != null && t2 > y) y = t2; } spots.push(V(x, y - 0.05, z)); }
-  const keyD = new Map(spots.map((p) => [p, Math.hypot(p.x - S0.x, (p.z - S0.z) * 0.7) + r() * 3]));
+  const F0 = V(0, -6, -1); // the coral garden is richest where you look first, ahead of you
+  const keyD = new Map(spots.map((p) => [p, Math.min(Math.hypot(p.x - F0.x, (p.z - F0.z) * 0.6), Math.hypot(p.x - S0.x, p.z - S0.z) + 3) + r() * 3]));
   spots.sort((p, q) => keyD.get(p) - keyD.get(q));
   let si = 0; const take = () => spots[(si++) % spots.length];
   const C = (h) => new THREE.Color(h);
