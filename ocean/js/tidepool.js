@@ -52,13 +52,17 @@ export async function tidepool(ctx) {
       const col = [0, 1, 2].map((j) => { let v = BAND.top[j]; v += (BAND.barn[j] - v) * kBarn; v += (BAND.mus[j] - v) * kMus; v += ((n2 > 0 ? BAND.low[j] : BAND.weed[j]) - v) * kLow * 0.8; return v; });
       c.setXYZ(i, c.getX(i) * col[0], c.getY(i) * col[1], c.getZ(i) * col[2]); } }
   // where a ray from the boulder's centre outwards along dir leaves the rock: { p, n, R }
-  const hitRock = (b, dir) => { probe.geometry = b.geo; probe.matrixWorld.copy(b.m); ray.set(b.c, dir); ray.far = b.s * 3; const h = ray.intersectObject(probe, false); if (!h.length) return null; const k = h[h.length - 1]; NM.getNormalMatrix(b.m); return { p: k.point, n: k.face.normal.clone().applyMatrix3(NM).normalize(), R: k.distance, dir: dir.clone() }; };
+  const hitRock = (b, dir, from = b.c) => { probe.geometry = b.geo; probe.matrixWorld.copy(b.m); ray.set(from, dir); ray.far = b.s * 3; const h = ray.intersectObject(probe, false); if (!h.length) return null; const k = h[h.length - 1]; NM.getNormalMatrix(b.m); return { p: k.point, n: k.face.normal.clone().applyMatrix3(NM).normalize(), R: k.distance, dir: dir.clone() }; };
   const floor = P0.floor = sand;
   // the camera stays in the water and at least 35 cm from the rock
   const tmp = V(0, 0, 0);
   // the gap between p and the nearest rock surface (negative = inside a rock); for tests
   P0.rockGap = (p) => { let g = 1e9; for (const b of boulders) { if (Math.hypot(p.x - b.x, p.z - b.z) > b.s * 2) continue; tmp.copy(p).sub(b.c); const d = tmp.length(); const h = hitRock(b, tmp.multiplyScalar(1 / Math.max(1e-3, d))); if (h) g = Math.min(g, d - h.R); } return g; };
-  P0.keepIn = (p) => { for (let pass = 0; pass < 2; pass++) for (const b of boulders) { if (p.y > b.top + 0.4 || Math.hypot(p.x - b.x, p.z - b.z) > b.s * 2) continue; tmp.copy(p).sub(b.c); const d = tmp.length(); if (d < 1e-3) continue; tmp.multiplyScalar(1 / d); const h = hitRock(b, tmp); if (h && d < h.R + 0.35) p.copy(b.c).addScaledVector(tmp, h.R + 0.35); } };
+  // pushed sideways at its own height, so the depth limits applied after this cannot put it back inside
+  const o = V(0, 0, 0);
+  P0.keepIn = (p) => { const bd = P0.bounds; p.y = Math.min(bd.top, Math.max(bd.bottom, p.y, sand(p.x, p.z) + 0.6));
+    for (let pass = 0; pass < 2; pass++) for (const b of boulders) { if (p.y > b.top + 0.4) continue; tmp.set(p.x - b.x, 0, p.z - b.z); const d = tmp.length(); if (d > b.s * 2 || d < 1e-3) continue; tmp.multiplyScalar(1 / d); o.set(b.x, p.y, b.z);
+      const h = hitRock(b, tmp, o); if (h && d < h.R + 0.35) { p.x = b.x + tmp.x * (h.R + 0.35); p.z = b.z + tmp.z * (h.R + 0.35); } } };
   const rockMat = uwMat({ map: photo('reefrock'), tri: 1.6, caus: 1.0, color: 0xcfc4b0, vertexColors: true });
   for (const b of boulders) { const m = new THREE.Mesh(b.geo, rockMat); m.matrixAutoUpdate = false; m.matrix.copy(b.m); P0.add(m); }
   // a point on a boulder's surface between two heights, with the rock's normal there
