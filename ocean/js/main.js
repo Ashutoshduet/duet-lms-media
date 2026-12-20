@@ -64,8 +64,9 @@ class App {
     $('#dChart').onclick = () => this.openChart(); $('#sideChart').onclick = () => { document.body.classList.remove('side-on'); this.openChart(); };
     $('#chart .x').onclick = () => this.closeChart();
     // on phones the depth list sits above the dive panel: keep its bottom clear of the panel, whatever height the panel has
-    const fitGauge = () => { const g = $('#gaugeBox'), h = $('#hud'); if (!g || !h) return; if (innerWidth <= 760 && document.body.classList.contains('deep')) { const r = h.getBoundingClientRect(); if (r.height) g.style.bottom = Math.max(110, Math.round(innerHeight - r.top + 8)) + 'px'; const t = $('#top'); if (t) g.style.top = Math.round(t.getBoundingClientRect().bottom + 6) + 'px'; } else { g.style.bottom = ''; g.style.top = ''; } };
-    try { new ResizeObserver(fitGauge).observe($('#hud')); } catch (e) { /* older browsers: the CSS default stays */ } addEventListener('resize', fitGauge);
+    const fitGauge = () => { const g = $('#gaugeBox'), h = $('#hud'); if (!g || !h) return; if (innerWidth <= 760 && document.body.classList.contains('deep')) { const r = h.getBoundingClientRect(); if (r.height) g.style.bottom = Math.max(110, Math.round(innerHeight - r.top + 8)) + 'px'; const t = $('#top'); if (t) g.style.top = Math.round(t.getBoundingClientRect().bottom + 6) + 'px'; } else { g.style.bottom = ''; g.style.top = ''; }
+      const box = $('#stops'), b = box && box.querySelector('button.on'); if (b && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, b.offsetTop - (box.clientHeight - b.offsetHeight) / 2); };
+    try { const ro = new ResizeObserver(fitGauge); ro.observe($('#hud')); ro.observe($('#top')); } catch (e) { /* older browsers: the CSS default stays */ } addEventListener('resize', fitGauge);
     $('#allBtn').onclick = () => this.openAll(); $('#sideAll').onclick = () => { document.body.classList.remove('side-on'); this.openAll(); };
     $('#all').onclick = (e) => { if (e.target.closest('.x')) return this.closeAll(); const c = e.target.closest('[data-c]'); if (c) { this.closeAll(); this.showCard(c.dataset.c); return; } const b = e.target.closest('[data-s]'); if (b) { this.closeAll(); this.meet(b.dataset.i, b.dataset.s); } };
     $('#chart tbody').onclick = async (e) => { const b = e.target.closest('[data-g]'); if (!b) return; const i = +b.dataset.g; this.closeChart(); if (!(this.place && this.place.deep)) await this.goPlace('deep'); if (this.place && this.place.deep) { this.place.goStop(i); this.drawDeep(true); } };
@@ -91,7 +92,7 @@ class App {
   drawUI() {
     for (const b of document.querySelectorAll('#lang button')) b.classList.toggle('on', b.dataset.l === this.lang);
     $('#title').textContent = this.L(UI.title); $('#tag').textContent = this.L(UI.tag);
-    $('#sideT').textContent = this.L(UI.places);
+    $('#sideT').textContent = this.L(UI.places); $('#menuBtn').setAttribute('aria-label', this.L(UI.places)); $('#snd').setAttribute('aria-label', this.L(UI.sound)); $('#help').setAttribute('aria-label', this.L(UI.help)); for (const x of document.querySelectorAll('.x')) x.setAttribute('aria-label', this.L(UI.close));
     $('#side .list').innerHTML = PLACES.map((p) => `<button data-p="${p.id}" class="pl${p.id === this.placeId ? ' on' : ''}"><span class="ic">${p.icon}</span><span class="tx"><b>${this.L(p.name)}</b><small>${this.L(p.blurb)}</small></span><span class="lk">${p.free ? this.L(UI.free) : this.licensed() ? '' : '🔒'}</span></button>`).join('');
     $('#bVR').textContent = '🥽 ' + this.L(UI.vr); $('#bAR').textContent = '🏠 ' + this.L(UI.ar); $('#bBox').textContent = '📦 ' + this.L(UI.box); $('#bCam').textContent = '📷 ' + this.L(UI.cam);
     $('#snd').textContent = this.sound.on ? '🔊' : '🔇'; $('#snd').title = this.L(UI.sound); $('#help').title = this.L(UI.help);
@@ -183,7 +184,7 @@ class App {
   closeCard() { $('#card').classList.remove('on'); this.cardId = null; }
   stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '').replace(/,\s*[\d,.]+\s*(m|मी|मीटर)$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
   // the ocean in numbers and what lives at each depth, with the pressure there
-  openChart() { this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
+  openChart() { if ($('#all').classList.contains('on')) this.closeAll(); this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
   closeChart() { $('#chart').classList.remove('on'); const f = this._chartFrom; this._chartFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawChart() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -195,7 +196,7 @@ class App {
     $('#chart tbody').innerHTML = rows.join('');
   }
   // every kind of living thing in the app, by group, with the dive sites where each one can be met
-  openAll() { this._allFrom = document.activeElement; this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
+  openAll() { if ($('#chart').classList.contains('on')) this.closeChart(); this._allFrom = document.activeElement; this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
   closeAll() { $('#all').classList.remove('on'); const f = this._allFrom; this._allFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawAll() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -231,10 +232,10 @@ class App {
     const light = 100 * Math.exp(-0.035 * d); $('#dLight').textContent = `☀ ${this.L(UI.light)}: ${light < 1e-3 ? this.L(UI.noSun) : (light < 1 ? light.toFixed(3) : light.toFixed(0)) + '%'}`;
     $('#dPress').textContent = `⬇ ${this.L(UI.pressure)}: ≈ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}`;
     $('#dTemp').textContent = `🌡 ${this.L(UI.temp)}: ${tempAt(d).toFixed(1)} °C`;
-    { const cut = [10, 40, 100, 150, 1000]; $('#dCol .lab').textContent = '🎨 ' + this.L(UI.colours) + ':'; $('#dCol').querySelectorAll('i').forEach((el, i) => el.classList.toggle('gone', d > cut[i])); const left = UI.colNames.filter((c, i) => d <= cut[i]).map((c) => this.L(c)); $('#dCol .sr').textContent = left.length ? left.join(', ') : this.L(UI.noSun); } // which colours of sunlight still reach this depth
+    { const cut = [10, 40, 100, 150, 1000]; $('#dCol .lab').textContent = '🎨 ' + this.L(UI.colours) + ': '; $('#dCol').querySelectorAll('i').forEach((el, i) => el.classList.toggle('gone', d > cut[i])); const left = UI.colNames.filter((c, i) => d <= cut[i]).map((c) => this.L(c)); $('#dCol .sr').textContent = left.length ? left.join(', ') : this.L(UI.noSun); } // which colours of sunlight still reach this depth
     const st = STOPS[p.stop]; $('#dStop').textContent = this.L(st.name); $('#dText').textContent = this.L(st.text);
     $('#dLamp').classList.toggle('on', p.lampOn);
-    for (const b of document.querySelectorAll('#stops button')) { const on = +b.dataset.s === p.stop; if (on && !b.classList.contains('on')) { const box = $('#stops'); if (box && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, b.offsetTop - box.clientHeight / 2); } b.classList.toggle('on', on); } // keep the current stop in view when the list scrolls
+    for (const b of document.querySelectorAll('#stops button')) { const on = +b.dataset.s === p.stop; if (on && !b.classList.contains('on')) { const box = $('#stops'); if (box && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, b.offsetTop - (box.clientHeight - b.offsetHeight) / 2); } b.classList.toggle('on', on); } // keep the current stop in view when the list scrolls
     $('#gauge i').style.top = Math.min(100, (Math.log10(1 + d) / Math.log10(11000)) * 100) + '%';
     if (this.xr.on) this.xr.drawHud(p);
   }
@@ -341,8 +342,8 @@ class App {
 const visibleUp = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
 function disposeTree(g) {
   // geometries, materials and the textures made for this site go; shared ones (marked keep) and the scans' own stay
-  g.traverse((o) => { o.userData.dead = true; if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); /* its bone texture */ if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); const ms = [].concat(o.material || []).filter((x) => x && !x.userData.keep);
-    for (const m of ms) { if (!m) continue; for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) { const t = m[k]; if (t && t.isCanvasTexture && !t.userData.keep) t.dispose(); } m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
+  g.traverse((o) => { o.userData.dead = true; if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); /* its bone texture */ if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { if (o.geometry && !o.isSprite && !o.geometry.userData.keep) o.geometry.dispose(); const ms = [].concat(o.material || []).filter((x) => x && !x.userData.keep);
+    for (const m of ms) { if (!m) continue; for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) { const t = m[k]; if (t && (t.isCanvasTexture || t.isDataTexture) && !t.userData.keep) t.dispose(); } m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
 }
 
 // saved on the device for use without internet (sw.js lists every file; duetoffline.js shows the progress)
