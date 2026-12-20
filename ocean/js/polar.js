@@ -57,11 +57,10 @@ function krillGeo(L = 0.05) {
 function seaSpider(mat, span = 0.3) { // a tiny body on eight long jointed legs
   const g = new THREE.Group(); const parts = []; const b = new THREE.CylinderGeometry(0.012, 0.01, 0.08, 6); b.rotateZ(Math.PI / 2); parts.push(b);
   const pr = new THREE.ConeGeometry(0.008, 0.05, 6); pr.rotateZ(-Math.PI / 2); pr.translate(0.06, 0, 0); parts.push(pr);
-  const legs = [];
   for (let i = 0; i < 8; i++) { const sd = i < 4 ? 1 : -1, k = i % 4; const ax = -0.03 + k * 0.02; const a0 = sd * (0.5 + k * 0.45 - 0.2);
     const p1 = V(ax, 0.01, sd * 0.012), dir = V(Math.sin(a0) * 0.3 * (k - 1.5), 0, Math.cos(a0) * sd).normalize();
     const p2 = p1.clone().addScaledVector(dir, span * 0.25).add(V(0, span * 0.18, 0)), p3 = p2.clone().addScaledVector(dir, span * 0.3).add(V(0, -span * 0.05, 0)), p4 = p3.clone().addScaledVector(dir, span * 0.12).add(V(0, -span * 0.16, 0));
-    const leg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p1, p2, p3, p4], false, 'catmullrom', 0.1), 10, 0.0035, 4); parts.push(leg); legs.push(p4); }
+    const leg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p1, p2, p3, p4], false, 'catmullrom', 0.1), 10, 0.0035, 4); parts.push(leg); }
   g.add(new THREE.Mesh(merge(parts), mat)); return g;
 }
 function iceTex() {
@@ -86,7 +85,7 @@ export async function polar(ctx) {
     ig.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const idx = ig.index.array, keepIdx = []; // cut the hole and the crack out of the ice
     for (let t = 0; t < idx.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(idx[t + k]) / 3; cz += p.getZ(idx[t + k]) / 3; }
-      const inHole = (cx - HOLE.x) ** 2 + (cz - HOLE.z) ** 2 < HOLE.r ** 2, inCrack = Math.abs(cx - crackX(cz)) < 0.35 && cz > -30 && cz < 20;
+      const inHole = (cx - HOLE.x) ** 2 + (cz - HOLE.z) ** 2 < HOLE.r ** 2, inCrack = Math.abs(cx - crackX(cz)) < Math.max(0.35, 0.55 * S / N) && cz > -30 && cz < 20;
       if (!inHole && !inCrack) keepIdx.push(idx[t], idx[t + 1], idx[t + 2]); }
     ig.setIndex(keepIdx); ig.computeVertexNormals(); }
   const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.15, emissive: 0x4a7a8a, side: THREE.DoubleSide });
@@ -123,7 +122,7 @@ export async function polar(ctx) {
   // ---- seals: a Weddell seal near its breathing hole, a crabeater, a leopard seal on the prowl
   const wedMap = tex('wed', () => sealTex('#3c4048', { n: 260, s: 5, c: 'rgba(200,205,210,0.45)' }, 'rgba(120,124,130,0.6)', 51));
   const wed = creature(sealGeo(2.9, { head: 0.12, snout: 0.03 }), { map: wedMap, motion: 'swim', amp: 0.08, rate: 0.35 }); P0.add(wed);
-  P0.ticks.push(cruise(wed, { c: V(HOLE.x, -4.2, HOLE.z + 1), rx: 5, rz: 3.5, speed: 0.9, bob: 1.2, a0: 0.4 })); P0.animal('weddell', wed, 1.2);
+  P0.ticks.push(cruise(wed, { c: V(HOLE.x, -4.6, HOLE.z + 1), rx: 5, rz: 3.5, speed: 0.9, bob: 0.9, a0: 0.4 })); P0.animal('weddell', wed, 1.2);
   const wed2 = creature(sealGeo(2.6, { head: 0.12, snout: 0.03 }), { map: wedMap, motion: 'swim', amp: 0.04, rate: 0.2 }); // a second Weddell seal breathing at the hole, nose up
   wed2.position.set(HOLE.x, -1.35, HOLE.z); wed2.rotation.z = Math.PI / 2 - 0.15; P0.add(wed2); P0.ticks.push((dt) => { wed2.tick(dt); wed2.position.y = -1.38 + Math.sin(performance.now() / 1700) * 0.06; }); P0.animal('weddell', wed2, 1.2);
   const crab = creature(sealGeo(2.4, { head: 0.15, snout: 0.03 }), { map: tex('crabe', () => sealTex('#b4ab98', { n: 80, s: 6, c: 'rgba(120,108,90,0.35)' }, 'rgba(220,214,200,0.7)', 52)), motion: 'swim', amp: 0.08, rate: 0.45 }); P0.add(crab);

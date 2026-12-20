@@ -231,7 +231,7 @@ class App {
     const light = 100 * Math.exp(-0.035 * d); $('#dLight').textContent = `☀ ${this.L(UI.light)}: ${light < 1e-3 ? this.L(UI.noSun) : (light < 1 ? light.toFixed(3) : light.toFixed(0)) + '%'}`;
     $('#dPress').textContent = `⬇ ${this.L(UI.pressure)}: ≈ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}`;
     $('#dTemp').textContent = `🌡 ${this.L(UI.temp)}: ${tempAt(d).toFixed(1)} °C`;
-    { const cut = [10, 40, 100, 150, 1000]; $('#dCol .lab').textContent = '🎨 ' + this.L(UI.colours) + ':'; $('#dCol').querySelectorAll('i').forEach((el, i) => el.classList.toggle('gone', d > cut[i])); } // which colours of sunlight still reach this depth
+    { const cut = [10, 40, 100, 150, 1000]; $('#dCol .lab').textContent = '🎨 ' + this.L(UI.colours) + ':'; $('#dCol').querySelectorAll('i').forEach((el, i) => el.classList.toggle('gone', d > cut[i])); const left = UI.colNames.filter((c, i) => d <= cut[i]).map((c) => this.L(c)); $('#dCol .sr').textContent = left.length ? left.join(', ') : this.L(UI.noSun); } // which colours of sunlight still reach this depth
     const st = STOPS[p.stop]; $('#dStop').textContent = this.L(st.name); $('#dText').textContent = this.L(st.text);
     $('#dLamp').classList.toggle('on', p.lampOn);
     for (const b of document.querySelectorAll('#stops button')) { const on = +b.dataset.s === p.stop; if (on && !b.classList.contains('on')) { const box = $('#stops'); if (box && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, b.offsetTop - box.clientHeight / 2); } b.classList.toggle('on', on); } // keep the current stop in view when the list scrolls
