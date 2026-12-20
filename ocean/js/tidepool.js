@@ -52,7 +52,7 @@ export async function tidepool(ctx) {
       const col = [0, 1, 2].map((j) => { let v = BAND.top[j]; v += (BAND.barn[j] - v) * kBarn; v += (BAND.mus[j] - v) * kMus; v += ((n2 > 0 ? BAND.low[j] : BAND.weed[j]) - v) * kLow * 0.8; return v; });
       c.setXYZ(i, c.getX(i) * col[0], c.getY(i) * col[1], c.getZ(i) * col[2]); } }
   // where a ray from the boulder's centre outwards along dir leaves the rock: { p, n, R }
-  const hitRock = (b, dir) => { probe.geometry = b.geo; probe.matrixWorld.copy(b.m); ray.set(b.c, dir); ray.far = b.s * 3; const h = ray.intersectObject(probe, false); if (!h.length) return null; const k = h[h.length - 1]; NM.getNormalMatrix(b.m); return { p: k.point, n: k.face.normal.clone().applyMatrix3(NM).normalize(), R: k.distance }; };
+  const hitRock = (b, dir) => { probe.geometry = b.geo; probe.matrixWorld.copy(b.m); ray.set(b.c, dir); ray.far = b.s * 3; const h = ray.intersectObject(probe, false); if (!h.length) return null; const k = h[h.length - 1]; NM.getNormalMatrix(b.m); return { p: k.point, n: k.face.normal.clone().applyMatrix3(NM).normalize(), R: k.distance, dir: dir.clone() }; };
   const floor = P0.floor = sand;
   // the camera stays in the water and at least 35 cm from the rock
   const tmp = V(0, 0, 0);
@@ -67,14 +67,15 @@ export async function tidepool(ctx) {
   const stick = (im, i, hit, s, spin = r() * TAU, sx = 1, sz = 1) => { Q.setFromUnitVectors(UP, hit.n); const Q2 = new THREE.Quaternion().setFromAxisAngle(UP, spin); Q.multiply(Q2); M.compose(hit.p, Q, S.set(s * sx, s, s * sz)); im.setMatrixAt(i, M); };
   const big = boulders.filter((b) => b.s > 1.5);
   // barnacles: the band near the waterline
-  { const n = [500, 900, 1400][Qm]; const g = new THREE.ConeGeometry(0.018, 0.02, 7, 1, true); g.translate(0, 0.01, 0); const im = new THREE.InstancedMesh(g, uwMat({ color: 0xe8e2d4, caus: 0.8 }), n); let k = 0;
-    for (let i = 0; i < n * 3 && k < n; i++) { const hit = onRock(big[i % big.length], -0.65, 0.4); if (!hit) continue; stick(im, k, hit, 0.7 + r() * 0.8); im.setColorAt(k, new THREE.Color().setScalar(0.75 + r() * 0.35)); k++; }
+  { const n = [500, 900, 1400][Qm]; const g = new THREE.CylinderGeometry(0.005, 0.014, 0.011, 7, 1, false); g.translate(0, 0.0055, 0); { const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const top = p.getY(i) > 0.01, rr = Math.hypot(p.getX(i), p.getZ(i)); const v = top && rr < 0.004 ? 0.25 : top ? 0.85 : 1; c.set([v, v * 0.97, v * 0.92], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+    const im = new THREE.InstancedMesh(g, uwMat({ color: 0xc8c0b0, caus: 0.8, vertexColors: true }), n); let k = 0;
+    for (let i = 0; i < n * 3 && k < n; i++) { const hit = onRock(big[i % big.length], -0.65, 0.4); if (!hit) continue; stick(im, k, hit, 0.6 + r() * 0.7); im.setColorAt(k, new THREE.Color().setScalar(0.75 + r() * 0.35)); k++; }
     im.count = k; im.computeBoundingSphere(); P0.add(im); for (const b of big.slice(0, 3)) { const h = onRock(b, -0.5, 0.0); if (h) { const o = new THREE.Object3D(); o.position.copy(h.p); P0.add(o); P0.animal('barnacle', o, 0.5); } } }
   // mussel beds just below the barnacles
   const musselAt = [];
-  { const n = [260, 450, 700][Qm]; const g = new THREE.SphereGeometry(0.03, 8, 6); g.scale(1, 0.45, 0.5); g.translate(0, 0.012, 0); const im = new THREE.InstancedMesh(g, uwMat({ color: 0x1c2230, caus: 0.6, emissive: 0x05070c }), n); let k = 0;
-    for (let c = 0; c < 9 && k < n; c++) { const b = big[c % big.length]; const seed = onRock(b, -1.35, -0.7); if (!seed) continue; musselAt.push(seed);
-      for (let i = 0; i < n / 9 && k < n; i++) { const hit = onRock(b, -1.45, -0.6); if (!hit || hit.p.distanceTo(seed.p) > 0.55) continue; stick(im, k, hit, 0.6 + r() * 0.8, r() * TAU, 1.0 + r() * 0.6); im.setColorAt(k, new THREE.Color().setHSL(0.62, 0.25, 0.12 + r() * 0.12)); k++; } }
+  { const n = [260, 450, 700][Qm]; const g = new THREE.SphereGeometry(0.03, 8, 6); g.scale(1, 0.45, 0.5); g.translate(0, 0.012, 0); const im = new THREE.InstancedMesh(g, uwMat({ color: 0x34405a, caus: 0.7, emissive: 0x080a12 }), n); let k = 0;
+    for (let c = 0; c < 9 && k < n; c++) { const b = big[c % big.length]; const seed = onRock(b, -1.35, -0.7); if (!seed) continue; seed.b = b; musselAt.push(seed);
+      for (let i = 0; i < n / 9 && k < n; i++) { const hit = hitRock(b, seed.dir.clone().add(V((r() - 0.5) * 0.5, (r() - 0.5) * 0.3, (r() - 0.5) * 0.5)).normalize()); if (!hit || hit.p.y < sand(hit.p.x, hit.p.z) + 0.04 || hit.p.distanceTo(seed.p) > 0.6) continue; stick(im, k, hit, 0.6 + r() * 0.8, r() * TAU, 1.0 + r() * 0.6); im.setColorAt(k, new THREE.Color().setHSL(0.62, 0.25, 0.12 + r() * 0.12)); k++; } }
     im.count = k; im.computeBoundingSphere(); P0.add(im); for (const s of musselAt.slice(0, 3)) { const o = new THREE.Object3D(); o.position.copy(s.p); P0.add(o); P0.animal('mussel', o, 0.45); } }
   // limpets grazing the rock
   { const n = [40, 70, 110][Qm]; const g = new THREE.ConeGeometry(0.03, 0.018, 12); g.translate(0, 0.009, 0); const im = new THREE.InstancedMesh(g, uwMat({ map: tex('limpet', () => canvasTex(64, 64, (x, W, H) => { x.fillStyle = '#a8957a'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(60,50,40,0.6)'; x.lineWidth = 2; for (let i = 0; i < 14; i++) { x.beginPath(); x.moveTo(W / 2, 0); x.lineTo(i * W / 13, H); x.stroke(); } })), caus: 0.8 }), n); let k = 0;
@@ -82,16 +83,16 @@ export async function tidepool(ctx) {
     im.count = k; im.computeBoundingSphere(); P0.add(im); }
   for (let i = 0; i < 2; i++) { const hit = onRock(big[i + 1], -1.2, -0.2); if (!hit) continue; const o = new THREE.Object3D(); o.position.copy(hit.p); P0.add(o); P0.animal('limpet', o, 0.3); }
   // chitons
-  { const g = chitonGeo(0.07); const m = uwMat({ map: tex('chiton', () => canvasTex(64, 32, (x, W, H) => { x.fillStyle = '#5a4a3a'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(210,180,120,0.6)'; for (let i = 0; i < 8; i++) x.fillRect(i * W / 8 + 2, 4, 3, H - 8); })), caus: 0.8 });
+  { const g = chitonGeo(0.09); const m = uwMat({ map: tex('chiton', () => canvasTex(64, 32, (x, W, H) => { x.fillStyle = '#5a4a3a'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(210,180,120,0.6)'; for (let i = 0; i < 8; i++) x.fillRect(i * W / 8 + 2, 4, 3, H - 8); })), caus: 0.8 });
     for (let i = 0; i < [3, 4, 6][Qm]; i++) { const hit = onRock(boulders[(i * 5) % boulders.length], -1.6, -0.3); if (!hit) continue; const c = new THREE.Mesh(g, m); c.position.copy(hit.p); c.quaternion.setFromUnitVectors(UP, hit.n); c.rotateY(r() * TAU); P0.add(c); P0.animal('chiton', c, 0.12, 0.02); } }
   // pink coralline crusts and seaweeds
   for (let i = 0; i < [4, 6, 9][Qm]; i++) { const hit = onRock(big[i % big.length], -1.8, -0.9); if (!hit) continue; const c = L2.make('coralline'); c.position.copy(hit.p); c.quaternion.setFromUnitVectors(UP, hit.n); P0.add(c); P0.ticks.push(c.tick); }
   for (let i = 0; i < [4, 7, 10][Qm]; i++) { const hit = onRock(boulders[(i * 7) % boulders.length], -2.2, -1.2); if (!hit) continue; const g = L2.make('sargassum'); g.position.copy(hit.p); g.quaternion.setFromUnitVectors(UP, V(hit.n.x * 0.4, 1, hit.n.z * 0.4).normalize()); P0.add(g); P0.ticks.push(g.tick); }
   for (const [id, n] of [['sealettuce', [4, 6, 9][Qm]], ['gracilaria', [3, 5, 7][Qm]]]) for (let i = 0; i < n; i++) { const at = spot(0.2); if (!at) break; const g = L2.make(id); const [x, z] = at; g.position.set(x, sand(x, z), z); g.rotation.y = r() * TAU; P0.add(g); P0.ticks.push(g.tick); }
   // ochre sea stars working through the mussel beds, purple and orange
-  for (let i = 0; i < [3, 4, 6][Qm]; i++) { const near = musselAt[i % Math.max(1, musselAt.length)]; if (!near) break; const col = i % 2 ? 0xb050d0 : 0xf08a30;
+  for (let i = 0; i < [3, 4, 6][Qm]; i++) { const base0 = musselAt[i % Math.max(1, musselAt.length)]; if (!base0) break; let near = null; for (let t = 0; t < 12 && !near; t++) { const h = hitRock(base0.b, base0.dir.clone().add(V((r() - 0.5) * 0.4, 0.15 + r() * 0.3, (r() - 0.5) * 0.4)).normalize()); if (h && h.n.y > 0.25) near = h; } near = near || base0; const col = i % 2 ? 0xb050d0 : 0xf08a30;
     const st = scan('starfish', { k: 1.35, onLoad: (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(col)); }) });
-    st.position.copy(near.p).addScaledVector(near.n, 0.02); st.quaternion.setFromUnitVectors(UP, near.n); st.rotateY(r() * TAU); P0.add(st); P0.animal('ochrestar', st, 0.2, 0.02); }
+    st.position.copy(near.p).addScaledVector(near.n, 0.035); st.quaternion.setFromUnitVectors(UP, near.n); st.rotateY(r() * TAU); P0.add(st); P0.animal('ochrestar', st, 0.2, 0.02); }
   // anemones and urchins in the pool
   { const an = creature(P.anemoneGeo(0.3, [60, 110, 170][Qm]), { map: tex('anemT', () => P.anemoneTex()), motion: 'sway', axis: [0, 1, 0], half: 0.4, amp: 0.15, rate: 0.6, side: THREE.FrontSide, color: 0x9ae8a0 });
     an.children[0].material.userData.u.uCtr.value.set(0, 0.1, 0); const [x, z] = spot(0.4, 0, 0.5, 4, 4) || [0, 2]; an.position.set(x, sand(x, z), z); P0.add(an); P0.ticks.push(an.tick); P0.animal('anemone', an, 0.35, 0.2); }
