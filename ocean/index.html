@@ -76,7 +76,14 @@ body.deep #hud{display:block}body.deep #finds{bottom:8px;max-height:88px;overflo
 #gauge i{position:absolute;left:-5px;width:22px;height:4px;background:var(--acc);border-radius:2px;box-shadow:0 0 8px var(--acc);transition:top .2s}
 #stops{position:absolute;left:22px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto;scrollbar-width:none}
 .chartBtn{width:100%;height:40px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:rgba(240,163,74,.16);font-weight:700}
-#chart,#side{touch-action:pan-y;overscroll-behavior:contain}
+#chart,#side,#all{touch-action:pan-y;overscroll-behavior:contain}
+#all{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:960px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#all.on{display:block}
+#all h2{margin:4px 0 6px;font-size:19px}#all .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
+#all .big{margin:0 0 6px;color:var(--dim);font-size:13.5px}#all .big b{font-size:26px;color:#fff;margin-right:6px}
+#all .grp{margin:14px 0 6px;font-weight:700;font-size:15px}#all .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+#all .it{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:4px 6px}
+#all .it .n{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font-size:13.5px;padding:6px 2px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#all .it .s{flex:none;width:30px;height:30px;border-radius:8px;border:0;background:rgba(255,255,255,.12);font-size:15px;cursor:pointer;padding:0}
 #chart{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:900px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#chart.on{display:block}
 #chart h2{margin:4px 0 10px;font-size:19px}#chart .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
 #chart .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:16px}#chart .nums div{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--dim)}#chart .nums b{display:block;font-size:17px;color:var(--acc);margin:2px 0}
@@ -98,7 +105,7 @@ body.loading #loading{opacity:1;pointer-events:auto}#loading .w{width:64px;heigh
 #pxr{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;display:none;gap:10px}body.pxr-on #pxr{display:flex}
 #pxr button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(12,15,22,.72);color:#fff;font:600 20px system-ui}
 body.pxr-box #pxr{top:auto;bottom:6px}body.pxr-box #pxr button{width:36px;height:36px;font-size:16px;opacity:.6}
-body.pxr-on #chart,body.xr #chart,body.pxr-on #top,body.pxr-on #finds,body.pxr-on #joy,body.pxr-on #jud,body.pxr-on #hud,body.pxr-on #gaugeBox,body.pxr-on #sub,body.pxr-box #card,body.xr #card{display:none!important}
+body.pxr-on #chart,body.xr #chart,body.pxr-on #all,body.xr #all,body.pxr-on #top,body.pxr-on #finds,body.pxr-on #joy,body.pxr-on #jud,body.pxr-on #hud,body.pxr-on #gaugeBox,body.pxr-on #sub,body.pxr-box #card,body.xr #card{display:none!important}
 body.pxr-cam #card{top:auto;bottom:70px}
 #pxr-safe{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(6,9,14,.78)}
 #pxr-safe .c{max-width:460px;width:100%;max-height:100%;overflow:auto;background:#fff;color:#1b1f27;border-radius:16px;padding:20px 20px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45);font:16px/1.45 var(--font)}
@@ -120,10 +127,11 @@ body.pxr-cam #card{top:auto;bottom:70px}
   <button id="menuBtn" aria-label="Dive sites">☰</button>
   <div id="placeBox" class="glass"><span id="pname"></span><label id="whereT" for="site"></label><select id="site"></select></div>
   <span class="sp"></span>
-  <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
+  <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="allBtn" aria-label="All sea life">📚</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
 </div>
 <div id="scrim" onclick="document.body.classList.remove('side-on')"></div>
-<nav id="side" class="glass"><h3 id="sideT"></h3><div class="list"></div><button id="sideChart" class="chartBtn"></button><a id="credits" href="credits.html"></a></nav>
+<nav id="side" class="glass"><h3 id="sideT"></h3><div class="list"></div><button id="sideChart" class="chartBtn"></button><button id="sideAll" class="chartBtn"></button><a id="credits" href="credits.html"></a></nav>
+<div id="all" class="glass" role="dialog" aria-modal="true" aria-labelledby="allT"><button class="x" aria-label="Close">✕</button><h2 id="allT"></h2><p class="big"></p><div class="body"></div></div>
 <div id="chart" class="glass" role="dialog" aria-modal="true" aria-labelledby="chartT"><button class="x" aria-label="Close">✕</button><h2 id="numT"></h2><div class="nums"></div><h2 id="chartT"></h2><table><thead><tr><th id="cD"></th><th id="cP"></th><th id="cL"></th><th></th></tr></thead><tbody></tbody></table></div>
 <div id="finds" class="glass"></div>
 <aside id="card" class="glass" aria-live="polite"><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><dl></dl><div class="fact"><b></b><p></p></div><button class="go"></button></aside>

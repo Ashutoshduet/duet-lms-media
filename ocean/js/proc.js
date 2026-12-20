@@ -207,6 +207,15 @@ export function fishTex(species) {
       hatchet: () => { grad([[0, '#e8eef2'], [0.2, '#c8d6de'], [0.38, '#8a9aa6'], [0.47, '#202830'], [0.53, '#202830'], [0.62, '#8a9aa6'], [0.8, '#c8d6de'], [1, '#e8eef2']]);
         for (let i = 0; i < 12; i++) { x.fillStyle = '#0c1014'; x.beginPath(); x.arc(W * (0.2 + i * 0.055), BH * 0.05, 2.5, 0, TAU); x.arc(W * (0.2 + i * 0.055), BH * 0.95, 2.5, 0, TAU); x.fill(); } },
       batfish: () => { grad([[0, '#e4e6e4'], [0.5, '#b8bcbc'], [1, '#e4e6e4']]); for (const [u, w] of [[0.82, 0.05], [0.6, 0.06]]) { x.fillStyle = 'rgba(30,30,32,0.75)'; x.fillRect(W * u, 0, W * w, BH); } },
+      lion: () => { x.fillStyle = '#f2e6d8'; x.fillRect(0, 0, W, BH); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#8a1e14' : '#c84a2a'; x.fillRect(W * (0.04 + i * 0.058), 0, W * 0.03, BH); } },
+      butterfly: () => { grad([[0, '#fff6c8'], [0.5, '#f5d23a'], [1, '#fff6c8']]); x.fillStyle = '#16130f'; x.fillRect(W * 0.84, 0, W * 0.05, BH); x.beginPath(); x.arc(W * 0.18, BH * 0.4, 7, 0, TAU); x.arc(W * 0.18, BH * 0.6, 7, 0, TAU); x.fill(); x.strokeStyle = 'rgba(200,140,40,0.6)'; x.lineWidth = 2; for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(W * (0.3 + i * 0.05), 0); x.lineTo(W * (0.25 + i * 0.05), BH); x.stroke(); } },
+      angel: () => { x.fillStyle = '#1d3a9a'; x.fillRect(0, 0, W, BH); x.strokeStyle = '#f5d02a'; x.lineWidth = 3; for (let i = 0; i < 14; i++) { x.beginPath(); x.moveTo(W * (0.1 + i * 0.05), 0); x.bezierCurveTo(W * (0.2 + i * 0.05), BH * 0.3, W * (0.15 + i * 0.05), BH * 0.7, W * (0.2 + i * 0.05), BH); x.stroke(); } x.fillStyle = '#0c1430'; x.fillRect(W * 0.86, BH * 0.2, W * 0.05, BH * 0.6); x.fillStyle = '#f5d02a'; x.fillRect(0, 0, W * 0.07, BH); },
+      trigger: () => { grad([[0, '#e8e2d0'], [0.5, '#c8b890'], [1, '#e8e2d0']]); x.fillStyle = '#20283a'; x.fillRect(W * 0.35, BH * 0.38, W * 0.4, BH * 0.24); x.fillStyle = '#3a8ad8'; for (let i = 0; i < 4; i++) x.fillRect(W * (0.55 + i * 0.07), BH * 0.12, 4, BH * 0.76); x.fillStyle = '#f0a030'; x.fillRect(W * 0.9, BH * 0.42, W * 0.08, BH * 0.16); },
+      idol: () => { x.fillStyle = '#f4f2ea'; x.fillRect(0, 0, W, BH); x.fillStyle = '#121212'; x.fillRect(W * 0.62, 0, W * 0.14, BH); x.fillRect(W * 0.18, 0, W * 0.16, BH); x.fillStyle = '#f2cc2a'; x.fillRect(W * 0.36, 0, W * 0.24, BH); x.fillStyle = '#f08a2a'; x.fillRect(W * 0.9, BH * 0.4, W * 0.08, BH * 0.2); },
+      wrasse: () => { grad([[0, '#a8d8f0'], [0.5, '#3a7ad0'], [1, '#a8d8f0']]); x.fillStyle = '#0c0c14'; x.fillRect(0, BH * 0.44, W, BH * 0.12); },
+      boxfish: () => { x.fillStyle = '#f2d21e'; x.fillRect(0, 0, W, BH); for (let i = 0; i < 90; i++) { x.fillStyle = '#111'; x.beginPath(); x.arc(r() * W, r() * BH, 2.5, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(r() * W, r() * BH, 1.2, 0, TAU); x.fill(); } },
+      mandarin: () => { x.fillStyle = '#1a4ab0'; x.fillRect(0, 0, W, BH); x.strokeStyle = '#f08a1a'; x.lineWidth = 5; for (let i = 0; i < 24; i++) { x.beginPath(); x.moveTo(r() * W, r() * BH); x.bezierCurveTo(r() * W, r() * BH, r() * W, r() * BH, r() * W, r() * BH); x.stroke(); } x.strokeStyle = '#2ad0a0'; x.lineWidth = 2; for (let i = 0; i < 18; i++) { x.beginPath(); x.moveTo(r() * W, r() * BH); x.lineTo(r() * W, r() * BH); x.stroke(); } },
+      hammer: () => { grad([[0, '#eceef0'], [0.3, '#b8c0c6'], [0.45, '#7a868e'], [0.55, '#7a868e'], [0.7, '#b8c0c6'], [1, '#eceef0']]); },
       bluestripe: () => { grad([[0, '#fff3c8'], [0.3, '#f5c83a'], [0.5, '#f0b828'], [0.7, '#f5c83a'], [1, '#fff3c8']]);
         x.fillStyle = '#3a7ad8'; for (const v of [0.2, 0.3, 0.4, 0.6, 0.7, 0.8]) x.fillRect(W * 0.05, BH * v - 2, W * 0.9, 3); },
     };
@@ -508,16 +517,19 @@ export function clamTex(hue = 0.58) {
 // ----------------------------------------------------------------------------- whales of the deep: sperm whale (~14 m) and Cuvier's beaked whale (~6 m)
 // stations are fractions of the length; head at +x. 'sperm': the huge square head; 'beaked': rounded melon and a short beak.
 export function deepWhaleGeo(kind = 'sperm', L = 14) {
-  const S = kind === 'sperm'
-    ? [[0, 0.012, 0.03, 0], [0.08, 0.03, 0.05, 0], [0.2, 0.06, 0.08, 0], [0.4, 0.1, 0.11, 0.005], [0.6, 0.11, 0.12, 0.01], [0.75, 0.105, 0.125, 0.012], [0.92, 0.1, 0.12, 0.014], [0.985, 0.092, 0.11, 0.014], [1, 0.03, 0.05, 0.01]]
-    : [[0, 0.012, 0.025, 0], [0.1, 0.03, 0.045, 0], [0.3, 0.07, 0.08, 0], [0.55, 0.085, 0.095, 0], [0.75, 0.08, 0.085, 0], [0.88, 0.065, 0.07, 0.005], [0.95, 0.04, 0.045, 0], [0.975, 0.022, 0.022, -0.01], [1, 0.01, 0.01, -0.012]];
+  const S = { sperm: [[0, 0.012, 0.03, 0], [0.08, 0.03, 0.05, 0], [0.2, 0.06, 0.08, 0], [0.4, 0.1, 0.11, 0.005], [0.6, 0.11, 0.12, 0.01], [0.75, 0.105, 0.125, 0.012], [0.92, 0.1, 0.12, 0.014], [0.985, 0.092, 0.11, 0.014], [1, 0.03, 0.05, 0.01]],
+    beaked: [[0, 0.012, 0.025, 0], [0.1, 0.03, 0.045, 0], [0.3, 0.07, 0.08, 0], [0.55, 0.085, 0.095, 0], [0.75, 0.08, 0.085, 0], [0.88, 0.065, 0.07, 0.005], [0.95, 0.04, 0.045, 0], [0.975, 0.022, 0.022, -0.01], [1, 0.01, 0.01, -0.012]],
+    orca: [[0, 0.012, 0.03, 0], [0.1, 0.035, 0.055, 0], [0.32, 0.085, 0.1, 0], [0.55, 0.1, 0.11, 0], [0.75, 0.095, 0.1, 0], [0.9, 0.07, 0.075, 0], [0.97, 0.04, 0.04, -0.005], [1, 0.015, 0.015, -0.008]],
+    humpback: [[0, 0.012, 0.025, 0], [0.1, 0.03, 0.045, 0], [0.3, 0.08, 0.085, 0], [0.55, 0.11, 0.11, -0.005], [0.75, 0.1, 0.1, -0.01], [0.9, 0.07, 0.065, -0.012], [0.98, 0.04, 0.03, -0.012], [1, 0.02, 0.012, -0.012]] }[kind];
   const st = S.map(([s, w, h, y]) => [s, w * L, h * L, y * L]);
   const parts = [loftBody(st, L, 16, 30)];
   const t0 = -0.5 * L, span = (kind === 'sperm' ? 0.27 : 0.25) * L;
   // the flukes: flat and wide, with a notch in the middle
   parts.push(finGeo([[t0 + 0.03 * L, 0.012 * L], [t0 - 0.05 * L, span / 2], [t0 - 0.09 * L, span / 2 - 0.02 * L], [t0 - 0.05 * L, 0], [t0 - 0.09 * L, -span / 2 + 0.02 * L], [t0 - 0.05 * L, -span / 2], [t0 + 0.03 * L, -0.012 * L]], 0, new THREE.Matrix4().makeRotationX(Math.PI / 2)));
-  const top = (kind === 'sperm' ? 0.105 : 0.09) * L;
+  const top = ({ sperm: 0.105, orca: 0.1, humpback: 0.1 }[kind] ?? 0.09) * L;
   if (kind === 'sperm') parts.push(finGeo([[-0.2 * L, top * 0.6], [-0.15 * L, top * 0.85], [-0.1 * L, top * 0.62]])); // a low hump, not a fin
+  else if (kind === 'orca') parts.push(finGeo([[-0.06 * L, top * 0.85], [-0.01 * L, top * 2.6], [0.06 * L, top * 0.9]])); // the tall dorsal fin
+  else if (kind === 'humpback') { parts.push(finGeo([[-0.25 * L, top * 0.7], [-0.22 * L, top * 0.95], [-0.18 * L, top * 0.75]])); for (const sd of [-1, 1]) parts.push(finGeo([[0.18 * L, 0], [-0.08 * L, -0.06 * L], [-0.12 * L, -0.04 * L], [0.14 * L, 0.02 * L]], 0, new THREE.Matrix4().makeRotationX(sd * (Math.PI / 2 - 0.25)).premultiply(new THREE.Matrix4().makeTranslation(0.1 * L, -0.05 * L, sd * 0.09 * L)))); } // the long white flippers
   else parts.push(finGeo([[-0.22 * L, top * 0.75], [-0.17 * L, top * 1.1], [-0.12 * L, top * 0.8]]));
   for (const sd of [-1, 1]) parts.push(finGeo([[0.2 * L, 0], [0.12 * L, -0.03 * L], [0.09 * L, -0.02 * L], [0.17 * L, 0.01 * L]], 0, new THREE.Matrix4().makeRotationX(sd * (Math.PI / 2 - 0.6)).premultiply(new THREE.Matrix4().makeTranslation(0.08 * L, -0.07 * L, sd * 0.08 * L))));
   if (kind === 'sperm') { // the narrow lower jaw under the front of the head
@@ -557,3 +569,5 @@ export function vampireGeo(L = 0.28) {
   for (const sd of [-1, 1]) { const fin = new THREE.CircleGeometry(0.03 * k, 12); fin.scale(1, 0.6, 1); fin.rotateY(Math.PI / 2); fin.translate(0, 0.12 * k, sd * 0.06 * k); setUV(fin, 0.5, 0.5); parts.push(fin); }
   const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
 }
+
+export { loftBody, finGeo, setUV, FV0 };

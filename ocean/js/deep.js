@@ -8,6 +8,7 @@ import { scan } from './models.js';
 import { School } from './school.js';
 import { creature, photo, cruise } from './places.js';
 import * as T from './things.js';
+import * as L2 from './life2.js';
 import { STOPS } from './content.js';
 import * as P from './proc.js';
 
@@ -17,7 +18,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export async function deep(ctx) {
   const Qm = ctx.q, r = rng(71);
   const group = new THREE.Group(); group.name = 'place-deep';
-  const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'sanjose', 'vampire', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod'] };
+  const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'nautilus', 'sanjose', 'vampire', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod'] };
   P0.depth = 2; P0.target = 2; P0.stop = 0; P0.lamp = 0; P0.lampOn = true;
   P0.start = { p: V(0, 0, 0), yaw: 0, pitch: -0.18 }; P0.bounds = { r: 3, top: 1.5, bottom: -1.5 };
   P0.floor = () => -1e5;
@@ -166,6 +167,7 @@ export async function deep(ctx) {
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), uwMat({ map: tagTex, side: THREE.DoubleSide, caus: 0, emissive: 0x302008 })); tag.position.set(0.2, 0, 0); rope.add(tag);
   for (const dy of [-30, -12, 12, 30]) { const w = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), uwMat({ color: 0x404040 })); w.position.y = dy; rope.add(w); }
   at(rope, 332, 1.3, 0, -2.6);
+  { const nau = L2.make('nautilus'); nau.scale.setScalar(1.4); const nh = new THREE.Group(); nh.add(nau); at(nh, 333, -1.1, 0, -2.4); P0.ticks.push((dt) => { nau.tick(dt); const t = U.uTime.value * 0.3; nau.position.set(Math.sin(t) * 0.6, Math.sin(t * 1.7) * 0.15, Math.cos(t) * 0.3); nau.rotation.y = -t + Math.PI / 2; }); P0.animal('nautilus', nau, 0.3); }
   // --- 600 m: a treasure galleon on a ledge, gold coins in the lamp light
   const ledge = floorPatch(600, 'mud', 34, 34); at(ledge, 602.6, 0, 0, -20);
   const gal = T.galleonWreck(24, 9); gal.rotation.set(0.3, 0.9, 0, 'YXZ'); gal.position.set(-1.5, ledge.userData.h(-1.5, 11) + 1.2, 11); ledge.add(gal);

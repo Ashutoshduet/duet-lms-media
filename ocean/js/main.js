@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { U, makeDome, makeGodRays, makeSnow, setWater, WATERS } from './water.js';
 import { BUILDERS, arRoom } from './places.js';
 import { deep } from './deep.js';
-import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, NUMBERS, tempAt, zoneAt } from './content.js';
+import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, NUMBERS, GROUPS, HOME, tempAt, zoneAt } from './content.js';
 import { XR } from './xr.js';
 import { PhoneVR, xrSafety } from './phone.js';
 import { Sound } from './audio.js';
 import { setQuality } from './models.js';
+import { addLife2 } from './extras.js';
 
 const ua = navigator.userAgent;
 const QUEST = /OculusBrowser|Quest/i.test(ua);
@@ -62,6 +63,8 @@ class App {
     $('#card .x').onclick = () => this.closeCard();
     $('#dChart').onclick = () => this.openChart(); $('#sideChart').onclick = () => { document.body.classList.remove('side-on'); this.openChart(); };
     $('#chart .x').onclick = () => this.closeChart();
+    $('#allBtn').onclick = () => this.openAll(); $('#sideAll').onclick = () => { document.body.classList.remove('side-on'); this.openAll(); };
+    $('#all').onclick = (e) => { if (e.target.closest('.x')) return this.closeAll(); const c = e.target.closest('[data-c]'); if (c) { this.closeAll(); this.showCard(c.dataset.c); return; } const b = e.target.closest('[data-s]'); if (b) { this.closeAll(); this.meet(b.dataset.i, b.dataset.s); } };
     $('#chart tbody').onclick = async (e) => { const b = e.target.closest('[data-g]'); if (!b) return; const i = +b.dataset.g; this.closeChart(); if (!(this.place && this.place.deep)) await this.goPlace('deep'); if (this.place && this.place.deep) { this.place.goStop(i); this.drawDeep(true); } };
     $('#card .go').onclick = () => this.goTo(this.cardId);
     $('#site').onchange = (e) => this.setSite(e.target.value);
@@ -89,7 +92,7 @@ class App {
     $('#side .list').innerHTML = PLACES.map((p) => `<button data-p="${p.id}" class="pl${p.id === this.placeId ? ' on' : ''}"><span class="ic">${p.icon}</span><span class="tx"><b>${this.L(p.name)}</b><small>${this.L(p.blurb)}</small></span><span class="lk">${p.free ? this.L(UI.free) : this.licensed() ? '' : '🔒'}</span></button>`).join('');
     $('#bVR').textContent = '🥽 ' + this.L(UI.vr); $('#bAR').textContent = '🏠 ' + this.L(UI.ar); $('#bBox').textContent = '📦 ' + this.L(UI.box); $('#bCam').textContent = '📷 ' + this.L(UI.cam);
     $('#snd').textContent = this.sound.on ? '🔊' : '🔇'; $('#snd').title = this.L(UI.sound); $('#help').title = this.L(UI.help);
-    $('#credits').textContent = this.L(UI.credits); $('#dDown').textContent = '▼ ' + this.L(UI.down); $('#dUp').textContent = '▲ ' + this.L(UI.up); $('#dLamp').textContent = '💡 ' + this.L(UI.lamp); $('#dChart').textContent = '📏 ' + this.L(UI.chart); $('#sideChart').textContent = '📏 ' + this.L(UI.chart) + ' · ' + this.L(UI.numbers); if ($('#chart').classList.contains('on')) this.drawChart();
+    $('#credits').textContent = this.L(UI.credits); $('#dDown').textContent = '▼ ' + this.L(UI.down); $('#dUp').textContent = '▲ ' + this.L(UI.up); $('#dLamp').textContent = '💡 ' + this.L(UI.lamp); $('#dChart').textContent = '📏 ' + this.L(UI.chart); $('#sideChart').textContent = '📏 ' + this.L(UI.chart) + ' · ' + this.L(UI.numbers); $('#sideAll').textContent = '📚 ' + this.L(UI.allLife); $('#allBtn').title = this.L(UI.allLife); $('#allBtn').setAttribute('aria-label', this.L(UI.allLife)); if ($('#all').classList.contains('on')) this.drawAll(); if ($('#chart').classList.contains('on')) this.drawChart();
     $('#loading .t').textContent = this.L(UI.loading);
     const pl = PLACES.find((p) => p.id === this.placeId);
     if (pl) {
@@ -119,6 +122,7 @@ class App {
     const ctx = { q: Q, setBio: (v) => this.setBio(v) };
     try {
       this.place = id === 'deep' ? await deep(ctx) : id === 'ar' ? await arRoom(ctx) : await BUILDERS[id](ctx);
+      if (BUILDERS[id]) addLife2(this.place, id, ctx); // the extra shells, corals, seaweeds and animals
     } catch (e) { console.error(e); this.toast('Error: ' + e.message, 8000); this.loadingNow = false; document.body.classList.remove('loading'); return; }
     this.placeId = id; this.scene.add(this.place.group);
     if (id !== 'ar') { this.lastPlace = id; history.replaceState(null, '', '#' + id); }
@@ -187,6 +191,26 @@ class App {
       rows.push(`<tr><td class="d">${s.d.toLocaleString('en-IN')} m</td><td class="p">≈ ${Math.round(1 + s.d / 10).toLocaleString('en-IN')} ${esc(this.L(UI.atm))}<br><small>${tempAt(s.d).toFixed(1)} °C</small></td><td><b>${esc(this.stopName(s))}</b><small>${esc(this.L(s.life || ''))}</small></td><td><button class="g" data-g="${i}">${esc(this.L(UI.goStop))}</button></td></tr>`); });
     $('#chart tbody').innerHTML = rows.join('');
   }
+  // every kind of living thing in the app, by group, with the dive sites where each one can be met
+  openAll() { this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
+  closeAll() { $('#all').classList.remove('on'); }
+  drawAll() {
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const where = {}; for (const [s, ids] of Object.entries(HOME)) for (const i of ids) (where[i] = where[i] || []).push(s);
+    const pl = Object.fromEntries(PLACES.map((p) => [p.id, p])); const living = GROUPS.filter((g) => g.id !== 'thing').reduce((n, g) => n + g.ids.length, 0);
+    $('#allT').textContent = '📚 ' + this.L(UI.allLife); $('#all .big').innerHTML = `<b>${living}</b>${esc(this.L(UI.living))}`;
+    $('#all .body').innerHTML = GROUPS.map((g) => `<div class="grp">${g.icon} ${esc(this.L(g.name))} · ${g.ids.length}</div><div class="items">` + g.ids.filter((i) => LIFE[i]).map((i) => `<div class="it"><button class="n" data-c="${i}">${esc(this.L(LIFE[i].name))}</button>` +
+      (where[i] || []).filter((s) => pl[s]).map((s) => { const t = esc(this.L(UI.meetAt) + ': ' + this.L(pl[s].name)); return `<button class="s" data-i="${i}" data-s="${s}" title="${t}" aria-label="${t}">${pl[s].icon}</button>`; }).join('') + '</div>').join('') + '</div>').join('');
+  }
+  // go to a dive site and swim up to one kind of animal there
+  async meet(id, site) {
+    if (this.placeId !== site) await this.goPlace(site); if (this.placeId !== site || !this.place) return;
+    const a = this.place.animals.find((x) => x.id === id);
+    if (this.place.deep) { let o = a && (a.obj || null), d = null; while (o && d == null) { d = o.userData.d ?? null; o = o.parent; }
+      if (d != null) { let bi = 0; STOPS.forEach((s, i) => { if (Math.abs(s.d - d) < Math.abs(STOPS[bi].d - d)) bi = i; }); this.place.goStop(bi); this.drawDeep(true); } }
+    else if (a && !this.phone.on && !this.xr.on) this.goTo(id);
+    this.showCard(id);
+  }
   // glide to a spot in front of an animal and look at it
   goTo(id) {
     const a = this.place && this.place.animals.find((x) => x.id === id); if (!a) return; const c = this.centre(a, V());
@@ -223,7 +247,7 @@ class App {
     });
     c.addEventListener('pointerup', (e) => { if (!down || down.id !== e.pointerId) return; if (moved < 8) { const h = this.pickAt(e.clientX, e.clientY); if (h) this.showCard(h.id); } down = null; });
     c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.place && this.place.deep) return; const f = this.forward(); this.pos.addScaledVector(f, -Math.sign(e.deltaY) * 0.6); this.clamp(this.pos); }, { passive: false });
-    addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.keys[e.code] = true; this.sound.unlock(); if (e.code === 'Escape') { if ($('#chart').classList.contains('on')) this.closeChart(); else this.closeCard(); } });
+    addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.keys[e.code] = true; this.sound.unlock(); if (e.code === 'Escape') { if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     // the round pad on touch screens
     const pad = $('#joy'), knob = $('#joy i'); let pid = null, cx = 0, cy = 0;
