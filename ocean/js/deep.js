@@ -127,7 +127,7 @@ export async function deep(ctx) {
     P0.moving = Math.abs(diff) > 0.5; bub.visible = P0.moving;
     U.uSurf.value = P0.depth;
     // lamps: on by themselves once it gets dark, unless switched off
-    const want = P0.lampOn && P0.depth > 150 ? 3.6 : 0; P0.lamp += (want - P0.lamp) * Math.min(1, dt * 2); U.uLamp.value = P0.lamp;
+    const want = P0.lampOn && P0.depth > 150 ? 3.6 : 0; P0.lamp += (want - P0.lamp) * Math.min(1, rdt * 2); U.uLamp.value = P0.lamp;
     for (const o of anchored) { const b = o.userData.base; const y = P0.depth - o.userData.d + b.y; o.position.set(b.x, y, b.z); o.visible = Math.abs(y) < 90; }
     for (const t of P0.ticks) t(dt);
     for (const { s, hold } of P0.schools) { if (!hold.visible) continue; const lc = cam.clone(); hold.worldToLocal(lc); s.update(dt, lc); }
