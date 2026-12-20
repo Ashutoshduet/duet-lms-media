@@ -62,7 +62,7 @@ export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ri
   // the ripples use a second, finer repeat: put them in the normal map at the same uv (the sand map repeats the same)
   if (blend) { const b = new Float32Array(p.count); for (let i = 0; i < p.count; i++) b[i] = blend(p.getX(i), p.getZ(i), p.getY(i)); g.setAttribute('blend', new THREE.BufferAttribute(b, 1)); }
   const nm = normal || (ripple ? rippleNormal() : null);
-  const m = new THREE.Mesh(g, uwMat({ map, color: tint, normalMap: nm, normalScale: ripple * 0.9, caus: 1, map2: blend ? map2 : null, normalMap2: normal2, map2Rep }));
+  const m = new THREE.Mesh(g, uwMat({ map, color: tint, normalMap: nm, normalScale: ripple * 0.6, caus: 1, map2: blend ? map2 : null, normalMap2: normal2, map2Rep }));
   m.name = 'seabed'; m.renderOrder = 1;
   return { mesh: m, height };
 }

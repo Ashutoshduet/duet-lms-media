@@ -377,7 +377,7 @@ void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.
 // ----------------------------------------------------------------------------- the looks of the different waters
 // K: light lost per metre going down; C: per metre of sight (absorption + haze); water: the water's own glow.
 export const WATERS = {
-  reef:   { K: [0.10, 0.036, 0.028], C: [0.14, 0.052, 0.045], water: [0.018, 0.19, 0.32], sun: 1.0, caus: 1.0, snow: 0.7 },  // clear tropical reef
+  reef:   { K: [0.12, 0.042, 0.024], C: [0.15, 0.056, 0.040], water: [0.012, 0.20, 0.46], sun: 1.0, caus: 1.0, snow: 0.7 },  // clear tropical reef
   kelp:   { K: [0.26, 0.070, 0.075], C: [0.28, 0.10, 0.11], water: [0.035, 0.20, 0.17], sun: 0.9, caus: 0.8, snow: 1.0 },     // green, plankton-rich
   grass:  { K: [0.22, 0.060, 0.055], C: [0.25, 0.085, 0.08], water: [0.035, 0.22, 0.24], sun: 1.0, caus: 1.0, snow: 1.0 },     // shallow coastal bay
   blue:   { K: [0.24, 0.045, 0.020], C: [0.26, 0.050, 0.034], water: [0.008, 0.12, 0.36], sun: 1.0, caus: 0.5, snow: 0.6 },  // open ocean, deep blue

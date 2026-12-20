@@ -98,7 +98,7 @@ export async function reef(ctx) {
   const bump = bumps(mounds);
   const floor = P0.floor = (x, z) => -8 + fbm(x * 0.035, 0.3, z * 0.035, 3) * 0.9 + bump(x, z);
   P0.add(P.seabed({ size: 220, seg: [90, 130, 170][Qm], height: floor, map: sandTex(), repeat: 34, tint: 0xf2ead8,
-    blend: (x, z) => Math.min(1, Math.max(0, (bump(x, z) - 0.35) * 1.4)), map2: photo('reefrock'), normal2: photo('reefrock', true), map2Rep: 0.5 }).mesh);
+    blend: (x, z) => Math.min(1, Math.max(0, (bump(x, z) - 0.35) * 1.4)), map2: photo('reefrock'), normal2: photo('reefrock', true), map2Rep: 3.2 }).mesh);
   // the reef rock: boulders packed over the mounds (more of them, and smaller, near you)
   const S0 = V(0, -5.2, 6), rl = [];
   for (const [x, z, rad, h] of mounds) { const near = Math.hypot(x - S0.x, z - S0.z) < 22; const n = Math.round(rad * (near ? 2.6 : 1.2));
@@ -113,21 +113,21 @@ export async function reef(ctx) {
   let si = 0; const take = () => spots[(si++) % spots.length];
   const C = (h) => new THREE.Color(h);
   // scanned corals (brain, pencil, branching), many copies each
-  const nBrain = [6, 10, 14][Qm], nFinger = [8, 14, 20][Qm], nPink = [8, 14, 20][Qm];
+  const nBrain = [8, 14, 22][Qm], nFinger = [8, 16, 24][Qm], nPink = [8, 16, 24][Qm];
   const brainTints = [0xd8b880, 0xb8d080, 0xe8a888, 0xa8c878, 0xc8a0d8], fingerTints = [0xffe060, 0xf0b850, 0xd098f0, 0x90e0c0], pinkTints = [0xff90b8, 0xe080ff, 0xffa060, 0xff7070, 0x80c0ff];
   const add = async (name, n, tints, sMin, sMax, o = {}) => { const g = await scanInstances(name, n, () => ({ p: take(), s: sMin + r() * (sMax - sMin), ry: r() * TAU, tint: C(tints[Math.floor(r() * tints.length)]) }), o); P0.add(g); return g; };
   const brainP = add('braincoral_lo', nBrain, brainTints, 0.7, 1.6), fingerP = add('fingercoral_lo', nFinger, fingerTints, 0.9, 1.8), pinkP = add('pinkcoral_lo', nPink, pinkTints, 0.9, 1.9, { motion: 'sway', amp: 0.02 });
   // staghorn thickets
-  const stagTex = tex('stag', () => P.coralTex('#c4a272', '#f6efe0')); const stagMat = uwMat({ map: stagTex, caus: 0.9 });
+  const stagTex = tex('stag', () => P.coralTex('#a8865a', '#efe2c4')); const stagMat = uwMat({ map: stagTex, caus: 0.9 });
   const stagGeos = [1, 2, 3].map((s) => P.staghornGeo(s, 0.9));
   const nStag = [18, 30, 45][Qm]; const stagPos = []; const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
   stagGeos.forEach((g, k) => { const n = Math.ceil(nStag / 3); const im = new THREE.InstancedMesh(g, stagMat, n);
-    for (let i = 0; i < n; i++) { const p = take(); stagPos.push(p); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.8 + r() * 0.9; M.compose(p, Qq, V(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, C([0xffffff, 0xf0d8ff, 0xd8f8e8, 0xffe8c8, 0xc8e0ff][Math.floor(r() * 5)])); }
+    for (let i = 0; i < n; i++) { const p = take(); stagPos.push(p); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.8 + r() * 0.9; M.compose(p, Qq, V(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, C([0xffffff, 0xe8c8f0, 0xd0f0d8, 0xfff0d0, 0xc8d8ff][Math.floor(r() * 5)])); }
     im.computeBoundingSphere(); P0.add(im); });
   P0.animal('staghorn', new THREE.Object3D().translateX(stagPos[0].x).translateY(stagPos[0].y).translateZ(stagPos[0].z), 0.7);
   // table corals
   const tabMat = uwMat({ map: tex('table', () => P.tableTex()), caus: 1, side: THREE.DoubleSide }); const tabGeo = P.tableCoralGeo(1, 3);
-  const nTab = [5, 8, 11][Qm]; const tabIm = new THREE.InstancedMesh(tabGeo, tabMat, nTab); const tabPos = [];
+  const nTab = [0, 0, 0][Qm] || 1; const tabIm = new THREE.InstancedMesh(tabGeo, tabMat, nTab); const tabPos = [];
   for (let i = 0; i < nTab; i++) { const p = take(); tabPos.push(p); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.45 + r() * 0.45; M.compose(p, Qq, V(s, s, s)); tabIm.setMatrixAt(i, M); tabIm.setColorAt(i, C([0xe8d8c0, 0xd8c8b0, 0xf0d8c8][i % 3])); }
   tabIm.computeBoundingSphere(); P0.add(tabIm);
   const tabRef = new THREE.Object3D(); tabRef.position.copy(tabPos[0]).add(V(0, 0.5, 0)); P0.add(tabRef); P0.animal('tablecoral', tabRef, 0.9);
@@ -181,7 +181,7 @@ export async function kelp(ctx) {
   const bump = bumps(boulders);
   const floor = P0.floor = (x, z) => -13 + fbm(x * 0.05, 1.1, z * 0.05, 3) * 1.8 + bump(x, z) * 0.6;
   P0.add(P.seabed({ size: 200, seg: [80, 110, 140][Qm], height: floor, map: sandTex(), repeat: 30, tint: 0xa8a090, ripple: 0.6,
-    blend: (x, z) => Math.min(1, Math.max(0, bump(x, z) * 0.6 - 0.2 + fbm(x * 0.2, 4, z * 0.2, 2))), map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 0.6 }).mesh);
+    blend: (x, z) => Math.min(1, Math.max(0, bump(x, z) * 0.6 - 0.2 + fbm(x * 0.2, 4, z * 0.2, 2))), map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 2.6 }).mesh);
   const rl = []; for (const [x, z, rad, h] of boulders) { const n = 2 + Math.round(rad); for (let k = 0; k < n; k++) { const a = r() * TAU, d = r() * rad * 0.7, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, s = 0.7 + r() * 1.6; rl.push([px, floor(px, pz) - s * 0.3, pz, s, r() * TAU, 0.6 + r() * 0.4]); } }
   rocks(P0, rl, 'grey', 5, Qm > 0 ? 3 : 2, [0xffffff, 0xd8e0c8, 0xe8d8c8]);
   // the forest: tall kelp from holdfasts on the rocks up to the surface

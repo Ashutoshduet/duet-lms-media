@@ -30,7 +30,7 @@ class App {
     this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 600);
     this.player = new THREE.Group(); this.player.add(this.camera); this.scene.add(this.player);
     // daylight from above and the dim glow from below; the water code takes away what depth and distance take away
-    this.hemi = new THREE.HemisphereLight(0xd8f0ff, 0x52605a, 2.7); this.sun = new THREE.DirectionalLight(0xfff8ea, 2.6); this.sun.position.set(-0.25, 1, -0.15);
+    this.hemi = new THREE.HemisphereLight(0xc8ecff, 0x4a5a5a, 2.5); this.sun = new THREE.DirectionalLight(0xfff8ea, 2.6); this.sun.position.set(-0.25, 1, -0.15);
     this.scene.add(this.hemi, this.sun);
     this.dome = makeDome(); this.snow = makeSnow(PHONE ? 1400 : 2600); this.rays = makeGodRays(Q ? 16 : 10);
     this.scene.add(this.dome, this.snow, this.rays);
