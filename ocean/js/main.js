@@ -129,7 +129,7 @@ class App {
     setWater(WATERS[this.place.water] || WATERS.reef); U.uSurf.value = this.place.surf ?? 0; U.uLamp.value = 0; this.setBio(0);
     const s = this.place.start; this.pos.copy(s.p); this.yaw = s.yaw; this.pitch = s.pitch; this.vel.set(0, 0, 0);
     const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow);
-    this.rays.visible = !deepNow && id !== 'ar'; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on));
+    this.rays.visible = !deepNow && id !== 'ar' && !this.place.noRays; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on));
     this.sound.mode(id);
     if (this.xr.on) this.xrPlace();
     this.drawUI();
@@ -228,6 +228,7 @@ class App {
     const light = 100 * Math.exp(-0.035 * d); $('#dLight').textContent = `☀ ${this.L(UI.light)}: ${light < 1e-3 ? this.L(UI.noSun) : (light < 1 ? light.toFixed(3) : light.toFixed(0)) + '%'}`;
     $('#dPress').textContent = `⬇ ${this.L(UI.pressure)}: ≈ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}`;
     $('#dTemp').textContent = `🌡 ${this.L(UI.temp)}: ${tempAt(d).toFixed(1)} °C`;
+    { const cut = [10, 40, 100, 150, 1000]; $('#dCol .lab').textContent = '🎨 ' + this.L(UI.colours) + ':'; $('#dCol').querySelectorAll('i').forEach((el, i) => el.classList.toggle('gone', d > cut[i])); } // which colours of sunlight still reach this depth
     const st = STOPS[p.stop]; $('#dStop').textContent = this.L(st.name); $('#dText').textContent = this.L(st.text);
     $('#dLamp').classList.toggle('on', p.lampOn);
     for (const b of document.querySelectorAll('#stops button')) b.classList.toggle('on', +b.dataset.s === p.stop);
