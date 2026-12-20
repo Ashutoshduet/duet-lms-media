@@ -57,6 +57,7 @@ export async function tidepool(ctx) {
   // the camera stays in the water and at least 35 cm from the rock
   const tmp = V(0, 0, 0);
   // the gap between p and the nearest rock surface (negative = inside a rock); for tests
+  P0.rocks = boulders; P0.hitRock = hitRock;
   P0.rockGap = (p) => { let g = 1e9; for (const b of boulders) { if (Math.hypot(p.x - b.x, p.z - b.z) > b.s * 2) continue; tmp.copy(p).sub(b.c); const d = tmp.length(); const h = hitRock(b, tmp.multiplyScalar(1 / Math.max(1e-3, d))); if (h) g = Math.min(g, d - h.R); } return g; };
   // pushed sideways at its own height, so the depth limits applied after this cannot put it back inside
   const o = V(0, 0, 0);
