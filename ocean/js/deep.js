@@ -201,11 +201,11 @@ export async function deep(ctx) {
       const an = new THREE.CylinderGeometry(0.003, 0.002, S * 0.5, 4); an.rotateZ(-1.2); an.rotateY(sd * 0.5); an.translate(S * 0.62, S * 0.06, sd * S * 0.12); parts.push(an); }
     const isoTex = P.canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#b4a8ae'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(60,50,56,0.6)'; x.lineWidth = 3; for (let k = 1; k < 9; k++) { x.beginPath(); x.moveTo(W * k / 9, 0); x.lineTo(W * k / 9, H); x.stroke(); } });
     const iso = creature(T.merge(parts), { map: isoTex, motion: 'swim', amp: 0.01, rate: 0.3, caus: 0 });
-    iso.position.set(0.5, ledge.userData.h(0.5, 16), 16); ledge.add(iso); P0.ticks.push(wander(iso, { box: [-1.5, 1.5, -1, -0.99, 15, 17.5], speed: 0.05, floor: ledge.userData.h, above: 0.0, seed: 607, turn: 0.3 })); P0.animal('isopod', iso, 0.25, 0.04); }
+    iso.position.set(0.5, ledge.userData.h(0.5, 16), 16); ledge.add(iso); { const t = wander(iso, { box: [-1.5, 1.5, -1, -0.99, 14.5, 16.5], speed: 0.05, floor: ledge.userData.h, above: 0.0, seed: 607, turn: 0.3 }); P0.ticks.push((dt) => { t(dt); iso.position.y = ledge.userData.h(iso.position.x, iso.position.z); iso.rotation.z = 0; }); } P0.animal('isopod', iso, 0.25, 0.04); }
   { const be = creature(P.fishGeo('slim', 0.15), { color: 0x6a5040, motion: 'swim', amp: 0.05, rate: 0.5, caus: 0 });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10), uwMat({ color: 0xd8f4ff, transparent: true, opacity: 0.3, depthWrite: false, emissive: 0x0a1418, caus: 0 })); dome.scale.set(1.5, 1, 0.9); dome.position.set(0.045, 0.017, 0); be.add(dome);
     for (const sd of [-1, 1]) { const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.016, 10), new THREE.MeshBasicMaterial({ color: 0x5aff8a })); eye.position.set(0.045, 0.02, sd * 0.006); be.add(eye); }
-    const bh = new THREE.Group(); bh.add(be); at(bh, 698.5, 1.4, 0, -2.2); const ph = r() * 9;
+    const bh = new THREE.Group(); bh.add(be); at(bh, 700.3, 1.4, 0, -2.2); const ph = r() * 9;
     P0.ticks.push((dt) => { be.tick(dt); const t = U.uTime.value + ph; be.position.set(Math.sin(t * 0.08) * 0.2, Math.sin(t * 0.4) * 0.05, 0); be.rotation.y = Math.sin(t * 0.08) * 0.6 + 1.2; });
     P0.animal('barreleye', be, 0.12, 0.02); }
   { const L = 0.8; const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(V(-L * t, Math.sin(t * 5) * 0.03, Math.sin(t * 7 + 1) * 0.06)); }

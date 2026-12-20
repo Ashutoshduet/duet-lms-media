@@ -6,6 +6,7 @@ import { uwMat } from './water.js';
 import { scan } from './models.js';
 import * as P from './proc.js';
 import { base, school, keep, cruise, wander, creature } from './places.js';
+const crawl = (obj, o) => { const t = wander(obj, o); return (dt) => { t(dt); obj.position.y = o.floor(obj.position.x, obj.position.z) + (o.above ?? 0); obj.rotation.z = 0; }; }; // walkers on the floor: no nose-diving
 import { merge } from './things.js';
 
 const { TAU, rng, fbm, canvasTex, loftBody, finGeo, FV0 } = P;
@@ -81,7 +82,8 @@ export async function mangrove(ctx) {
   P0.finds = ['mangrove', 'breathingroots', 'mudskipper', 'archerfish', 'mullet', 'fiddler', 'horseshoe', 'mudcrab', 'crocodile'];
   // a channel 2.3 m deep between mud banks: the bank ahead comes up out of the water at z ≈ −10.5, the side banks near x = ±12
   const floor = P0.floor = (x, z) => -2.3 + fbm(x * 0.12, 4.1, z * 0.12, 3) * 0.22 + 2.6 * sstep(7, 11.5, -z) + 2.4 * sstep(9, 15, Math.abs(x));
-  P0.keepIn = (p) => { if (p.z < -9.2) p.z = -9.2; if (Math.abs(p.x) > 11.5) p.x = Math.sign(p.x) * 11.5; }; // stay in the water
+  P0.keepIn = (p) => { if (p.z < -9.2) p.z = -9.2; if (Math.abs(p.x) > 11.5) p.x = Math.sign(p.x) * 11.5; // stay in the water: back off wherever the mud comes up too far (the corners too)
+    for (let i = 0; i < 30 && floor(p.x, p.z) > -0.95; i++) { p.x *= 0.92; p.z += (2 - p.z) * 0.08; } };
   const bark = tex('bark', barkTex);
   // ---- red mangrove trees: trunks rising out of the water, prop roots arching down into the mud
   const rootGeo = [], trunkGeo = [], trees = [];
@@ -130,7 +132,7 @@ export async function mangrove(ctx) {
       hop += dt / 0.35; const t = Math.min(1, hop); const x1 = x0 + Math.cos(a) * 0.22 * t, z1 = z0 - Math.sin(a) * 0.22 * t; m.position.set(x1, floor(x1, z1) + Math.sin(t * Math.PI) * 0.1, z1); if (hop >= 1) { hop = -1; wait = 2 + r() * 6; } }); }
   // fiddler crabs on the wet mud just out of the water, waving their one big claw
   const fb = uwMat({ color: 0x4e5866, caus: 0.3 }), fc = uwMat({ color: 0xe8702a, caus: 0.3, emissive: 0x2a0c00 });
-  for (let i = 0; i < [4, 6, 8][Qm]; i++) { const big = i % 2 ? 1 : -1; const f = fiddler(fb, fc, big); const x = -4.5 + i * 1.3 + (r() - 0.5) * 0.6; let z = edgeZ(x) + 0.15 + r() * 0.35; f.position.set(x, floor(x, z) + 0.012, z); f.rotation.y = -Math.PI / 2 + (r() - 0.5) * 1.2; P0.add(f); P0.animal('fiddler', f, 0.12, 0.02);
+  for (let i = 0; i < [4, 6, 8][Qm]; i++) { const big = i % 2 ? 1 : -1; const f = fiddler(fb, fc, big); const x = -4.5 + i * 1.3 + (r() - 0.5) * 0.6; let z = edgeZ(x) + 0.05 + r() * 0.2; f.position.set(x, floor(x, z) + 0.012, z); f.rotation.y = -Math.PI / 2 + (r() - 0.5) * 1.2; P0.add(f); P0.animal('fiddler', f, 0.12, 0.02);
     const ph = r() * 10; P0.ticks.push(() => { const t = performance.now() / 1000 + ph; const w = Math.max(0, Math.sin(t * 1.6)); f.userData.arm.rotation.z = w * 0.9; f.userData.arm.rotation.x = big * w * 0.2; }); }
   // archerfish just under the surface; every few seconds one shoots a jet of water at an insect above
   const afTex = tex('archer', () => bodyTex(256, 64, (x, W, H, Y) => { const g = x.createLinearGradient(0, Y(1), 0, Y(0)); g.addColorStop(0, '#d8dcd2'); g.addColorStop(0.5, '#9aa294'); g.addColorStop(1, '#d8dcd2'); x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -145,9 +147,9 @@ export async function mangrove(ctx) {
   school(P0, 'mullet', { geo: P.fishGeo('slim', 0.12), map: tex('mullet', () => P.fishTex('sardine')), n: [30, 45, 70][Qm], centre: V(-2, -1.3, -3), path: (t) => V(Math.sin(t * 0.09) * 3, Math.sin(t * 0.3) * 0.25, Math.cos(t * 0.07) * 2), shape: [1.8, 0.4, 1.2], speed: 0.4, avoid: 1.2, len: 0.12, size: [0.8, 1.3] });
   // a horseshoe crab and a mud crab working over the mud
   const hc = creature(horseshoeGeo(0.32), { map: tex('hshoe', () => canvasTex(128, 128, (x, W, H) => { const g = x.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, W * 0.6); g.addColorStop(0, '#7a6440'); g.addColorStop(1, '#3e3020'); x.fillStyle = g; x.fillRect(0, 0, W, H); })), motion: 'swim', amp: 0.01, rate: 0.2 });
-  P0.add(hc); P0.ticks.push(wander(hc, { box: [-2, 3, -2.3, -2.29, -4, 1], speed: 0.05, floor, above: 0.01, seed: 151, turn: 0.3 })); P0.animal('horseshoe', hc, 0.25, 0.04);
+  P0.add(hc); P0.ticks.push(crawl(hc, { box: [-2, 3, -2.3, -2.29, -4, 1], speed: 0.05, floor, above: 0.01, seed: 151, turn: 0.3 })); P0.animal('horseshoe', hc, 0.25, 0.04);
   const mc = scan('crab', { face: [1, -0.3], k: 1.2, onLoad: (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(0x6a7a52)); }) });
-  P0.add(mc); P0.ticks.push(wander(mc, { box: [2, 5, -2.3, -2.29, -7, -3], speed: 0.06, floor, above: 0.0, seed: 152, turn: 0.4 })); P0.animal('mudcrab', mc, 0.22, 0.05);
+  P0.add(mc); P0.ticks.push(crawl(mc, { box: [2, 5, -2.3, -2.29, -7, -3], speed: 0.06, floor, above: 0.0, seed: 152, turn: 0.4 })); P0.animal('mudcrab', mc, 0.22, 0.05);
   // a saltwater crocodile cruising the channel with only its eyes, nostrils and back at the surface
   const cr = creature(crocGeo(4.2), { map: tex('croc', crocTex), motion: 'swim', amp: 0.1, k: 2, rate: 0.35 }); P0.add(cr);
   P0.ticks.push(cruise(cr, { c: V(0.5, -0.2, -3.5), rx: 7, rz: 3.8, speed: 0.45, bob: 0.03, a0: 2.2 })); P0.animal('crocodile', cr, 1.6, 0);

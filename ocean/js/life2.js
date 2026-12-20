@@ -118,7 +118,7 @@ export function make(id) {
     case 'butterfly': return F('tang', 0.18, 'butterfly');
     case 'angel': return F('tang', 0.3, 'angel', { amp: 0.1 });
     case 'trigger': return F('deep', 0.3, 'trigger');
-    case 'idol': { F('tang', 0.2, 'idol'); const fin = new THREE.Mesh(finGeo([[-0.02, 0.05], [-0.12, 0.2], [-0.03, 0.06]]), g.userData.mats[0]); g.add(fin); return g; }
+    case 'idol': { F('tang', 0.2, 'idol'); const fin = new THREE.Mesh(memo('idolfin', () => finGeo([[-0.02, 0.05], [-0.12, 0.2], [-0.03, 0.06]])), g.userData.mats[0]); g.add(fin); return g; }
     case 'wrasse': return F('slim', 0.1, 'wrasse', { amp: 0.2, rate: 2.4 });
     case 'boxfish': { F('round', 0.2, 'boxfish', { amp: 0.06 }); g.children[0].scale.set(1, 1, 1.25); return g; }
     case 'mandarin': return F('round', 0.07, 'mandarin', { amp: 0.2 });

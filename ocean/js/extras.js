@@ -49,7 +49,8 @@ export function addLife2(P0, site, ctx) {
     if (mode === 'swim') { const [cx, cz] = near(3, 10, 5); const gy = ground(cx, cz); for (let i = 0; i < n; i++) { const g = make(id); if (!g) break;
       P0.ticks.push(wander(g, { box: [cx - 3, cx + 3, gy + o.a, gy + o.b, cz - 3, cz + 3], speed: o.speed ?? 0.25, floor: ground, above: o.a, seed: 300 + i + id.length * 7, turn: 0.6 })); add(id, g); } continue; }
     if (mode === 'crawl') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [cx, cz] = near(2, 9, 5); const gy = ground(cx, cz) + (o.lift ?? 0.02);
-      P0.ticks.push(wander(g, { box: [cx - 2.5, cx + 2.5, gy, gy + 0.01, cz - 2.5, cz + 2.5], speed: o.speed ?? 0.05, floor: ground, above: o.lift ?? 0.02, seed: 500 + i + id.length * 11, turn: 0.4 })); add(id, g); } continue; }
+      const t = wander(g, { box: [cx - 2.5, cx + 2.5, gy, gy + 0.01, cz - 2.5, cz + 2.5], speed: o.speed ?? 0.05, floor: ground, above: o.lift ?? 0.02, seed: 500 + i + id.length * 11, turn: 0.4 });
+      P0.ticks.push((dt) => { t(dt); g.position.y = ground(g.position.x, g.position.z) + (o.lift ?? 0.02); g.rotation.z = 0; }); add(id, g); } continue; }
     for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [x, z] = near(1.5, 10, 6, (g.userData.r ?? 0.3) * 0.8); g.position.set(x, ground(x, z) + (o.lift ?? 0), z); g.rotation.y = r() * TAU; if (id === 'featherstar' || id === 'treeworm') g.rotation.x = (r() - 0.5) * 0.3; P0.ticks.push(g.tick); add(id, g); }
   }
   for (const id of FIND[site] || []) if (!P0.finds.includes(id)) P0.finds.push(id);

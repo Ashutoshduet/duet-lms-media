@@ -180,8 +180,8 @@ class App {
   closeCard() { $('#card').classList.remove('on'); this.cardId = null; }
   stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '').replace(/,\s*[\d,.]+\s*(m|मी|मीटर)$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
   // the ocean in numbers and what lives at each depth, with the pressure there
-  openChart() { this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
-  closeChart() { $('#chart').classList.remove('on'); }
+  openChart() { this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
+  closeChart() { $('#chart').classList.remove('on'); const f = this._chartFrom; this._chartFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawChart() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     $('#numT').textContent = this.L(UI.numbers); $('#chartT').textContent = this.L(UI.chartT); $('#cD').textContent = this.L(UI.colDepth); $('#cP').textContent = this.L(UI.colPress); $('#cL').textContent = this.L(UI.colLife);
