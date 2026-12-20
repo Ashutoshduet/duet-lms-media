@@ -62,8 +62,10 @@ export async function tidepool(ctx) {
   // pushed sideways at its own height, so the depth limits applied after this cannot put it back inside
   const o = V(0, 0, 0);
   P0.keepIn = (p) => { const bd = P0.bounds; p.y = Math.min(bd.top, Math.max(bd.bottom, p.y, sand(p.x, p.z) + 0.6));
-    for (let pass = 0; pass < 2; pass++) for (const b of boulders) { if (p.y > b.top + 0.4) continue; tmp.set(p.x - b.x, 0, p.z - b.z); const d = tmp.length(); if (d > b.s * 2 || d < 1e-3) continue; tmp.multiplyScalar(1 / d); o.set(b.x, p.y, b.z);
-      const h = hitRock(b, tmp, o); if (h && d < h.R + 0.35) { p.x = b.x + tmp.x * (h.R + 0.35); p.z = b.z + tmp.z * (h.R + 0.35); } } };
+    for (let pass = 0; pass < 4; pass++) for (const b of boulders) { if (p.y > b.top + 0.4) continue; tmp.set(p.x - b.x, 0, p.z - b.z); const d = tmp.length(); if (d > b.s * 2 || d < 1e-3) continue; tmp.multiplyScalar(1 / d); o.set(b.x, p.y, b.z);
+      const h = hitRock(b, tmp, o); if (h && d < h.R + 0.35) { p.x = b.x + tmp.x * (h.R + 0.35); p.z = b.z + tmp.z * (h.R + 0.35); } }
+    // where rocks touch, pushing out of one can put it into the next: then it moves towards the open sand in the middle
+    for (let t = 0; t < 40 && P0.rockGap(p) < 0.1; t++) { p.x += (0 - p.x) * 0.12; p.z += (2 - p.z) * 0.12; } };
   const rockMat = uwMat({ map: photo('reefrock'), tri: 1.6, caus: 1.0, color: 0xcfc4b0, vertexColors: true });
   for (const b of boulders) { const m = new THREE.Mesh(b.geo, rockMat); m.matrixAutoUpdate = false; m.matrix.copy(b.m); P0.add(m); }
   // a point on a boulder's surface between two heights, with the rock's normal there
