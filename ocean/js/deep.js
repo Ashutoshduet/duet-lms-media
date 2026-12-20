@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { U, uwMat, makeBubbles } from './water.js';
 import { scan } from './models.js';
 import { School } from './school.js';
-import { creature, photo, cruise } from './places.js';
+import { creature, photo, cruise, wander } from './places.js';
 import * as T from './things.js';
 import * as L2 from './life2.js';
 import { STOPS } from './content.js';
@@ -18,7 +18,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export async function deep(ctx) {
   const Qm = ctx.q, r = rng(71);
   const group = new THREE.Group(); group.name = 'place-deep';
-  const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'nautilus', 'sanjose', 'vampire', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod'] };
+  const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'nautilus', 'combjelly', 'sanjose', 'isopod', 'vampire', 'barreleye', 'gulper', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod'] };
   P0.depth = 2; P0.target = 2; P0.stop = 0; P0.lamp = 0; P0.lampOn = true;
   P0.start = { p: V(0, 0, 0), yaw: 0, pitch: -0.18 }; P0.bounds = { r: 3, top: 1.5, bottom: -1.5 };
   P0.floor = () => -1e5;
@@ -184,6 +184,37 @@ export async function deep(ctx) {
     P0.ticks.push(() => { const t = U.uTime.value + ph; vs.position.set(Math.sin(t * 0.2) * 0.3, Math.sin(t * 0.7) * 0.15, 0); vs.rotation.set(Math.sin(t * 0.5) * 0.25, t * 0.15, Math.sin(t * 0.4) * 0.2); });
     P0.animal('vampire', vs, 0.25, 0.05);
   }
+
+  // --- more of the twilight and midnight zones: a comb jelly (503 m), a giant isopod on the treasure ledge (600 m),
+  // a barreleye with its see-through head (698 m) and a gulper eel with a glowing tail tip (1,000 m)
+  { const cj = new THREE.Group(); const body = new THREE.Mesh(new THREE.SphereGeometry(0.06, 18, 12), uwMat({ color: 0xcfe8ff, transparent: true, opacity: 0.25, depthWrite: false, emissive: 0x0a1820, caus: 0 }));
+    body.scale.set(1, 1.45, 1); cj.add(body);
+    const rb = P.canvasTex(64, 8, (x, W, H) => { const g = x.createLinearGradient(0, 0, W, 0); ['#ff4040', '#ffd040', '#40ff80', '#40c0ff', '#a040ff', '#ff4040'].forEach((c, i) => g.addColorStop(i / 5, c)); x.fillStyle = g; x.fillRect(0, 0, W, H); }); rb.wrapS = THREE.RepeatWrapping;
+    const combM = new THREE.MeshBasicMaterial({ map: rb, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; const pts = []; for (let i = 0; i <= 12; i++) { const t = -0.75 + i / 12 * 1.5; pts.push(V(Math.cos(a) * 0.062 * Math.cos(t), 0.087 * Math.sin(t), Math.sin(a) * 0.062 * Math.cos(t))); }
+      const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0035, 4); cj.add(new THREE.Mesh(tg, combM)); }
+    const cjh = new THREE.Group(); cjh.add(cj); at(cjh, 503.5, 1.1, 0, -2.6); const ph = r() * 9;
+    P0.ticks.push((dt) => { rb.offset.x -= dt * 1.6; const t = U.uTime.value + ph; cj.position.set(Math.sin(t * 0.13) * 0.25, Math.sin(t * 0.31) * 0.12, 0); cj.rotation.set(Math.sin(t * 0.2) * 0.3, t * 0.1, 0); });
+    P0.animal('combjelly', cj, 0.15); }
+  { const S = 0.34; const shell = new THREE.SphereGeometry(S * 0.5, 22, 12, 0, TAU, 0, Math.PI / 2); shell.scale(1, 0.42, 0.62); const parts = [shell];
+    for (const sd of [-1, 1]) { for (let k = 0; k < 7; k++) { const l = new THREE.CylinderGeometry(0.004, 0.003, S * 0.22, 4); l.rotateX(sd * 1.0); l.translate((k - 3) * S * 0.11, -S * 0.01, sd * S * 0.3); parts.push(l); }
+      const an = new THREE.CylinderGeometry(0.003, 0.002, S * 0.5, 4); an.rotateZ(-1.2); an.rotateY(sd * 0.5); an.translate(S * 0.62, S * 0.06, sd * S * 0.12); parts.push(an); }
+    const isoTex = P.canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#b4a8ae'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(60,50,56,0.6)'; x.lineWidth = 3; for (let k = 1; k < 9; k++) { x.beginPath(); x.moveTo(W * k / 9, 0); x.lineTo(W * k / 9, H); x.stroke(); } });
+    const iso = creature(T.merge(parts), { map: isoTex, motion: 'swim', amp: 0.01, rate: 0.3, caus: 0 });
+    iso.position.set(4, ledge.userData.h(4, 9), 9); ledge.add(iso); P0.ticks.push(wander(iso, { box: [2, 6, -1, -0.99, 7, 11], speed: 0.05, floor: ledge.userData.h, above: 0.0, seed: 607, turn: 0.3 })); P0.animal('isopod', iso, 0.25, 0.04); }
+  { const be = creature(P.fishGeo('slim', 0.15), { color: 0x6a5040, motion: 'swim', amp: 0.05, rate: 0.5, caus: 0 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10), uwMat({ color: 0xd8f4ff, transparent: true, opacity: 0.3, depthWrite: false, emissive: 0x0a1418, caus: 0 })); dome.scale.set(1.5, 1, 0.9); dome.position.set(0.045, 0.017, 0); be.add(dome);
+    for (const sd of [-1, 1]) { const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.016, 10), new THREE.MeshBasicMaterial({ color: 0x5aff8a })); eye.position.set(0.045, 0.02, sd * 0.006); be.add(eye); }
+    const bh = new THREE.Group(); bh.add(be); at(bh, 698.5, 1.4, 0, -2.2); const ph = r() * 9;
+    P0.ticks.push((dt) => { be.tick(dt); const t = U.uTime.value + ph; be.position.set(Math.sin(t * 0.08) * 0.2, Math.sin(t * 0.4) * 0.05, 0); be.rotation.y = Math.sin(t * 0.08) * 0.6 + 1.2; });
+    P0.animal('barreleye', be, 0.12, 0.02); }
+  { const L = 0.8; const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(V(-L * t, Math.sin(t * 5) * 0.03, Math.sin(t * 7 + 1) * 0.06)); }
+    const body = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.012, 6); { const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const x = -p.getX(i) / L; const k = Math.max(0.15, 1 - x); p.setY(i, pts[0].y + (p.getY(i) - pts[0].y) * k); } }
+    const mouth = new THREE.SphereGeometry(0.06, 16, 10, 0, TAU, 0, Math.PI * 0.85); mouth.scale(1.6, 0.9, 0.7); mouth.rotateZ(-Math.PI / 2); mouth.translate(0.07, 0, 0);
+    const gu = creature(T.merge([body, mouth]), { color: 0x1a1416, motion: 'swim', amp: 0.18, k: 6, rate: 0.35, caus: 0, side: THREE.DoubleSide }); const tip = glowSprite(0xff5aa0, 0.06); tip.position.copy(pts[20]); gu.add(tip);
+    const gh = new THREE.Group(); gh.add(gu); at(gh, 1000.6, -1.3, 0, -2.8); const ph = r() * 9;
+    P0.ticks.push((dt) => { gu.tick(dt); const t = U.uTime.value + ph; const a = t * 0.08; gu.position.set(Math.cos(a) * 0.8, Math.sin(t * 0.3) * 0.12, Math.sin(a) * 0.5); gu.rotation.y = Math.atan2(-Math.cos(a) * 0.5, -Math.sin(a) * 0.8); tip.material.opacity = 0.6 + 0.4 * Math.sin(t * 2.3); });
+    P0.animal('gulper', gu, 0.4, 0); }
   // --- 2,250 m: a sperm whale hunting in the dark; 2,992 m: two Cuvier's beaked whales
   const swHold = new THREE.Group(); at(swHold, 2250, 0, 0, 0); const sw = creature(P.deepWhaleGeo('sperm', 13), { map: P.deepWhaleTex('sperm'), motion: 'swim', amp: 0.04, rate: 0.2, caus: 0 }); swHold.add(sw);
   P0.ticks.push(cruise(sw, { c: V(0, 0.3, -7), rx: 10, rz: 3.5, speed: 1.1, bob: 0.6, a0: 1.6, roll: 0.1 })); P0.animal('spermwhale', sw, 4);
