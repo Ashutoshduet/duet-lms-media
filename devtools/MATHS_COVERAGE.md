@@ -72,7 +72,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 7 | P2 1 Geometric Twins | w7_twin_triangles | |
 | 7 | P2 2 Operations with Integers | w7_integer_frog | |
 | 7 | P2 3 Finding Common Ground | w7_frog_lcm | |
-| 7 | P2 4 Another Peek Beyond the Point | w7_decimal_area | |
+| 7 | P2 4 Another Peek Beyond the Point | w7_decimal_area, m7_juice_glasses | |
 | 7 | P2 5 Connecting the Dots | w7_rain_week | |
 | 7 | P2 6 Constructions and Tilings | w7_tiling | |
 | 7 | P2 7 Finding the Unknown | w7_balance_unknown | |
@@ -111,7 +111,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 10 | 5 Arithmetic Progressions | w10_ap_logs | |
 | 10 | 6 Triangles | w10_bpt, m10_bulb_shadow | |
 | 10 | 7 Coordinate Geometry | w10_distance | |
-| 10 | 8 Introduction to Trigonometry | w10_ladder_trig | |
+| 10 | 8 Introduction to Trigonometry | w10_ladder_trig, m10_trig_triangles | |
 | 10 | 9 Some Applications of Trigonometry | w10_flagpole | |
 | 10 | 10 Circles | w10_tangents, m10_tangent_wire | |
 | 10 | 11 Areas Related to Circles | w10_roti_area, w10_circle_rings | |
