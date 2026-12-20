@@ -19,7 +19,7 @@ export async function deep(ctx) {
   const group = new THREE.Group(); group.name = 'place-deep';
   const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'sanjose', 'vampire', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod'] };
   P0.depth = 2; P0.target = 2; P0.stop = 0; P0.lamp = 0; P0.lampOn = true;
-  P0.start = { p: V(0, 0, 0), yaw: 0, pitch: -0.05 }; P0.bounds = { r: 3, top: 1.5, bottom: -1.5 };
+  P0.start = { p: V(0, 0, 0), yaw: 0, pitch: -0.18 }; P0.bounds = { r: 3, top: 1.5, bottom: -1.5 };
   P0.floor = () => -1e5;
   // things anchored at a depth: { obj, d } → obj.position.y = uSurf − d + its own offset
   const anchored = []; const at = (obj, d, x, y, z) => { obj.userData.base = V(x, y, z); obj.userData.d = d; anchored.push(obj); group.add(obj); return obj; };

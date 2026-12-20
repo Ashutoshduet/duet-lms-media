@@ -48,7 +48,7 @@ export function porcelainTex() {
 function boneTex() {
   return canvasTex(256, 128, (x, W, H) => {
     x.fillStyle = '#d8d0bc'; x.fillRect(0, 0, W, H); const r = rng(8);
-    for (let i = 0; i < 260; i++) { x.fillStyle = r() < 0.55 ? `rgba(${170 + r() * 50},${50 + r() * 30},${40 + r() * 20},${0.35 + r() * 0.4})` : `rgba(250,250,245,${0.3 + r() * 0.4})`; x.beginPath(); x.arc(r() * W, r() * H, 1 + r() * 4, 0, TAU); x.fill(); }
+    for (let i = 0; i < 220; i++) { x.fillStyle = r() < 0.35 ? `rgba(${160 + r() * 40},${70 + r() * 30},${50 + r() * 20},${0.2 + r() * 0.3})` : r() < 0.5 ? `rgba(120,110,90,${0.2 + r() * 0.3})` : `rgba(250,250,245,${0.3 + r() * 0.4})`; x.beginPath(); x.arc(r() * W, r() * H, 1 + r() * 4, 0, TAU); x.fill(); }
   }, { repeat: [1, 1] });
 }
 
@@ -228,7 +228,7 @@ export function whaleSkeleton(L = 16, seed = 3) {
     const pts = fallen ? [V(p.x, 0.08, p.z + sd * 0.3), V(p.x + 0.3, 0.06, p.z + sd * span * 0.9), V(p.x + 0.5, 0.05, p.z + sd * span * 1.6)] : [V(p.x, p.y, p.z + sd * 0.15), V(p.x + 0.15, p.y + 0.35, p.z + sd * span * 0.7), V(p.x + 0.3, 0.2, p.z + sd * span * 1.15), V(p.x + 0.35, -0.1, p.z + sd * span * 1.25)];
     parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.06, 5, false)); } }
   // the skull: long and flat, with the two jawbones spread on the mud
-  const sk = new THREE.SphereGeometry(1, 14, 10); sk.scale(L * 0.17, 0.45, 1.0); sk.translate(L * 0.3, 0.3, 0); parts.push(sk);
+  const sk = new THREE.SphereGeometry(1, 16, 10); sk.scale(L * 0.13, 0.32, 0.75); sk.translate(L * 0.3, 0.18, 0); parts.push(sk); const rost = new THREE.ConeGeometry(0.45, L * 0.18, 10); rost.rotateZ(-Math.PI / 2); rost.scale(1, 0.5, 1); rost.translate(L * 0.47, 0.15, 0); parts.push(rost);
   for (const sd of [-1, 1]) { const pts = [V(L * 0.18, 0.15, sd * 0.7), V(L * 0.32, 0.12, sd * 1.25), V(L * 0.46, 0.1, sd * 0.9)]; parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.13, 6, false)); }
   for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) parts.push(place(new THREE.CylinderGeometry(0.06, 0.07, 0.6 - k * 0.1, 6), V(L * 0.08 + k * 0.5, 0.05, sd * (1.6 + k * 0.25)), [Math.PI / 2, 0.3 * sd, 0])); // flipper bones
   const bt = boneTex(); bt.wrapS = bt.wrapT = THREE.RepeatWrapping;
