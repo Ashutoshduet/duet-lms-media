@@ -414,7 +414,7 @@ export const WATERS = {
   deep:  { K: [0.20, 0.04, 0.012], C: [0.11, 0.085, 0.075], water: '#0a5b8e', up: '#3c9fd0', down: '#021c38', refD: 0, sun: 1.0, caus: 0.0, snow: 1.2 },
   wreck: { K: [0.17, 0.045, 0.022], C: [0.2, 0.085, 0.062], water: '#127aa0', up: '#4ab0d8', down: '#053552', refD: 10, sun: 1.0, caus: 0.9, snow: 1.2 },
   coast: { K: [0.26, 0.09, 0.11], C: [0.34, 0.15, 0.2], water: '#2c6656', up: '#6a9e88', down: '#0e2c24', refD: 4, sun: 0.9, caus: 0.7, snow: 2.0 },
-  mangrove: { K: [0.34, 0.16, 0.4], C: [0.32, 0.22, 0.38], water: '#4c5a38', up: '#869462', down: '#1c2414', refD: 1.5, sun: 0.85, caus: 0.45, snow: 2.6 },
+  mangrove: { K: [0.3, 0.17, 0.42], C: [0.27, 0.2, 0.34], water: '#58583a', up: '#8e8e62', down: '#24220f', refD: 1.5, sun: 0.85, caus: 0.45, snow: 2.6 },
   room:  { K: [0.04, 0.012, 0.008], C: [0.03, 0.012, 0.01], water: '#06404f', up: '#1a6f80', down: '#022028', refD: 0, sun: 1.0, caus: 0.9, snow: 0.3 },
 };
 export function setWater(w, o = {}) {

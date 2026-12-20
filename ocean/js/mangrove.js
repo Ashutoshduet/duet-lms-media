@@ -98,7 +98,7 @@ export async function mangrove(ctx) {
   const roots = merge(rootGeo); { const p = roots.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const y = p.getY(i); let c = [1, 1, 1];
     if (y < 0.25 && y > -0.35) c = [1.45, 1.4, 1.3]; else if (y <= -0.35) c = [0.7, 0.85, 0.6]; col.set(c.map((v) => v * (0.9 + 0.2 * Math.sin(i * 1.7))), i * 3); } roots.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
   const rootMat = uwMat({ map: bark, caus: 0.5, vertexColors: true }); P0.add(new THREE.Mesh(roots, rootMat));
-  P0.add(new THREE.Mesh(merge(trunkGeo), uwMat({ map: bark, caus: 0.3, color: 0x8a7a6a })));
+  P0.add(new THREE.Mesh(merge(trunkGeo), uwMat({ map: bark, caus: 0.2, color: 0x5a4c40 })));
   for (const [tx, tz] of trees.filter((t, i) => i % 3 === 0)) { const o = new THREE.Object3D(); o.position.set(tx, -0.8, tz); P0.add(o); P0.animal('mangrove', o, 1.2); }
   // ---- grey mangrove breathing roots: pencils of root sticking up out of the mud, thickest towards the banks
   const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
@@ -111,13 +111,13 @@ export async function mangrove(ctx) {
   for (const [x, z] of pnCentres.slice(0, 3)) { const o = new THREE.Object3D(); o.position.set(x, floor(x, z) + 0.15, z); P0.add(o); P0.animal('breathingroots', o, 1.4); }
   // ---- fallen leaves on the mud and floating on the surface
   const lt = tex('mleaf', leafTex); const leafGeo = new THREE.PlaneGeometry(0.05, 0.1); leafGeo.rotateX(-Math.PI / 2);
-  const nL = [150, 240, 360][Qm]; const lit = new THREE.InstancedMesh(leafGeo, uwMat({ map: lt, alphaTest: 0.5, side: THREE.DoubleSide, caus: 0.6 }), nL);
-  for (let i = 0; i < nL; i++) { const x = (r() - 0.5) * 22, z = 6 - r() * 16; Qq.setFromEuler(E.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3)); M.compose(V(x, floor(x, z) + 0.01, z), Qq, V(1, 1, 1)); lit.setMatrixAt(i, M); lit.setColorAt(i, new THREE.Color().setHSL(0.08 + r() * 0.06, 0.55, 0.22 + r() * 0.2)); }
+  const nL = [150, 240, 360][Qm]; const lit = new THREE.InstancedMesh(leafGeo, uwMat({ map: lt, alphaTest: 0.5, side: THREE.DoubleSide, caus: 0.25 }), nL);
+  for (let i = 0; i < nL; i++) { const x = (r() - 0.5) * 22, z = 6 - r() * 16; Qq.setFromEuler(E.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3)); M.compose(V(x, floor(x, z) + 0.01, z), Qq, V(1, 1, 1)); lit.setMatrixAt(i, M); lit.setColorAt(i, new THREE.Color().setHSL(0.07 + r() * 0.05, 0.5, 0.1 + r() * 0.12)); }
   lit.computeBoundingSphere(); P0.add(lit);
   const nF = [50, 80, 120][Qm]; const flo = new THREE.InstancedMesh(leafGeo, uwMat({ map: lt, alphaTest: 0.5, side: THREE.DoubleSide, caus: 0 }), nF); const fl = [];
   for (let i = 0; i < nF; i++) fl.push([(r() - 0.5) * 22, 6 - r() * 16, r() * TAU, r() * 10]);
   const placeFloat = (t) => { fl.forEach(([x, z, a, ph], i) => { Qq.setFromEuler(E.set(0, a + Math.sin(t * 0.1 + ph) * 0.3, 0)); M.compose(V(x + Math.sin(t * 0.05 + ph) * 0.4, -0.01, z), Qq, V(1, 1, 1)); flo.setMatrixAt(i, M); }); flo.instanceMatrix.needsUpdate = true; };
-  for (let i = 0; i < nF; i++) flo.setColorAt(i, new THREE.Color().setHSL(0.2 + r() * 0.06, 0.45, 0.2 + r() * 0.15)); placeFloat(0); flo.computeBoundingSphere(); P0.add(flo);
+  for (let i = 0; i < nF; i++) flo.setColorAt(i, new THREE.Color().setHSL(0.16 + r() * 0.06, 0.4, 0.08 + r() * 0.1)); placeFloat(0); flo.computeBoundingSphere(); P0.add(flo);
   let ft = 0; P0.ticks.push((dt) => { ft += dt; if (Math.floor(ft * 10) !== Math.floor((ft - dt) * 10)) placeFloat(ft); });
   // ---- the mud
   P0.add(P.seabed({ size: 90, seg: [60, 90, 120][Qm], height: floor, map: P.deepTex('mud'), tint: 0x9c8a66, ripple: 0.15, repeat: 34 }).mesh);
@@ -130,7 +130,7 @@ export async function mangrove(ctx) {
       hop += dt / 0.35; const t = Math.min(1, hop); const x1 = x0 + Math.cos(a) * 0.22 * t, z1 = z0 - Math.sin(a) * 0.22 * t; m.position.set(x1, floor(x1, z1) + Math.sin(t * Math.PI) * 0.1, z1); if (hop >= 1) { hop = -1; wait = 2 + r() * 6; } }); }
   // fiddler crabs on the wet mud just out of the water, waving their one big claw
   const fb = uwMat({ color: 0x4e5866, caus: 0.3 }), fc = uwMat({ color: 0xe8702a, caus: 0.3, emissive: 0x2a0c00 });
-  for (let i = 0; i < [4, 6, 8][Qm]; i++) { const big = i % 2 ? 1 : -1; const f = fiddler(fb, fc, big); const x = -4.5 + i * 1.3 + (r() - 0.5) * 0.6; let z = edgeZ(x) - 0.3 - r() * 0.6; f.position.set(x, floor(x, z) + 0.012, z); f.rotation.y = -Math.PI / 2 + (r() - 0.5) * 1.2; P0.add(f); P0.animal('fiddler', f, 0.12, 0.02);
+  for (let i = 0; i < [4, 6, 8][Qm]; i++) { const big = i % 2 ? 1 : -1; const f = fiddler(fb, fc, big); const x = -4.5 + i * 1.3 + (r() - 0.5) * 0.6; let z = edgeZ(x) + 0.15 + r() * 0.35; f.position.set(x, floor(x, z) + 0.012, z); f.rotation.y = -Math.PI / 2 + (r() - 0.5) * 1.2; P0.add(f); P0.animal('fiddler', f, 0.12, 0.02);
     const ph = r() * 10; P0.ticks.push(() => { const t = performance.now() / 1000 + ph; const w = Math.max(0, Math.sin(t * 1.6)); f.userData.arm.rotation.z = w * 0.9; f.userData.arm.rotation.x = big * w * 0.2; }); }
   // archerfish just under the surface; every few seconds one shoots a jet of water at an insect above
   const afTex = tex('archer', () => bodyTex(256, 64, (x, W, H, Y) => { const g = x.createLinearGradient(0, Y(1), 0, Y(0)); g.addColorStop(0, '#d8dcd2'); g.addColorStop(0.5, '#9aa294'); g.addColorStop(1, '#d8dcd2'); x.fillStyle = g; x.fillRect(0, 0, W, H);
