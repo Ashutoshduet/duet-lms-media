@@ -182,7 +182,7 @@ export async function reef(ctx) {
   for (const p of stagPos.slice(0, 10)) { const o = new THREE.Object3D(); o.position.copy(p).add(V(0, 0.3, 0)); P0.add(o); P0.animal('staghorn', o, 0.6); }
   // table corals
   const tabMat = uwMat({ map: tex('table', () => P.tableTex()), caus: 1, side: THREE.DoubleSide }); const tabGeo = P.tableCoralGeo(1, 3);
-  const nTab = 1; // one table coral only: made in code it cannot match the scanned corals' realism const tabIm = new THREE.InstancedMesh(tabGeo, tabMat, nTab); const tabPos = [];
+  /* one table coral only: made in code it cannot match the scanned corals' realism */ const nTab = 1; const tabIm = new THREE.InstancedMesh(tabGeo, tabMat, nTab); const tabPos = [];
   for (let i = 0; i < nTab; i++) { const p = take(); tabPos.push(p); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.45 + r() * 0.45; M.compose(p, Qq, V(s, s, s)); tabIm.setMatrixAt(i, M); tabIm.setColorAt(i, C([0xe8d8c0, 0xd8c8b0, 0xf0d8c8][i % 3])); }
   tabIm.computeBoundingSphere(); P0.add(tabIm);
   const tabRef = new THREE.Object3D(); tabRef.position.copy(tabPos[0]).add(V(0, 0.5, 0)); P0.add(tabRef); P0.animal('tablecoral', tabRef, 0.9);
