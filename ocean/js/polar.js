@@ -89,7 +89,7 @@ export async function polar(ctx) {
       const inHole = (cx - HOLE.x) ** 2 + (cz - HOLE.z) ** 2 < HOLE.r ** 2, inCrack = Math.abs(cx - crackX(cz)) < 0.35 && cz > -30 && cz < 20;
       if (!inHole && !inCrack) keepIdx.push(idx[t], idx[t + 1], idx[t + 2]); }
     ig.setIndex(keepIdx); ig.computeVertexNormals(); }
-  const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.15, emissive: 0x3c6a7a, side: THREE.DoubleSide });
+  const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.15, emissive: 0x4a7a8a, side: THREE.DoubleSide });
   P0.add(new THREE.Mesh(ig, iceMat));
   { const wall = new THREE.CylinderGeometry(HOLE.r, HOLE.r * 1.1, 2.2, 20, 1, true); wall.translate(HOLE.x, -1.1, HOLE.z); P0.add(new THREE.Mesh(wall, iceMat)); } // the hole's walls
   // platelet ice: loose flat crystals clinging under the ice
@@ -105,7 +105,7 @@ export async function polar(ctx) {
     P0.add(new THREE.Mesh(tg, bm)); const web = new THREE.Mesh(new THREE.CircleGeometry(1.3, 24), uwMat({ color: 0xf4fcff, transparent: true, opacity: 0.55, caus: 0, depthWrite: false })); web.rotation.x = -Math.PI / 2; web.position.set(bx, bot + 0.03, bz); P0.add(web);
     const o = new THREE.Object3D(); o.position.set(bx, (top + bot) / 2, bz); P0.add(o); P0.animal('brinicle', o, 1.2); }
   // ---- the sea floor: grey gravel and boulders, sponges, red sea stars, giant sea spiders, an icefish waiting
-  P0.add(P.seabed({ size: 120, seg: [60, 90, 120][Qm], height: floor, map: P.deepTex('rock'), tint: 0x8a8e90, ripple: 0.2, repeat: 28 }).mesh);
+  P0.add(P.seabed({ size: 120, seg: [60, 90, 120][Qm], height: floor, map: P.deepTex('rock'), tint: 0xc4c8ca, ripple: 0.2, repeat: 28 }).mesh);
   { const n = [20, 35, 50][Qm]; const geo = P.rockGeo(23, 1, 0.5, 0.6); const im = new THREE.InstancedMesh(geo, uwMat({ map: P.deepTex('rock'), caus: 0.2, color: 0x9aa0a4 }), n);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
     for (let i = 0; i < n; i++) { const x = (r() - 0.5) * 50, z = (r() - 0.5) * 40 - 6, s = 0.3 + r() * 1.1; Q.setFromEuler(E.set(r(), r() * 3, r())); M.compose(V(x, floor(x, z) - s * 0.2, z), Q, V(s, s * 0.7, s)); im.setMatrixAt(i, M); }
