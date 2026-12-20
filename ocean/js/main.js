@@ -214,7 +214,7 @@ class App {
   // glide to a spot in front of an animal and look at it
   goTo(id) {
     const a = this.place && this.place.animals.find((x) => x.id === id); if (!a) return; const c = this.centre(a, V());
-    const dir = this.pos.clone().sub(c); dir.y = Math.max(0.15, Math.min(0.6, dir.y / Math.max(1e-3, dir.length()))) * dir.length(); dir.normalize(); const dist = Math.max(1.4, a.r * 3.4);
+    const dir = this.pos.clone().sub(c); dir.y = Math.max(0.15, Math.min(0.6, dir.y / Math.max(1e-3, dir.length()))) * dir.length(); dir.normalize(); const dist = Math.max(a.r < 0.2 ? 0.6 : a.r < 0.35 ? 0.9 : 1.4, a.r * 3.4); // small shells and slugs need a closer look
     this.glide = { from: this.pos.clone(), to: c.clone().addScaledVector(dir, dist), look: a, t: 0 };
   }
 
