@@ -55,18 +55,18 @@ export class PhoneVR {
   async start(mode) {
     const app = this.app; this.mode = mode; this.box = mode === 'box';
     try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch (e) {}
+    try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch (e) {}
+    if (this.box) { try { await screen.orientation?.lock?.('landscape'); } catch (e) {} }
     if (mode === 'cam') {
       try {
         const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
         const v = document.getElementById('camv'); v.srcObject = st; await v.play(); this.stream = st;
-      } catch (e) { app.toast({ en: 'The camera could not be opened: ' + e.message, hi: 'कैमरा नहीं खुल सका: ' + e.message, hg: 'Camera nahi khul saka: ' + e.message }); return false; }
+      } catch (e) { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) {} app.toast({ en: 'The camera could not be opened: ' + e.message, hi: 'कैमरा नहीं खुल सका: ' + e.message, hg: 'Camera nahi khul saka: ' + e.message }); return false; }
       app.renderer.setClearColor(0, 0); app.dome.visible = false; app.rays.visible = false;
     }
     addEventListener('deviceorientation', this.onOri, true); this.ori = null;
     this.on = true; document.body.classList.add('pxr-on'); document.body.classList.toggle('pxr-box', this.box); document.body.classList.toggle('pxr-cam', !this.box);
     try { if (window.DuetNative && DuetNative.vrMode) DuetNative.vrMode(this.box); } catch (e) {}
-    try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch (e) {}
-    if (this.box) { try { await screen.orientation?.lock?.('landscape'); } catch (e) {} }
     history.pushState({ pxr: 1 }, ''); addEventListener('popstate', this.onPop);
     app.camera.add(this.ring, this.fill); this.ring.visible = this.fill.visible = this.box; app.scene.add(this.card.mesh);
     if (mode === 'cam') { app.pos.set(0, 1.4, 0.2); }
@@ -90,7 +90,7 @@ export class PhoneVR {
     const r = app.renderer; r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight);
     app.yaw = this.drag.yaw; app.pitch = this.drag.pitch; app.onPhoneEnd(mode);
   }
-  recentre() { this.need0 = true; this.drag.pitch = 0; }
+  recentre() { this.need0 = true; this.drag.pitch = 0; this.drag.yaw = this.app.place && this.app.place.start ? this.app.place.start.yaw : 0; }
   size() { const app = this.app, r = app.renderer; r.setSize(innerWidth, innerHeight); app.camera.aspect = this.box ? (innerWidth / 2) / innerHeight : innerWidth / innerHeight; app.camera.updateProjectionMatrix(); }
   // where the phone points: the gyro (with the yaw at the start lined up with the view), or dragging without one
   pose() {
@@ -128,7 +128,7 @@ export class PhoneVR {
   render() {
     const app = this.app, r = app.renderer, cam = app.camera;
     if (!this.box) { r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight); r.render(app.scene, cam); return; }
-    cam.updateMatrixWorld(); this.stereo.aspect = 0.5; this.stereo.update(cam);
+    cam.updateMatrixWorld(); this.stereo.aspect = 1; this.stereo.update(cam); // cam.aspect is already one eye's half of the screen
     const w = innerWidth / 2, h = innerHeight; r.setScissorTest(true);
     r.setScissor(0, 0, w, h); r.setViewport(0, 0, w, h); r.render(app.scene, this.stereo.cameraL);
     r.setScissor(w, 0, w, h); r.setViewport(w, 0, w, h); r.render(app.scene, this.stereo.cameraR);

@@ -189,8 +189,8 @@ ${FOG_GLSL}`)
            diffuseColor.rgb *= mix(0.72, 1.18, texture2D(map, vUwW.xz / 9.0 + 0.5).g * 1.4 - 0.2);`)
         : o.map2 ? THREE.ShaderChunk.map_fragment.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `vec4 sampledDiffuseColor = texture2D( map, vMapUv );
 sampledDiffuseColor = mix(sampledDiffuseColor, texture2D(uMap2, vMapUv * uMap2Rep), smoothstep(0.0, 1.0, vBlend));`) : '#include <map_fragment>')
-      .replace('#include <normal_fragment_maps>', o.map2 ? THREE.ShaderChunk.normal_fragment_maps.replace('normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-normal = mix(normal, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoothstep(0.0, 1.0, vBlend));`) : '#include <normal_fragment_maps>')
+      .replace('#include <normal_fragment_maps>', o.map2 ? THREE.ShaderChunk.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+mapN = mix(mapN, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoothstep(0.0, 1.0, vBlend));`) : '#include <normal_fragment_maps>')
       .replace('#include <opaque_fragment>', `{
   float dObj = max(0.0, uSurf - vUwW.y);
   vec3 down = exp(-uK * dObj) * uSun;
@@ -279,7 +279,7 @@ void main(){
   #include <colorspace_fragment>
 }`,
   });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), mat); m.renderOrder = 1000; // drawn after the sea floor and rocks: only the open water is shaded m.frustumCulled = false; m.name = 'dome';
+  const m = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), mat); m.renderOrder = 1000; m.frustumCulled = false; m.name = 'dome'; // drawn after the sea floor and rocks: only the open water is shaded
   m.onBeforeRender = (r, s, cam) => { cam.getWorldPosition(m.position); };
   return m;
 }

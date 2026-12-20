@@ -73,7 +73,7 @@ const ROCK = { reef: 'reefrock', coral: 'coralline', grey: 'darkrock', deep: 'ba
 // rough and flattening of the rock shapes: lumps, ledges, flat slabs, tall heads
 const SHAPES = [[0.33, 0.6], [0.45, 0.5], [0.25, 0.78], [0.42, 0.4], [0.3, 0.92], [0.5, 0.56]];
 const rockMats = {};
-function rockMat(kind) { const nm = ROCK[kind] || 'reefrock'; return rockMats[nm] || (rockMats[nm] = uwMat({ map: photo(nm), tri: 1.8, caus: 0.9, color: 0xffffff, vertexColors: true })); }
+function rockMat(kind) { const nm = ROCK[kind] || 'reefrock'; if (!rockMats[nm]) { rockMats[nm] = uwMat({ map: photo(nm), tri: 1.8, caus: 0.9, color: 0xffffff, vertexColors: true }); rockMats[nm].userData.keep = true; } return rockMats[nm]; }
 // the top surface of each rock shape, as a height map over its own x/z (so corals sit exactly on the rock)
 const TOPS = new Map();
 function topMap(geo, key) {

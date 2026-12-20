@@ -96,7 +96,7 @@ export class XR {
   toggleMenu(v) { const m = this.menu.mesh; m.visible = v ?? !m.visible; if (m.visible) { this.drawMenu(); this.placePanels('menu'); } }
   drawMenu() {
     const m = this.menu, app = this.app; m.clear(); m.text(this.L(UI.places), 50, 36, 52, '#fff', 700);
-    PLACES.forEach((pl, i) => { const col = i % 2, row = Math.floor(i / 2); const locked = !pl.free && !app.licensed();
+    if (this.mode !== 'ar') PLACES.forEach((pl, i) => { const col = i % 2, row = Math.floor(i / 2); const locked = !pl.free && !app.licensed();
       m.button('p-' + pl.id, pl.icon + '  ' + this.L(pl.name) + (locked ? '  🔒' : ''), 50 + col * 660, 120 + row * 130, 630, 110, { active: app.placeId === pl.id, locked, size: 42, cb: () => { this.toggleMenu(false); app.goPlace(pl.id); } }); });
     const y = 520; m.text(this.L(UI.lang), 50, y, 36, '#9fdcff');
     [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 50, 270, 100, { active: app.lang === k, cb: () => { app.setLang(k); this.drawMenu(); this.drawWrist(); } }));
@@ -133,11 +133,12 @@ export class XR {
   setRay(st) { st.c.updateMatrixWorld(); this.tmpM.identity().extractRotation(st.c.matrixWorld); this.ray.ray.origin.setFromMatrixPosition(st.c.matrixWorld); this.ray.ray.direction.set(0, 0, -1).applyMatrix4(this.tmpM); }
   update(dt) {
     if (!this.on) return; const app = this.app;
+    const hov = new Map();
     for (const st of this.ctrls) {
       if (!st.src) { st.dot.visible = false; continue; }
       this.setRay(st); const h = this.panelHit(this.ray);
-      if (h) { st.dot.visible = true; st.dot.position.copy(h.point); st.line.scale.z = h.distance; const p = h.object.userData.panel, b = p.at(h.uv); const id = b ? b.id : null; if (p.hover !== id) { p.hover = id; this.redraw(p); } }
-      else { st.dot.visible = false; st.line.scale.z = 4; for (const p of this.panels) if (p.hover) { p.hover = null; this.redraw(p); } }
+      if (h) { st.dot.visible = true; st.dot.position.copy(h.point); st.line.scale.z = h.distance; const p = h.object.userData.panel, b = p.at(h.uv); if (!hov.has(p) || b) hov.set(p, b ? b.id : null); }
+      else { st.dot.visible = false; st.line.scale.z = 4; }
       const gp = st.src.gamepad; if (!gp || !gp.axes) continue; const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0], gp.axes[1]];
       if (st.hand === 'left') { app.vrMove(ax[0], -ax[1], dt); if (gp.buttons[5] && gp.buttons[5].pressed && !st.yDown) { this.toggleMenu(); } st.yDown = gp.buttons[5] && gp.buttons[5].pressed; }
       if (st.hand === 'right') {
@@ -145,6 +146,7 @@ export class XR {
         if (Math.abs(ax[1]) > 0.2) app.vrRise(-ax[1], dt);
       }
     }
+    for (const p of this.panels) { const id = hov.has(p) ? hov.get(p) : null; if (p.hover !== id) { p.hover = id; this.redraw(p); } }
   }
   redraw(p) { if (p === this.menu) this.drawMenu(); else if (p === this.wrist) this.drawWrist(); else if (p === this.hud) this.drawHud(this.app.place && this.app.place.deep ? this.app.place : null); else if (p === this.card && this.cardId && p.mesh.visible) this.showCard(this.cardId, false); }
 }

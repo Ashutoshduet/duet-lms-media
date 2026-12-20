@@ -174,7 +174,7 @@ class App {
   deepGo(dir) { const p = this.place; if (!p || !p.deep) return; p.goStop(p.stop + dir); this.sound.click(); this.drawDeep(true); }
   toggleLamp() { const p = this.place; if (!p || !p.deep) return; p.lampOn = !p.lampOn; this.drawDeep(true); }
   drawDeep(force) {
-    const p = this.place; if (!p || !p.deep) return; const now = performance.now(); if (!force && now - (this._dd || 0) < 120) return; this._dd = now;
+    const p = this.place; if (!p || !p.deep) { if (this.xr.on) this.xr.drawHud(null); return; } const now = performance.now(); if (!force && now - (this._dd || 0) < 120) return; this._dd = now;
     const d = p.depth; $('#dDepth').textContent = Math.round(d).toLocaleString('en-IN') + ' m';
     $('#dZone').textContent = this.L(ZONES[zoneAt(d)]);
     const light = 100 * Math.exp(-0.035 * d); $('#dLight').textContent = `☀ ${this.L(UI.light)}: ${light < 1e-3 ? this.L(UI.noSun) : (light < 1 ? light.toFixed(3) : light.toFixed(0)) + '%'}`;
@@ -288,7 +288,7 @@ class App {
 const visibleUp = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
 function disposeTree(g) {
   // geometries, materials and the textures made for this site go; shared ones (marked keep) and the scans' own stay
-  g.traverse((o) => { o.userData.dead = true; if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); /* its bone texture */ if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry && o.geometry.dispose(); const ms = [].concat(o.material || []);
+  g.traverse((o) => { o.userData.dead = true; if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); /* its bone texture */ if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); const ms = [].concat(o.material || []).filter((x) => x && !x.userData.keep);
     for (const m of ms) { if (!m) continue; for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) { const t = m[k]; if (t && t.isCanvasTexture && !t.userData.keep) t.dispose(); } m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
 }
 

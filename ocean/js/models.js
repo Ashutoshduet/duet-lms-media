@@ -22,7 +22,7 @@ let QUALITY = 2; export const setQuality = (q) => { QUALITY = q; };
 export const BASE = new URL('../', import.meta.url).href;
 export function loadScan(name) {
   if (!CACHE[name]) { GL ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    CACHE[name] = GL.loadAsync(BASE + 'models/' + name + (QUALITY < 2 && LIGHT.has(name) ? '_q' : '') + '.glb'); }
+    CACHE[name] = GL.loadAsync(BASE + 'models/' + name + (QUALITY < 2 && LIGHT.has(name) ? '_q' : '') + '.glb').then((g) => { g.scene.traverse((o) => { if (o.geometry) o.geometry.userData.keep = true; }); return g; }); } // kept for the next visit
   return CACHE[name];
 }
 export const preload = (names) => Promise.all(names.map((n) => loadScan(n).catch((e) => { console.warn('scan', n, e); return null; })));
