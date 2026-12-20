@@ -38,18 +38,19 @@ function tuskTex() { // ivory with a left-handed spiral groove
   return canvasTex(64, 256, (x, W, H) => { x.fillStyle = '#e6dcc2'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(120,100,70,0.55)'; x.lineWidth = 3;
     for (let k = -6; k < 12; k++) { x.beginPath(); x.moveTo(0, k * 24); x.lineTo(W, k * 24 + 30); x.stroke(); } });
 }
-function furTex(base, light, seed) {
+function furTex(base, light, seed, face = false) {
   return canvasTex(256, 128, (x, W, H) => { const r = rng(seed); x.fillStyle = base; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 2600; i++) { x.fillStyle = r() < 0.5 ? light : 'rgba(150,140,120,0.18)'; x.fillRect(r() * W, r() * H, 1, 2 + r() * 4); } });
+    for (let i = 0; i < 2600; i++) { x.fillStyle = r() < 0.5 ? light : 'rgba(150,140,120,0.18)'; x.fillRect(r() * W, r() * H, 1, 2 + r() * 4); }
+    if (face) { const Y = (v) => H * (1 - v * FV0); x.fillStyle = '#121212'; x.fillRect(W * 0.995, 0, W * 0.005, H); for (const v of [0.4, 0.6]) { x.beginPath(); x.arc(W * 0.955, Y(v), 1.6, 0, TAU); x.fill(); } } });
 }
 
 // ---------------------------------------------------------------------------- shapes
 function tuskGeo(L = 2.3) { const g = new THREE.CylinderGeometry(0.012, 0.045, L, 10, 1); g.rotateZ(-Math.PI / 2); g.translate(L / 2, 0, 0); return g; } // points along +x
-function bearGeo(L = 2.1) { // head at +x
-  const st = [[0, 0.06, 0.07, 0], [0.15, 0.17, 0.19, 0], [0.45, 0.21, 0.24, 0.01], [0.7, 0.19, 0.22, 0.02], [0.8, 0.12, 0.13, 0.05], [0.88, 0.1, 0.11, 0.07], [0.96, 0.065, 0.065, 0.065], [1, 0.03, 0.03, 0.06]].map(([s, w, h, y]) => [s, w * L, h * L, y * L]);
-  const parts = [loftBody(st, L, 12, 24)];
-  for (const sd of [-1, 1]) { const e = new THREE.SphereGeometry(0.035 * L, 8, 6); e.scale(0.6, 1, 1); e.translate(0.36 * L, 0.2 * L, sd * 0.06 * L); P.setUV(e, 0.9, 0.5); parts.push(e); } // small round ears
-  const nose = new THREE.SphereGeometry(0.022 * L, 8, 6); nose.translate(0.5 * L, 0.065 * L, 0); P.setUV(nose, 0.995, 0.5); parts.push(nose);
+function bearGeo(L = 2.1) { // head at +x: heavy hindquarters, long neck, small head with a tapering snout
+  const st = [[0, 0.05, 0.06, 0], [0.08, 0.15, 0.18, 0], [0.3, 0.22, 0.25, 0.01], [0.52, 0.2, 0.23, 0.02], [0.64, 0.15, 0.17, 0.035], [0.75, 0.11, 0.12, 0.055], [0.84, 0.1, 0.11, 0.07], [0.91, 0.08, 0.085, 0.072], [0.97, 0.05, 0.05, 0.066], [1, 0.022, 0.022, 0.062]].map(([s, w, h, y]) => [s, w * L, h * L, y * L]);
+  const parts = [loftBody(st, L, 14, 30)];
+  for (const sd of [-1, 1]) { const e = new THREE.SphereGeometry(0.022 * L, 8, 6); e.scale(0.6, 1, 1); e.translate(0.36 * L, 0.125 * L, sd * 0.055 * L); P.setUV(e, 0.86, 0.5); parts.push(e); } // small round ears
+  const nose = new THREE.SphereGeometry(0.018 * L, 8, 6); nose.scale(1, 0.8, 1.2); nose.translate(0.5 * L, 0.066 * L, 0); P.setUV(nose, 0.999, 0.5); parts.push(nose);
   return merge(parts);
 }
 function sharkGeo(L = 4.4) { // a thick, slow sleeper shark: small fins, short rounded snout; head at +x
@@ -135,9 +136,9 @@ export async function arctic(ctx) {
     P0.ticks.push(cruise(bw, { c: V(0, -8.5, -14), rx: 24, rz: 14, speed: 1.4, bob: 0.4, a0: 2.2 })); P0.animal('bowhead', bw, 5); }
   // ---- a polar bear paddling across the lead at the surface, big front paws pulling, back legs trailing
   { const L = 2.1, fur = uwMat({ map: tex('bear', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67)), caus: 0.6 });
-    const bear = creature(bearGeo(L), { map: tex('bear', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67)), motion: 'swim', amp: 0.01, rate: 0.4 });
-    const legG = merge([(() => { const g = new THREE.CylinderGeometry(0.15, 0.09, 0.55, 10, 3); g.translate(0, -0.2, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.15, 10, 8); g.translate(0, 0.05, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.13, 10, 6); g.scale(1.3, 0.5, 1.15); g.translate(0.04, -0.5, 0); return g; })()]); const legs = [];
-    for (const [x, sd, front] of [[0.55, 1, 1], [0.55, -1, 1], [-0.55, 1, 0], [-0.55, -1, 0]]) { const lg = new THREE.Mesh(legG, fur); lg.position.set(x, -0.1, sd * 0.15); bear.add(lg); legs.push([lg, sd, front]); }
+    const bear = creature(bearGeo(L), { map: tex('bearF', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67, true)), motion: 'swim', amp: 0.01, rate: 0.4 });
+    const legG = merge([(() => { const g = new THREE.CylinderGeometry(0.16, 0.09, 0.72, 10, 3); g.translate(0, -0.3, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.16, 10, 8); g.translate(0, 0.05, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.13, 10, 6); g.scale(1.35, 0.5, 1.15); g.translate(0.05, -0.67, 0); return g; })()]); const legs = [];
+    for (const [x, sd, front] of [[0.16 * L, 1, 1], [0.16 * L, -1, 1], [-0.3 * L, 1, 0], [-0.3 * L, -1, 0]]) { const lg = new THREE.Mesh(legG, fur); lg.position.set(x, -0.26, sd * 0.2); bear.add(lg); legs.push([lg, sd, front]); } // shoulders and hips, under the body
     const pivot = new THREE.Group(); bear.rotation.z = 0.12; pivot.add(bear); pivot.tick = (dt) => bear.tick(dt); P0.add(pivot); let t = 0;
     P0.ticks.push(cruise(pivot, { c: V(leadX(-4), -0.3, -4), rx: 0.8, rz: 7, speed: 0.6, bob: 0.04, a0: 0.3 }));
     P0.ticks.push((dt) => { t += dt; for (const [lg, sd, front] of legs) lg.rotation.z = front ? Math.sin(t * 2.4 + (sd > 0 ? 0 : Math.PI)) * 0.9 - 0.2 : -0.9 + Math.sin(t * 2.4 + (sd > 0 ? 1 : 1 + Math.PI)) * 0.25; });
