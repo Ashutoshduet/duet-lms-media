@@ -104,7 +104,7 @@ class App {
   // ------------------------------------------------------------------ the dive sites
   async goPlace(id, first = false) {
     const pl = PLACES.find((p) => p.id === id); if (!pl && id !== 'ar') return;
-    if (pl && window.DuetGate && !DuetGate.allow(!!pl.free)) return;
+    if (pl && window.DuetGate && !DuetGate.allow(!!pl.free)) { if (!this.place && id !== 'reef') return this.goPlace('reef', first); return; }
     if (this.loadingNow) return; this.loadingNow = true; document.body.classList.add('loading');
     this.closeCard();
     if (this.place) { this.scene.remove(this.place.group); disposeTree(this.place.group); this.place = null; }
