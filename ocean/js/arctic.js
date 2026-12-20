@@ -137,7 +137,7 @@ export async function arctic(ctx) {
   // ---- a polar bear paddling across the lead at the surface, big front paws pulling, back legs trailing
   { const L = 2.1, fur = uwMat({ map: tex('bear', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67)), caus: 0.6 });
     const bear = creature(bearGeo(L), { map: tex('bearF', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67, true)), motion: 'swim', amp: 0.01, rate: 0.4 });
-    const legG = merge([(() => { const g = new THREE.CylinderGeometry(0.16, 0.09, 0.72, 10, 3); g.translate(0, -0.3, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.16, 10, 8); g.translate(0, 0.05, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.13, 10, 6); g.scale(1.35, 0.5, 1.15); g.translate(0.05, -0.67, 0); return g; })()]); const legs = [];
+    const legG = merge([(() => { const g = new THREE.CylinderGeometry(0.21, 0.13, 0.7, 12, 3); g.translate(0, -0.3, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.21, 12, 8); g.translate(0, 0.05, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.16, 12, 8); g.scale(1.25, 0.62, 1.1); g.translate(0.05, -0.66, 0); return g; })()]); const legs = [];
     for (const [x, sd, front] of [[0.16 * L, 1, 1], [0.16 * L, -1, 1], [-0.3 * L, 1, 0], [-0.3 * L, -1, 0]]) { const lg = new THREE.Mesh(legG, fur); lg.position.set(x, -0.26, sd * 0.2); bear.add(lg); legs.push([lg, sd, front]); } // shoulders and hips, under the body
     const pivot = new THREE.Group(); bear.rotation.z = 0.12; pivot.add(bear); pivot.tick = (dt) => bear.tick(dt); P0.add(pivot); let t = 0;
     P0.ticks.push(cruise(pivot, { c: V(leadX(-4), -0.3, -4), rx: 0.8, rz: 7, speed: 0.6, bob: 0.04, a0: 0.3 }));
