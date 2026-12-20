@@ -88,10 +88,10 @@ export async function reef(ctx) {
   // and coral heads (bommies) on the sand; more reef further out
   const mounds = [];
   for (let z = -30; z <= 14; z += 2.4) {
-    mounds.push([-6.2 + Math.sin(z * 0.21) * 1.6 + (r() - 0.5), z + (r() - 0.5), 3 + r() * 1.2, 2.2 + r() * 1.1]);
-    mounds.push([6.4 + Math.cos(z * 0.17) * 1.6 + (r() - 0.5), z + (r() - 0.5), 3 + r() * 1.2, 2.0 + r() * 1.1]);
+    mounds.push([-6.2 + Math.sin(z * 0.21) * 1.6 + (r() - 0.5), z + (r() - 0.5), 3 + r() * 1.2, 1.1 + r() * 0.7]);
+    mounds.push([6.4 + Math.cos(z * 0.17) * 1.6 + (r() - 0.5), z + (r() - 0.5), 3 + r() * 1.2, 1.0 + r() * 0.7]);
   }
-  for (let x = -10; x <= 10; x += 2.6) mounds.push([x + (r() - 0.5), -19 + Math.sin(x * 0.4) * 1.5, 3.2 + r(), 2.4 + r() * 1.2]);
+  for (let x = -10; x <= 10; x += 2.6) mounds.push([x + (r() - 0.5), -19 + Math.sin(x * 0.4) * 1.5, 3.2 + r(), 1.2 + r() * 0.7]);
   for (let i = 0; i < 26; i++) { const a = r() * TAU, d = 16 + r() * 30; mounds.push([Math.cos(a) * d, Math.sin(a) * d - 6, 3 + r() * 3, 1.5 + r() * 2]); }
   const bommies = [[-1.8, -3], [2.2, -8], [-0.5, -13], [1.5, 2.5]];
   for (const [x, z] of bommies) mounds.push([x, z, 1.1 + r() * 0.4, 0.9 + r() * 0.4]);

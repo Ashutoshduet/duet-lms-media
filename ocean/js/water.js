@@ -162,14 +162,10 @@ uniform sampler2D uMap2, uNorm2; uniform float uMap2Rep; varying float vBlend;
 #endif
 ${CAUSTIC_GLSL}
 ${FOG_GLSL}`)
-      .replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-#ifdef UW_MAP2
-sampledDiffuseColor = mix(sampledDiffuseColor, texture2D(uMap2, vMapUv * uMap2Rep), smoothstep(0.0, 1.0, vBlend));
-#endif`)
-      .replace('normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
-#ifdef UW_MAP2
-normal = mix(normal, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoothstep(0.0, 1.0, vBlend));
-#endif`)
+      .replace('#include <map_fragment>', o.map2 ? THREE.ShaderChunk.map_fragment.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+sampledDiffuseColor = mix(sampledDiffuseColor, texture2D(uMap2, vMapUv * uMap2Rep), smoothstep(0.0, 1.0, vBlend));`) : '#include <map_fragment>')
+      .replace('#include <normal_fragment_maps>', o.map2 ? THREE.ShaderChunk.normal_fragment_maps.replace('normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+normal = mix(normal, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoothstep(0.0, 1.0, vBlend));`) : '#include <normal_fragment_maps>')
       .replace('#include <opaque_fragment>', `{
   float dObj = max(0.0, uSurf - vUwW.y);
   vec3 down = exp(-uK * dObj) * uSun;
