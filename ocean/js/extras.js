@@ -30,7 +30,10 @@ export function addLife2(P0, site, ctx) {
   const r = rng(site.length * 97 + 5), k = [0.5, 0.75, 1][ctx.q] ?? 1;
   const ground = P0.solid || P0.floor || (() => -1e5); const st = P0.start.p, yaw = P0.start.yaw || 0;
   const f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = V(Math.cos(yaw), 0, -Math.sin(yaw));
-  const near = (d0 = 2, d1 = 11, side = 6) => { const d = d0 + r() * (d1 - d0), s = (r() - 0.5) * 2 * side; return [st.x + f.x * d + rt.x * s, st.z + f.z * d + rt.z * s]; };
+  // spots already taken by corals, rocks' animals and the new things themselves, so nothing grows inside something else
+  P0.group.updateMatrixWorld(true); const taken = P0.animals.filter((a) => a.obj && !a.school).map((a) => { const p = a.obj.getWorldPosition(V(0, 0, 0)); return [p.x, p.z, Math.min(a.r, 1.2)]; });
+  const free = (x, z, rr) => taken.every(([tx, tz, tr]) => (x - tx) ** 2 + (z - tz) ** 2 > (tr + rr) ** 2);
+  const near = (d0 = 2, d1 = 11, side = 6, rr = 0.3) => { let x = 0, z = 0; for (let t = 0; t < 12; t++) { const d = d0 + r() * (d1 - d0), s = (r() - 0.5) * 2 * side; x = st.x + f.x * d + rt.x * s; z = st.z + f.z * d + rt.z * s; if (free(x, z, rr)) break; } taken.push([x, z, rr]); return [x, z]; };
   const add = (id, g, rr) => { P0.add(g); P0.animal(id, g, rr ?? g.userData.r ?? 0.3, g.userData.yc ?? 0.05); };
   for (const [id, n0, mode, o = {}] of plan) {
     const n = Math.max(1, Math.round(n0 * k));
@@ -46,7 +49,7 @@ export function addLife2(P0, site, ctx) {
       P0.ticks.push(wander(g, { box: [cx - 3, cx + 3, gy + o.a, gy + o.b, cz - 3, cz + 3], speed: o.speed ?? 0.25, floor: ground, above: o.a, seed: 300 + i + id.length * 7, turn: 0.6 })); add(id, g); } continue; }
     if (mode === 'crawl') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [cx, cz] = near(2, 9, 5); const gy = ground(cx, cz) + (o.lift ?? 0.02);
       P0.ticks.push(wander(g, { box: [cx - 2.5, cx + 2.5, gy, gy + 0.01, cz - 2.5, cz + 2.5], speed: o.speed ?? 0.05, floor: ground, above: o.lift ?? 0.02, seed: 500 + i + id.length * 11, turn: 0.4 })); add(id, g); } continue; }
-    for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [x, z] = near(1.5, 10, 6); g.position.set(x, ground(x, z) + (o.lift ?? 0), z); g.rotation.y = r() * TAU; if (id === 'featherstar' || id === 'treeworm') g.rotation.x = (r() - 0.5) * 0.3; P0.ticks.push(g.tick); add(id, g); }
+    for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [x, z] = near(1.5, 10, 6, (g.userData.r ?? 0.3) * 0.8); g.position.set(x, ground(x, z) + (o.lift ?? 0), z); g.rotation.y = r() * TAU; if (id === 'featherstar' || id === 'treeworm') g.rotation.x = (r() - 0.5) * 0.3; P0.ticks.push(g.tick); add(id, g); }
   }
   for (const id of FIND[site] || []) if (!P0.finds.includes(id)) P0.finds.push(id);
 }
