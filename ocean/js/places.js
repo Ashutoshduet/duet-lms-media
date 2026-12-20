@@ -371,12 +371,12 @@ export async function wreck(ctx) {
   const G = { x: 2, z: -6, yaw: 0.5 };
   const dunes = []; for (let i = 0; i < 26; i++) dunes.push([(r() - 0.5) * 110, (r() - 0.5) * 110, 5 + r() * 9, 0.3 + r() * 0.6]);
   const bump = bumps(dunes);
-  const floor = P0.floor = (x, z) => -20 + fbm(x * 0.035, 2.2, z * 0.035, 3) * 1.4 + bump(x, z) * 0.5 - 0.4 * Math.exp(-((x - G.x) ** 2 + (z - G.z) ** 2) / 90);
+  const F0 = -16; const floor = P0.floor = (x, z) => F0 + fbm(x * 0.035, 2.2, z * 0.035, 3) * 1.4 + bump(x, z) * 0.5 - 0.4 * Math.exp(-((x - G.x) ** 2 + (z - G.z) ** 2) / 90);
   const rl = []; for (let i = 0; i < 22; i++) { const a = r() * TAU, d = 24 + r() * 26; const x = Math.cos(a) * d, z = Math.sin(a) * d - 6, s = 0.8 + r() * 2.2; rl.push([x, floor(x, z) - s * 0.35, z, s, r() * TAU, 0.6 + r() * 0.4]); }
   const AO = rockAO(rl);
   const local = (x, z, o) => { const dx = x - o.x, dz = z - o.z, c = Math.cos(o.yaw), s = Math.sin(o.yaw); return [dx * c - dz * s, dx * s + dz * c]; };
   const hullAO = (x, z) => { const [lx, lz] = local(x, z, G); return 1 - 0.5 * Math.exp(-(Math.pow(lx / 13, 4) + Math.pow(lz / 4.6, 2))); };
-  P0.add(P.seabed({ size: 200, seg: [80, 110, 150][Qm], height: floor, map: sandTex(), repeat: 30, tint: 0xc0b6a2, ripple: 1, ao: (x, z) => AO(x, z) * hullAO(x, z) }).mesh);
+  P0.add(P.seabed({ size: 200, seg: [80, 110, 150][Qm], height: floor, map: sandTex(), repeat: 30, tint: 0xe6dccb, ripple: 0.8, ao: (x, z) => AO(x, z) * hullAO(x, z) }).mesh);
   rocks(P0, rl, 'coral', 7, Qm > 0 ? 3 : 2, [0xffffff, 0xe8d8c8, 0xd8e8d0]);
   // the wooden ship, listing to starboard, its keel deep in the sand
   const gal = T.galleonWreck(26, 4); gal.rotation.set(0.26, G.yaw, 0, 'YXZ'); gal.position.set(G.x, floor(G.x, G.z) + 1.7, G.z); P0.add(gal); gal.updateMatrixWorld(true);
@@ -422,15 +422,15 @@ export async function wreck(ctx) {
   { const top = st.userData.top, hb = st.userData.hb; const nF2 = [4, 6, 8][Qm]; const f2 = new THREE.InstancedMesh(fanG, fanMat, nF2); for (let i = 0; i < nF2; i++) { const s = 0.15 + i / nF2 * 0.7, sd = i % 2 ? 1 : -1; const p = st.localToWorld(V(s * 24, top(s) + 0.05, sd * hb(s) * 0.9)); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const sc = 0.8 + r() * 0.6; M.compose(p, Qq, V(sc * 1.2, sc, sc)); f2.setMatrixAt(i, M); f2.setColorAt(i, new THREE.Color([0xc8642a, 0x9a3a4a, 0xc8a040][i % 3])); } f2.computeBoundingSphere(); P0.add(f2); }
   // life round the wrecks
   school(P0, 'sweeper', { geo: P.fishGeo('deep', 0.13), map: tex('sweep', () => P.fishTex('sweeper')), n: [40, 60, 100][Qm], centre: shipW(-3, -0.6, 0), path: (t) => V(Math.sin(t * 0.15) * 2.2, Math.sin(t * 0.4) * 0.25, Math.cos(t * 0.11) * 0.8), shape: [3.5, 0.7, 1.3], speed: 0.25, avoid: 1.2, len: 0.13, size: [0.8, 1.2] });
-  school(P0, 'barracuda', { geo: P.fishGeo('barra', 1.0, Qm < 2 ? { N: 8, along: 12 } : {}), map: tex('barra', () => P.fishTex('barracuda')), n: [10, 16, 24][Qm], centre: V(G.x, -11, G.z), path: (t) => V(Math.cos(t * 0.05) * 10, Math.sin(t * 0.13) * 1.2, Math.sin(t * 0.05) * 8), shape: [3, 1, 3], speed: 0.6, avoid: 3, len: 1.0, size: [0.8, 1.15] });
+  school(P0, 'barracuda', { geo: P.fishGeo('barra', 1.0, Qm < 2 ? { N: 8, along: 12 } : {}), map: tex('barra', () => P.fishTex('barracuda')), n: [10, 16, 24][Qm], centre: V(G.x, F0 + 9, G.z), path: (t) => V(Math.cos(t * 0.05) * 10, Math.sin(t * 0.13) * 1.2, Math.sin(t * 0.05) * 8), shape: [3, 1, 3], speed: 0.6, avoid: 3, len: 1.0, size: [0.8, 1.15] });
   const grpTex = tex('grp', () => P.fishTex('grouper')); const grpGeo = P.fishGeo('round', 1.1);
-  for (let i = 0; i < 2; i++) { const g = creature(grpGeo, { map: grpTex, motion: 'swim', amp: 0.08, rate: 0.7 }); P0.add(g); P0.ticks.push(wander(g, { box: [G.x - 12, G.x + 12, -19, -16, G.z - 8, G.z + 8], speed: 0.25, floor, above: 0.9, seed: 80 + i, turn: 0.5 })); P0.animal('grouper', g, 0.7); }
+  for (let i = 0; i < 2; i++) { const g = creature(grpGeo, { map: grpTex, motion: 'swim', amp: 0.08, rate: 0.7 }); P0.add(g); P0.ticks.push(wander(g, { box: [G.x - 12, G.x + 12, F0 + 1, F0 + 4, G.z - 8, G.z + 8], speed: 0.25, floor, above: 0.9, seed: 80 + i, turn: 0.5 })); P0.animal('grouper', g, 0.7); }
   { const [zz, yy] = sec(0.6, 0.4); const head = shipW((0.6 - 0.5) * Lg, yy, zz + 0.2); const mo = creature(P.fishGeo('eel', 1.2), { map: tex('moray', () => P.fishTex('moray')), motion: 'swim', amp: 0.1, rate: 0.5 });
     const dir = V(Math.sin(G.yaw), 0, Math.cos(G.yaw)); mo.position.copy(head).addScaledVector(dir, -0.4); mo.rotation.y = G.yaw - Math.PI / 2; P0.add(mo); const ry0 = mo.rotation.y; P0.ticks.push((dt) => { mo.tick(dt); mo.rotation.y = ry0 + Math.sin(U.uTime.value * 0.4) * 0.25; }); P0.animal('moray', mo, 0.5); }
   const batTex = tex('bat', () => P.fishTex('batfish')); const batGeo = P.fishGeo('tang', 0.4);
-  for (let i = 0; i < 4; i++) { const b = creature(batGeo, { map: batTex, motion: 'swim', amp: 0.1, rate: 1.0 }); P0.add(b); P0.ticks.push(wander(b, { box: [G.x - 8, G.x + 8, -16, -12, G.z - 5, G.z + 5], speed: 0.3, seed: 90 + i })); P0.animal('batfish', b, 0.35); }
-  const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; P0.add(tur); P0.ticks.push(cruise(tur, { c: V(G.x, -14.5, G.z), rx: 12, rz: 9, speed: 0.45, bob: 0.5, a0: 1.5 })); P0.animal('turtle', tur, 0.7); blobShadow(P0, tur, 1.4, floor);
-  P0.start = { p: V(G.x + 3, -14, G.z + 20), yaw: 0.08, pitch: -0.22 }; P0.bounds = { r: 48, top: -1.5, bottom: -19.2 };
+  for (let i = 0; i < 4; i++) { const b = creature(batGeo, { map: batTex, motion: 'swim', amp: 0.1, rate: 1.0 }); P0.add(b); P0.ticks.push(wander(b, { box: [G.x - 8, G.x + 8, F0 + 4, F0 + 8, G.z - 5, G.z + 5], speed: 0.3, seed: 90 + i })); P0.animal('batfish', b, 0.35); }
+  const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; P0.add(tur); P0.ticks.push(cruise(tur, { c: V(G.x, F0 + 5.5, G.z), rx: 12, rz: 9, speed: 0.45, bob: 0.5, a0: 1.5 })); P0.animal('turtle', tur, 0.7); blobShadow(P0, tur, 1.4, floor);
+  P0.start = { p: V(G.x + 6, F0 + 5, G.z + 13), yaw: 0.35, pitch: -0.25 }; P0.bounds = { r: 48, top: -1.5, bottom: F0 + 0.8 };
   return P0;
 }
 

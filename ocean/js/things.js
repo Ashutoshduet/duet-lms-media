@@ -64,17 +64,17 @@ export function galleonWreck(L = 26, seed = 4) {
   const arc = (s, t) => { let d = 0, p = section(s, 0); for (let i = 1; i <= Math.round(t * NT); i++) { const q = section(s, i / NT); d += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; } return d; };
   for (const sd of [-1, 1]) for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
     const s0 = i / NS, s1 = (i + 1) / NS, t0 = j / NT, t1 = (j + 1) / NT;
-    if (sd > 0 && t0 > 0.45 && s0 > 0.32 && s1 < 0.72) continue; // fallen away
-    if (sd > 0 && t0 > 0.75 && s0 > 0.2 && s1 < 0.85) continue;
+    if (sd > 0 && t0 > 0.62 && s0 > 0.32 && s1 < 0.72) continue; // fallen away
+    if (sd > 0 && t0 > 0.82 && s0 > 0.2 && s1 < 0.85) continue;
     const q = [[s0, t0], [s1, t0], [s1, t1], [s0, t1]].map(([s, t]) => { const [z, y] = section(s, t); return [(s - 0.5) * L, y, z * sd, (s - 0.5) * L / 4, arc(s, t) / 2]; });
     const tri = sd > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]; for (const k of tri) { pos.push(q[k][0], q[k][1], q[k][2]); uv.push(q[k][3], q[k][4]); }
   }
   const hull = new THREE.BufferGeometry(); hull.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hull.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); hull.computeVertexNormals();
-  const holeTex = woodTex(0.35, seed); holeTex.wrapS = holeTex.wrapT = THREE.RepeatWrapping;
+  const holeTex = woodTex(0.2, seed); holeTex.wrapS = holeTex.wrapT = THREE.RepeatWrapping;
   grp.add(new THREE.Mesh(hull, uwMat({ map: holeTex, side: THREE.DoubleSide, alphaTest: 0.5, caus: 0.8 })));
   // ribs (frames) every 0.9 m, the keel, stem and stern posts, a few deck beams, the broken masts
   const wood = woodTex(0, seed + 1); wood.wrapS = wood.wrapT = THREE.RepeatWrapping; const parts = [];
-  for (let s = 0.06; s < 0.95; s += 0.9 / L) { for (const sd of [-1, 1]) { if (sd > 0 && s > 0.32 && s < 0.72 && r() < 0.35) continue; const pts = []; const tMax = sd > 0 && s > 0.32 && s < 0.72 ? 0.55 + r() * 0.4 : 0.98; for (let k = 0; k <= 10; k++) { const [z, y] = section(s, k / 10 * tMax); pts.push(V((s - 0.5) * L, y, z * sd * 0.97)); }
+  for (let s = 0.06; s < 0.95; s += 0.9 / L) { for (const sd of [-1, 1]) { if (sd > 0 && s > 0.32 && s < 0.72 && r() < 0.35) continue; const pts = []; const tMax = sd > 0 && s > 0.32 && s < 0.72 ? 0.7 + r() * 0.28 : 0.98; for (let k = 0; k <= 10; k++) { const [z, y] = section(s, k / 10 * tMax); pts.push(V((s - 0.5) * L, y, z * sd * 0.97)); }
     parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.09, 5, false)); } }
   parts.push(place(new THREE.BoxGeometry(L * 0.96, 0.35, 0.4), V(0, -sheer(0.5) * 0.62 - 0.1, 0)));
   parts.push(place(new THREE.BoxGeometry(0.4, Hh * 1.05, 0.4), V(L * 0.47, -Hh * 0.1, 0), [0, 0, -0.35]));
