@@ -36,20 +36,29 @@ export async function tidepool(ctx) {
   const sand = (x, z) => -2.3 + fbm(x * 0.2, 1.3, z * 0.2, 3) * 0.35;
   // boulders around the pool: [x, z, size]; their tops come up to or out of the surface
   const B = [[-4, -4, 2.4], [3.5, -5, 2.8], [-6.5, 1, 2.0], [6, 0, 2.2], [0, -8.5, 3.2], [-2, -1.5, 1.2], [2.2, -1, 1.0], [-7, -6, 2.6], [7.5, -6.5, 2.5], [-3.5, 4.5, 1.6], [4.5, 4, 1.7], [0.5, -4, 1.4]];
-  const rg = P.rockGeo(41, 2, 0.3, 0.62); rg.computeBoundingBox(); rg.computeBoundingSphere();
-  const probe = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); probe.matrixAutoUpdate = false; const ray = new THREE.Raycaster(); const NM = new THREE.Matrix3();
+  // four rock shapes; each boulder gets its own copy so the shore's bands can be painted on it by height
+  const SH = [[41, 0.3, 0.62], [57, 0.38, 0.55], [63, 0.26, 0.7], [77, 0.34, 0.6]].map(([sd, ro, fl]) => { const g = P.rockGeo(sd, 2, ro, fl); g.computeBoundingBox(); g.computeBoundingSphere(); return g; });
+  const probe = new THREE.Mesh(SH[0], new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); probe.matrixAutoUpdate = false; const ray = new THREE.Raycaster(); const NM = new THREE.Matrix3();
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3();
-  const boulders = B.map(([x, z, s], i) => { const b = { x, z, s, y: sand(x, z) + s * 0.22, ys: 0.8 + (i % 3) * 0.1 }; b.m = new THREE.Matrix4().compose(V(b.x, b.y, b.z), Q.setFromEuler(E.set(0, r() * TAU, 0)), V(s, s * b.ys, s)); b.c = V(b.x, b.y, b.z); b.top = b.y + rg.boundingBox.max.y * s * b.ys; return b; });
+  const boulders = B.map(([x, z, s], i) => { const b = { x, z, s, y: sand(x, z) + s * 0.22, ys: 0.8 + (i % 3) * 0.1 }; b.m = new THREE.Matrix4().compose(V(b.x, b.y, b.z), Q.setFromEuler(E.set(0, r() * TAU, 0)), V(s, s * b.ys, s)); b.c = V(b.x, b.y, b.z); b.geo = SH[i % 4].clone(); b.top = b.y + b.geo.boundingBox.max.y * s * b.ys; return b; });
+  // the zones of a rocky shore, by height: bare rock at the top, a pale band of barnacles at the waterline, dark blue mussel
+  // beds under it, and pink coralline crusts with green and brown weed in the always-wet zone at the bottom
+  const BAND = { top: [0.95, 0.92, 0.86], barn: [1.3, 1.26, 1.15], mus: [0.32, 0.34, 0.46], low: [1.0, 0.72, 0.78], weed: [0.66, 0.9, 0.55] };
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const W = V(0, 0, 0);
+  for (const b of boulders) { const p = b.geo.attributes.position, c = b.geo.attributes.color;
+    for (let i = 0; i < p.count; i++) { W.fromBufferAttribute(p, i).applyMatrix4(b.m); const n1 = fbm(W.x * 1.7, W.y * 1.7, W.z * 1.7, 3), n2 = fbm(W.x * 4 + 9, W.y * 4, W.z * 4, 2);
+      const y = W.y + n1 * 0.18; const kBarn = sm(-0.95, -0.7, y) * (1 - sm(0.05, 0.3, y)) * sm(-0.25, 0.1, n2 + 0.2), kMus = sm(-1.6, -1.35, y) * (1 - sm(-0.85, -0.65, y)) * sm(-0.2, 0.15, n1 + 0.15), kLow = 1 - sm(-1.55, -1.25, y);
+      const col = [0, 1, 2].map((j) => { let v = BAND.top[j]; v += (BAND.barn[j] - v) * kBarn; v += (BAND.mus[j] - v) * kMus; v += ((n2 > 0 ? BAND.low[j] : BAND.weed[j]) - v) * kLow * 0.8; return v; });
+      c.setXYZ(i, c.getX(i) * col[0], c.getY(i) * col[1], c.getZ(i) * col[2]); } }
   // where a ray from the boulder's centre outwards along dir leaves the rock: { p, n, R }
-  const hitRock = (b, dir) => { probe.matrixWorld.copy(b.m); ray.set(b.c, dir); ray.far = b.s * 3; const h = ray.intersectObject(probe, false); if (!h.length) return null; const k = h[h.length - 1]; NM.getNormalMatrix(b.m); return { p: k.point, n: k.face.normal.clone().applyMatrix3(NM).normalize(), R: k.distance }; };
+  const hitRock = (b, dir) => { probe.geometry = b.geo; probe.matrixWorld.copy(b.m); ray.set(b.c, dir); ray.far = b.s * 3; const h = ray.intersectObject(probe, false); if (!h.length) return null; const k = h[h.length - 1]; NM.getNormalMatrix(b.m); return { p: k.point, n: k.face.normal.clone().applyMatrix3(NM).normalize(), R: k.distance }; };
   const floor = P0.floor = sand;
   // the camera stays in the water and at least 35 cm from the rock
   const tmp = V(0, 0, 0);
   P0.keepIn = (p) => { for (const b of boulders) { if (p.y > b.top + 0.4 || Math.hypot(p.x - b.x, p.z - b.z) > b.s * 2) continue; tmp.copy(p).sub(b.c); const d = tmp.length(); if (d < 1e-3) continue; tmp.multiplyScalar(1 / d); const h = hitRock(b, tmp); if (h && d < h.R + 0.35) p.copy(b.c).addScaledVector(tmp, h.R + 0.35); } };
   const rockMat = uwMat({ map: photo('reefrock'), tri: 1.6, caus: 1.0, color: 0xcfc4b0, vertexColors: true });
-  const rim = new THREE.InstancedMesh(rg, rockMat, boulders.length);
-  boulders.forEach((b, i) => { rim.setMatrixAt(i, b.m); rim.setColorAt(i, new THREE.Color().setScalar(0.85 + r() * 0.25)); });
-  rim.computeBoundingSphere(); P0.add(rim);
+  for (const b of boulders) { const m = new THREE.Mesh(b.geo, rockMat); m.matrixAutoUpdate = false; m.matrix.copy(b.m); P0.add(m); }
   // a point on a boulder's surface between two heights, with the rock's normal there
   const onRock = (b, y0, y1) => { for (let t = 0; t < 24; t++) { const a = r() * TAU, ny = -0.35 + r() * 1.25; const h = hitRock(b, V(Math.cos(a), ny, Math.sin(a)).normalize()); if (h && h.p.y > y0 && h.p.y < y1 && h.p.y > sand(h.p.x, h.p.z) + 0.04) return h; } return null; };
   // is (x, z) on open sand, at least m from every rock?
@@ -58,7 +67,7 @@ export async function tidepool(ctx) {
   const stick = (im, i, hit, s, spin = r() * TAU, sx = 1, sz = 1) => { Q.setFromUnitVectors(UP, hit.n); const Q2 = new THREE.Quaternion().setFromAxisAngle(UP, spin); Q.multiply(Q2); M.compose(hit.p, Q, S.set(s * sx, s, s * sz)); im.setMatrixAt(i, M); };
   const big = boulders.filter((b) => b.s > 1.5);
   // barnacles: the band near the waterline
-  { const n = [500, 900, 1400][Qm]; const g = new THREE.ConeGeometry(0.014, 0.018, 7, 1, true); g.translate(0, 0.009, 0); const im = new THREE.InstancedMesh(g, uwMat({ color: 0xe8e2d4, caus: 0.8 }), n); let k = 0;
+  { const n = [500, 900, 1400][Qm]; const g = new THREE.ConeGeometry(0.018, 0.02, 7, 1, true); g.translate(0, 0.01, 0); const im = new THREE.InstancedMesh(g, uwMat({ color: 0xe8e2d4, caus: 0.8 }), n); let k = 0;
     for (let i = 0; i < n * 3 && k < n; i++) { const hit = onRock(big[i % big.length], -0.8, 0.35); if (!hit) continue; stick(im, k, hit, 0.7 + r() * 0.8); im.setColorAt(k, new THREE.Color().setScalar(0.75 + r() * 0.35)); k++; }
     im.count = k; im.computeBoundingSphere(); P0.add(im); for (const b of big.slice(0, 3)) { const h = onRock(b, -0.5, 0.0); if (h) { const o = new THREE.Object3D(); o.position.copy(h.p); P0.add(o); P0.animal('barnacle', o, 0.5); } } }
   // mussel beds just below the barnacles
