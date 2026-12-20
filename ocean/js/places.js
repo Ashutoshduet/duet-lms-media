@@ -73,16 +73,29 @@ const ROCK = { reef: 'reefrock', coral: 'coralline', grey: 'darkrock', deep: 'ba
 const SHAPES = [[0.33, 0.6], [0.45, 0.5], [0.25, 0.78], [0.42, 0.4], [0.3, 0.92], [0.5, 0.56]];
 const rockMats = {};
 function rockMat(kind) { const nm = ROCK[kind] || 'reefrock'; return rockMats[nm] || (rockMats[nm] = uwMat({ map: photo(nm), tri: 1.8, caus: 0.9, color: 0xffffff, vertexColors: true })); }
+// the top surface of each rock shape, as a height map over its own x/z (so corals sit exactly on the rock)
+const TOPS = new Map();
+function topMap(geo, key) {
+  if (TOPS.has(key)) return TOPS.get(key); const N = 32, R = 1.6, H = new Float32Array(N * N).fill(-1e9); const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const gx = Math.round((p.getX(i) / R * 0.5 + 0.5) * (N - 1)), gz = Math.round((p.getZ(i) / R * 0.5 + 0.5) * (N - 1)); if (gx < 0 || gz < 0 || gx >= N || gz >= N) continue; const k = gz * N + gx; H[k] = Math.max(H[k], p.getY(i)); }
+  for (let pass = 0; pass < 2; pass++) { const H2 = H.slice(); for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { const k = z * N + x; if (H[k] > -1e8) continue; let m = -1e9; for (const d of [-1, 1, -N, N]) m = Math.max(m, H[k + d]); H2[k] = m; } H.set(H2); }
+  const f = (lx, lz) => { const gx = Math.round((lx / R * 0.5 + 0.5) * (N - 1)), gz = Math.round((lz / R * 0.5 + 0.5) * (N - 1)); if (gx < 0 || gz < 0 || gx >= N || gz >= N) return null; const h = H[gz * N + gx]; return h > -1e8 ? h : null; };
+  TOPS.set(key, f); return f;
+}
 function rocks(P0, list, kind, seed = 1, detail = 3, tints) {
   const mat = rockMat(kind); const n = SHAPES.length;
   const geos = SHAPES.map(([ro, fl], i) => P.rockGeo(seed * 7 + i, detail, ro, fl));
   geos.forEach((g, k) => {
     const mine = list.filter((_, i) => i % n === k); if (!mine.length) return;
+    const top = topMap(g, kind + seed + '-' + k + '-' + detail); for (const e of mine) e.top = top;
     const im = new THREE.InstancedMesh(g, mat, mine.length); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
     mine.forEach(([x, y, z, s, ry, sy], i) => { Q.setFromEuler(E.set(0, ry || 0, 0)); M.compose(V(x, y, z), Q, V(s, s * (sy ?? 1), s)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color(tints ? tints[(i * 7 + k) % tints.length] : 0xffffff)); });
     im.computeBoundingSphere(); P0.add(im);
   });
 }
+// the height of the rock surface under (wx, wz) for one rock entry, or null if (wx, wz) is off the rock
+function rockTop(e, wx, wz) { const [x, y, z, s, ry, sy] = e; const dx = (wx - x) / s, dz = (wz - z) / s, c = Math.cos(ry || 0), sn = Math.sin(ry || 0);
+  const lx = dx * c - dz * sn, lz = dx * sn + dz * c; const h = e.top && e.top(lx, lz); return h == null ? null : y + h * s * (sy ?? 1); }
 // shade baked into the floor round the foot of every rock (contact shadow), from a grid of the rocks
 function rockAO(list, reach = 1.0) {
   const cell = 4, grid = new Map(); for (const r of list) { const k = Math.floor(r[0] / cell) + ',' + Math.floor(r[2] / cell); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(r); }
@@ -126,8 +139,8 @@ export async function reef(ctx) {
   const floor = P0.floor = (x, z) => -8 + fbm(x * 0.035, 0.3, z * 0.035, 3) * 0.9 + bump(x, z);
   // the reef rock: rocks of many shapes and sizes (0.4–2.5 m) packed over the mounds, more of them near you
   const S0 = V(0, -5.2, 6), rl = [];
-  for (const [x, z, rad, h] of mounds) { const near = Math.hypot(x - S0.x, z - S0.z) < 22; const n = Math.round(rad * (near ? 3 : 1.2));
-    for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.sqrt(r()) * rad * 0.85, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; const s = (0.4 + Math.pow(r(), 1.6) * 2.1) * Math.min(1.3, rad / 2.6); rl.push([px, floor(px, pz) - s * 0.3, pz, s, r() * TAU, 0.5 + r() * 0.6]); } }
+  for (const [x, z, rad, h] of mounds) { const near = Math.hypot(x - S0.x, z - S0.z) < 22; const n = Math.round(rad * (near ? 2.3 : 1.1));
+    for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.sqrt(r()) * rad * 0.85, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; const s = (0.35 + Math.pow(r(), 2) * 1.9) * Math.min(1.3, rad / 2.6); rl.push([px, floor(px, pz) - s * 0.3, pz, s, r() * TAU, 0.5 + r() * 0.6]); } }
   const AO = rockAO(rl);
   P0.add(P.seabed({ size: 220, seg: [90, 130, 170][Qm], height: floor, map: sandTex(), repeat: 34, tint: 0xf2ead8,
     blend: (x, z) => Math.min(1, Math.max(0, (bump(x, z) - 0.35) * 1.4)), map2: photo('reefrock'), normal2: photo('reefrock', true), map2Rep: 3.2, tri: 2.2, ao: (x, z) => AO(x, z) }).mesh);
@@ -135,8 +148,10 @@ export async function reef(ctx) {
   { const pts = []; for (let i = 0; i < [150, 300, 450][Qm]; i++) { const x = S0.x + (r() - 0.5) * 30, z = S0.z - 8 + (r() - 0.5) * 34; const b = bump(x, z); if (b > 0.1 && b < 1.2) pts.push(V(x, floor(x, z) - 0.01, z)); } rubble(P0, 'reef', pts); }
   // places for corals: on rock tops and on the reef slopes, nearest first (the reef round you is the richest)
   const spots = [];
-  for (const [x, y, z, s, , sy] of rl) { const k = 1 + (r() < 0.6 ? 1 : 0); for (let j = 0; j < k; j++) { const a = r() * TAU, d = r() * s * 0.45; spots.push(V(x + Math.cos(a) * d, y + s * 0.72 * (sy ?? 1) * (1 - (d / (s * 0.6)) ** 2) - 0.05, z + Math.sin(a) * d)); } }
-  for (let i = 0; i < 200; i++) { const m = mounds[Math.floor(r() * mounds.length)]; const a = r() * TAU, d = Math.sqrt(r()) * m[2]; const x = m[0] + Math.cos(a) * d, z = m[1] + Math.sin(a) * d; if (bump(x, z) > 0.5) spots.push(V(x, floor(x, z) - 0.05, z)); }
+  for (const e of rl) { const [x, , z, s] = e; const k = 1 + (r() < 0.6 ? 1 : 0); for (let j = 0; j < k; j++) { const a = r() * TAU, d = r() * s * 0.5, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    let top = rockTop(e, px, pz); if (top == null) continue; for (const o of rl) { if (o === e || Math.abs(o[0] - px) > o[3] * 1.6 || Math.abs(o[2] - pz) > o[3] * 1.6) continue; const t2 = rockTop(o, px, pz); if (t2 != null && t2 > top) top = t2; }
+    spots.push(V(px, top - 0.04, pz)); } }
+  for (let i = 0; i < 200; i++) { const m = mounds[Math.floor(r() * mounds.length)]; const a = r() * TAU, d = Math.sqrt(r()) * m[2]; const x = m[0] + Math.cos(a) * d, z = m[1] + Math.sin(a) * d; if (bump(x, z) <= 0.5) continue; let y = floor(x, z); for (const o of rl) { if (Math.abs(o[0] - x) > o[3] * 1.6 || Math.abs(o[2] - z) > o[3] * 1.6) continue; const t2 = rockTop(o, x, z); if (t2 != null && t2 > y) y = t2; } spots.push(V(x, y - 0.05, z)); }
   const keyD = new Map(spots.map((p) => [p, Math.hypot(p.x - S0.x, (p.z - S0.z) * 0.8) + r() * 5]));
   spots.sort((p, q) => keyD.get(p) - keyD.get(q));
   let si = 0; const take = () => spots[(si++) % spots.length];
@@ -312,7 +327,7 @@ export async function arRoom(ctx) {
   sandMat.alphaMap = fadeTex; sandMat.needsUpdate = true; P0.add(disc);
   const rl = [[C0.x - 0.2, -0.1, C0.z - 0.1, 0.45, 0.4, 0.8], [C0.x + 0.35, -0.08, C0.z + 0.15, 0.32, 1.2, 0.7], [C0.x - 0.05, -0.06, C0.z + 0.4, 0.25, 2.1, 0.6]];
   rocks(P0, rl, 'reef', 3, 3);
-  const spot = (i) => { const b = rl[i % rl.length]; const a = r() * TAU, d = r() * b[3] * 0.4; return V(b[0] + Math.cos(a) * d, b[1] + b[3] * 0.7 * b[5], b[2] + Math.sin(a) * d); };
+  const spot = (i) => { const b = rl[i % rl.length]; for (let t = 0; t < 8; t++) { const a = r() * TAU, d = r() * b[3] * 0.4, x = b[0] + Math.cos(a) * d, z = b[2] + Math.sin(a) * d; const y = rockTop(b, x, z); if (y != null) return V(x, y - 0.02, z); } return V(b[0], b[1] + b[3] * 0.6, b[2]); };
   const C = (h) => new THREE.Color(h);
   P0.add(await scanInstances('braincoral_lo', 2, (i) => ({ p: spot(i), s: 0.35 + r() * 0.2, ry: r() * TAU, tint: C(0xc9b48a) })));
   P0.add(await scanInstances('fingercoral_lo', 3, (i) => ({ p: spot(i + 1), s: 0.6 + r() * 0.3, ry: r() * TAU, tint: C([0xf2e070, 0xc8a0e0][i % 2]) })));
