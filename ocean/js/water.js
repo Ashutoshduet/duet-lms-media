@@ -85,11 +85,12 @@ export function uwMat(o = {}) {
   if (o.normalMap && o.normalScale) m.normalScale = new THREE.Vector2(o.normalScale, o.normalScale);
   if (o.blending) m.blending = o.blending;
   if (o.map2) m.defines = { ...(m.defines || {}), UW_MAP2: '' };
+  if (o.tri) m.defines = { ...(m.defines || {}), UW_TRI: '' };
   const own = m.userData.u = {
     uMatCaus: { value: o.caus ?? 0.6 }, uAmp: { value: o.amp ?? 0 }, uK2: { value: o.k ?? 3 }, uPh: { value: Math.random() * 10 },
     uAx: { value: new THREE.Vector3(...(o.axis || [1, 0, 0])) }, uSide: { value: new THREE.Vector3(...(o.sideAx || [0, 0, 1])) },
     uCtr: { value: new THREE.Vector3(...(o.centre || [0, 0, 0])) }, uHalf: { value: o.half ?? 1 }, uLampMul: { value: o.lampMul ?? 1 },
-    uGlow: { value: o.glow ?? 0 }, uMap2: { value: o.map2 || null }, uNorm2: { value: o.normalMap2 || o.normalMap || null }, uMap2Rep: { value: o.map2Rep ?? 1 },
+    uGlow: { value: o.glow ?? 0 }, uMap2: { value: o.map2 || null }, uNorm2: { value: o.normalMap2 || o.normalMap || null }, uMap2Rep: { value: o.map2Rep ?? 1 }, uTri: { value: o.tri || 1 },
   };
   const motion = o.motion || ''; m.userData.motion = motion; m.userData.rate = o.rate ?? 1;
   m.onBeforeCompile = (sh) => {
@@ -102,6 +103,9 @@ uniform float uAmp, uK2, uPh, uHalf; uniform vec3 uAx, uSide, uCtr;
 varying vec3 vUwW;
 #ifdef UW_MAP2
 attribute float blend; varying float vBlend;
+#endif
+#ifdef UW_TRI
+varying vec3 vWN;
 #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef UW_MAP2
@@ -151,6 +155,13 @@ vBlend = blend;
   uwp = instanceMatrix * uwp;
   #endif
   vUwW = (modelMatrix * uwp).xyz;
+  #ifdef UW_TRI
+  vec3 trn = objectNormal;
+  #ifdef USE_INSTANCING
+  trn = mat3(instanceMatrix) * trn;
+  #endif
+  vWN = normalize(mat3(modelMatrix) * trn);
+  #endif
 }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -160,9 +171,17 @@ varying vec3 vUwW;
 #ifdef UW_MAP2
 uniform sampler2D uMap2, uNorm2; uniform float uMap2Rep; varying float vBlend;
 #endif
+#ifdef UW_TRI
+uniform float uTri; varying vec3 vWN;
+vec4 triTex(sampler2D t, vec3 p, vec3 n, float s) { vec3 b = pow(abs(n), vec3(4.0)); b /= (b.x + b.y + b.z + 1e-5);
+  return texture2D(t, p.zy / s) * b.x + texture2D(t, p.xz / s) * b.y + texture2D(t, p.xy / s + 0.37) * b.z; }
+#endif
 ${CAUSTIC_GLSL}
 ${FOG_GLSL}`)
-      .replace('#include <map_fragment>', o.map2 ? THREE.ShaderChunk.map_fragment.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+      .replace('#include <map_fragment>', o.tri ? (o.map2
+        ? `vec4 sampledDiffuseColor = mix(texture2D(map, vMapUv), triTex(uMap2, vUwW, vWN, uTri), smoothstep(0.0, 1.0, vBlend)); diffuseColor *= sampledDiffuseColor;`
+        : `vec4 sampledDiffuseColor = triTex(map, vUwW, vWN, uTri); diffuseColor *= sampledDiffuseColor;`)
+        : o.map2 ? THREE.ShaderChunk.map_fragment.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `vec4 sampledDiffuseColor = texture2D( map, vMapUv );
 sampledDiffuseColor = mix(sampledDiffuseColor, texture2D(uMap2, vMapUv * uMap2Rep), smoothstep(0.0, 1.0, vBlend));`) : '#include <map_fragment>')
       .replace('#include <normal_fragment_maps>', o.map2 ? THREE.ShaderChunk.normal_fragment_maps.replace('normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `normal = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
 normal = mix(normal, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoothstep(0.0, 1.0, vBlend));`) : '#include <normal_fragment_maps>')
@@ -183,7 +202,7 @@ normal = mix(normal, texture2D(uNorm2, vMapUv * uMap2Rep).xyz * 2.0 - 1.0, smoot
 }
 #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'uw1-' + motion + (o.map2 ? '-m2' : '');
+  m.customProgramCacheKey = () => 'uw1-' + motion + (o.map2 ? '-m2' : '') + (o.tri ? '-tri' : '');
   m.userData.map0 = o.map || WHITE;
   return m;
 }

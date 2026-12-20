@@ -70,7 +70,7 @@ function school(P0, id, o) { const s = new School(o); P0.schools.push(s); P0.add
 // rocks scattered as instanced boulders (3 shapes); list [[x, y, z, scale, ry]]
 const ROCK = { reef: 'reefrock', coral: 'coralline', grey: 'darkrock', deep: 'basalt' };
 function rocks(P0, list, kind, seed = 1, detail = 3, tints) {
-  const nm = ROCK[kind] || 'reefrock'; const mat = uwMat({ map: photo(nm), normalMap: photo(nm, true), normalScale: 1.4, caus: 0.9, color: 0xffffff });
+  const nm = ROCK[kind] || 'reefrock'; const mat = uwMat({ map: photo(nm), tri: 1.8, caus: 0.9, color: 0xffffff });
   const geos = [0, 1, 2].map((i) => P.rockGeo(seed * 7 + i, detail, 0.33, 0.6));
   geos.forEach((g, k) => {
     const mine = list.filter((_, i) => i % 3 === k); if (!mine.length) return;
@@ -83,7 +83,7 @@ function rocks(P0, list, kind, seed = 1, detail = 3, tints) {
 // ============================================================================= CORAL REEF
 export async function reef(ctx) {
   const P0 = base('reef', 'reef'); const r = rng(11); const Qm = ctx.q; // quality 0 low, 1 mid, 2 high
-  P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'shark', 'anthias', 'tang', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
+  P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'shark', 'anthias', 'tang', 'clam', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
   // the reef: you hang in a sandy channel between two reef walls (spur and groove), with a reef wall across the far end
   // and coral heads (bommies) on the sand; more reef further out
   const mounds = [];
@@ -98,7 +98,7 @@ export async function reef(ctx) {
   const bump = bumps(mounds);
   const floor = P0.floor = (x, z) => -8 + fbm(x * 0.035, 0.3, z * 0.035, 3) * 0.9 + bump(x, z);
   P0.add(P.seabed({ size: 220, seg: [90, 130, 170][Qm], height: floor, map: sandTex(), repeat: 34, tint: 0xf2ead8,
-    blend: (x, z) => Math.min(1, Math.max(0, (bump(x, z) - 0.35) * 1.4)), map2: photo('reefrock'), normal2: photo('reefrock', true), map2Rep: 3.2 }).mesh);
+    blend: (x, z) => Math.min(1, Math.max(0, (bump(x, z) - 0.35) * 1.4)), map2: photo('reefrock'), normal2: photo('reefrock', true), map2Rep: 3.2, tri: 2.2 }).mesh);
   // the reef rock: boulders packed over the mounds (more of them, and smaller, near you)
   const S0 = V(0, -5.2, 6), rl = [];
   for (const [x, z, rad, h] of mounds) { const near = Math.hypot(x - S0.x, z - S0.z) < 22; const n = Math.round(rad * (near ? 2.6 : 1.2));
@@ -138,6 +138,9 @@ export async function reef(ctx) {
   for (let i = 0; i < nFan; i++) { const p = take(); fanPos.push(p); Qq.setFromEuler(E.set(0, (r() - 0.5) * 0.5, 0)); const s = 0.7 + r() * 0.9; M.compose(p, Qq, V(s, s, s)); fanIm.setMatrixAt(i, M); fanIm.setColorAt(i, C([0xb0386a, 0xe0782a, 0x8a3ab0, 0xd8b020][i % 4])); }
   fanIm.computeBoundingSphere(); P0.add(fanIm);
   const fanRef = new THREE.Object3D(); fanRef.position.copy(fanPos[0]).add(V(0, 0.6, 0)); P0.add(fanRef); P0.animal('seafan', fanRef, 0.7);
+  // giant clams set into the reef, mantles open to the sun
+  for (let i = 0; i < [2, 3, 4][Qm]; i++) { const hue = [0.58, 0.45, 0.75, 0.52][i]; const cl = creature(P.clamGeo(0.3 + r() * 0.15, i), { map: tex('clam' + i, () => P.clamTex(hue)), side: THREE.DoubleSide, caus: 1 });
+    const p = take(); cl.position.copy(p).add(V(0, -0.06, 0)); cl.rotation.y = r() * TAU; P0.add(cl); P0.animal('clam', cl, 0.25, 0.12); }
   // long-spined sea urchins in the cracks
   const urch = new THREE.InstancedMesh(P.urchinGeo(0.05, 4), uwMat({ color: 0x1a1418, caus: 0.3 }), 24);
   for (let i = 0; i < 24; i++) { const p = take(); Qq.identity(); M.compose(p, Qq, V(1, 1, 1)); urch.setMatrixAt(i, M); } urch.computeBoundingSphere(); P0.add(urch);
@@ -153,9 +156,9 @@ export async function reef(ctx) {
   const clownGeo = P.fishGeo('clown', 0.09); const clownTex = tex('clown', () => P.fishTex('clown'));
   school(P0, 'clownfish', { geo: clownGeo, map: clownTex, n: 3, centre: anemAt.clone().add(V(0, 0.45, 0)), path: (t) => V(Math.sin(t * 0.4) * 0.12, Math.sin(t * 0.7) * 0.06, Math.cos(t * 0.33) * 0.12), shape: [0.25, 0.1, 0.25], speed: 0.1, avoid: 0.5, len: 0.09, amp: 0.25, pull: 3 });
   // reef fish
-  const anthTex = tex('anth', () => P.fishTex('anthias')), anthGeo = P.fishGeo('deep', 0.11);
+  const anthTex = tex('anth', () => P.fishTex('anthias')), anthGeo = P.fishGeo('deep', 0.12);
   const nAnth = [40, 60, 80][Qm];
-  for (const [x, z] of [[2.2, -8], [-0.5, -13], [-4.2, -1], [4.4, -4]]) { const y = floor(x, z) + 1.2; school(P0, 'anthias', { geo: anthGeo, map: anthTex, n: nAnth, centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.07) * 0.6, Math.sin(t * 0.11) * 0.25, Math.cos(t * 0.05) * 0.6), shape: [1.7, 0.8, 1.7], speed: 0.12, avoid: 1.4, len: 0.11, amp: 0.2, seed: x * 10 | 0, size: [0.7, 1.2], tint: (i, rr) => new THREE.Color().setHSL(0.03 + rr() * 0.04, 0.8, 0.55 + rr() * 0.1) }); }
+  for (const [x, z] of [[2.2, -8], [-0.5, -13], [-4.2, -1], [4.4, -4]]) { const y = floor(x, z) + 1.2; school(P0, 'anthias', { geo: anthGeo, map: anthTex, n: nAnth, centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.07) * 0.6, Math.sin(t * 0.11) * 0.25, Math.cos(t * 0.05) * 0.6), shape: [1.7, 0.8, 1.7], speed: 0.12, avoid: 1.4, len: 0.11, amp: 0.2, seed: x * 10 | 0, size: [0.7, 1.2], tint: (i, rr) => new THREE.Color().setHSL(0.04 + rr() * 0.04, 0.9, 0.7 + rr() * 0.12) }); }
   const tangTex = tex('tang', () => P.fishTex('tang'));
   school(P0, 'tang', { geo: P.fishGeo('tang', 0.26), map: tangTex, n: [10, 14, 18][Qm], centre: V(0, -6.3, -5), path: (t) => V(Math.cos(t * 0.11) * 3, Math.sin(t * 0.21) * 0.5, Math.sin(t * 0.11) * 7), shape: [2.2, 0.7, 1.6], speed: 0.9, avoid: 2.2, len: 0.26, size: [0.8, 1.1] });
   const fusTex = tex('fus', () => P.fishTex('fusilier'));
@@ -181,7 +184,7 @@ export async function kelp(ctx) {
   const bump = bumps(boulders);
   const floor = P0.floor = (x, z) => -13 + fbm(x * 0.05, 1.1, z * 0.05, 3) * 1.8 + bump(x, z) * 0.6;
   P0.add(P.seabed({ size: 200, seg: [80, 110, 140][Qm], height: floor, map: sandTex(), repeat: 30, tint: 0xa8a090, ripple: 0.6,
-    blend: (x, z) => Math.min(1, Math.max(0, bump(x, z) * 0.6 - 0.2 + fbm(x * 0.2, 4, z * 0.2, 2))), map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 2.6 }).mesh);
+    blend: (x, z) => Math.min(1, Math.max(0, bump(x, z) * 0.6 - 0.2 + fbm(x * 0.2, 4, z * 0.2, 2))), map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 2.6, tri: 2.4 }).mesh);
   const rl = []; for (const [x, z, rad, h] of boulders) { const n = 2 + Math.round(rad); for (let k = 0; k < n; k++) { const a = r() * TAU, d = r() * rad * 0.7, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, s = 0.7 + r() * 1.6; rl.push([px, floor(px, pz) - s * 0.3, pz, s, r() * TAU, 0.6 + r() * 0.4]); } }
   rocks(P0, rl, 'grey', 5, Qm > 0 ? 3 : 2, [0xffffff, 0xd8e0c8, 0xe8d8c8]);
   // the forest: tall kelp from holdfasts on the rocks up to the surface

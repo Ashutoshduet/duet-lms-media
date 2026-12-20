@@ -54,7 +54,7 @@ export const rippleNormal = () => RIPPLE || (RIPPLE = normalTex(256, (u, v) => {
 
 // ----------------------------------------------------------------------------- the sea floor
 // size: metres square; height(x, z) gives the floor height; returns { mesh, height }
-export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ripple = 1, repeat = 22, blend, map2, normal2, map2Rep = 1, normal }) {
+export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ripple = 1, repeat = 22, blend, map2, normal2, map2Rep = 1, normal, tri }) {
   const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
@@ -62,7 +62,7 @@ export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ri
   // the ripples use a second, finer repeat: put them in the normal map at the same uv (the sand map repeats the same)
   if (blend) { const b = new Float32Array(p.count); for (let i = 0; i < p.count; i++) b[i] = blend(p.getX(i), p.getZ(i), p.getY(i)); g.setAttribute('blend', new THREE.BufferAttribute(b, 1)); }
   const nm = normal || (ripple ? rippleNormal() : null);
-  const m = new THREE.Mesh(g, uwMat({ map, color: tint, normalMap: nm, normalScale: ripple * 0.6, caus: 1, map2: blend ? map2 : null, normalMap2: normal2, map2Rep }));
+  const m = new THREE.Mesh(g, uwMat({ map, color: tint, normalMap: nm, normalScale: ripple * 0.6, caus: 1, map2: blend ? map2 : null, normalMap2: normal2, map2Rep, tri: blend ? tri : 0 }));
   m.name = 'seabed'; m.renderOrder = 1;
   return { mesh: m, height };
 }
@@ -438,3 +438,28 @@ export function tubewormGeo(seed = 2, n = 26) {
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
 }
 export function tubewormTex() { return canvasTex(64, 16, (x, W, H) => { x.fillStyle = '#e8e2d2'; x.fillRect(0, 0, W / 2, H); x.fillStyle = '#c81e2a'; x.fillRect(W / 2, 0, W / 2, H); }); }
+
+// ----------------------------------------------------------------------------- giant clam (Tridacna): wavy shell, bright mantle
+export function clamGeo(L = 0.35, seed = 1) {
+  const parts = [];
+  for (const sd of [-1, 1]) { // the two halves of the shell, with the big wavy ribs, gaping open
+    const g = new THREE.SphereGeometry(L / 2, 28, 10, 0, Math.PI, 0, Math.PI / 2); const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const a = Math.atan2(z, x); const rib = 1 + 0.12 * Math.max(0, Math.sin(a * 6)) * (1 - y / (L / 2));
+      p.setXYZ(i, x * rib, y * 0.75, z * rib * 0.55); }
+    g.rotateX(Math.PI / 2 * sd); g.rotateZ(Math.PI / 2); g.translate(0, L * 0.22, sd * L * 0.04); g.computeVertexNormals();
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.5, uv.getY(i)); parts.push(g.toNonIndexed());
+  }
+  // the mantle filling the gap, frilled at the edge
+  const m = new THREE.PlaneGeometry(L * 0.95, L * 0.16, 24, 2); const p = m.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setY(i, p.getY(i) + Math.sin(x / L * 40) * L * 0.015); p.setZ(i, Math.cos(x / L * 30) * L * 0.02); }
+  m.rotateX(-Math.PI / 2); m.translate(0, L * 0.42, 0); const uv = m.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + uv.getX(i) * 0.5, uv.getY(i)); m.computeVertexNormals(); parts.push(m.toNonIndexed());
+  const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
+}
+export function clamTex(hue = 0.58) {
+  return canvasTex(512, 256, (x, W, H) => { // left: shell (pale, ridged); right: mantle (iridescent blue/green/purple with spots)
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#d8d0bc'); g.addColorStop(1, '#a89e88'); x.fillStyle = g; x.fillRect(0, 0, W / 2, H);
+    x.strokeStyle = 'rgba(90,80,60,0.35)'; for (let i = 0; i < 30; i++) { x.beginPath(); x.moveTo(0, i * 9); x.lineTo(W / 2, i * 9 + 4); x.stroke(); }
+    const c1 = `hsl(${hue * 360},80%,45%)`, c2 = `hsl(${(hue + 0.12) * 360},70%,35%)`; const m = x.createLinearGradient(W / 2, 0, W, 0); m.addColorStop(0, c2); m.addColorStop(0.5, c1); m.addColorStop(1, c2); x.fillStyle = m; x.fillRect(W / 2, 0, W / 2, H);
+    const r = rng(Math.round(hue * 100)); for (let i = 0; i < 260; i++) { x.fillStyle = `hsla(${(hue + 0.05 + r() * 0.1) * 360},90%,${60 + r() * 25}%,0.8)`; x.beginPath(); x.arc(W / 2 + r() * W / 2, r() * H, 1.5 + r() * 4, 0, TAU); x.fill(); }
+  });
+}
