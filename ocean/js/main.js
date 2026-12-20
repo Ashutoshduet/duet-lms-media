@@ -166,7 +166,7 @@ class App {
   // glide to a spot in front of an animal and look at it
   goTo(id) {
     const a = this.place && this.place.animals.find((x) => x.id === id); if (!a) return; const c = this.centre(a, V());
-    const dir = this.pos.clone().sub(c); dir.y = Math.max(-0.2, Math.min(0.4, dir.y)); dir.normalize(); const dist = Math.max(1.2, a.r * 3.2);
+    const dir = this.pos.clone().sub(c); dir.y = Math.max(0.15, Math.min(0.6, dir.y / Math.max(1e-3, dir.length()))) * dir.length(); dir.normalize(); const dist = Math.max(1.4, a.r * 3.4);
     this.glide = { from: this.pos.clone(), to: c.clone().addScaledVector(dir, dist), look: a, t: 0 };
   }
 
@@ -212,7 +212,7 @@ class App {
   forward() { return V(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   clamp(p) {
     const P0 = this.place; if (!P0) return p; const b = P0.bounds; const r = Math.hypot(p.x, p.z); if (r > b.r) { p.x *= b.r / r; p.z *= b.r / r; }
-    p.y = Math.min(b.top, Math.max(b.bottom, p.y)); const f = P0.floor(p.x, p.z) + 0.7; if (p.y < f) p.y = f; return p;
+    p.y = Math.min(b.top, Math.max(b.bottom, p.y)); const f = (P0.solid || P0.floor)(p.x, p.z) + 0.6; if (p.y < f) p.y = f; return p;
   }
   move(dt) {
     if (!this.place || this.place.deep) { this.vel.set(0, 0, 0); return; }

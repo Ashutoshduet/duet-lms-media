@@ -154,6 +154,8 @@ export async function reef(ctx) {
   { const T = [0xffffff, 0xe8d8e0, 0xd8e0c0, 0xf0dcc8, 0xd8d0c8, 0xf8f0e0]; const nearR = rl.filter((e) => Math.hypot(e[0] - S0.x, e[2] - S0.z) < 16), farR = rl.filter((e) => Math.hypot(e[0] - S0.x, e[2] - S0.z) >= 16);
     rocks(P0, nearR, 'reef', 3, Qm > 1 ? 3 : 2, T); rocks(P0, farR, 'reef', 3, Qm > 1 ? 2 : 1, T); }
   { const pts = []; for (let i = 0; i < [150, 300, 450][Qm]; i++) { const x = S0.x + (r() - 0.5) * 30, z = S0.z - 8 + (r() - 0.5) * 34; const b = bump(x, z); if (b > 0.1 && b < 1.2) pts.push(V(x, floor(x, z) - 0.01, z)); } rubble(P0, 'reef', pts); }
+  // the top of whatever is at (x, z): the reef floor or the highest rock there
+  const surfaceAt = P0.solid = (x, z) => { let y = floor(x, z); for (const o of rl) { if (Math.abs(o[0] - x) > o[3] * 1.6 || Math.abs(o[2] - z) > o[3] * 1.6) continue; const t = rockTop(o, x, z); if (t != null && t > y) y = t; } return y; };
   // places for corals: on rock tops and on the reef slopes, nearest first (the reef round you is the richest)
   const spots = [];
   for (const e of rl) { const [x, , z, s] = e; const k = 1 + (r() < 0.6 ? 1 : 0); for (let j = 0; j < k; j++) { const a = r() * TAU, d = r() * s * 0.5, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
@@ -201,10 +203,10 @@ export async function reef(ctx) {
   for (let i = 0; i < 24; i++) { const p = take(); Qq.identity(); M.compose(p, Qq, V(1, 1, 1)); urch.setMatrixAt(i, M); } urch.computeBoundingSphere(); P0.add(urch);
   // sponges, starfish, octopus (scans)
   for (let i = 0; i < (Qm ? 2 : 1); i++) { const sp = scan('sponge', { k: 1 + r() * 0.8 }); sp.position.copy(take()); sp.rotation.y = r() * TAU; P0.add(sp); P0.animal('sponge', sp, 0.35, 0.2); }
-  for (let i = 0; i < (Qm ? 2 : 1); i++) { const x = (r() - 0.5) * 3, z = 1 + r() * 4; const st = scan('starfish'); st.position.set(x, floor(x, z) - 0.01, z); st.rotation.y = r() * TAU; P0.add(st); P0.animal('starfish', st, 0.18, 0.02); }
-  const octoAt = V(-2.6, 0, 1.0); octoAt.y = floor(octoAt.x, octoAt.z); const oc = scan('octopus', { motion: 'swim', amp: 0.04, k2: 6, rate: 0.35, face: [0.3, 1] }); oc.position.copy(octoAt); P0.add(oc); P0.animal('octopus', oc, 0.35, 0.1); P0.ticks.push((dt) => oc.tick(dt));
+  for (let i = 0; i < (Qm ? 2 : 1); i++) { const x = (r() - 0.5) * 3, z = 1 + r() * 4; const st = scan('starfish'); st.position.set(x, surfaceAt(x, z) - 0.01, z); st.rotation.y = r() * TAU; P0.add(st); P0.animal('starfish', st, 0.18, 0.02); }
+  const octoAt = V(-2.6, 0, 1.0); octoAt.y = surfaceAt(octoAt.x, octoAt.z); const oc = scan('octopus', { motion: 'swim', amp: 0.04, k2: 6, rate: 0.35, face: [0.3, 1] }); oc.position.copy(octoAt); P0.add(oc); P0.animal('octopus', oc, 0.35, 0.1); P0.ticks.push((dt) => oc.tick(dt));
   // the anemone with its clownfish, on the nearest bommie
-  const anemAt = V(-1.8, 0, -3); anemAt.y = floor(-1.8, -3) + 0.05;
+  const anemAt = V(-1.4, 0, -2.4); anemAt.y = surfaceAt(-1.4, -2.4) + 0.03;
   const anem = creature(P.anemoneGeo(0.42, [140, 220, 300][Qm]), { map: tex('anem', () => P.anemoneTex()), motion: 'sway', axis: [0, 1, 0], half: 0.5, amp: 0.12, rate: 0.5, side: THREE.FrontSide });
   anem.children[0].material.userData.u.uCtr.value.set(0, 0.1, 0); anem.position.copy(anemAt); P0.add(anem); P0.animal('anemone', anem, 0.45, 0.25);
   const clownGeo = P.fishGeo('clown', 0.09); const clownTex = tex('clown', () => P.fishTex('clown'));
