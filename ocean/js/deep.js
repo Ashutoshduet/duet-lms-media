@@ -128,14 +128,14 @@ export async function deep(ctx) {
   for (let i = 0; i < wp.count; i++) { wp.setZ(i, wz(wp.getX(i), wp.getY(i))); wuv.setXY(i, wuv.getX(i) * 14, wuv.getY(i) * 36); }
   wallG.computeVertexNormals();
   // the wall stands off to the right, facing the windows at a slant, so you see open blue water and the reef side by side
-  const wall = new THREE.Group(); const wallM = new THREE.Mesh(wallG, uwMat({ map: photo('reefrock'), caus: 0.6, color: 0xd8d0c4 })); wallM.position.set(6.5, 0, -10); wallM.rotation.y = -1.35; wall.add(wallM); at(wall, WALL, 0, 0, 0);
+  const wall = new THREE.Group(); const wallM = new THREE.Mesh(wallG, uwMat({ map: photo('reefrock'), caus: 0.6, color: 0xd8d0c4 })); wallM.position.set(3.2, 0, -8); wallM.rotation.y = -1.35; // about 5 m to the right of the windows wall.add(wallM); at(wall, WALL, 0, 0, 0);
   const onWall = (x, dd, out = 0.15) => V(x, WALL - dd, wz(x, WALL - dd) + out); // in the wall's own frame (children of wallM)
   const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E4 = new THREE.Euler();
   const band = () => { const k = r(); return k < 0.5 ? 10 + (r() - 0.5) * 12 : k < 0.8 ? 40 + (r() - 0.5) * 12 : 100 + (r() - 0.5) * 14; }; // most coral round the three stops
-  const nearX = () => 1 + (r() - 0.5) * 14; // ahead and to the right of the windows
+  const nearX = () => 2 + (r() - 0.5) * 12; // ahead and to the right of the windows
   { // staghorn and table corals in the sunlit band, sea fans all the way down
     const stagMat = uwMat({ map: P.coralTex('#a8865a', '#efe2c4'), caus: 0.7 }); const stagG = P.staghornGeo(2, 0.9); const nS = [20, 30, 46][Qm]; const stag = new THREE.InstancedMesh(stagG, stagMat, nS);
-    for (let i = 0; i < nS; i++) { let dd = band(); if (dd > 80) dd = 10 + (r() - 0.5) * 12; const p = onWall(nearX(), dd, 0); Q4.setFromEuler(E4.set(Math.PI / 2 - 0.3, 0, r() * TAU)); const s2 = 0.8 + r() * 0.9; M4.compose(p, Q4, V(s2, s2, s2)); stag.setMatrixAt(i, M4); stag.setColorAt(i, new THREE.Color().setHSL(0.08 + r() * 0.05, 0.3, 0.55 + r() * 0.2)); }
+    for (let i = 0; i < nS; i++) { let dd = band(); if (dd > 80) dd = 10 + (r() - 0.5) * 12; const p = onWall(nearX(), dd, 0); Q4.setFromEuler(E4.set(Math.PI / 2 - 0.3, 0, r() * TAU)); const s2 = 1.1 + r() * 1.1; M4.compose(p, Q4, V(s2, s2, s2)); stag.setMatrixAt(i, M4); stag.setColorAt(i, new THREE.Color().setHSL(0.08 + r() * 0.05, 0.3, 0.55 + r() * 0.2)); }
     stag.computeBoundingSphere(); wallM.add(stag);
     const tabMat = uwMat({ map: P.tableTex(), caus: 0.8, side: THREE.DoubleSide }); const tabG = P.tableCoralGeo(1, 3); const nT = [8, 12, 16][Qm]; const tab = new THREE.InstancedMesh(tabG, tabMat, nT);
     for (let i = 0; i < nT; i++) { const dd = band(); const p = onWall(nearX(), dd, 0.35); Q4.setFromEuler(E4.set(0.15, r() * TAU, 0)); const s2 = dd > 80 ? 1.0 + r() * 0.7 : 0.6 + r() * 0.5; M4.compose(p, Q4, V(s2, s2 * 0.5, s2)); tab.setMatrixAt(i, M4); }
@@ -184,7 +184,7 @@ export async function deep(ctx) {
   }
   // --- 2,250 m: a sperm whale hunting in the dark; 2,992 m: two Cuvier's beaked whales
   const swHold = new THREE.Group(); at(swHold, 2250, 0, 0, 0); const sw = creature(P.deepWhaleGeo('sperm', 13), { map: P.deepWhaleTex('sperm'), motion: 'swim', amp: 0.04, rate: 0.2, caus: 0 }); swHold.add(sw);
-  P0.ticks.push(cruise(sw, { c: V(0, 0.5, -9), rx: 14, rz: 6, speed: 1.2, bob: 0.8, a0: 1.2, roll: 0.1 })); P0.animal('spermwhale', sw, 4);
+  P0.ticks.push(cruise(sw, { c: V(0, 0.3, -7), rx: 10, rz: 3.5, speed: 1.1, bob: 0.6, a0: 1.6, roll: 0.1 })); P0.animal('spermwhale', sw, 4);
   const bwHold = new THREE.Group(); at(bwHold, 2992, 0, 0, 0); for (let i = 0; i < 2; i++) { const bw = creature(P.deepWhaleGeo('beaked', 5.8), { map: P.deepWhaleTex('beaked'), motion: 'swim', amp: 0.05, rate: 0.3, caus: 0 }); bwHold.add(bw);
     P0.ticks.push(cruise(bw, { c: V(0, i * 1.6 - 0.6, -6), rx: 9 + i * 2, rz: 3.5 + i, speed: 1.4, a0: i * 2.2, dir: i ? -1 : 1, bob: 0.5, roll: 0.12 })); P0.animal('beaked', bw, 1.8); }
   // --- 3,800 m: the bow of a great liner on the mud, hung with rusticles (like the Titanic's)
