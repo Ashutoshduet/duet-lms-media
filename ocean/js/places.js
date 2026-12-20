@@ -7,6 +7,7 @@ import { School } from './school.js';
 import * as P from './proc.js';
 import * as T from './things.js';
 import { merge } from './things.js';
+import { mangrove } from './mangrove.js';
 
 const { TAU, rng, fbm } = P;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -60,7 +61,7 @@ export function creature(geo, o) {
 // gaussian bumps on the floor
 const bumps = (list) => (x, z) => { let h = 0; for (const [bx, bz, r, hh] of list) { const d2 = ((x - bx) ** 2 + (z - bz) ** 2) / (r * r); if (d2 < 9) h += hh * Math.exp(-d2); } return h; };
 
-function base(id, water) {
+export function base(id, water) {
   const group = new THREE.Group(); group.name = 'place-' + id;
   const P0 = { id, group, animals: [], ticks: [], schools: [], water, start: { p: V(0, -5, 8), yaw: 0, pitch: -0.15 }, bounds: { r: 45, top: -1.2, bottom: -40 }, finds: [] };
   P0.add = (o) => { group.add(o); return o; };
@@ -68,7 +69,7 @@ function base(id, water) {
   P0.update = (dt, cam) => { for (const t of P0.ticks) t(dt); for (const s of P0.schools) s.update(dt, cam); };
   return P0;
 }
-function school(P0, id, o) { const s = new School(o); P0.schools.push(s); P0.add(s.mesh); const r = Math.max(...(o.shape || [3, 2, 3])) + 0.5; P0.animals.push({ id, school: s, r }); return s; }
+export function school(P0, id, o) { const s = new School(o); P0.schools.push(s); P0.add(s.mesh); const r = Math.max(...(o.shape || [3, 2, 3])) + 0.5; P0.animals.push({ id, school: s, r }); return s; }
 
 // rocks scattered as instanced boulders (3 shapes); list [[x, y, z, scale, ry]]
 const ROCK = { reef: 'reefrock', coral: 'coralline', grey: 'darkrock', deep: 'basalt' };
@@ -379,7 +380,7 @@ export async function wreck(ctx) {
   P0.add(P.seabed({ size: 200, seg: [80, 110, 150][Qm], height: floor, map: sandTex(), repeat: 30, tint: 0xe6dccb, ripple: 0.8, ao: (x, z) => AO(x, z) * hullAO(x, z) }).mesh);
   rocks(P0, rl, 'coral', 7, Qm > 0 ? 3 : 2, [0xffffff, 0xe8d8c8, 0xd8e8d0]);
   // the wooden ship, listing to starboard, its keel deep in the sand
-  const gal = T.galleonWreck(26, 4); gal.rotation.set(0.26, G.yaw, 0, 'YXZ'); gal.position.set(G.x, floor(G.x, G.z) + 1.7, G.z); P0.add(gal); gal.updateMatrixWorld(true);
+  const gal = T.galleonWreck(26, 4); gal.rotation.set(0.26, G.yaw, 0, 'YXZ'); gal.position.set(G.x, floor(G.x, G.z) + 1.7, G.z); P0.add(gal); gal.updateMatrixWorld(true); P0.foot2 = [-8, 0, 8].map((o) => [G.x + Math.cos(G.yaw) * o, G.z - Math.sin(G.yaw) * o, 4.8]); // the hull's footprint, kept clear of small life
   const shipW = (lx, ly, lz) => gal.localToWorld(V(lx, ly, lz)); const pick = (id, p, rr) => { const o = new THREE.Object3D(); o.position.copy(p); P0.add(o); P0.animal(id, o, rr); };
   pick('galleon', shipW(-2, 0.5, -1), 5);
   const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
@@ -416,7 +417,7 @@ export async function wreck(ctx) {
   for (let i = 0; i < 4; i++) { const w = onSand(-11.5 - i * 0.6, (i % 2 ? 1 : -1) * (2.6 + r()), 0.3); Qq.setFromEuler(E.set(0, r() * TAU, Math.PI / 2, 'YXZ')); M.compose(w, Qq, V(1, 1, 1)); ba.setMatrixAt(i, M); }
   ba.computeBoundingSphere(); P0.add(ba);
   // the steel steamer's bow and its propeller, further off
-  const S0 = { x: -27, z: -26, yaw: 2.3 }; const st = T.steelBow(24, 10, 7, { caus: 0.7, rusticles: false, seed: 12 }); st.rotation.set(0, S0.yaw, 0.12, 'YXZ'); st.position.set(S0.x, floor(S0.x, S0.z) - 0.7, S0.z); P0.add(st); st.updateMatrixWorld(true);
+  const S0 = { x: -27, z: -26, yaw: 2.3 }; const st = T.steelBow(24, 10, 7, { caus: 0.7, rusticles: false, seed: 12 }); st.rotation.set(0, S0.yaw, 0.12, 'YXZ'); st.position.set(S0.x, floor(S0.x, S0.z) - 0.7, S0.z); P0.add(st); st.updateMatrixWorld(true); P0.foot2.push(...[4, 12, 20].map((o) => [S0.x + Math.cos(S0.yaw) * o, S0.z - Math.sin(S0.yaw) * o, 4.2]));
   pick('steamer', st.localToWorld(V(12, 4, 0)), 6);
   const pw = st.localToWorld(V(-5, 0, 3.5)); pw.y = floor(pw.x, pw.z) + 2.1; const prop = new THREE.Mesh(T.propellerGeo(2.8), uwMat({ map: tex('rustP', () => T.rustTex(false, 17)), color: 0xa08050, caus: 0.8 })); prop.position.copy(pw); prop.rotation.set(0, S0.yaw + 0.9, 0.35, 'YXZ'); P0.add(prop); pick('propeller', pw, 2.4);
   { const top = st.userData.top, hb = st.userData.hb; const nF2 = [4, 6, 8][Qm]; const f2 = new THREE.InstancedMesh(fanG, fanMat, nF2); for (let i = 0; i < nF2; i++) { const s = 0.15 + i / nF2 * 0.7, sd = i % 2 ? 1 : -1; const p = st.localToWorld(V(s * 24, top(s) + 0.05, sd * hb(s) * 0.9)); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const sc = 0.8 + r() * 0.6; M.compose(p, Qq, V(sc * 1.2, sc, sc)); f2.setMatrixAt(i, M); f2.setColorAt(i, new THREE.Color([0xc8642a, 0x9a3a4a, 0xc8a040][i % 3])); } f2.computeBoundingSphere(); P0.add(f2); }
@@ -495,4 +496,4 @@ export async function city(ctx) {
   return P0;
 }
 
-export const BUILDERS = { reef, kelp, grass, blue, wreck, city };
+export const BUILDERS = { reef, kelp, grass, blue, wreck, city, mangrove };

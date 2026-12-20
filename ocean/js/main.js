@@ -192,8 +192,8 @@ class App {
     $('#chart tbody').innerHTML = rows.join('');
   }
   // every kind of living thing in the app, by group, with the dive sites where each one can be met
-  openAll() { this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
-  closeAll() { $('#all').classList.remove('on'); }
+  openAll() { this._allFrom = document.activeElement; this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
+  closeAll() { $('#all').classList.remove('on'); const f = this._allFrom; this._allFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawAll() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const where = {}; for (const [s, ids] of Object.entries(HOME)) for (const i of ids) (where[i] = where[i] || []).push(s);
@@ -206,7 +206,7 @@ class App {
   async meet(id, site) {
     if (this.placeId !== site) await this.goPlace(site); if (this.placeId !== site || !this.place) return;
     const a = this.place.animals.find((x) => x.id === id);
-    if (this.place.deep) { let o = a && (a.obj || null), d = null; while (o && d == null) { d = o.userData.d ?? null; o = o.parent; }
+    if (this.place.deep) { let o = a && (a.obj || a.hold || null), d = null; while (o && d == null) { d = o.userData.d ?? null; o = o.parent; }
       if (d != null) { let bi = 0; STOPS.forEach((s, i) => { if (Math.abs(s.d - d) < Math.abs(STOPS[bi].d - d)) bi = i; }); this.place.goStop(bi); this.drawDeep(true); } }
     else if (a && !this.phone.on && !this.xr.on) this.goTo(id);
     this.showCard(id);
@@ -260,7 +260,7 @@ class App {
   forward() { return V(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   clamp(p) {
     const P0 = this.place; if (!P0) return p; const b = P0.bounds; const r = Math.hypot(p.x, p.z); if (r > b.r) { p.x *= b.r / r; p.z *= b.r / r; }
-    p.y = Math.min(b.top, Math.max(b.bottom, p.y)); const f = (P0.solid || P0.floor)(p.x, p.z) + 0.6; if (p.y < f) p.y = f; return p;
+    if (P0.keepIn) P0.keepIn(p); p.y = Math.min(b.top, Math.max(b.bottom, p.y)); const f = (P0.solid || P0.floor)(p.x, p.z) + 0.6; if (p.y < f) p.y = f; return p;
   }
   move(dt) {
     if (!this.place || this.place.deep) { this.vel.set(0, 0, 0); return; }

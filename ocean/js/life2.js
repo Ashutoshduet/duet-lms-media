@@ -20,7 +20,10 @@ function grid(N, M, f, closeJ = false) {
 // a tube along a curve whose radius changes from r0 to r1
 function taper(curve, n, radial, r0, r1) { return grid(n, radial, (t, s) => { const p = curve.getPoint(t), T = curve.getTangent(t); const N = Math.abs(T.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0); const B = V().crossVectors(T, N).normalize(); const Nn = V().crossVectors(B, T).normalize(); const r = r0 + (r1 - r0) * t, a = s * TAU; return [p.x + (Nn.x * Math.cos(a) + B.x * Math.sin(a)) * r, p.y + (Nn.y * Math.cos(a) + B.y * Math.sin(a)) * r, p.z + (Nn.z * Math.cos(a) + B.z * Math.sin(a)) * r]; }); }
 // ----------------------------------------------------------------------------- textures
-const tx = (w, h, f, o) => canvasTex(w, h, f, o);
+let CUR = ''; const KEEP = new Map(); // what make() is building now; textures and geometries already made, by kind
+const memo = (k, f) => { if (!KEEP.has(k)) { const v = f(); v.userData.keep = true; KEEP.set(k, v); } return KEEP.get(k); };
+const tx = (w, h, f, o) => memo(CUR + '|' + w + 'x' + h + '|' + f.toString(), () => canvasTex(w, h, f, o));
+const fishT = (k) => memo('fish|' + k, () => fishTex(k));
 const bandTex = (cols, n = 12, wavy = 0) => tx(256, 128, (x, W, H) => { for (let i = 0; i < n; i++) { x.fillStyle = cols[i % cols.length]; x.beginPath(); x.moveTo(W * i / n, 0); for (let v = 0; v <= 1.01; v += 0.1) x.lineTo(W * i / n + Math.sin(v * 9 + i) * wavy, H * v); x.lineTo(W * (i + 1) / n, H); x.lineTo(W * (i + 1) / n, 0); x.fill(); } });
 const spotTex = (base, spot, n, rmax = 6, seed = 3) => tx(256, 256, (x, W, H) => { x.fillStyle = base; x.fillRect(0, 0, W, H); const r = rng(seed); for (let i = 0; i < n; i++) { x.fillStyle = typeof spot === 'function' ? spot(r) : spot; x.beginPath(); x.arc(r() * W, r() * H, 1 + r() * rmax, 0, TAU); x.fill(); } });
 const fuzzTex = (base, dot, seed = 5) => spotTex(base, dot, 900, 2.2, seed);
@@ -100,16 +103,16 @@ const SPEC = {
 };
 export const IDS2 = ['chank', 'triton', 'cone', 'cowrie', 'nautilus', 'scallop', 'sanddollar', 'pearloyster', 'mushroom', 'bubble', 'leather', 'seawhip', 'organpipe', 'firecoral', 'sargassum', 'sealettuce', 'halimeda', 'seagrapes', 'coralline', 'gracilaria',
   'lionfish', 'seahorse', 'butterfly', 'angel', 'trigger', 'idol', 'wrasse', 'boxfish', 'mandarin', 'stingray', 'eagleray', 'hammerhead', 'nudibranch', 'cuttlefish', 'lobster', 'hermitcrab', 'mantis', 'featherstar', 'treeworm', 'seapen', 'seasnake', 'orca', 'humpback', 'otter', 'sealion'];
-const CACHE = {};
-const wrap = (geo, mo) => { const b = (geo.computeBoundingBox(), geo.boundingBox); const s = b.getSize(V()), c = b.getCenter(V());
+let WI = 0;
+const wrap = (geo0, mo) => { const key = CUR + '#' + (WI++); let geo = geo0; if (KEEP.has(key)) { geo0.dispose(); geo = KEEP.get(key); } else { geo0.userData.keep = true; KEEP.set(key, geo0); } const b = (geo.computeBoundingBox(), geo.boundingBox); const s = b.getSize(V()), c = b.getCenter(V());
   const mat = uwMat({ map: mo.map || null, color: mo.color ?? 0xffffff, motion: mo.motion, axis: mo.axis || [1, 0, 0], sideAx: mo.sideAx || [0, 0, 1], centre: mo.centre || [c.x, c.y, c.z], half: mo.half ?? Math.max(s.x, s.z) / 2, amp: mo.amp ?? 0, k: mo.k ?? 3, side: mo.side ?? THREE.DoubleSide, caus: mo.caus ?? 0.6, emissive: mo.emissive, alphaTest: mo.alphaTest, glow: mo.glow });
   mat.userData.rate = mo.rate ?? 1.2; const m = new THREE.Mesh(geo, mat); const g = new THREE.Group(); g.add(m); g.userData.size = s; g.userData.mats = [mat]; g.tick = (dt) => { mat.userData.u.uPh.value += dt * TAU * mat.userData.rate; }; return g; };
-// make(id, { q }) → Group; textures and geometry are made per call (freed with the site), small and quick
+// make(id) → Group; each kind's textures and geometry are made once and kept (marked keep), so repeats and revisits cost little
 export function make(id) {
-  const S = SPEC[id]; let g;
+  const S = SPEC[id]; let g; CUR = id; WI = 0;
   if (S && (S.shell || S.coral || S.weed)) { const [geo, map] = (S.shell ? SHELL[S.shell] : S.coral ? CORAL[S.coral] : WEED[S.weed])(); const sz = (geo.computeBoundingBox(), geo.boundingBox.getSize(V()));
     g = wrap(geo, { map, motion: S.sway ? 'sway' : S.swim ? 'swim' : '', axis: [0, 1, 0], centre: [0, 0, 0], half: Math.max(0.05, sz.y), amp: S.sway ? 0.12 : S.swim ? 0.03 : 0, rate: 0.4, caus: 0.8 }); g.userData.r = S.r; g.userData.yc = sz.y / 2; return g; }
-  const F = (kind, L, tex, o = {}) => { g = wrap(o.geo || fishGeo(kind, L), { map: fishTex(tex), motion: 'swim', amp: o.amp ?? 0.14, rate: o.rate ?? 1.6, k: 3.2 }); g.userData.r = Math.max(0.12, L * 0.8); return g; };
+  const F = (kind, L, tex, o = {}) => { g = wrap(o.geo || fishGeo(kind, L), { map: fishT(tex), motion: 'swim', amp: o.amp ?? 0.14, rate: o.rate ?? 1.6, k: 3.2 }); g.userData.r = Math.max(0.12, L * 0.8); return g; };
   switch (id) {
     case 'lionfish': return F('deep', 0.3, 'lion', { geo: lionGeo(0.3), amp: 0.06, rate: 0.8 });
     case 'butterfly': return F('tang', 0.18, 'butterfly');
@@ -122,7 +125,7 @@ export function make(id) {
     case 'seahorse': { g = wrap(seahorseGeo(0.15), { map: spotTex('#e8a83a', 'rgba(120,70,20,0.5)', 200, 2, 21), motion: 'sway', axis: [0, 1, 0], centre: [0, 0, 0], half: 0.15, amp: 0.05, rate: 0.5 }); g.userData.r = 0.15; return g; }
     case 'stingray': { g = wrap(rayGeo('sting', 0.9), { map: spotTex('#8a7a5a', 'rgba(60,140,220,0.7)', 120, 4, 22), motion: 'flap', axis: [1, 0, 0], sideAx: [0, 0, 1], centre: [0, 0, 0], half: 0.45, amp: 0.12, rate: 0.5 }); g.userData.r = 0.6; return g; }
     case 'eagleray': { g = wrap(rayGeo('eagle', 1.8), { map: spotTex('#2a3440', 'rgba(240,240,235,0.9)', 260, 4, 23), motion: 'flap', axis: [1, 0, 0], sideAx: [0, 0, 1], centre: [0, 0, 0], half: 0.9, amp: 0.3, rate: 0.35 }); g.userData.r = 1.1; return g; }
-    case 'hammerhead': { g = wrap(hammerGeo(3), { map: fishTex('hammer'), motion: 'swim', amp: 0.08, rate: 0.6 }); g.userData.r = 1.4; return g; }
+    case 'hammerhead': { g = wrap(hammerGeo(3), { map: fishT('hammer'), motion: 'swim', amp: 0.08, rate: 0.6 }); g.userData.r = 1.4; return g; }
     case 'nudibranch': { g = wrap(nudiGeo(0.06), { map: tx(64, 64, (x, W, H) => { x.fillStyle = '#3a3ae0'; x.fillRect(0, 0, W, H); x.fillStyle = '#f5a020'; x.fillRect(0, 0, W, H * 0.12); x.fillRect(0, H * 0.88, W, H * 0.12); x.fillStyle = '#fff'; for (let i = 0; i < 30; i++) x.fillRect(Math.random() * W, H * 0.3 + Math.random() * H * 0.4, 2, 2); }), motion: 'swim', amp: 0.05, rate: 0.4 }); g.userData.r = 0.08; return g; }
     case 'cuttlefish': { g = wrap(cuttleGeo(0.3), { map: spotTex('#a8907a', (r) => (r() < 0.5 ? 'rgba(60,40,30,0.5)' : 'rgba(240,230,210,0.5)'), 400, 4, 24), motion: 'swim', amp: 0.03, rate: 0.6 }); g.userData.r = 0.25; return g; }
     case 'lobster': { g = wrap(lobsterGeo(0.4), { map: tx(256, 128, (x, W, H) => { const r = rng(25), BT = H * (1 - FV0); x.fillStyle = '#6e6236'; x.fillRect(0, 0, W, H); x.fillStyle = '#4a5a6a'; x.fillRect(0, BT + (H - BT) * 0.42, W, (H - BT) * 0.16);

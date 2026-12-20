@@ -32,6 +32,7 @@ export function addLife2(P0, site, ctx) {
   const f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = V(Math.cos(yaw), 0, -Math.sin(yaw));
   // spots already taken by corals, rocks' animals and the new things themselves, so nothing grows inside something else
   P0.group.updateMatrixWorld(true); const taken = P0.animals.filter((a) => a.obj && !a.school).map((a) => { const p = a.obj.getWorldPosition(V(0, 0, 0)); return [p.x, p.z, Math.min(a.r, 1.2)]; });
+  if (P0.foot2) taken.push(...P0.foot2); // big wrecks and the like
   const free = (x, z, rr) => taken.every(([tx, tz, tr]) => (x - tx) ** 2 + (z - tz) ** 2 > (tr + rr) ** 2);
   const near = (d0 = 2, d1 = 11, side = 6, rr = 0.3) => { let x = 0, z = 0; for (let t = 0; t < 12; t++) { const d = d0 + r() * (d1 - d0), s = (r() - 0.5) * 2 * side; x = st.x + f.x * d + rt.x * s; z = st.z + f.z * d + rt.z * s; if (free(x, z, rr)) break; } taken.push([x, z, rr]); return [x, z]; };
   const add = (id, g, rr) => { P0.add(g); P0.animal(id, g, rr ?? g.userData.r ?? 0.3, g.userData.yc ?? 0.05); };
@@ -43,7 +44,7 @@ export function addLife2(P0, site, ctx) {
     }
     if (mode === 'cruise') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const c = V(st.x + o.c[0] + (o.pod ? 0 : (r() - 0.5) * 6), st.y + o.c[1] + (o.pod ? i * 1.2 - 1 : (r() - 0.5) * 3), st.z + o.c[2]);
       P0.ticks.push(cruise(g, { c, rx: o.rx + (o.pod ? i * 1.5 : 0), rz: o.rz + (o.pod ? i : 0), speed: o.speed, bob: 0.6, a0: o.pod ? i * 0.35 : r() * TAU, roll: 0.1 })); add(id, g); } continue; }
-    if (mode === 'surface') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [x, z] = near(3, 18, 10); g.position.set(x, -0.3 - r() * 0.2, z); if (id === 'otter') g.rotation.z = Math.PI; g.rotation.y = r() * TAU; const ph = r() * 10, x0 = x, z0 = z;
+    if (mode === 'surface') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [x, z] = near(3, 18, 10); g.position.set(x, -0.3 - r() * 0.2, z); g.rotation.y = r() * TAU; const ph = r() * 10, x0 = x, z0 = z;
       P0.ticks.push((dt) => { g.tick(dt); const t = performance.now() / 1000 + ph; g.position.x = x0 + Math.sin(t * 0.05) * 1.5; g.position.z = z0 + Math.cos(t * 0.04) * 1.5; g.position.y = -0.3 + Math.sin(t * 0.8) * 0.06; }); add(id, g); } continue; }
     if (mode === 'swim') { const [cx, cz] = near(3, 10, 5); const gy = ground(cx, cz); for (let i = 0; i < n; i++) { const g = make(id); if (!g) break;
       P0.ticks.push(wander(g, { box: [cx - 3, cx + 3, gy + o.a, gy + o.b, cz - 3, cz + 3], speed: o.speed ?? 0.25, floor: ground, above: o.a, seed: 300 + i + id.length * 7, turn: 0.6 })); add(id, g); } continue; }
