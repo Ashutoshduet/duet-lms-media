@@ -520,7 +520,11 @@ export function deepWhaleGeo(kind = 'sperm', L = 14) {
   const S = { sperm: [[0, 0.012, 0.03, 0], [0.08, 0.03, 0.05, 0], [0.2, 0.06, 0.08, 0], [0.4, 0.1, 0.11, 0.005], [0.6, 0.11, 0.12, 0.01], [0.75, 0.105, 0.125, 0.012], [0.92, 0.1, 0.12, 0.014], [0.985, 0.092, 0.11, 0.014], [1, 0.03, 0.05, 0.01]],
     beaked: [[0, 0.012, 0.025, 0], [0.1, 0.03, 0.045, 0], [0.3, 0.07, 0.08, 0], [0.55, 0.085, 0.095, 0], [0.75, 0.08, 0.085, 0], [0.88, 0.065, 0.07, 0.005], [0.95, 0.04, 0.045, 0], [0.975, 0.022, 0.022, -0.01], [1, 0.01, 0.01, -0.012]],
     orca: [[0, 0.012, 0.03, 0], [0.1, 0.035, 0.055, 0], [0.32, 0.085, 0.1, 0], [0.55, 0.1, 0.11, 0], [0.75, 0.095, 0.1, 0], [0.9, 0.07, 0.075, 0], [0.97, 0.04, 0.04, -0.005], [1, 0.015, 0.015, -0.008]],
-    humpback: [[0, 0.012, 0.025, 0], [0.1, 0.03, 0.045, 0], [0.3, 0.08, 0.085, 0], [0.55, 0.11, 0.11, -0.005], [0.75, 0.1, 0.1, -0.01], [0.9, 0.07, 0.065, -0.012], [0.98, 0.04, 0.03, -0.012], [1, 0.02, 0.012, -0.012]] }[kind];
+    humpback: [[0, 0.012, 0.025, 0], [0.1, 0.03, 0.045, 0], [0.3, 0.08, 0.085, 0], [0.55, 0.11, 0.11, -0.005], [0.75, 0.1, 0.1, -0.01], [0.9, 0.07, 0.065, -0.012], [0.98, 0.04, 0.03, -0.012], [1, 0.02, 0.012, -0.012]],
+    // Arctic whales with no dorsal fin: the beluga's round "melon" forehead, the narwhal's blunt head, the bowhead's huge bow-shaped head
+    beluga: [[0, 0.012, 0.025, 0], [0.1, 0.035, 0.05, 0], [0.3, 0.09, 0.1, 0], [0.55, 0.115, 0.12, 0], [0.75, 0.105, 0.11, 0], [0.86, 0.08, 0.085, 0.004], [0.93, 0.072, 0.085, 0.014], [0.975, 0.05, 0.06, 0.006], [1, 0.018, 0.018, -0.012]],
+    narwhal: [[0, 0.012, 0.025, 0], [0.1, 0.03, 0.045, 0], [0.3, 0.08, 0.085, 0], [0.55, 0.1, 0.1, 0], [0.75, 0.095, 0.095, 0], [0.9, 0.075, 0.075, 0.003], [0.97, 0.052, 0.055, 0.002], [1, 0.015, 0.018, 0]],
+    bowhead: [[0, 0.012, 0.025, 0], [0.1, 0.04, 0.05, 0], [0.3, 0.11, 0.11, 0], [0.5, 0.14, 0.14, 0], [0.64, 0.13, 0.135, 0.01], [0.8, 0.105, 0.125, 0.016], [0.93, 0.075, 0.1, 0.01], [1, 0.025, 0.035, -0.006]] }[kind];
   const st = S.map(([s, w, h, y]) => [s, w * L, h * L, y * L]);
   const parts = [loftBody(st, L, 16, 30)];
   const t0 = -0.5 * L, span = (kind === 'sperm' ? 0.27 : 0.25) * L;
@@ -530,7 +534,7 @@ export function deepWhaleGeo(kind = 'sperm', L = 14) {
   if (kind === 'sperm') parts.push(finGeo([[-0.2 * L, top * 0.6], [-0.15 * L, top * 0.85], [-0.1 * L, top * 0.62]])); // a low hump, not a fin
   else if (kind === 'orca') parts.push(finGeo([[-0.06 * L, top * 0.85], [-0.01 * L, top * 2.6], [0.06 * L, top * 0.9]])); // the tall dorsal fin
   else if (kind === 'humpback') { parts.push(finGeo([[-0.25 * L, top * 0.7], [-0.22 * L, top * 0.95], [-0.18 * L, top * 0.75]])); for (const sd of [-1, 1]) parts.push(finGeo([[0.18 * L, 0], [-0.08 * L, -0.06 * L], [-0.12 * L, -0.04 * L], [0.14 * L, 0.02 * L]], 0, new THREE.Matrix4().makeRotationX(sd * (Math.PI / 2 - 0.25)).premultiply(new THREE.Matrix4().makeTranslation(0.1 * L, -0.05 * L, sd * 0.09 * L)))); } // the long white flippers
-  else parts.push(finGeo([[-0.22 * L, top * 0.75], [-0.17 * L, top * 1.1], [-0.12 * L, top * 0.8]]));
+  else if (!['beluga', 'narwhal', 'bowhead'].includes(kind)) parts.push(finGeo([[-0.22 * L, top * 0.75], [-0.17 * L, top * 1.1], [-0.12 * L, top * 0.8]]));
   for (const sd of [-1, 1]) parts.push(finGeo([[0.2 * L, 0], [0.12 * L, -0.03 * L], [0.09 * L, -0.02 * L], [0.17 * L, 0.01 * L]], 0, new THREE.Matrix4().makeRotationX(sd * (Math.PI / 2 - 0.6)).premultiply(new THREE.Matrix4().makeTranslation(0.08 * L, -0.07 * L, sd * 0.08 * L))));
   if (kind === 'sperm') { // the narrow lower jaw under the front of the head
     const jaw = new THREE.CylinderGeometry(0.018 * L, 0.012 * L, 0.3 * L, 8, 1); jaw.rotateZ(Math.PI / 2); jaw.translate(0.33 * L, -0.085 * L, 0); setUV(jaw, 0.95, 0.05); parts.push(jaw);

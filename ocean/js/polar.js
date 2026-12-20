@@ -31,7 +31,7 @@ function penguinTex() {
     x.fillStyle = '#e0702a'; x.fillRect(W * 0.975, 0, W * 0.025, H); });
 }
 function flipperGeo(L = 1.1) { const g = finGeo([[0, 0], [-0.04 * L, -0.06 * L], [-0.3 * L, -0.03 * L], [-0.32 * L, 0], [-0.04 * L, 0.02 * L]]); return g; }
-function sealGeo(L, o = {}) { // head at +x; o.head: head length share, o.snout: snout width
+export function sealGeo(L, o = {}) { // head at +x; o.head: head length share, o.snout: snout width
   const hd = o.head ?? 0.14, sn = o.snout ?? 0.035;
   const st = [[0, 0.01, 0.01, 0], [0.08, 0.04, 0.035, 0], [0.3, 0.12, 0.1, 0], [0.55, 0.14, 0.12, 0.005], [0.78, 0.09, 0.08, 0.012], [1 - hd, 0.07, 0.065, 0.016], [1 - hd * 0.4, sn + 0.015, 0.045, 0.012], [1, sn * 0.5, 0.02, 0.008]].map(([s, w, h, y]) => [s, w * L, h * L, y * L]);
   const parts = [loftBody(st, L, 14, 28)];
@@ -41,7 +41,7 @@ function sealGeo(L, o = {}) { // head at +x; o.head: head length share, o.snout:
   }
   return merge(parts);
 }
-function sealTex(base, spots, belly, seed) {
+export function sealTex(base, spots, belly, seed) {
   return bodyTex(256, 128, (x, W, H, Y) => { const r = rng(seed); x.fillStyle = base; x.fillRect(0, 0, W, H);
     if (belly) { x.fillStyle = belly; for (const v of [0, 1]) { x.beginPath(); x.ellipse(W * 0.5, Y(v), W * 0.5, H * 0.18, 0, 0, TAU); x.fill(); } }
     for (let i = 0; i < spots.n; i++) { x.fillStyle = spots.c; x.beginPath(); x.ellipse(r() * W, Y(0.1 + r() * 0.8), 1 + r() * spots.s, 1 + r() * spots.s * 0.7, r() * 3, 0, TAU); x.fill(); }
@@ -63,7 +63,7 @@ function seaSpider(mat, span = 0.3) { // a tiny body on eight long jointed legs
     const leg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p1, p2, p3, p4], false, 'catmullrom', 0.1), 10, 0.0035, 4); parts.push(leg); }
   g.add(new THREE.Mesh(merge(parts), mat)); return g;
 }
-function iceTex() {
+export function iceTex() {
   return canvasTex(256, 256, (x, W, H) => { const r = rng(41); x.fillStyle = '#d8eef4'; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 1400; i++) { x.fillStyle = r() < 0.5 ? 'rgba(170,210,226,0.35)' : 'rgba(250,255,255,0.4)'; x.fillRect(r() * W, r() * H, 1 + r() * 6, 1 + r() * 2); }
     x.strokeStyle = 'rgba(150,190,210,0.5)'; x.lineWidth = 1; for (let i = 0; i < 40; i++) { x.beginPath(); let px = r() * W, py = r() * H; x.moveTo(px, py); for (let k = 0; k < 5; k++) { px += (r() - 0.5) * 40; py += (r() - 0.5) * 40; x.lineTo(px, py); } x.stroke(); } }, { repeat: [10, 10] });

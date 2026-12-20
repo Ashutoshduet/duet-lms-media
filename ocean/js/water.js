@@ -417,6 +417,7 @@ export const WATERS = {
   mangrove: { K: [0.3, 0.17, 0.42], C: [0.27, 0.2, 0.34], water: '#58583a', up: '#8e8e62', down: '#24220f', refD: 1.5, sun: 0.85, caus: 0.45, snow: 2.6 },
   polar: { K: [0.16, 0.05, 0.035], C: [0.12, 0.065, 0.055], water: '#0e506c', up: '#6aaec8', down: '#03202e', refD: 4, sun: 0.85, caus: 0.25, snow: 0.5 },
   shore: { K: [0.15, 0.045, 0.04], C: [0.12, 0.05, 0.045], water: '#2a9eb0', up: '#8ad8e6', down: '#0e5462', refD: 2, sun: 1.1, caus: 1.4, snow: 0.7 },
+  arctic: { K: [0.17, 0.06, 0.05], C: [0.13, 0.08, 0.06], water: '#165a66', up: '#6aa8b4', down: '#04222a', refD: 4, sun: 0.9, caus: 0.3, snow: 0.8 },
   room:  { K: [0.04, 0.012, 0.008], C: [0.03, 0.012, 0.01], water: '#06404f', up: '#1a6f80', down: '#022028', refD: 0, sun: 1.0, caus: 0.9, snow: 0.3 },
 };
 export function setWater(w, o = {}) {
