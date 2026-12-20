@@ -128,11 +128,11 @@ export async function deep(ctx) {
   for (let i = 0; i < wp.count; i++) { wp.setZ(i, wz(wp.getX(i), wp.getY(i))); wuv.setXY(i, wuv.getX(i) * 14, wuv.getY(i) * 36); }
   wallG.computeVertexNormals();
   // the wall stands off to the right, facing the windows at a slant, so you see open blue water and the reef side by side
-  const wall = new THREE.Group(); const wallM = new THREE.Mesh(wallG, uwMat({ map: photo('reefrock'), caus: 0.6, color: 0xd8d0c4 })); wallM.position.set(7, 0, -5); wallM.rotation.y = -0.85; wall.add(wallM); at(wall, WALL, 0, 0, 0);
+  const wall = new THREE.Group(); const wallM = new THREE.Mesh(wallG, uwMat({ map: photo('reefrock'), caus: 0.6, color: 0xd8d0c4 })); wallM.position.set(6.5, 0, -10); wallM.rotation.y = -1.35; wall.add(wallM); at(wall, WALL, 0, 0, 0);
   const onWall = (x, dd, out = 0.15) => V(x, WALL - dd, wz(x, WALL - dd) + out); // in the wall's own frame (children of wallM)
   const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E4 = new THREE.Euler();
   const band = () => { const k = r(); return k < 0.5 ? 10 + (r() - 0.5) * 12 : k < 0.8 ? 40 + (r() - 0.5) * 12 : 100 + (r() - 0.5) * 14; }; // most coral round the three stops
-  const nearX = () => -1 + (r() - 0.5) * 22;
+  const nearX = () => 1 + (r() - 0.5) * 14; // ahead and to the right of the windows
   { // staghorn and table corals in the sunlit band, sea fans all the way down
     const stagMat = uwMat({ map: P.coralTex('#a8865a', '#efe2c4'), caus: 0.7 }); const stagG = P.staghornGeo(2, 0.9); const nS = [20, 30, 46][Qm]; const stag = new THREE.InstancedMesh(stagG, stagMat, nS);
     for (let i = 0; i < nS; i++) { let dd = band(); if (dd > 80) dd = 10 + (r() - 0.5) * 12; const p = onWall(nearX(), dd, 0); Q4.setFromEuler(E4.set(Math.PI / 2 - 0.3, 0, r() * TAU)); const s2 = 0.8 + r() * 0.9; M4.compose(p, Q4, V(s2, s2, s2)); stag.setMatrixAt(i, M4); stag.setColorAt(i, new THREE.Color().setHSL(0.08 + r() * 0.05, 0.3, 0.55 + r() * 0.2)); }
@@ -144,7 +144,7 @@ export async function deep(ctx) {
     const fanMat = uwMat({ map: P.seaFanTex('#e8e8e8'), side: THREE.DoubleSide, alphaTest: 0.35, motion: 'sway', centre: [0, 0, 0], half: 1, amp: 0.05, caus: 0.4 }); const nF = [18, 28, 40][Qm]; const fans = new THREE.InstancedMesh(fanG, fanMat, nF);
     for (let i = 0; i < nF; i++) { let dd = band(); if (dd < 20 && r() < 0.6) dd += 30; const p = onWall(nearX(), dd, 0.1); Q4.setFromEuler(E4.set(0.4, (r() - 0.5) * 0.8, 0)); const s2 = 0.9 + r() * 1.3; M4.compose(p, Q4, V(s2 * 1.2, s2, s2)); fans.setMatrixAt(i, M4); fans.setColorAt(i, new THREE.Color([0x9a3a4a, 0xc8642a, 0x7a3a6a, 0xc8a040, 0xb85a3a][i % 5])); }
     fans.computeBoundingSphere(); wallM.add(fans);
-    for (const [dd, id, rr] of [[10, 'staghorn', 3], [40, 'seafan', 3], [100, 'tablecoral', 3], [104, 'seafan', 2.5]]) { const o = new THREE.Object3D(); o.position.copy(onWall(-1, dd, 0.8)); wallM.add(o); P0.animal(id, o, rr); }
+    for (const [dd, id, rr] of [[10, 'staghorn', 3], [40, 'seafan', 3], [100, 'tablecoral', 3], [104, 'seafan', 2.5]]) { const o = new THREE.Object3D(); o.position.copy(onWall(2, dd, 0.8)); wallM.add(o); P0.animal(id, o, rr); }
   }
   // fish by the wall: anthias at 10 m, a turtle, sharks and a grouper at 40 m, a whale shark at 100 m
   const reefHold = new THREE.Group(); at(reefHold, 10, 0, 0, 0);
