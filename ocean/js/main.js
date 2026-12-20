@@ -141,7 +141,13 @@ class App {
   pickRay(ray) {
     const p = this.place; if (!p) return null; let best = null; const c = V();
     for (const a of p.animals) {
+      if (!LIFE[a.id]) continue; // nothing to show: not pickable
       if (a.obj && !visibleUp(a.obj)) continue; if (a.hold && !a.hold.visible) continue;
+      if (a.school) { // a school is hit where its fish are, so it never hides what swims behind it
+        const P = a.school.p, q = V(); let hit = -1;
+        for (let i = 0; i < P.length; i += 3) { q.set(P[i], P[i + 1], P[i + 2]); if (a.hold) a.hold.localToWorld(q); const t = q.clone().sub(ray.origin).dot(ray.direction); if (t < 0 || t > 60) continue; if (ray.distanceSqToPoint(q) < 0.36 && (hit < 0 || t < hit)) hit = t; }
+        if (hit >= 0 && (!best || hit < best.t)) best = { id: a.id, t: hit }; continue;
+      }
       this.centre(a, c); const t = c.clone().sub(ray.origin).dot(ray.direction); if (t < 0 || t > 60) continue;
       const d2 = ray.distanceSqToPoint(c), rr = a.r * 1.15; if (d2 < rr * rr && (!best || t < best.t)) best = { id: a.id, t };
     }

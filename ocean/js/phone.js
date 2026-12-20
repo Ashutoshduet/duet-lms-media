@@ -73,7 +73,7 @@ export class PhoneVR {
     this.drag = { yaw: app.yaw, pitch: app.pitch }; this.need0 = true; this.dwell = 0; this.gazeId = null; this.holding = false;
     const el = app.renderer.domElement;
     el.addEventListener('pointerdown', this.pd = (e) => { this.holding = true; this.last = [e.clientX, e.clientY]; this.moved = 0; this.t0 = performance.now(); }, true);
-    el.addEventListener('pointermove', this.pm = (e) => { if (!this.holding || this.ori) return; const dx = e.clientX - this.last[0], dy = e.clientY - this.last[1]; this.last = [e.clientX, e.clientY]; this.moved += Math.abs(dx) + Math.abs(dy); this.drag.yaw -= dx * 0.005; this.drag.pitch = Math.max(-1.4, Math.min(1.4, this.drag.pitch - dy * 0.005)); }, true);
+    el.addEventListener('pointermove', this.pm = (e) => { if (!this.holding) return; const dx = e.clientX - this.last[0], dy = e.clientY - this.last[1]; this.last = [e.clientX, e.clientY]; this.moved += Math.abs(dx) + Math.abs(dy); if (this.ori) return; this.drag.yaw -= dx * 0.005; this.drag.pitch = Math.max(-1.4, Math.min(1.4, this.drag.pitch - dy * 0.005)); }, true);
     el.addEventListener('pointerup', this.pu = (e) => { this.holding = false; if (performance.now() - this.t0 < 300 && this.moved < 8) { if (this.box) this.pressGaze(); else { const h = app.pickAt(e.clientX, e.clientY); if (h) { app.showCard(h.id); } } } }, true);
     this.size(); return true;
   }
@@ -90,7 +90,7 @@ export class PhoneVR {
     const r = app.renderer; r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight);
     app.yaw = this.drag.yaw; app.pitch = this.drag.pitch; app.onPhoneEnd(mode);
   }
-  recentre() { this.need0 = true; this.drag.pitch = 0; this.drag.yaw = this.app.place && this.app.place.start ? this.app.place.start.yaw : 0; }
+  recentre() { this.need0 = true; const st = this.app.place && this.app.place.start; this.drag.pitch = st ? st.pitch || 0 : 0; this.drag.yaw = st ? st.yaw : 0; }
   size() { const app = this.app, r = app.renderer; r.setSize(innerWidth, innerHeight); app.camera.aspect = this.box ? (innerWidth / 2) / innerHeight : innerWidth / innerHeight; app.camera.updateProjectionMatrix(); }
   // where the phone points: the gyro (with the yaw at the start lined up with the view), or dragging without one
   pose() {

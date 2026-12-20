@@ -129,7 +129,7 @@ export function blobShadow(P0, obj, size, floor) {
 // ============================================================================= CORAL REEF
 export async function reef(ctx) {
   const P0 = base('reef', 'reef'); const r = rng(11); const Qm = ctx.q; // quality 0 low, 1 mid, 2 high
-  P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'shark', 'anthias', 'chromis', 'tang', 'clam', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
+  P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'shark', 'anthias', 'chromis', 'tang', 'fusilier', 'clam', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
   // the reef: you hang in a sandy channel between two reef walls (spur and groove), with a reef wall across the far end
   // and coral heads (bommies) on the sand; more reef further out
   const mounds = [];
@@ -207,7 +207,7 @@ export async function reef(ctx) {
   const octoAt = V(-2.6, 0, 1.0); octoAt.y = surfaceAt(octoAt.x, octoAt.z); const oc = scan('octopus', { motion: 'swim', amp: 0.04, k2: 6, rate: 0.35, face: [0.3, 1] }); oc.position.copy(octoAt); P0.add(oc); P0.animal('octopus', oc, 0.35, 0.1); P0.ticks.push((dt) => oc.tick(dt));
   // the anemone with its clownfish, on the nearest bommie
   const anemAt = V(-1.4, 0, -2.4); anemAt.y = surfaceAt(-1.4, -2.4) + 0.03;
-  const anem = creature(P.anemoneGeo(0.42, [140, 220, 300][Qm]), { map: tex('anem', () => P.anemoneTex()), motion: 'sway', axis: [0, 1, 0], half: 0.5, amp: 0.12, rate: 0.5, side: THREE.FrontSide });
+  const anem = creature(P.anemoneGeo(0.42, [90, 180, 280][Qm]), { map: tex('anem', () => P.anemoneTex()), motion: 'sway', axis: [0, 1, 0], half: 0.5, amp: 0.12, rate: 0.5, side: THREE.FrontSide });
   anem.children[0].material.userData.u.uCtr.value.set(0, 0.1, 0); anem.position.copy(anemAt); P0.add(anem); P0.animal('anemone', anem, 0.45, 0.25);
   const clownGeo = P.fishGeo('clown', 0.09); const clownTex = tex('clown', () => P.fishTex('clown'));
   school(P0, 'clownfish', { geo: clownGeo, map: clownTex, n: 3, centre: anemAt.clone().add(V(0, 0.45, 0)), path: (t) => V(Math.sin(t * 0.4) * 0.12, Math.sin(t * 0.7) * 0.06, Math.cos(t * 0.33) * 0.12), shape: [0.25, 0.1, 0.25], speed: 0.1, avoid: 0.5, len: 0.09, amp: 0.25, pull: 3 });
@@ -258,9 +258,9 @@ export async function kelp(ctx) {
   P0.kelpPos = kelpPos;
   // urchins on the rocks
   const urch = new THREE.InstancedMesh(P.urchinGeo(0.045, 7), uwMat({ color: 0x5a2a6a, caus: 0.5 }), [20, 35, 50][Qm]); const M = new THREE.Matrix4(), Qq = new THREE.Quaternion();
-  for (let i = 0; i < urch.count; i++) { const b = rl[Math.floor(r() * rl.length)]; const a = r() * TAU, d = r() * b[3] * 0.4; const x = b[0] + Math.cos(a) * d, z = b[2] + Math.sin(a) * d; M.compose(V(x, b[1] + b[3] * 0.62 * (b[5] ?? 1), z), Qq, V(1, 1, 1)); urch.setMatrixAt(i, M); }
+  const used = new Set(); for (let i = 0; i < urch.count; i++) { const bi = Math.floor(r() * rl.length), b = rl[bi]; used.add(bi); const a = r() * TAU, d = r() * b[3] * 0.4; const x = b[0] + Math.cos(a) * d, z = b[2] + Math.sin(a) * d; M.compose(V(x, b[1] + b[3] * 0.62 * (b[5] ?? 1), z), Qq, V(1, 1, 1)); urch.setMatrixAt(i, M); }
   urch.computeBoundingSphere(); P0.add(urch);
-  const uRef = new THREE.Object3D(); { const b = rl[0]; uRef.position.set(b[0], b[1] + b[3] * 0.62, b[2]); } P0.add(uRef); P0.animal('urchin', uRef, 0.5);
+  for (const bi of [...used].slice(0, 12)) { const b = rl[bi], uRef = new THREE.Object3D(); uRef.position.set(b[0], b[1] + b[3] * 0.62 * (b[5] ?? 1), b[2]); P0.add(uRef); P0.animal('urchin', uRef, Math.max(0.4, b[3] * 0.45)); }
   // animals
   const garTex = tex('gar', () => P.fishTex('garibaldi')); const garGeo = P.fishGeo('deep', 0.3);
   for (let i = 0; i < 4; i++) { const g = creature(garGeo, { map: garTex, motion: 'swim', amp: 0.14, rate: 1.8 }); P0.add(g); P0.ticks.push(wander(g, { box: [-12, 12, -12, -8, -12, 6], speed: 0.4, floor, above: 0.8, seed: 50 + i })); P0.animal('garibaldi', g, 0.25); }
