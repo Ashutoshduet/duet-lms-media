@@ -114,7 +114,7 @@ function rubble(P0, kind, pts, seed = 9) {
 // a soft dark patch on the floor under a swimming animal (15–30%, fading as it rises)
 let BLOB = null;
 export function blobShadow(P0, obj, size, floor) {
-  BLOB ||= P.canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }, { data: true });
+  BLOB ||= P.canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(1, '#000'); x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }, { data: true });
   const m = uwMat({ color: 0x000000, transparent: true, depthWrite: false, caus: 0 }); m.alphaMap = BLOB; m.polygonOffset = true; m.polygonOffsetFactor = -2;
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); pl.rotation.x = -Math.PI / 2; pl.renderOrder = 2; P0.add(pl);
   const w = V(); P0.ticks.push(() => { obj.getWorldPosition(w); const f = floor(w.x, w.z); const h = Math.max(0, w.y - f); pl.position.set(w.x, f + 0.03, w.z); const k = Math.max(0, 1 - h / 5); m.opacity = 0.3 * k; pl.scale.setScalar(size * (1 + h * 0.25)); pl.visible = k > 0.02; });
@@ -325,7 +325,7 @@ export async function arRoom(ctx) {
   // sand disc with a soft edge
   const sandMat = uwMat({ map: sandTex(), caus: 1, transparent: true, depthWrite: false, alphaMap: null });
   const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 48), sandMat); disc.rotation.x = -Math.PI / 2; disc.position.copy(C0).add(V(0, 0.005, 0));
-  const fadeTex = P.canvasTex(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 30, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }, { data: true });
+  const fadeTex = P.canvasTex(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 30, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(1, '#000'); x.fillStyle = '#000'; x.fillRect(0, 0, 128, 128); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }, { data: true });
   sandMat.alphaMap = fadeTex; sandMat.needsUpdate = true; P0.add(disc);
   const rl = [[C0.x - 0.2, -0.1, C0.z - 0.1, 0.45, 0.4, 0.8], [C0.x + 0.35, -0.08, C0.z + 0.15, 0.32, 1.2, 0.7], [C0.x - 0.05, -0.06, C0.z + 0.4, 0.25, 2.1, 0.6]];
   rocks(P0, rl, 'reef', 3, 3);

@@ -286,6 +286,9 @@ function disposeTree(g) {
   const keep = new Set(); g.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry && o.geometry.dispose(); const ms = [].concat(o.material || []); for (const m of ms) { if (!m) continue; m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
 }
 
+// saved on the device for use without internet (sw.js lists every file; duetoffline.js shows the progress)
+if ('serviceWorker' in navigator && !TEST && !window.DuetNative && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
 // start once the page and the school-code check are ready
 function boot() { window.app = new App(); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
