@@ -48,9 +48,10 @@ const tileNoise = (u, v, f, z = 0) => { // tiling noise on the square (4D torus 
 
 // sand ripples (the wave-made ridges on a sandy floor), as a normal map
 let RIPPLE = null;
-export const rippleNormal = () => RIPPLE || (RIPPLE = normalTex(256, (u, v) => {
+export const rippleNormal = () => RIPPLE || (RIPPLE = keepT(normalTex(256, (u, v) => {
   const w = tileNoise(u, v, 3) * 0.6; const r = Math.sin((u * 7 + w) * TAU) ; return Math.pow(0.5 + 0.5 * r, 1.6) * 0.8 + tileNoise(u, v, 24, 3) * 0.25;
-}, 3.2, [3, 3]));
+}, 3.2, [3, 3])));
+function keepT(t) { t.userData.keep = true; return t; }
 
 // ----------------------------------------------------------------------------- the sea floor
 // size: metres square; height(x, z) gives the floor height; returns { mesh, height }

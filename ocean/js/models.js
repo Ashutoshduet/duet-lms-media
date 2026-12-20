@@ -80,19 +80,23 @@ export async function scanInstances(name, count, place, o = {}) {
   const meshes = []; root.traverse((x) => { if (x.isMesh) meshes.push(x); });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), E = new THREE.Euler();
   const items = Array.from({ length: count }, (_, i) => place(i));
+  // split into patches of ground (12 m) so the headset only draws the patches in view
+  const cells = new Map(); items.forEach((it, i) => { const k = Math.floor(it.p.x / (o.chunk || 12)) + ',' + Math.floor(it.p.z / (o.chunk || 12)); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(it); });
   for (const mesh of meshes) {
     // the scans are stored quantised (16-bit, scaled by their node): turn them into plain floats before moving them,
     // or the numbers are clipped and the coral shrinks to nothing
     const geo = dequantise(mesh.geometry.clone()); geo.applyMatrix4(mesh.matrixWorld); geo.applyMatrix4(fix);
     const om = mesh.material; const mat = uwMat({ map: om.map || null, color: om.color ? om.color.getHex() : 0xffffff, caus: o.caus ?? 0.7, motion: o.motion, amp: o.amp, centre: [0, 0, 0], half: (o.h ?? S.h ?? 0.5) });
     if (om.map) om.map.anisotropy = 4;
-    const im = new THREE.InstancedMesh(geo, mat, count); im.name = name;
-    items.forEach((it, i) => {
-      E.set(it.rx || 0, it.ry || 0, it.rz || 0); Q.setFromEuler(E); SC.setScalar(it.s ?? 1); if (it.sy) SC.y *= it.sy;
-      M.compose(it.p, Q, SC); im.setMatrixAt(i, M); if (it.tint) im.setColorAt(i, it.tint);
-    });
-    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    im.computeBoundingSphere(); out.add(im);
+    for (const list of cells.values()) {
+      const im = new THREE.InstancedMesh(geo, mat, list.length); im.name = name;
+      list.forEach((it, i) => {
+        E.set(it.rx || 0, it.ry || 0, it.rz || 0); Q.setFromEuler(E); SC.setScalar(it.s ?? 1); if (it.sy) SC.y *= it.sy;
+        M.compose(it.p, Q, SC); im.setMatrixAt(i, M); if (it.tint) im.setColorAt(i, it.tint);
+      });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere(); out.add(im);
+    }
   }
   out.userData.items = items;
   return out;

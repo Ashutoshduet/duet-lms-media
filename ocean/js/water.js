@@ -48,7 +48,7 @@ export function makeCausticTexture(N = 256) {
   const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
-U.uCausTex.value = makeCausticTexture();
+U.uCausTex.value = makeCausticTexture(); U.uCausTex.value.userData.keep = true;
 
 const DECL = `uniform float uTime, uSurf, uSun, uCaus, uLamp;
 uniform vec3 uK, uC, uWater, uWaterU, uWaterD, uSunDir, uCamFwd; uniform float uRefD;

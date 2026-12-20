@@ -283,7 +283,9 @@ class App {
 }
 const visibleUp = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
 function disposeTree(g) {
-  const keep = new Set(); g.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry && o.geometry.dispose(); const ms = [].concat(o.material || []); for (const m of ms) { if (!m) continue; m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
+  // geometries, materials and the textures made for this site go; shared ones (marked keep) and the scans' own stay
+  g.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry && o.geometry.dispose(); const ms = [].concat(o.material || []);
+    for (const m of ms) { if (!m) continue; for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) { const t = m[k]; if (t && t.isCanvasTexture && !t.userData.keep) t.dispose(); } m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
 }
 
 // saved on the device for use without internet (sw.js lists every file; duetoffline.js shows the progress)

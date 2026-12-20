@@ -9,8 +9,9 @@ import * as P from './proc.js';
 const { TAU, rng, fbm } = P;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 let SAND = null;
-export function sandTex() { if (!SAND) { SAND = new THREE.TextureLoader().load(BASE + 'models/seabed_sand.webp'); SAND.colorSpace = THREE.SRGBColorSpace; SAND.wrapS = SAND.wrapT = THREE.RepeatWrapping; SAND.anisotropy = 8; } return SAND; }
-const TEX = {}; const tex = (k, f) => TEX[k] || (TEX[k] = f());
+export function sandTex() { if (!SAND) { SAND = new THREE.TextureLoader().load(BASE + 'models/seabed_sand.webp'); SAND.colorSpace = THREE.SRGBColorSpace; SAND.wrapS = SAND.wrapT = THREE.RepeatWrapping; SAND.anisotropy = 8; keep(SAND); } return SAND; }
+const TEX = {}; const tex = (k, f) => TEX[k] || (TEX[k] = keep(f()));
+export const keep = (t) => { if (t) t.userData.keep = true; return t; }; // shared textures: kept when a dive site is left
 // photo textures (Poly Haven, CC0): colour in sRGB, normal maps linear; all repeat
 export function photo(name, normal = false) { return tex('ph-' + name + (normal ? '-n' : ''), () => { const t = new THREE.TextureLoader().load(BASE + 'tex/' + name + (normal ? '_n' : '') + '.webp'); t.colorSpace = normal ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }); }
 
@@ -88,9 +89,14 @@ function rocks(P0, list, kind, seed = 1, detail = 3, tints) {
   geos.forEach((g, k) => {
     const mine = list.filter((_, i) => i % n === k); if (!mine.length) return;
     const top = topMap(g, kind + seed + '-' + k + '-' + detail); for (const e of mine) e.top = top;
-    const im = new THREE.InstancedMesh(g, mat, mine.length); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-    mine.forEach(([x, y, z, s, ry, sy], i) => { Q.setFromEuler(E.set(0, ry || 0, 0)); M.compose(V(x, y, z), Q, V(s, s * (sy ?? 1), s)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color(tints ? tints[(i * 7 + k) % tints.length] : 0xffffff)); });
-    im.computeBoundingSphere(); P0.add(im);
+    // patches of 18 m, so only the rocks in view are drawn
+    const cells = new Map(); for (const e of mine) { const c = Math.floor(e[0] / 18) + ',' + Math.floor(e[2] / 18); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(e); }
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    for (const part of cells.values()) {
+      const im = new THREE.InstancedMesh(g, mat, part.length);
+      part.forEach(([x, y, z, s, ry, sy], i) => { Q.setFromEuler(E.set(0, ry || 0, 0)); M.compose(V(x, y, z), Q, V(s, s * (sy ?? 1), s)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color(tints ? tints[(i * 7 + k) % tints.length] : 0xffffff)); });
+      im.computeBoundingSphere(); P0.add(im);
+    }
   });
 }
 // the height of the rock surface under (wx, wz) for one rock entry, or null if (wx, wz) is off the rock
@@ -114,7 +120,7 @@ function rubble(P0, kind, pts, seed = 9) {
 // a soft dark patch on the floor under a swimming animal (15–30%, fading as it rises)
 let BLOB = null;
 export function blobShadow(P0, obj, size, floor) {
-  BLOB ||= P.canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(1, '#000'); x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }, { data: true });
+  BLOB ||= keep(P.canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(1, '#000'); x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }, { data: true }));
   const m = uwMat({ color: 0x000000, transparent: true, depthWrite: false, caus: 0 }); m.alphaMap = BLOB; m.polygonOffset = true; m.polygonOffsetFactor = -2;
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m); pl.rotation.x = -Math.PI / 2; pl.renderOrder = 2; P0.add(pl);
   const w = V(); P0.ticks.push(() => { obj.getWorldPosition(w); const f = floor(w.x, w.z); const h = Math.max(0, w.y - f); pl.position.set(w.x, f + 0.03, w.z); const k = Math.max(0, 1 - h / 5); m.opacity = 0.3 * k; pl.scale.setScalar(size * (1 + h * 0.25)); pl.visible = k > 0.02; });
