@@ -64,7 +64,7 @@ class App {
     $('#dChart').onclick = () => this.openChart(); $('#sideChart').onclick = () => { document.body.classList.remove('side-on'); this.openChart(); };
     $('#chart .x').onclick = () => this.closeChart();
     // on phones the depth list sits above the dive panel: keep its bottom clear of the panel, whatever height the panel has
-    const fitGauge = () => { const g = $('#gaugeBox'), h = $('#hud'); if (!g || !h) return; if (innerWidth <= 760 && document.body.classList.contains('deep')) { const r = h.getBoundingClientRect(); if (r.height) g.style.bottom = Math.max(110, Math.round(innerHeight - r.top + 8)) + 'px'; } else g.style.bottom = ''; };
+    const fitGauge = () => { const g = $('#gaugeBox'), h = $('#hud'); if (!g || !h) return; if (innerWidth <= 760 && document.body.classList.contains('deep')) { const r = h.getBoundingClientRect(); if (r.height) g.style.bottom = Math.max(110, Math.round(innerHeight - r.top + 8)) + 'px'; const t = $('#top'); if (t) g.style.top = Math.round(t.getBoundingClientRect().bottom + 6) + 'px'; } else { g.style.bottom = ''; g.style.top = ''; } };
     try { new ResizeObserver(fitGauge).observe($('#hud')); } catch (e) { /* older browsers: the CSS default stays */ } addEventListener('resize', fitGauge);
     $('#allBtn').onclick = () => this.openAll(); $('#sideAll').onclick = () => { document.body.classList.remove('side-on'); this.openAll(); };
     $('#all').onclick = (e) => { if (e.target.closest('.x')) return this.closeAll(); const c = e.target.closest('[data-c]'); if (c) { this.closeAll(); this.showCard(c.dataset.c); return; } const b = e.target.closest('[data-s]'); if (b) { this.closeAll(); this.meet(b.dataset.i, b.dataset.s); } };
@@ -234,7 +234,7 @@ class App {
     { const cut = [10, 40, 100, 150, 1000]; $('#dCol .lab').textContent = '🎨 ' + this.L(UI.colours) + ':'; $('#dCol').querySelectorAll('i').forEach((el, i) => el.classList.toggle('gone', d > cut[i])); } // which colours of sunlight still reach this depth
     const st = STOPS[p.stop]; $('#dStop').textContent = this.L(st.name); $('#dText').textContent = this.L(st.text);
     $('#dLamp').classList.toggle('on', p.lampOn);
-    for (const b of document.querySelectorAll('#stops button')) b.classList.toggle('on', +b.dataset.s === p.stop);
+    for (const b of document.querySelectorAll('#stops button')) { const on = +b.dataset.s === p.stop; if (on && !b.classList.contains('on')) { const box = $('#stops'); if (box && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, b.offsetTop - box.clientHeight / 2); } b.classList.toggle('on', on); } // keep the current stop in view when the list scrolls
     $('#gauge i').style.top = Math.min(100, (Math.log10(1 + d) / Math.log10(11000)) * 100) + '%';
     if (this.xr.on) this.xr.drawHud(p);
   }
