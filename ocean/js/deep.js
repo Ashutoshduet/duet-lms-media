@@ -31,23 +31,23 @@ export async function deep(ctx) {
   const lanternEm = P.canvasTex(256, 160, (x, W, H) => { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#9fe0ff';
     for (let i = 0; i < 12; i++) for (const v of [0.08, 0.82]) { x.beginPath(); x.arc(W * (0.15 + i * 0.065), H * 0.9 * v + 4, 3, 0, TAU); x.fill(); } });
   const lantern = new School({ geo: P.fishGeo('slim', 0.09), map: P.fishTex('lantern'), emissiveMap: lanternEm, emissive: 0x66ccff, glow: 1.5, n: [60, 100, 140][Qm], centre: V(0, 0, -6), path: (t) => V(Math.cos(t * 0.1) * 4, Math.sin(t * 0.3) * 0.6, Math.sin(t * 0.1) * 3), shape: [3, 1.5, 2.2], speed: 0.5, avoid: 1.5, len: 0.09 });
-  const lanternHold = new THREE.Group(); lanternHold.add(lantern.mesh); at(lanternHold, 520, 0, 0, 0); P0.schools.push({ s: lantern, hold: lanternHold });
+  const lanternHold = new THREE.Group(); lanternHold.add(lantern.mesh); at(lanternHold, 504, 0, 0, 0); P0.schools.push({ s: lantern, hold: lanternHold });
   P0.animals.push({ id: 'lantern', school: lantern, r: 3, hold: lanternHold });
-  for (let i = 0; i < 3; i++) { const s = scan('squid', { motion: 'swim', amp: 0.05, rate: 1.1 }); at(s, 380 + i * 12, -2 + i * 1.5, 0, -3.5 - i); P0.ticks.push((dt) => { s.tick(dt); s.rotation.y = Math.sin(U.uTime.value * 0.2 + i) * 0.5; }); P0.animal('squid', s, 0.3); }
-  for (let i = 0; i < 2; i++) { const b = scan('lanternfish', { motion: 'swim', amp: 0.08, rate: 1.5, k: 1.4 }); at(b, 505 + i * 4, 1.2 - i * 2.2, 0.2 * i, -2.6); P0.ticks.push((dt) => { b.tick(dt); b.userData.base.x += Math.sin(U.uTime.value * 0.3 + i) * dt * 0.1; }); P0.animal('blackchin', b, 0.12); }
+  for (let i = 0; i < 3; i++) { const s = scan('squid', { motion: 'swim', amp: 0.05, rate: 1.1 }); at(s, i ? 503.3 + i * 0.4 : 300, -1.6 + i * 1.8, 0, -2.8 - i * 0.6); P0.ticks.push((dt) => { s.tick(dt); s.rotation.y = Math.sin(U.uTime.value * 0.2 + i) * 0.5; }); P0.animal('squid', s, 0.3); }
+  for (let i = 0; i < 2; i++) { const b = scan('lanternfish', { motion: 'swim', amp: 0.08, rate: 1.5, k: 1.4 }); at(b, 503.4 + i * 0.5, 1.0 - i * 1.8, 0, -2.2 - i * 0.4); P0.ticks.push((dt) => { b.tick(dt); b.userData.base.x += Math.sin(U.uTime.value * 0.3 + i) * dt * 0.1; }); P0.animal('blackchin', b, 0.12); }
   // --- midnight (1,000 m): anglerfish with glowing lures, alarm jellyfish flashing blue
   const glowTex = P.canvasTex(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(160,240,255,0.8)'); g.addColorStop(1, 'rgba(0,80,120,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
   const glowSprite = (col, s) => { const m = new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }); const sp = new THREE.Sprite(m); sp.scale.setScalar(s); return sp; };
   for (let i = 0; i < 2; i++) {
     const g = P.anglerGeo(0.18 * (1 + i * 0.3)); const a = creature(g, { map: P.anglerTex(), motion: 'swim', amp: 0.06, rate: 0.6, side: THREE.DoubleSide, caus: 0 });
     const lure = glowSprite(0x9ff2ff, 0.12); lure.position.copy(g.userData.lure); a.add(lure); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8ffff })); bulb.position.copy(g.userData.lure); a.add(bulb);
-    at(a, 1000 + i * 6, -0.6 + i * 1.4, 0.1, -1.6 - i * 0.8); a.rotation.y = 0.6 - i * 1.6; P0.ticks.push((dt) => { a.tick(dt); lure.material.opacity = 0.75 + 0.25 * Math.sin(U.uTime.value * 2 + i); }); P0.animal('angler', a, 0.15);
+    at(a, 1000.2 + i * 0.5, -0.6 + i * 1.4, 0, -1.6 - i * 0.8); a.rotation.y = 0.6 - i * 1.6; P0.ticks.push((dt) => { a.tick(dt); lure.material.opacity = 0.75 + 0.25 * Math.sin(U.uTime.value * 2 + i); }); P0.animal('angler', a, 0.15);
   }
   for (let i = 0; i < [3, 4, 6][Qm]; i++) {
     const j = scan('jellyfish', { motion: 'pulse', amp: 0.2, rate: 0.5, transparent: true, opacity: 0.7, double: true, emissive: 0x200408, depthWrite: false, centreY: true, k: 0.4 });
     // the alarm: a ring of blue flashes
     const ring = new THREE.Group(); for (let k = 0; k < 10; k++) { const s = glowSprite(0x3a8cff, 0.06); s.position.set(Math.cos(k / 10 * TAU) * 0.09, 0.03, Math.sin(k / 10 * TAU) * 0.09); ring.add(s); } j.add(ring);
-    at(j, 1015 + i * 10, (r() - 0.5) * 5, 0, -2 - r() * 4); const ph = r() * 10;
+    at(j, 1000.5 + i * (i % 2 ? 1.2 : -0.9), (r() - 0.5) * 5, 0, -2.5 - r() * 3); const ph = r() * 10;
     P0.ticks.push((dt) => { j.tick(dt); const t = U.uTime.value + ph; ring.rotation.y += dt * 2; const f = Math.max(0, Math.sin(t * 1.7)) ** 6; ring.children.forEach((s, k) => { s.material.opacity = f * (0.5 + 0.5 * Math.sin(t * 9 + k)); }); });
     j.traverse((m) => { if (m.isMesh) m.material.color && m.material.color.setHex(0xa02030); }); P0.animal('atolla', j, 0.25);
   }
@@ -126,7 +126,7 @@ export async function deep(ctx) {
     P0.moving = Math.abs(diff) > 0.5; bub.visible = P0.moving;
     U.uSurf.value = P0.depth;
     // lamps: on by themselves once it gets dark, unless switched off
-    const want = P0.lampOn && P0.depth > 150 ? 2.6 : 0; P0.lamp += (want - P0.lamp) * Math.min(1, dt * 2); U.uLamp.value = P0.lamp;
+    const want = P0.lampOn && P0.depth > 150 ? 3.6 : 0; P0.lamp += (want - P0.lamp) * Math.min(1, dt * 2); U.uLamp.value = P0.lamp;
     for (const o of anchored) { const b = o.userData.base; const y = P0.depth - o.userData.d + b.y; o.position.set(b.x, y, b.z); o.visible = Math.abs(y) < 90; }
     for (const t of P0.ticks) t(dt);
     for (const { s, hold } of P0.schools) { if (!hold.visible) continue; const lc = cam.clone(); hold.worldToLocal(lc); s.update(dt, lc); }
