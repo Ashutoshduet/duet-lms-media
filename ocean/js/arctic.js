@@ -18,7 +18,8 @@ const crawl = (obj, o) => { const t = wander(obj, o); return (dt) => { t(dt); ob
 // ---------------------------------------------------------------------------- textures
 function narwhalTex() { // pale belly, back mottled with dark grey blotches that join up along the spine
   return bodyTex(512, 128, (x, W, H, Y) => { const r = rng(61); x.fillStyle = '#c9cbcc'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 900; i++) { const v = 0.18 + r() * 0.64, back = 1 - Math.abs(v - 0.5) * 2.2; if (r() > back + 0.15) continue; x.fillStyle = `rgba(40,44,50,${0.35 + r() * 0.5})`; x.beginPath(); x.ellipse(r() * W, Y(v), 2 + r() * 7, 1.5 + r() * 4, r() * 3, 0, TAU); x.fill(); }
+    for (let i = 0; i < 2600; i++) { const v = 0.12 + r() * 0.76, back = 1 - Math.abs(v - 0.5) * 2.0; if (r() > back + 0.1) continue; x.fillStyle = `rgba(46,50,56,${0.25 + r() * 0.45})`; x.beginPath(); x.ellipse(r() * W, Y(v), 1 + r() * 3, 0.8 + r() * 1.8, r() * 3, 0, TAU); x.fill(); }
+    { const g = x.createLinearGradient(0, Y(0.5), 0, Y(0.2)); g.addColorStop(0, 'rgba(60,64,70,0.45)'); g.addColorStop(1, 'rgba(60,64,70,0)'); x.fillStyle = g; x.fillRect(0, Y(0.5), W, Y(0.2) - Y(0.5)); const g2 = x.createLinearGradient(0, Y(0.5), 0, Y(0.8)); g2.addColorStop(0, 'rgba(60,64,70,0.45)'); g2.addColorStop(1, 'rgba(60,64,70,0)'); x.fillStyle = g2; x.fillRect(0, Y(0.8), W, Y(0.5) - Y(0.8)); } // darker along the back
     x.fillStyle = 'rgba(40,44,50,0.5)'; x.fillRect(0, Y(0.62), W * 0.15, Y(0.38) - Y(0.62)); // the dark tail stock
     x.fillStyle = '#3a3e44'; x.fillRect(0, 0, W, H * (1 - FV0) + 1); }); // flippers and flukes
 }
@@ -109,7 +110,7 @@ export async function arctic(ctx) {
   const tuskM = uwMat({ map: tex('tusk', tuskTex), caus: 0.4 });
   const puffMap = tex('mud', () => canvasTex(64, 64, (x, W, H) => { const g = x.createRadialGradient(W / 2, H / 2, 2, W / 2, H / 2, W / 2); g.addColorStop(0, 'rgba(120,110,90,0.8)'); g.addColorStop(1, 'rgba(120,110,90,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }));
   for (let i = 0; i < [1, 2, 2][Qm]; i++) { const L = 3.0 - i * 0.4; const w = creature(sealGeo(L, { head: 0.16, snout: 0.075 }), { map: wmap, motion: 'swim', amp: 0.05, rate: 0.3 });
-    for (const sd of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.008 * L, 0.025 * L, 0.2 * L, 8), tuskM); t.position.set(0.47 * L, -0.06 * L, sd * 0.025 * L); t.rotation.z = 0.15; w.add(t); } // two long tusks pointing down
+    for (const sd of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.007 * L, 0.02 * L, 0.24 * L, 8), tuskM); t.position.set(0.48 * L, -0.11 * L, sd * 0.03 * L); t.rotation.z = 0.25; w.add(t); } // two long tusks pointing down
     const pivot = new THREE.Group(); w.rotation.z = -0.35; pivot.add(w); pivot.tick = (dt) => w.tick(dt); P0.add(pivot);
     P0.ticks.push(crawl(pivot, { box: [-4 + i * 4, -1 + i * 4, -15, -14.99, -9, -3], speed: 0.25, floor, above: 0.25 * L * 0.5 + 0.15, seed: 270 + i, turn: 0.4 }));
     const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffMap, transparent: true, depthWrite: false })); puff.visible = false; P0.add(puff); let next = 3 + r() * 4, age = -1;
