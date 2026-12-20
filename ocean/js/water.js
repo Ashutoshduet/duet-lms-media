@@ -405,7 +405,7 @@ void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.
 // K: light lost per metre going down; C: per metre of sight (absorption + haze); water: the water's own glow.
 export const WATERS = {
   // K: light lost per metre going down; C: per metre of sight (absorption + 0.045 haze); colours: level / up / down, at refD
-  reef:  { K: [0.18, 0.055, 0.025], C: [0.225, 0.10, 0.07], water: '#087D91', up: '#42B6C9', down: '#023D53', refD: 6, sun: 1.0, caus: 1.0, snow: 1.0 },
+  reef:  { K: [0.18, 0.055, 0.025], C: [0.225, 0.10, 0.07], water: '#0b7f9e', up: '#46b6d6', down: '#022f4c', refD: 6, sun: 1.0, caus: 1.0, snow: 1.0 },
   kelp:  { K: [0.24, 0.075, 0.07], C: [0.30, 0.14, 0.13], water: '#1d6b5e', up: '#5aa58a', down: '#06302a', refD: 7, sun: 0.95, caus: 0.8, snow: 1.3 },
   grass: { K: [0.20, 0.065, 0.05], C: [0.26, 0.12, 0.10], water: '#2a8b8a', up: '#6cc0b8', down: '#0b4442', refD: 3, sun: 1.0, caus: 1.0, snow: 1.2 },
   blue:  { K: [0.20, 0.045, 0.018], C: [0.24, 0.085, 0.058], water: '#0a5b8e', up: '#3c9fd0', down: '#021c38', refD: 10, sun: 1.0, caus: 0.5, snow: 0.8 },

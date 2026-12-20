@@ -24,7 +24,7 @@ class App {
     const c = $('#c');
     const R = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: !PHONE, alpha: true, powerPreference: 'high-performance' });
     if (window.DuetPerf) DuetPerf.watch(R); else R.setPixelRatio(Math.min(devicePixelRatio, 2));
-    R.setSize(innerWidth, innerHeight); R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.0; R.outputColorSpace = THREE.SRGBColorSpace;
+    R.setSize(innerWidth, innerHeight); R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.25; R.outputColorSpace = THREE.SRGBColorSpace;
     R.xr.enabled = true; R.setClearColor(0x000000, 1);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 600);

@@ -145,7 +145,9 @@ export async function reef(ctx) {
   const nBrain = [8, 14, 22][Qm], nFinger = [8, 16, 24][Qm], nPink = [8, 16, 24][Qm];
   const brainTints = [0xc8a878, 0xa8b070, 0xd8b890, 0x9a9c68, 0xb89880], fingerTints = [0xe8d090, 0xd8b868, 0xc8b8a0, 0xb8c088], pinkTints = [0xd89078, 0xb88aa0, 0xe0a070, 0xc87860, 0xd8c0a8];
   const add = async (name, n, tints, sMin, sMax, o = {}) => { const g = await scanInstances(name, n, () => ({ p: take(), s: sMin + r() * (sMax - sMin), ry: r() * TAU, tint: C(tints[Math.floor(r() * tints.length)]) }), o); P0.add(g); return g; };
+  // the scanned corals take the places nearest to you first (they are the most real)
   const brainP = add('braincoral_lo', nBrain, brainTints, 0.7, 1.6), fingerP = add('fingercoral_lo', nFinger, fingerTints, 0.9, 1.8), pinkP = add('pinkcoral_lo', nPink, pinkTints, 0.9, 1.9, { motion: 'sway', amp: 0.02 });
+  await Promise.all([brainP, fingerP, pinkP]);
   // staghorn thickets
   const stagTex = tex('stag', () => P.coralTex('#a8865a', '#efe2c4')); const stagMat = uwMat({ map: stagTex, caus: 0.9 });
   const stagGeos = [1, 2, 3].map((s) => P.staghornGeo(s, 0.9));
