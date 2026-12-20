@@ -93,7 +93,7 @@ class App {
       $('#pname').textContent = pl.icon + ' ' + this.L(pl.name); $('#whereT').textContent = this.L(UI.where);
       const cur = this.site[pl.id] || pl.sites[0].id; $('#site').innerHTML = pl.sites.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${this.L(s.name)}</option>`).join('');
       this.drawFinds();
-      if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.L(s.name)}</button>`).join(''); this.drawDeep(true); }
+      if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '')}</button>`).join(''); this.drawDeep(true); }
     }
   }
   drawFinds() {
