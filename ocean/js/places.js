@@ -11,6 +11,7 @@ import { mangrove } from './mangrove.js';
 import { polar } from './polar.js';
 import { tidepool } from './tidepool.js';
 import { arctic } from './arctic.js';
+import { odisha } from './odisha.js';
 
 const { TAU, rng, fbm } = P;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -499,4 +500,4 @@ export async function city(ctx) {
   return P0;
 }
 
-export const BUILDERS = { reef, kelp, grass, blue, wreck, city, mangrove, polar, tidepool, arctic };
+export const BUILDERS = { reef, kelp, grass, blue, wreck, city, mangrove, polar, tidepool, arctic, odisha };
