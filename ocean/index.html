@@ -71,7 +71,7 @@ body.deep #hud{display:block}body.deep #finds{bottom:8px}body.deep #card{top:aut
 #hud .row{font-size:14px;margin:2px 0}#dStop{color:var(--acc);font-weight:700;margin-top:10px}#dText{font-size:13.5px;color:#dbe9f4;margin:4px 0 10px}
 #hud .bt{display:flex;gap:6px;flex-wrap:wrap}#hud .bt button{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-weight:700}
 #dDown{background:var(--acc2)!important;border-color:var(--acc2)!important;color:#fff}#dLamp.on{background:rgba(240,200,80,.25)!important;border-color:rgba(240,200,80,.7)!important}
-#gaugeBox{position:fixed;left:14px;top:80px;bottom:110px;z-index:16;width:150px;display:none}body.deep #gaugeBox{display:block}
+#gaugeBox{position:fixed;left:14px;top:80px;bottom:110px;z-index:16;width:150px;display:none}body.deep #gaugeBox{display:block}body.deep #bBox{display:none}
 #gauge{position:absolute;left:0;top:0;bottom:0;width:12px;border-radius:6px;background:linear-gradient(#5ec8ff,#1a6aa8 12%,#0d2e52 30%,#061426 55%,#03070d)}
 #gauge i{position:absolute;left:-5px;width:22px;height:4px;background:var(--acc);border-radius:2px;box-shadow:0 0 8px var(--acc);transition:top .2s}
 #stops{position:absolute;left:22px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between}
@@ -116,7 +116,7 @@ body.pxr-cam #card{top:auto;bottom:70px}
   <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
 </div>
 <div id="scrim" onclick="document.body.classList.remove('side-on')"></div>
-<nav id="side" class="glass"><h3 id="sideT"></h3><div class="list"></div><a id="credits" href="credits.html" target="_blank" rel="noopener"></a></nav>
+<nav id="side" class="glass"><h3 id="sideT"></h3><div class="list"></div><a id="credits" href="credits.html"></a></nav>
 <div id="finds" class="glass"></div>
 <aside id="card" class="glass" aria-live="polite"><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><dl></dl><div class="fact"><b></b><p></p></div><button class="go"></button></aside>
 <div id="hud" class="glass"><div id="dDepth">0 m</div><div id="dZone"></div><div class="row" id="dLight"></div><div class="row" id="dPress"></div><div class="row" id="dTemp"></div><div id="dStop"></div><div id="dText"></div><div class="bt"><button id="dUp"></button><button id="dDown"></button><button id="dLamp"></button></div></div>

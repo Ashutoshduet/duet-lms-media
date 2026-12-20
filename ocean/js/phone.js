@@ -22,7 +22,7 @@ const SAFE = {
 export function xrSafety(lang, mode) {
   return new Promise((resolve) => {
     const L = (o) => o[lang] || o.en;
-    const old = document.getElementById('pxr-safe'); if (old) old.remove();
+    const old = document.getElementById('pxr-safe'); if (old) { if (old._cancel) old._cancel(); else old.remove(); }
     const d = document.createElement('div'); d.id = 'pxr-safe'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'pxr-safe-t');
     d.innerHTML = '<div class="c"><h2 id="pxr-safe-t"><span aria-hidden="true">⚠️</span><span></span></h2><ul></ul><div class="b"><button type="button" class="no"></button><button type="button" class="ok"></button></div></div>';
     d.querySelector('h2 span:last-child').textContent = L(SAFE.t);
@@ -30,7 +30,7 @@ export function xrSafety(lang, mode) {
     const ok = d.querySelector('.ok'), no = d.querySelector('.no'); ok.textContent = L(SAFE.ok); no.textContent = L(SAFE.no);
     const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
     const done = (v) => { removeEventListener('keydown', key, true); d.remove(); resolve(v); };
-    ok.onclick = () => done(true); no.onclick = () => done(false); addEventListener('keydown', key, true);
+    ok.onclick = () => done(true); no.onclick = () => done(false); d._cancel = () => done(false); addEventListener('keydown', key, true);
     (document.fullscreenElement || document.body).appendChild(d); try { ok.focus(); } catch (e) {}
   });
 }

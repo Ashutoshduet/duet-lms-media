@@ -280,7 +280,7 @@ void main(){
 }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), mat); m.renderOrder = 1000; m.frustumCulled = false; m.name = 'dome'; // drawn after the sea floor and rocks: only the open water is shaded
-  m.onBeforeRender = (r, s, cam) => { cam.getWorldPosition(m.position); };
+  m.onBeforeRender = (r, s, cam) => { cam.getWorldPosition(m.position); m.updateMatrixWorld(); };
   return m;
 }
 

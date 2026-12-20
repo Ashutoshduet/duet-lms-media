@@ -70,13 +70,15 @@ export class XR {
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
     for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
     for (const p of [this.menu, this.card, this.hud]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; for (const p of [this.menu, this.card, this.hud]) { p.mesh.visible = false; app.scene.remove(p.mesh); }
+    s.addEventListener('end', () => { this.mode = null; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud]) { p.mesh.visible = false; app.scene.remove(p.mesh); }
       for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
   end() { const s = this.R.xr.getSession(); if (s) s.end(); }
   // panels: the menu and the card in front of you (where you look when they open), the dive HUD under the window
-  placePanels(which) {
+  // placed now, and again on the next frames: the headset pose and a teleport only reach the camera after a frame
+  placePanels(which) { this.app.player.updateMatrixWorld(true); this._placeNow(which); (this._again ||= new Map()).set(which || '*', 3); }
+  _placeNow(which) {
     const cam = this.app.camera, p = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(p); cam.getWorldQuaternion(q);
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
     const put = (panel, dist, side, dy) => { const right = new THREE.Vector3(-fwd.z, 0, fwd.x); panel.mesh.position.copy(p).addScaledVector(fwd, dist).addScaledVector(right, side); panel.mesh.position.y += dy; panel.mesh.lookAt(p.x, panel.mesh.position.y, p.z); };
@@ -114,7 +116,7 @@ export class XR {
     c.mesh.visible = true; if (move) this.placePanels('card');
   }
   drawHud(dv) {
-    const h = this.hud, app = this.app; if (!dv) { h.mesh.visible = false; return; } h.mesh.visible = true;
+    const h = this.hud, app = this.app; if (!dv) { h.mesh.visible = false; return; } if (!h.mesh.visible) { h.mesh.visible = true; this.placePanels('hud'); }
     const key = [Math.round(dv.depth), dv.stop, dv.lampOn, app.lang, h.hover].join('|'); if (key === this._hudKey) return; this._hudKey = key; h.clear('rgba(6,10,16,0.9)');
     const d = dv.depth; const z = zoneAt(d);
     h.text(Math.round(d).toLocaleString('en-IN') + ' m', 40, 26, 84, '#ffffff', 700); h.text(this.L(ZONES[z]), 40, 130, 34, '#9fdcff', 600);
@@ -133,6 +135,7 @@ export class XR {
   setRay(st) { st.c.updateMatrixWorld(); this.tmpM.identity().extractRotation(st.c.matrixWorld); this.ray.ray.origin.setFromMatrixPosition(st.c.matrixWorld); this.ray.ray.direction.set(0, 0, -1).applyMatrix4(this.tmpM); }
   update(dt) {
     if (!this.on) return; const app = this.app;
+    if (this._again && this._again.size) { app.player.updateMatrixWorld(true); for (const [w, n] of [...this._again]) { this._placeNow(w === '*' ? undefined : w); if (n <= 1) this._again.delete(w); else this._again.set(w, n - 1); } }
     const hov = new Map();
     for (const st of this.ctrls) {
       if (!st.src) { st.dot.visible = false; continue; }

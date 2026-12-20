@@ -107,7 +107,9 @@ class App {
   async goPlace(id, first = false) {
     const pl = PLACES.find((p) => p.id === id); if (!pl && id !== 'ar') return;
     if (pl && window.DuetGate && !DuetGate.allow(!!pl.free)) { if (!this.place && id !== 'reef') return this.goPlace('reef', first); return; }
+    const ask = this._ask = (this._ask || 0) + 1; // a newer tap replaces this one while we wait
     for (let i = 0; this.loadingNow && i < 300; i++) await new Promise((r) => setTimeout(r, 100)); // one site at a time
+    if (ask !== this._ask) return;
     this.loadingNow = true; document.body.classList.add('loading');
     this.closeCard();
     if (this.place) { this.scene.remove(this.place.group); disposeTree(this.place.group); this.place = null; }
@@ -255,7 +257,7 @@ class App {
     else if (this.place && this.place.deep) this.player.position.set(0, -1.2, 0.2);
     else this.player.position.copy(this.pos).add(V(0, -1.6, 0));
     this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0);
-    this.drawDeep(true); this.xr.drawWrist();
+    this.drawDeep(true); this.xr.drawWrist(); if (this.xr.on) this.xr.placePanels();
   }
   onXREnd() {
     document.body.classList.remove('xr'); this.renderer.setClearColor(0, 1); this.player.position.set(0, 0, 0); this.player.rotation.set(0, 0, 0);
@@ -263,9 +265,10 @@ class App {
     this.resize();
   }
   async startPhone(mode) {
+    if (mode === 'box' && this.place && this.place.deep) return;
     if (!(await xrSafety(this.lang, mode))) return;
     this.sound.unlock(); if (mode === 'cam') this.preAR = this.placeId;
-    const ok = await this.phone.start(mode); if (ok && mode === 'cam') { await this.goPlace('ar'); this.pos.set(0, 1.4, 0.2); }
+    const ok = await this.phone.start(mode); if (ok && mode === 'cam') { await this.goPlace('ar'); this.pos.set(0, 1.4, 0.2); if (this.phone.on) this.phone.recentre(); }
   }
   onPhoneEnd(mode) { if (mode === 'cam') { this.renderer.setClearColor(0, 1); this.dome.visible = true; this.goPlace(this.preAR || 'reef'); } this.resize(); }
   toggleSound() { this.sound.toggle(); this.drawUI(); }

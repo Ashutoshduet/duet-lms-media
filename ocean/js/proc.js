@@ -75,6 +75,16 @@ export function seabed({ size = 160, seg = 128, height, map, tint = 0xffffff, ri
 }
 
 // ----------------------------------------------------------------------------- rocks (reef rock, boulders)
+// the dive's ground textures, made once and kept for every visit (they took seconds to paint each time)
+const DEEPT = {};
+export function deepTex(k) {
+  if (DEEPT[k]) return DEEPT[k];
+  let t;
+  if (k === 'rock') t = rockTex('deep', 9);
+  else if (k === 'rock10') { t = deepTex('rock').clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 10); t.needsUpdate = true; }
+  else t = canvasTex(256, 256, (x, W, H) => { const im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = i / W, v = j / H; const n = (tileNoise(u, v, 5) * 0.6 + tileNoise(u, v, 16, 2) * 0.3) * 0.5 + 0.5, q = (j * W + i) * 4; const c = 70 + n * 50; im.data[q] = c; im.data[q + 1] = c * 0.92; im.data[q + 2] = c * 0.8; im.data[q + 3] = 255; } x.putImageData(im, 0, 0); }, { repeat: [8, 8] });
+  t.userData.keep = true; return (DEEPT[k] = t);
+}
 export function rockTex(kind = 'reef', seed = 3) {
   return canvasTex(512, 512, (x, W, H) => {
     const im = x.createImageData(W, H), r = rng(seed);
@@ -417,7 +427,7 @@ export function kelpGeo(H = 14, seed = 1) {
     for (let i = 0; i < p.count; i++) { const v = (p.getY(i) + len / 2) / len; p.setX(i, p.getX(i) * Math.sin(Math.min(1, v * 1.2) * Math.PI) * 1.2 + Math.sin(v * 9) * 0.01); p.setZ(i, Math.sin(v * 6 + a) * 0.04); }
     b.translate(0, len / 2 + 0.04, 0); b.rotateZ(-0.9 - r() * 0.4); b.rotateY(a); b.translate(0, y, 0);
     const uv = b.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.2 + uv.getX(i) * 0.8, uv.getY(i)); parts.push(b.toNonIndexed());
-    const f = new THREE.SphereGeometry(0.022, 5, 4); f.scale(1, 1.4, 1); f.translate(Math.cos(a) * 0.05, y + 0.03, -Math.sin(a) * 0.05); setUV(f, 0.1, 0.9); parts.push(f.toNonIndexed());
+    const f = new THREE.OctahedronGeometry(0.022, 0); /* 8 triangles: a 2 cm float needs no more */ f.scale(1, 1.4, 1); f.translate(Math.cos(a) * 0.05, y + 0.03, -Math.sin(a) * 0.05); setUV(f, 0.1, 0.9); parts.push(f.index ? f.toNonIndexed() : f);
   }
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
 }

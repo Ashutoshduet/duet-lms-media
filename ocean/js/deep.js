@@ -53,10 +53,9 @@ export async function deep(ctx) {
   }
   // --- a hydrothermal vent field at 2,500 m: black smokers, tube worms, shrimp
   const ventFloor = 2500;
-  const ventRock = uwMat({ map: P.rockTex('deep', 9), caus: 0, lampMul: 1.2 });
+  const ventRock = uwMat({ map: P.deepTex('rock'), caus: 0, lampMul: 1.2 });
   const floorPatch = (d, kind, size = 70, seg = 70) => {
-    const map = kind === 'mud' ? P.canvasTex(512, 512, (x, W, H) => { const im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const n = fbm(i / 40, j / 40, d * 0.01, 3) * 0.5 + 0.5, k = (j * W + i) * 4; const v = 70 + n * 50; im.data[k] = v; im.data[k + 1] = v * 0.92; im.data[k + 2] = v * 0.8; im.data[k + 3] = 255; } x.putImageData(im, 0, 0); }, { repeat: [8, 8] }) : P.rockTex('deep', d % 13);
-    if (kind !== 'mud') { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(10, 10); }
+    const map = P.deepTex(kind === 'mud' ? 'mud' : 'rock10');
     const h = kind === 'ridge' ? (x, z) => fbm(x * 0.08, 0.5, z * 0.08, 4) * 4 + Math.max(0, -z * 0.12) : kind === 'trench' ? (x, z) => fbm(x * 0.06, 2.5, z * 0.06, 3) * 2 + Math.max(0, -z - 10) * 0.9 : (x, z) => fbm(x * 0.05, 1.5, z * 0.05, 2) * 0.6;
     const g = new THREE.PlaneGeometry(size, size, seg, seg); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, h(p.getX(i), p.getZ(i))); g.computeVertexNormals();
     const m = new THREE.Mesh(g, uwMat({ map, caus: 0, lampMul: 1 })); m.userData.h = h; return m;
