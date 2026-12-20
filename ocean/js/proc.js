@@ -215,7 +215,7 @@ export function fishTex(species) {
       wrasse: () => { grad([[0, '#a8d8f0'], [0.5, '#3a7ad0'], [1, '#a8d8f0']]); x.fillStyle = '#0c0c14'; x.fillRect(0, BH * 0.44, W, BH * 0.12); },
       boxfish: () => { x.fillStyle = '#f2d21e'; x.fillRect(0, 0, W, BH); for (let i = 0; i < 90; i++) { x.fillStyle = '#111'; x.beginPath(); x.arc(r() * W, r() * BH, 2.5, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(r() * W, r() * BH, 1.2, 0, TAU); x.fill(); } },
       mandarin: () => { x.fillStyle = '#1a4ab0'; x.fillRect(0, 0, W, BH); x.strokeStyle = '#f08a1a'; x.lineWidth = 5; for (let i = 0; i < 24; i++) { x.beginPath(); x.moveTo(r() * W, r() * BH); x.bezierCurveTo(r() * W, r() * BH, r() * W, r() * BH, r() * W, r() * BH); x.stroke(); } x.strokeStyle = '#2ad0a0'; x.lineWidth = 2; for (let i = 0; i < 18; i++) { x.beginPath(); x.moveTo(r() * W, r() * BH); x.lineTo(r() * W, r() * BH); x.stroke(); } },
-      hammer: () => { grad([[0, '#eceef0'], [0.3, '#b8c0c6'], [0.45, '#7a868e'], [0.55, '#7a868e'], [0.7, '#b8c0c6'], [1, '#eceef0']]); },
+      hammer: () => { grad([[0, '#e6e4dc'], [0.28, '#a8a69a'], [0.42, '#6a6a5e'], [0.5, '#5c5c50'], [0.58, '#6a6a5e'], [0.72, '#a8a69a'], [1, '#e6e4dc']]); }, // bronze-grey back, white belly
       bluestripe: () => { grad([[0, '#fff3c8'], [0.3, '#f5c83a'], [0.5, '#f0b828'], [0.7, '#f5c83a'], [1, '#fff3c8']]);
         x.fillStyle = '#3a7ad8'; for (const v of [0.2, 0.3, 0.4, 0.6, 0.7, 0.8]) x.fillRect(W * 0.05, BH * v - 2, W * 0.9, 3); },
     };
