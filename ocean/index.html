@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ocean Lab 360 · DUET STEM</title>
+<meta name="description" content="Dive into the real ocean in 3D, VR and AR: a coral reef, a kelp forest, a seagrass meadow, the open ocean with whales and whale sharks, and a submersible dive to the deepest trench. English, Hindi and Hinglish.">
+<meta name="theme-color" content="#04121c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:"Noto Sans Devanagari";font-weight:400;font-display:swap;src:url(fonts/nsd-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2190-21FF,U+2212,U+2215}
+@font-face{font-family:"Noto Sans Devanagari";font-weight:600;font-display:swap;src:url(fonts/nsd-latin-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2190-21FF,U+2212,U+2215}
+@font-face{font-family:"Noto Sans Devanagari";font-weight:700;font-display:swap;src:url(fonts/nsd-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2190-21FF,U+2212,U+2215}
+@font-face{font-family:"Noto Sans Devanagari";font-weight:400;font-display:swap;src:url(fonts/nsd-deva-400.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+25CC,U+A830-A839,U+A8E0-A8FF}
+@font-face{font-family:"Noto Sans Devanagari";font-weight:600;font-display:swap;src:url(fonts/nsd-deva-600.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+25CC,U+A830-A839,U+A8E0-A8FF}
+@font-face{font-family:"Noto Sans Devanagari";font-weight:700;font-display:swap;src:url(fonts/nsd-deva-700.woff2) format("woff2");unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+25CC,U+A830-A839,U+A8E0-A8FF}
+:root{--panel:rgba(6,18,28,.72);--line:rgba(140,210,255,.22);--ink:#eaf6ff;--dim:#a9c3d6;--acc:#f0a34a;--acc2:#d9631e;--font:"Noto Sans Devanagari","Noto Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#02080d;color:var(--ink);font:15px/1.4 var(--font);-webkit-tap-highlight-color:transparent;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;outline:none}
+#camv{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;display:none;background:#000}body.pxr-cam #camv{display:block}body.pxr-cam{background:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html.duet-phone .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(6,18,28,.9)}
+/* top bar */
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:8px;z-index:20;pointer-events:none;flex-wrap:wrap}
+#top>*{pointer-events:auto}
+#brand{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 8px}
+#brand img{height:30px;width:auto}#brand b{display:block;font-size:17px;letter-spacing:.2px}#brand small{display:block;color:var(--dim);font-size:11.5px;margin-top:-2px}
+#menuBtn{height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+#placeBox{display:flex;align-items:center;gap:10px;padding:6px 12px;max-width:min(560px,100%)}
+#pname{font-weight:700;font-size:16px;white-space:nowrap}
+#placeBox label{color:var(--dim);font-size:12px;white-space:nowrap}
+#site{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:13px;max-width:240px}
+#site option{color:#111}
+.sp{flex:1}
+#tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#tools button,#lang button{height:40px;min-width:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:13.5px}
+#lang{display:flex;gap:2px;padding:3px;border-radius:12px}#lang button{border:0;background:transparent;height:34px;min-width:38px;padding:0 8px}#lang button.on{background:var(--acc2);color:#fff}
+#tools button:hover,#menuBtn:hover{border-color:rgba(240,163,74,.7)}
+/* places drawer */
+#side{position:fixed;top:0;left:0;bottom:0;width:min(380px,92vw);z-index:30;transform:translateX(-105%);transition:transform .3s;padding:16px;overflow:auto;border-radius:0 16px 16px 0}
+body.side-on #side{transform:none}
+#side h3{margin:4px 4px 12px;font-size:18px}
+#side .pl{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;margin:0 0 8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+#side .pl.on{border-color:var(--acc);background:rgba(240,163,74,.14)}#side .pl .ic{font-size:28px}#side .pl .tx{flex:1}#side .pl small{display:block;color:var(--dim);font-size:12.5px;margin-top:2px}#side .pl .lk{font-size:12px;color:var(--acc)}
+#side a{color:var(--dim);font-size:12.5px;display:inline-block;margin:10px 4px}
+#scrim{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.35);display:none}body.side-on #scrim{display:block}
+/* finds */
+#finds{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:15;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(980px,calc(100vw - 24px));padding:8px 10px}
+#finds .h{width:100%;text-align:center;font-size:12.5px;color:var(--dim)}#finds .h b{color:var(--acc)}
+#finds button{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05)}
+#finds button.got{border-color:rgba(127,224,176,.7);background:rgba(127,224,176,.16);color:#c8ffe4}
+/* info card */
+#card{position:fixed;right:12px;top:76px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 190px);overflow:auto;z-index:22;padding:16px 18px;transform:translateX(110%);transition:transform .3s}
+#card.on{transform:none}
+#card h2{margin:0;font-size:22px;padding-right:36px}#card .sci{color:#9fdcff;font-style:italic;font-size:13px;margin:2px 0 10px}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0 0 12px;font-size:14px}#card dt{color:var(--acc);font-weight:700}#card dd{margin:0}
+#card .fact{background:rgba(127,224,176,.08);border:1px solid rgba(127,224,176,.3);border-radius:10px;padding:10px 12px}#card .fact b{color:#7fe0b0}#card .fact p{margin:4px 0 0}
+#card .x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.1);font-size:18px}
+#card .go{margin-top:12px;height:40px;padding:0 16px;border-radius:10px;border:0;background:var(--acc2);color:#fff;font-weight:700}
+/* deep dive: the round window, the instruments */
+#sub{position:fixed;inset:0;z-index:5;pointer-events:none;display:none;background:radial-gradient(circle at 50% 47%,transparent 0,transparent 41vmin,rgba(10,14,18,.6) 42vmin,#0b1014 43.5vmin,#1a2128 46vmin,#0a0e12 50vmin,#050709 70vmin)}
+#sub::after{content:"";position:absolute;left:50%;top:47%;width:87vmin;height:87vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 0 1.2vmin #2a333c,inset 0 0 0 1.6vmin #0d1216,inset 0 0 6vmin rgba(160,220,255,.08)}
+body.deep #sub{display:block}
+#hud{position:fixed;right:12px;top:76px;z-index:16;width:min(330px,calc(100vw - 24px));padding:14px 16px;display:none}
+body.deep #hud{display:block}body.deep #finds{bottom:8px}body.deep #card{top:auto;bottom:90px}
+#dDepth{font-size:40px;font-weight:700;line-height:1.05}#dZone{color:#9fdcff;font-weight:600;margin-bottom:8px}
+#hud .row{font-size:14px;margin:2px 0}#dStop{color:var(--acc);font-weight:700;margin-top:10px}#dText{font-size:13.5px;color:#dbe9f4;margin:4px 0 10px}
+#hud .bt{display:flex;gap:6px;flex-wrap:wrap}#hud .bt button{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-weight:700}
+#dDown{background:var(--acc2)!important;border-color:var(--acc2)!important;color:#fff}#dLamp.on{background:rgba(240,200,80,.25)!important;border-color:rgba(240,200,80,.7)!important}
+#gaugeBox{position:fixed;left:14px;top:80px;bottom:110px;z-index:16;width:150px;display:none}body.deep #gaugeBox{display:block}
+#gauge{position:absolute;left:0;top:0;bottom:0;width:12px;border-radius:6px;background:linear-gradient(#5ec8ff,#1a6aa8 12%,#0d2e52 30%,#061426 55%,#03070d)}
+#gauge i{position:absolute;left:-5px;width:22px;height:4px;background:var(--acc);border-radius:2px;box-shadow:0 0 8px var(--acc);transition:top .2s}
+#stops{position:absolute;left:22px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between}
+#stops button{font-size:11.5px;text-align:left;padding:3px 8px;border-radius:8px;border:1px solid transparent;background:rgba(0,0,0,.35);color:var(--dim);white-space:nowrap}
+#stops button.on{border-color:var(--acc);color:#fff;background:rgba(240,163,74,.2)}
+/* touch controls */
+#joy{position:fixed;left:22px;bottom:96px;width:120px;height:120px;border-radius:50%;z-index:18;display:none;background:rgba(255,255,255,.08);border:1px solid var(--line);touch-action:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(240,163,74,.55);border:1px solid rgba(255,255,255,.4)}
+#jud{position:fixed;right:22px;bottom:110px;z-index:18;display:none;flex-direction:column;gap:10px}#jud button{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.1);font-size:20px;touch-action:none}
+body.touch:not(.deep) #joy{display:block}body.touch:not(.deep) #jud{display:flex}
+/* loading, toast */
+#loading{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:radial-gradient(#0b2a3c,#02080d);opacity:0;pointer-events:none;transition:opacity .5s}
+body.loading #loading{opacity:1;pointer-events:auto}#loading .w{width:64px;height:64px;border-radius:50%;border:3px solid rgba(140,210,255,.2);border-top-color:var(--acc);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;top:84px;transform:translate(-50%,-20px);z-index:35;max-width:min(620px,calc(100vw - 32px));padding:10px 16px;border-radius:12px;background:rgba(6,18,28,.92);border:1px solid rgba(240,163,74,.5);opacity:0;transition:all .35s;pointer-events:none;text-align:center;font-size:14px}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+/* phone VR box / camera AR, headset */
+#pxr{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;display:none;gap:10px}body.pxr-on #pxr{display:flex}
+#pxr button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(12,15,22,.72);color:#fff;font:600 20px system-ui}
+body.pxr-box #pxr{top:auto;bottom:6px}body.pxr-box #pxr button{width:36px;height:36px;font-size:16px;opacity:.6}
+body.pxr-on #top,body.pxr-on #finds,body.pxr-on #joy,body.pxr-on #jud,body.pxr-on #hud,body.pxr-on #gaugeBox,body.pxr-on #sub,body.pxr-box #card,body.xr #card{display:none!important}
+body.pxr-cam #card{top:auto;bottom:70px}
+#pxr-safe{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(6,9,14,.78)}
+#pxr-safe .c{max-width:460px;width:100%;max-height:100%;overflow:auto;background:#fff;color:#1b1f27;border-radius:16px;padding:20px 20px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45);font:16px/1.45 var(--font)}
+#pxr-safe h2{margin:0 0 10px;font-size:20px;display:flex;align-items:center;gap:8px}#pxr-safe ul{margin:0 0 16px;padding-left:20px}#pxr-safe li{margin:6px 0}
+#pxr-safe .b{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}#pxr-safe button{min-height:44px;padding:0 18px;border-radius:10px;border:0;font:600 16px var(--font)}
+#pxr-safe .no{background:#e7e9ee;color:#1b1f27}#pxr-safe .ok{background:#d9631e;color:#fff}
+@media (max-width:760px){#brand small,#placeBox label{display:none}#placeBox{order:3;width:100%;max-width:none}#site{flex:1;max-width:none}#tools button{padding:0 9px;font-size:12px}#card{top:auto;bottom:118px;max-height:46vh}#hud{top:auto;bottom:96px;width:calc(100vw - 24px);padding:10px 12px}#dDepth{font-size:30px}#gaugeBox{bottom:330px;width:120px}}
+</style>
+<script src="./duetgate.js"></script><script>DuetGate.init({app:"ocean",title:"Ocean Lab 360",lang:()=>{try{return localStorage.getItem("duet.ocean.lang")||"en"}catch(e){return "en"}},demo:{en:"The Coral Reef",hi:"मूंगा चट्टान (कोरल रीफ़)",hg:"Coral Reef"}})</script>
+<script src="./duetperf.js"></script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body class="loading">
+<video id="camv" playsinline muted></video>
+<canvas id="c" tabindex="0" aria-label="3D ocean"></canvas>
+<div id="sub" aria-hidden="true"></div>
+<div id="top">
+  <div id="brand" class="glass"><img src="brand/duet-stem-logo-light.png" alt="DUET STEM"><span><b id="title">Ocean Lab 360</b><small id="tag"></small></span></div>
+  <button id="menuBtn" aria-label="Dive sites">☰</button>
+  <div id="placeBox" class="glass"><span id="pname"></span><label id="whereT" for="site"></label><select id="site"></select></div>
+  <span class="sp"></span>
+  <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
+</div>
+<div id="scrim" onclick="document.body.classList.remove('side-on')"></div>
+<nav id="side" class="glass"><h3 id="sideT"></h3><div class="list"></div><a id="credits" href="credits.html" target="_blank" rel="noopener"></a></nav>
+<div id="finds" class="glass"></div>
+<aside id="card" class="glass" aria-live="polite"><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><dl></dl><div class="fact"><b></b><p></p></div><button class="go"></button></aside>
+<div id="hud" class="glass"><div id="dDepth">0 m</div><div id="dZone"></div><div class="row" id="dLight"></div><div class="row" id="dPress"></div><div class="row" id="dTemp"></div><div id="dStop"></div><div id="dText"></div><div class="bt"><button id="dUp"></button><button id="dDown"></button><button id="dLamp"></button></div></div>
+<div id="gaugeBox"><div id="gauge"><i></i></div><div id="stops"></div></div>
+<div id="joy" aria-label="Swim"><i></i></div>
+<div id="jud"><button id="jUp" aria-label="Up">▲</button><button id="jDn" aria-label="Down">▼</button></div>
+<div id="loading"><div class="w"></div><div class="t">Filling the ocean…</div></div>
+<div id="toast" role="status"></div>
+<script type="module" src="./js/main.js"></script>
+<script src="./duetoffline.js" defer></script>
+</body>
+</html>

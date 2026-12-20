@@ -1,0 +1,368 @@
+// DUET Ocean Lab 360 · the water.
+// What makes it look like the real sea and not a swimming pool (devtools/OCEAN.md):
+//  - Light coming down is lost colour by colour, red first, blue last (Beer–Lambert: e^(-K·depth), K per metre per colour).
+//  - Looking through water, things fade into the water's own glow, again red first (e^(-c·distance), per colour).
+//  - Sunlight under the waves: moving caustic nets on everything that faces up, shafts of light (god rays), and the
+//    surface seen from below: a bright circle of sky (Snell's window, 48.6° from straight up) and a dim mirror around it.
+//  - Specks drifting in the water (marine snow) all around you, lit by the sun near the top and by your lamp in the deep.
+//  - In the deep there is no sunlight: only the submersible's lamps and the animals' own light.
+// Every surface in the app uses one material family (Lambert + this water code), switched by uniforms, so phones and the
+// Quest compile few shaders and draw fast.
+import * as THREE from 'three';
+
+const TAU = Math.PI * 2;
+
+// shared uniforms (one set for the whole scene)
+export const U = {
+  uTime: { value: 0 },
+  uSurf: { value: 0 },                                    // world height of the sea surface (depth = uSurf − y)
+  uK: { value: new THREE.Vector3(0.30, 0.060, 0.030) },   // light lost per metre going down (R, G, B)
+  uC: { value: new THREE.Vector3(0.34, 0.11, 0.085) },    // light lost per metre along the line of sight (R, G, B)
+  uWater: { value: new THREE.Color(0.05, 0.32, 0.46) },   // the glow of the water itself near the surface (linear)
+  uSun: { value: 1 },                                     // daylight at the surface (0 at night / in the deep sea)
+  uSunDir: { value: new THREE.Vector3(0.25, -1, 0.15).normalize() }, // sunlight's direction under water (refracted)
+  uCaus: { value: 1 },                                    // caustic strength
+  uCausTex: { value: null },
+  uLamp: { value: 0 },                                    // submersible / diver lamp strength
+  uCamFwd: { value: new THREE.Vector3(0, 0, -1) },        // where the lamp points (the camera's forward)
+  uSnow: { value: 1 },                                    // marine snow amount
+};
+
+// ----------------------------------------------------------------------------- caustics: one tiling picture, sampled twice
+// (two copies moving different ways, their minimum: the dancing net of light on the sand), computed once at start.
+export function makeCausticTexture(N = 256) {
+  const data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const px = (x / N) * TAU - 250, py = (y / N) * TAU - 250; let ix = px, iy = py, c = 1; const inten = 0.005;
+    for (let n = 0; n < 5; n++) {
+      const t = 1.3 * (1 - 3.5 / (n + 1));
+      const nx = px + Math.cos(t - ix) + Math.sin(t + iy), ny = py + Math.sin(t - iy) + Math.cos(t + ix); ix = nx; iy = ny;
+      c += 1 / Math.hypot(px / (Math.sin(ix + t) / inten), py / (Math.cos(iy + t) / inten));
+    }
+    c /= 5; c = 1.17 - Math.pow(c, 1.4); const v = Math.min(1, Math.pow(Math.abs(c), 7));
+    const k = (y * N + x) * 4; data[k] = data[k + 1] = data[k + 2] = Math.round(v * 255); data[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+U.uCausTex.value = makeCausticTexture();
+
+const DECL = `uniform float uTime, uSurf, uSun, uCaus, uLamp;
+uniform vec3 uK, uC, uWater, uSunDir, uCamFwd;
+uniform sampler2D uCausTex;`;
+export const CAUSTIC_GLSL = `vec3 uwCaustic(vec2 p) {
+  vec2 a = p * 0.23 + vec2(uTime * 0.021, uTime * 0.013);
+  vec2 b = p * 0.19 * mat2(0.8, -0.6, 0.6, 0.8) - vec2(uTime * 0.017, -uTime * 0.024);
+  float o = 0.0025;
+  float r = min(texture2D(uCausTex, a + o).r, texture2D(uCausTex, b + o).r);
+  float g = min(texture2D(uCausTex, a).r, texture2D(uCausTex, b).r);
+  float bl = min(texture2D(uCausTex, a - o).r, texture2D(uCausTex, b - o).r);
+  return vec3(r, g, bl) * 2.2;
+}`;
+
+// the water seen along one line of sight: what is left of a surface's light, and the water's glow added on the way
+export const FOG_GLSL = `vec3 uwFog(vec3 col, vec3 wp, float L) {
+  float dCam = max(0.0, uSurf - cameraPosition.y), dObj = max(0.0, uSurf - wp.y);
+  vec3 ext = exp(-uC * L);
+  vec3 ins = uWater * uSun * exp(-uK * mix(dCam, dObj, 0.5));
+  return col * ext + ins * (1.0 - ext);
+}`;
+
+// ----------------------------------------------------------------------------- the material family
+// o: map, color, emissive, emissiveMap, normalMap, transparent, opacity, side, caus (0..1 caustics on top faces),
+//    motion: 'swim' (body wave along an axis), 'sway' (plants: bend with height), 'flap' (ray wings), 'pulse' (jellyfish)
+//    axis/centre/half (swim), height (sway), amp, k (waves along the body), rate (beats per second)
+const WHITE = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })();
+export function uwMat(o = {}) {
+  const m = new THREE.MeshLambertMaterial({
+    map: o.map === undefined ? null : o.map, color: o.color ?? 0xffffff, transparent: !!o.transparent, opacity: o.opacity ?? 1,
+    side: o.side ?? THREE.FrontSide, depthWrite: o.depthWrite ?? !o.transparent, emissive: o.emissive ?? 0x000000,
+    emissiveMap: o.emissiveMap || null, normalMap: o.normalMap || null, alphaTest: o.alphaTest || 0, vertexColors: !!o.vertexColors,
+  });
+  if (o.normalMap && o.normalScale) m.normalScale = new THREE.Vector2(o.normalScale, o.normalScale);
+  if (o.blending) m.blending = o.blending;
+  const own = m.userData.u = {
+    uMatCaus: { value: o.caus ?? 0.6 }, uAmp: { value: o.amp ?? 0 }, uK2: { value: o.k ?? 3 }, uPh: { value: Math.random() * 10 },
+    uAx: { value: new THREE.Vector3(...(o.axis || [1, 0, 0])) }, uSide: { value: new THREE.Vector3(...(o.sideAx || [0, 0, 1])) },
+    uCtr: { value: new THREE.Vector3(...(o.centre || [0, 0, 0])) }, uHalf: { value: o.half ?? 1 }, uLampMul: { value: o.lampMul ?? 1 },
+    uGlow: { value: o.glow ?? 0 },
+  };
+  const motion = o.motion || ''; m.userData.motion = motion; m.userData.rate = o.rate ?? 1;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U, own);
+    const MOT = { swim: 1, sway: 2, flap: 3, pulse: 4 }[motion] || 0;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+${DECL}
+uniform float uAmp, uK2, uPh, uHalf; uniform vec3 uAx, uSide, uCtr;
+varying vec3 vUwW;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#if ${MOT} > 0
+{
+  float iph = uPh;
+  #ifdef USE_INSTANCING
+  iph += dot(instanceMatrix[3].xyz, vec3(1.71, 2.37, 3.13));
+  #endif
+  #if ${MOT} == 1
+  // a fish: its body bends in a wave that runs back to the tail, growing towards it (the head stays almost still)
+  float s = dot(transformed - uCtr, uAx) / uHalf;           // +1 at the snout, -1 at the tail
+  float tk = clamp((0.6 - s) / 1.6, 0.0, 1.0);
+  transformed += uSide * sin(s * uK2 - iph) * uAmp * uHalf * (0.12 + tk * tk);
+  #elif ${MOT} == 2
+  // a plant: it leans with the swell, more the higher it is
+  float h = clamp((transformed.y - uCtr.y) / uHalf, 0.0, 1.5);
+  vec3 wpos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  #ifdef USE_INSTANCING
+  wpos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+  #endif
+  float sw = sin(uTime * 0.9 + wpos.x * 0.35 + wpos.z * 0.22 + iph * 0.2) + 0.45 * sin(uTime * 2.1 + wpos.z * 0.9 + iph);
+  transformed.x += sw * uAmp * h * h * uHalf;
+  transformed.z += cos(uTime * 0.7 + wpos.x * 0.3 + iph * 0.3) * uAmp * 0.6 * h * h * uHalf;
+  #elif ${MOT} == 3
+  // a ray: the wings beat in a wave from the body to the tips
+  float sp = abs(dot(transformed - uCtr, uSide)) / uHalf;   // 0 at the body, 1 at a wing tip
+  float ch = dot(transformed - uCtr, uAx) / uHalf;
+  transformed.y += sin(iph - sp * 1.6 + ch * 0.8) * uAmp * uHalf * pow(sp, 1.5);
+  #elif ${MOT} == 4
+  // a jellyfish: the bell squeezes and opens, the tentacles trail
+  float hh = clamp((transformed.y - uCtr.y) / uHalf, 0.0, 1.0);
+  float bell = smoothstep(0.45, 0.85, hh);
+  float sq = 0.5 + 0.5 * sin(iph);
+  transformed.xz *= 1.0 - uAmp * sq * bell * 0.9 + uAmp * 0.25 * (1.0 - bell) * sin(iph - 1.5);
+  transformed.y += uAmp * uHalf * 0.15 * sq * bell;
+  transformed.xz += vec2(sin(iph * 0.7 + transformed.y * 5.0), cos(iph * 0.6 + transformed.y * 4.0)) * uAmp * 0.3 * uHalf * (1.0 - bell);
+  #endif
+}
+#endif`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+{
+  vec4 uwp = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  uwp = instanceMatrix * uwp;
+  #endif
+  vUwW = (modelMatrix * uwp).xyz;
+}`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+${DECL}
+uniform float uMatCaus, uLampMul, uGlow;
+varying vec3 vUwW;
+${CAUSTIC_GLSL}
+${FOG_GLSL}`)
+      .replace('#include <opaque_fragment>', `{
+  float dObj = max(0.0, uSurf - vUwW.y);
+  vec3 down = exp(-uK * dObj) * uSun;
+  vec3 lit = outgoingLight - totalEmissiveRadiance;
+  vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  float facing = max(0.0, dot(normal, upV));
+  vec3 ca = uCaus * uMatCaus * facing * uwCaustic(vUwW.xz) * exp(-dObj * 0.06);
+  lit = lit * down + diffuseColor.rgb * ca * down * 0.9;
+  vec3 toF = vUwW - cameraPosition; float L = length(toF);
+  if (uLamp > 0.0) {
+    float cone = smoothstep(0.72, 0.97, dot(toF / max(L, 1e-4), uCamFwd));
+    lit += diffuseColor.rgb * uLamp * uLampMul * (0.08 + cone * 1.4) * exp(-uC * L) / (1.0 + 0.06 * L * L);
+  }
+  outgoingLight = uwFog(lit + totalEmissiveRadiance * (1.0 + uGlow), vUwW, L);
+}
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'uw1-' + motion;
+  m.userData.map0 = o.map || WHITE;
+  return m;
+}
+
+// put every mesh of a loaded scan on the water material (keeps its colour map), one material per original
+export function uwize(root, o = {}) {
+  const conv = new Map();
+  root.traverse((x) => {
+    if (!x.isMesh) return; x.castShadow = false; x.receiveShadow = false; x.frustumCulled = !x.isSkinnedMesh;
+    const one = (old) => {
+      if (!old) return old; if (conv.has(old)) return conv.get(old);
+      const see = old.transparent || (old.opacity ?? 1) < 1;
+      const nm = uwMat({ map: old.map || null, color: old.color ? old.color.getHex() : 0xffffff, transparent: see || !!o.transparent,
+        opacity: o.opacity ?? (see ? Math.min(old.opacity ?? 1, 0.85) : 1), side: see || o.double ? THREE.DoubleSide : THREE.FrontSide,
+        emissive: o.emissive ?? 0, emissiveMap: o.emissiveMap || null, caus: o.caus ?? 0.5, motion: o.motion, amp: o.amp, k: o.k,
+        axis: o.axis, sideAx: o.sideAx, centre: o.centre, half: o.half, glow: o.glow, depthWrite: o.depthWrite });
+      if (old.map) { old.map.anisotropy = 4; }
+      conv.set(old, nm); return nm;
+    };
+    x.material = Array.isArray(x.material) ? x.material.map(one) : one(x.material);
+  });
+  return root;
+}
+
+// ----------------------------------------------------------------------------- the water all round you
+// A big sphere that moves with you. Down and to the sides: the water's own glow, darker below. Up: the surface from
+// underneath: inside Snell's window the bright sky through rippling waves and the sun's glare; outside it the surface
+// is a mirror of the dark water below. Both seen through the water between you and the surface.
+export function makeDome() {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    vertexShader: `varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position, 0.0)).xyz; vec4 p = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position,1.0)).xyz, 1.0); gl_Position = p.xyww; }`,
+    fragmentShader: `${DECL}
+varying vec3 vD;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+void main(){
+  vec3 d = normalize(vD);
+  float dCam = max(0.0, uSurf - cameraPosition.y);
+  vec3 base = uWater * uSun * exp(-uK * dCam);
+  // the water's glow: brightest just above the horizon, much darker straight down
+  vec3 col = base * mix(0.10, 1.0, smoothstep(-0.95, 0.45, d.y));
+  if (d.y > 0.02 && dCam < 400.0) {
+    float cz = d.y;                                  // cos of the angle from straight up
+    float path = dCam / cz;                          // metres of water up to the surface along this line
+    vec2 sp = cameraPosition.xz + d.xz / cz * dCam;  // where the line meets the surface
+    float rip = vnoise(sp * 0.35 + uTime * vec2(0.20, 0.13)) * 0.6 + vnoise(sp * 1.3 - uTime * vec2(0.31, 0.17)) * 0.4;
+    float cw = 0.6613 + (rip - 0.5) * 0.035;         // Snell's window edge (48.6°), wobbling with the waves
+    float win = smoothstep(cw - 0.02, cw + 0.03, cz);
+    float ring = exp(-pow((cz - cw) * 28.0, 2.0)) * 0.9;
+    vec3 sky = vec3(0.62, 0.86, 1.0) * (2.6 + 1.6 * rip) + vec3(0.9, 1.0, 1.0) * ring * 2.5;
+    float sd = max(0.0, dot(d, -uSunDir));
+    vec3 sun = vec3(1.0, 0.97, 0.88) * (pow(sd, 900.0) * 60.0 + pow(sd, 60.0) * 3.0 + pow(sd, 6.0) * 0.6) * (0.7 + 0.6 * rip);
+    vec3 mirror = base * (0.35 + 0.5 * rip);
+    vec3 S = mix(mirror, (sky + sun), win) * uSun;
+    vec3 e = exp(-uC * path * 0.55);                 // looking up, the light comes from a bright, nearby surface
+    col = S * e + col * (1.0 - e);
+  }
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), mat); m.renderOrder = -10; m.frustumCulled = false; m.name = 'dome';
+  m.onBeforeRender = (r, s, cam) => { cam.getWorldPosition(m.position); };
+  return m;
+}
+
+// ----------------------------------------------------------------------------- shafts of sunlight
+// Tall soft planes hanging from the surface, leaning with the sun, turning to face you, their streaks drifting with the
+// waves. Added light (no darkening), fading with depth, with distance, and when you are close to one.
+export function makeGodRays(n = 16) {
+  const g = new THREE.Group(); g.name = 'godrays';
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...U, uRayAmt: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `${DECL}
+uniform float uRayAmt; varying vec2 vUv; varying vec3 vW;
+void main(){
+  float u = vUv.x;
+  float st = 0.5 + 0.5 * sin(u * 19.0 + uTime * 0.31 + vW.x * 0.07) * sin(u * 7.3 - uTime * 0.23 + vW.z * 0.05);
+  st = pow(st, 2.0) * smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.75, u);
+  float dObj = max(0.0, uSurf - vW.y);
+  float L = distance(vW, cameraPosition);
+  float a = st * smoothstep(0.0, 0.08, vUv.y) * exp(-dObj * 0.045) * smoothstep(2.0, 7.0, L) * exp(-L * 0.035);
+  vec3 c = vec3(0.55, 0.85, 1.0) * exp(-uK * dObj) * uSun * uRayAmt * 0.22;
+  gl_FragColor = vec4(c * a, 1.0);
+}`,
+  });
+  const geo = new THREE.PlaneGeometry(1, 1, 1, 1); geo.translate(0, -0.5, 0);
+  const rays = [];
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 5;
+    m.userData.r = { a: Math.random() * TAU, d: 4 + Math.random() * 26, w: 1.5 + Math.random() * 5, len: 25 + Math.random() * 25, sp: (Math.random() - 0.5) * 0.02 };
+    rays.push(m); g.add(m);
+  }
+  g.userData.mat = mat;
+  const yAx = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
+  g.update = (camPos, dt) => {
+    const sd = U.uSunDir.value; const lean = new THREE.Vector3(-sd.x, -sd.y, -sd.z).normalize(); // up the shaft, towards the sun
+    for (const m of rays) {
+      const r = m.userData.r; r.a += r.sp * dt;
+      // shafts stay round you as you swim: wrap their foot points in a 60 m square around you
+      let x = camPos.x + Math.cos(r.a) * r.d, z = camPos.z + Math.sin(r.a) * r.d;
+      const top = U.uSurf.value;
+      m.position.set(x - lean.x / lean.y * 0, top, z);
+      m.scale.set(r.w, r.len, 1);
+      // lean with the sun, face the camera around the shaft's own axis
+      const axis = lean; tmp.copy(camPos).sub(m.position); tmp.addScaledVector(axis, -tmp.dot(axis)).normalize();
+      const xAx = new THREE.Vector3().crossVectors(axis, tmp).normalize();
+      const mtx = new THREE.Matrix4().makeBasis(xAx, axis, tmp); m.quaternion.setFromRotationMatrix(mtx);
+    }
+  };
+  return g;
+}
+
+// ----------------------------------------------------------------------------- specks in the water (marine snow)
+// A box of specks round you that wraps as you swim, so they never run out; they sink slowly and drift with the current.
+export function makeSnow(n = 2600, box = 26) {
+  const geo = new THREE.BufferGeometry(); const a = new Float32Array(n * 3), s = new Float32Array(n);
+  for (let i = 0; i < n; i++) { a[i * 3] = Math.random(); a[i * 3 + 1] = Math.random(); a[i * 3 + 2] = Math.random(); s[i] = Math.random(); }
+  geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); geo.setAttribute('seed', new THREE.BufferAttribute(s, 1));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...U, uBox: { value: box }, uPx: { value: 1 }, uSnowCol: { value: new THREE.Color(1, 1, 1) }, uBio: { value: 0 } },
+    transparent: true, depthWrite: false,
+    vertexShader: `${DECL}
+uniform float uBox, uPx, uSnow, uBio; attribute float seed; varying float vA; varying vec3 vC;
+void main(){
+  vec3 drift = vec3(0.05, -0.035, 0.02) * uTime + vec3(sin(uTime * 0.3 + seed * 30.0), cos(uTime * 0.23 + seed * 17.0), sin(uTime * 0.27 + seed * 9.0)) * 0.06;
+  vec3 p = (fract(position + (drift - cameraPosition) / uBox) - 0.5) * uBox + cameraPosition;
+  vec4 mv = viewMatrix * vec4(p, 1.0);
+  float L = -mv.z;
+  gl_Position = projectionMatrix * mv;
+  float sz = (0.012 + 0.03 * seed * seed) * uPx * 900.0 / max(L, 0.1);
+  gl_PointSize = clamp(sz, 1.0, 14.0);
+  float dObj = max(0.0, uSurf - p.y);
+  vec3 sunL = vec3(0.75, 0.95, 1.0) * exp(-uK * dObj) * uSun * 0.9;
+  vec3 dir = normalize(p - cameraPosition);
+  float cone = smoothstep(0.7, 0.97, dot(dir, uCamFwd));
+  vec3 lampL = vec3(1.0, 0.97, 0.9) * uLamp * (0.05 + cone * 1.6) / (1.0 + 0.12 * L * L);
+  float bio = uBio * step(0.985, fract(seed * 97.0 + floor(uTime * 0.5 + seed * 5.0) * 0.37)) * (0.5 + 0.5 * sin(uTime * 3.0 + seed * 50.0));
+  vC = sunL + lampL + vec3(0.2, 0.8, 1.0) * bio * 3.0;
+  vA = uSnow * (0.35 + 0.4 * seed) * smoothstep(uBox * 0.5, uBox * 0.25, L) * smoothstep(0.2, 0.8, L) * exp(-uC.g * L);
+}`,
+    fragmentShader: `varying float vA; varying vec3 vC;
+void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(vC, vA * (1.0 - r));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+  });
+  const p = new THREE.Points(geo, mat); p.frustumCulled = false; p.renderOrder = 6; p.name = 'snow';
+  return p;
+}
+
+// ----------------------------------------------------------------------------- rising bubbles from a few sources
+export function makeBubbles(sources, n = 260) {
+  const geo = new THREE.BufferGeometry(); const a = new Float32Array(n * 3), s = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const src = sources[i % sources.length]; a.set([src.x, src.y, src.z], i * 3); s[i * 2] = Math.random(); s[i * 2 + 1] = Math.random(); }
+  geo.setAttribute('position', new THREE.BufferAttribute(a, 3)); geo.setAttribute('seed', new THREE.BufferAttribute(s, 2));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...U, uRise: { value: 6 }, uPx: { value: 1 } }, transparent: true, depthWrite: false,
+    vertexShader: `${DECL}
+uniform float uRise, uPx; attribute vec2 seed; varying float vA; varying vec3 vC;
+void main(){
+  float t = fract(uTime / (6.0 + seed.x * 6.0) + seed.y);
+  vec3 p = position + vec3(sin(t * 30.0 + seed.x * 20.0) * 0.08 + (seed.x - 0.5) * 0.4, t * uRise, cos(t * 27.0 + seed.y * 20.0) * 0.08 + (seed.y - 0.5) * 0.4);
+  vec4 mv = viewMatrix * vec4(p, 1.0); float L = -mv.z; gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp((0.006 + 0.02 * seed.x) * (1.0 + t) * uPx * 900.0 / max(L, 0.1), 1.0, 20.0);
+  float dObj = max(0.0, uSurf - p.y);
+  vC = vec3(0.8, 0.95, 1.0) * (exp(-uK * dObj) * uSun + uLamp * 0.3 / (1.0 + 0.1 * L * L) + 0.05);
+  vA = smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.85, t) * exp(-uC.g * L);
+}`,
+    fragmentShader: `varying float vA; varying vec3 vC;
+void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.0) discard;
+  float rim = smoothstep(0.55, 0.95, r) + 0.6 * smoothstep(0.35, 0.0, length(q - vec2(-0.35, 0.35)));
+  gl_FragColor = vec4(vC, vA * rim * 0.8);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+  });
+  const p = new THREE.Points(geo, mat); p.frustumCulled = false; p.renderOrder = 7; return p;
+}
+
+// ----------------------------------------------------------------------------- the looks of the different waters
+// K: light lost per metre going down; C: per metre of sight (absorption + haze); water: the water's own glow.
+export const WATERS = {
+  reef:   { K: [0.30, 0.058, 0.032], C: [0.36, 0.085, 0.07], water: [0.035, 0.30, 0.42], sun: 1.0, caus: 1.0, snow: 0.7 },  // clear tropical reef
+  kelp:   { K: [0.36, 0.085, 0.09], C: [0.42, 0.15, 0.15], water: [0.05, 0.27, 0.23], sun: 0.9, caus: 0.8, snow: 1.0 },     // green, plankton-rich
+  grass:  { K: [0.34, 0.075, 0.07], C: [0.40, 0.13, 0.12], water: [0.06, 0.30, 0.30], sun: 1.0, caus: 1.0, snow: 1.0 },     // shallow coastal bay
+  blue:   { K: [0.28, 0.050, 0.020], C: [0.32, 0.065, 0.045], water: [0.012, 0.17, 0.44], sun: 1.0, caus: 0.5, snow: 0.6 },  // open ocean, deep blue
+  room:   { K: [0.05, 0.012, 0.008], C: [0.03, 0.012, 0.01], water: [0.02, 0.16, 0.22], sun: 1.0, caus: 0.9, snow: 0.25 },  // AR: your room, almost clear
+  deep:   { K: [0.28, 0.050, 0.022], C: [0.32, 0.07, 0.05], water: [0.012, 0.15, 0.40], sun: 1.0, caus: 0.0, snow: 1.0 },
+};
+export function setWater(w, o = {}) {
+  U.uK.value.set(...w.K); U.uC.value.set(...w.C); U.uWater.value.setRGB(...w.water); U.uSun.value = o.sun ?? w.sun; U.uCaus.value = w.caus; U.uSnow.value = w.snow;
+}

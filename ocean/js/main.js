@@ -1,0 +1,284 @@
+// DUET Ocean Lab 360 · the app: the screen, the dive sites, moving about, finding animals, VR / AR / VR box / Camera AR.
+import * as THREE from 'three';
+import { U, makeDome, makeGodRays, makeSnow, setWater, WATERS } from './water.js';
+import { BUILDERS, arRoom } from './places.js';
+import { deep } from './deep.js';
+import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, tempAt, zoneAt } from './content.js';
+import { XR } from './xr.js';
+import { PhoneVR, xrSafety } from './phone.js';
+import { Sound } from './audio.js';
+
+const ua = navigator.userAgent;
+const QUEST = /OculusBrowser|Quest/i.test(ua);
+const PHONE = !QUEST && (!!window.DuetNative || /Android|iPhone|iPad|iPod|Mobi/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+const qArg = /[?&]q=(\d)/.exec(location.search);
+const Q = qArg ? +qArg[1] : PHONE ? 0 : QUEST ? (/Quest 3/i.test(ua) ? 2 : 1) : 2;
+const TEST = /[?&](test|shot)\b/.test(location.search);
+const $ = (s) => document.querySelector(s);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+class App {
+  constructor() {
+    this.lang = (() => { try { return localStorage.getItem('duet.ocean.lang') || 'en'; } catch (e) { return 'en'; } })();
+    if (!['en', 'hi', 'hg'].includes(this.lang)) this.lang = 'en';
+    const c = $('#c');
+    const R = this.renderer = new THREE.WebGLRenderer({ canvas: c, antialias: !PHONE, alpha: true, powerPreference: 'high-performance' });
+    if (window.DuetPerf) DuetPerf.watch(R); else R.setPixelRatio(Math.min(devicePixelRatio, 2));
+    R.setSize(innerWidth, innerHeight); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = THREE.SRGBColorSpace;
+    R.xr.enabled = true; R.setClearColor(0x000000, 1);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 600);
+    this.player = new THREE.Group(); this.player.add(this.camera); this.scene.add(this.player);
+    // daylight from above and the dim glow from below; the water code takes away what depth and distance take away
+    this.hemi = new THREE.HemisphereLight(0xd8f0ff, 0x4a5a50, 1.9); this.sun = new THREE.DirectionalLight(0xfff8ea, 1.7); this.sun.position.set(-0.25, 1, -0.15);
+    this.scene.add(this.hemi, this.sun);
+    this.dome = makeDome(); this.snow = makeSnow(PHONE ? 1400 : 2600); this.rays = makeGodRays(Q ? 16 : 10);
+    this.scene.add(this.dome, this.snow, this.rays);
+    this.pos = V(0, -5, 8); this.yaw = 0; this.pitch = -0.15; this.vel = V(); this.keys = {}; this.joy = { x: 0, y: 0, up: 0 };
+    this.place = null; this.placeId = null; this.site = {}; this.clock = new THREE.Clock(); this.ray = new THREE.Raycaster();
+    this.sound = new Sound(); this.xr = new XR(this); this.phone = new PhoneVR(this);
+    this.foundSet = (() => { try { return JSON.parse(localStorage.getItem('duet.ocean.found') || '{}'); } catch (e) { return {}; } })();
+    this.ui(); this.input();
+    addEventListener('resize', () => this.resize());
+    R.setAnimationLoop(() => this.frame());
+    const first = (location.hash.slice(1) || '').split('/')[0];
+    this.goPlace(PLACES.some((p) => p.id === first) ? first : 'reef', true);
+  }
+  L(o) { return o ? (o[this.lang] || o.en) : ''; }
+  licensed() { return !window.DuetGate || DuetGate.state === 'ok'; }
+  toast(o, ms = 3500) { const t = $('#toast'); t.textContent = typeof o === 'string' ? o : this.L(o); t.classList.add('on'); clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), ms); }
+  resize() { if (this.phone.on) return this.phone.size(); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.renderer.setSize(innerWidth, innerHeight); }
+  setBio(v) { this.snow.material.uniforms.uBio.value = v; }
+
+  // ------------------------------------------------------------------ the screen
+  ui() {
+    const langBtns = $('#lang'); langBtns.innerHTML = [['en', 'EN'], ['hi', 'हिं'], ['hg', 'Hg']].map(([k, t]) => `<button data-l="${k}" aria-label="${k}">${t}</button>`).join('');
+    langBtns.onclick = (e) => { const b = e.target.closest('button'); if (b) this.setLang(b.dataset.l); };
+    $('#snd').onclick = () => this.toggleSound();
+    $('#menuBtn').onclick = () => document.body.classList.toggle('side-on');
+    $('#side').onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) { document.body.classList.remove('side-on'); this.goPlace(b.dataset.p); } };
+    $('#card .x').onclick = () => this.closeCard();
+    $('#card .go').onclick = () => this.goTo(this.cardId);
+    $('#site').onchange = (e) => this.setSite(e.target.value);
+    $('#bVR').onclick = () => this.startXR('vr'); $('#bAR').onclick = () => this.startXR('ar');
+    $('#bBox').onclick = () => this.startPhone('box'); $('#bCam').onclick = () => this.startPhone('cam');
+    $('#help').onclick = () => this.toast(PHONE ? UI.moveTouch : UI.move, 7000);
+    $('#dDown').onclick = () => this.deepGo(1); $('#dUp').onclick = () => this.deepGo(-1); $('#dLamp').onclick = () => this.toggleLamp();
+    $('#stops').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b && this.place && this.place.deep) { this.place.goStop(+b.dataset.s); this.drawDeep(true); } };
+    $('#finds').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) this.showCard(b.dataset.f); };
+    // XR buttons only where they can work
+    if (navigator.xr) { navigator.xr.isSessionSupported('immersive-vr').then((ok) => { $('#bVR').hidden = !ok; }).catch(() => {}); navigator.xr.isSessionSupported('immersive-ar').then((ok) => { $('#bAR').hidden = !ok; }).catch(() => {}); }
+    const touch = matchMedia('(pointer: coarse)').matches || PHONE; $('#bBox').hidden = $('#bCam').hidden = !touch; document.body.classList.toggle('touch', touch);
+    this.drawUI();
+  }
+  setLang(l) { this.lang = l; try { localStorage.setItem('duet.ocean.lang', l); } catch (e) {} document.documentElement.lang = l === 'hi' ? 'hi' : 'en'; this.drawUI(); if (this.cardId) this.showCard(this.cardId, true); if (this.xr.on) { this.xr.drawWrist(); this.xr.drawHud(this.place && this.place.deep ? this.place : null); } }
+  drawUI() {
+    for (const b of document.querySelectorAll('#lang button')) b.classList.toggle('on', b.dataset.l === this.lang);
+    $('#title').textContent = this.L(UI.title); $('#tag').textContent = this.L(UI.tag);
+    $('#sideT').textContent = this.L(UI.places);
+    $('#side .list').innerHTML = PLACES.map((p) => `<button data-p="${p.id}" class="pl${p.id === this.placeId ? ' on' : ''}"><span class="ic">${p.icon}</span><span class="tx"><b>${this.L(p.name)}</b><small>${this.L(p.blurb)}</small></span><span class="lk">${p.free ? this.L(UI.free) : this.licensed() ? '' : '🔒'}</span></button>`).join('');
+    $('#bVR').textContent = '🥽 ' + this.L(UI.vr); $('#bAR').textContent = '🏠 ' + this.L(UI.ar); $('#bBox').textContent = '📦 ' + this.L(UI.box); $('#bCam').textContent = '📷 ' + this.L(UI.cam);
+    $('#snd').textContent = this.sound.on ? '🔊' : '🔇'; $('#snd').title = this.L(UI.sound); $('#help').title = this.L(UI.help);
+    $('#credits').textContent = this.L(UI.credits); $('#dDown').textContent = '▼ ' + this.L(UI.down); $('#dUp').textContent = '▲ ' + this.L(UI.up); $('#dLamp').textContent = '💡 ' + this.L(UI.lamp);
+    $('#loading .t').textContent = this.L(UI.loading);
+    const pl = PLACES.find((p) => p.id === this.placeId);
+    if (pl) {
+      $('#pname').textContent = pl.icon + ' ' + this.L(pl.name); $('#whereT').textContent = this.L(UI.where);
+      const cur = this.site[pl.id] || pl.sites[0].id; $('#site').innerHTML = pl.sites.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${this.L(s.name)}</option>`).join('');
+      this.drawFinds();
+      if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.L(s.name)}</button>`).join(''); this.drawDeep(true); }
+    }
+  }
+  drawFinds() {
+    const p = this.place; if (!p) return; const f = this.foundSet[p.id] || []; const n = p.finds.filter((id) => f.includes(id)).length;
+    $('#finds').innerHTML = `<div class="h">${this.L(UI.find)} <b>${n}/${p.finds.length}</b></div>` + p.finds.map((id) => `<button data-f="${id}" class="${f.includes(id) ? 'got' : ''}">${f.includes(id) ? '✓ ' : ''}${this.L(LIFE[id].name)}</button>`).join('');
+  }
+  found() { const p = this.place; if (!p) return '0/0'; const f = this.foundSet[p.id] || []; return p.finds.filter((id) => f.includes(id)).length + '/' + p.finds.length; }
+  setSite(id) { const pl = PLACES.find((p) => p.id === this.placeId); this.site[pl.id] = id; const s = pl.sites.find((x) => x.id === id); if (s) this.toast(s.fact, 9000); }
+
+  // ------------------------------------------------------------------ the dive sites
+  async goPlace(id, first = false) {
+    const pl = PLACES.find((p) => p.id === id); if (!pl && id !== 'ar') return;
+    if (pl && window.DuetGate && !DuetGate.allow(!!pl.free)) return;
+    if (this.loadingNow) return; this.loadingNow = true; document.body.classList.add('loading');
+    this.closeCard();
+    if (this.place) { this.scene.remove(this.place.group); disposeTree(this.place.group); this.place = null; }
+    const ctx = { q: Q, setBio: (v) => this.setBio(v) };
+    try {
+      this.place = id === 'deep' ? await deep(ctx) : id === 'ar' ? await arRoom(ctx) : await BUILDERS[id](ctx);
+    } catch (e) { console.error(e); this.toast('Error: ' + e.message, 8000); this.loadingNow = false; document.body.classList.remove('loading'); return; }
+    this.placeId = id; this.scene.add(this.place.group);
+    if (id !== 'ar') { this.lastPlace = id; history.replaceState(null, '', '#' + id); }
+    setWater(WATERS[this.place.water] || WATERS.reef); U.uSurf.value = this.place.surf ?? 0; U.uLamp.value = 0; this.setBio(0);
+    const s = this.place.start; this.pos.copy(s.p); this.yaw = s.yaw; this.pitch = s.pitch; this.vel.set(0, 0, 0);
+    const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow);
+    this.rays.visible = !deepNow && id !== 'ar'; this.dome.visible = id !== 'ar' || !this.xr.on;
+    this.sound.mode(id);
+    if (this.xr.on) this.xrPlace();
+    this.drawUI();
+    // let the scans arrive before lifting the curtain (they pop in later on a slow phone)
+    await new Promise((r) => setTimeout(r, first ? 900 : 300));
+    document.body.classList.remove('loading'); this.loadingNow = false;
+    if (pl && !first) this.toast(this.L(pl.blurb), 4500);
+    if (first && !TEST) this.toast(PHONE ? UI.moveTouch : UI.move, 7000);
+  }
+
+  // ------------------------------------------------------------------ finding animals
+  centre(a, out) {
+    if (a.school) { out.copy(a.school.centre); if (a.hold) a.hold.localToWorld(out); return out; }
+    a.obj.getWorldPosition(out); const sz = a.obj.userData.size; out.y += sz ? Math.min(sz.y / 2, a.r) : a.yc; return out;
+  }
+  pickRay(ray) {
+    const p = this.place; if (!p) return null; let best = null; const c = V();
+    for (const a of p.animals) {
+      if (a.obj && !visibleUp(a.obj)) continue; if (a.hold && !a.hold.visible) continue;
+      this.centre(a, c); const t = c.clone().sub(ray.origin).dot(ray.direction); if (t < 0 || t > 60) continue;
+      const d2 = ray.distanceSqToPoint(c), rr = a.r * 1.15; if (d2 < rr * rr && (!best || t < best.t)) best = { id: a.id, t };
+    }
+    if (!best && p.kelpPos) { for (const k of p.kelpPos) { const dx = ray.direction.x, dz = ray.direction.z; const L2 = dx * dx + dz * dz; if (L2 < 1e-6) continue; const t = ((k.x - ray.origin.x) * dx + (k.z - ray.origin.z) * dz) / L2; if (t < 0 || t > 25) continue;
+      const px = ray.origin.x + dx * t - k.x, pz = ray.origin.z + dz * t - k.z, py = ray.origin.y + ray.direction.y * t; if (px * px + pz * pz < 0.25 && py > k.y && py < -0.3 && (!best || t < best.t)) best = { id: 'kelp', t }; } }
+    if (!best && p.floorItem && ray.direction.y < -0.05) { const t = (p.floor(ray.origin.x, ray.origin.z) + 0.25 - ray.origin.y) / ray.direction.y; if (t > 0 && t < 12) best = { id: p.floorItem, t }; }
+    return best;
+  }
+  onPick(id) {
+    const p = this.place; if (!p || !LIFE[id]) return; this.sound.click();
+    if (p.finds.includes(id)) { const f = this.foundSet[p.id] ||= []; if (!f.includes(id)) { f.push(id); try { localStorage.setItem('duet.ocean.found', JSON.stringify(this.foundSet)); } catch (e) {} this.drawFinds(); if (this.xr.on) this.xr.drawWrist();
+      if (p.finds.every((x) => f.includes(x))) setTimeout(() => this.toast(UI.allFound, 6000), 800); } }
+  }
+  showCard(id, keep) {
+    const d = LIFE[id]; if (!d) return; this.cardId = id; const c = $('#card');
+    c.querySelector('h2').textContent = this.L(d.name); c.querySelector('.sci').textContent = d.sci;
+    const rows = [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['status', d.st ? STATUS[d.st] : null]].filter((r) => r[1]);
+    c.querySelector('dl').innerHTML = rows.map(([k, v]) => `<dt>${this.L(UI[k])}</dt><dd>${this.L(v)}</dd>`).join('');
+    c.querySelector('.fact b').textContent = this.L(UI.fact); c.querySelector('.fact p').textContent = this.L(d.fact);
+    c.querySelector('.go').textContent = this.L(UI.go); c.querySelector('.go').hidden = !!(this.place && this.place.deep) || !this.place.animals.some((a) => a.id === id);
+    c.classList.add('on'); if (!keep) this.onPick(id);
+  }
+  closeCard() { $('#card').classList.remove('on'); this.cardId = null; }
+  // glide to a spot in front of an animal and look at it
+  goTo(id) {
+    const a = this.place && this.place.animals.find((x) => x.id === id); if (!a) return; const c = this.centre(a, V());
+    const dir = this.pos.clone().sub(c); dir.y = Math.max(-0.2, Math.min(0.4, dir.y)); dir.normalize(); const dist = Math.max(1.2, a.r * 3.2);
+    this.glide = { from: this.pos.clone(), to: c.clone().addScaledVector(dir, dist), look: a, t: 0 };
+  }
+
+  // ------------------------------------------------------------------ the deep dive
+  deepGo(dir) { const p = this.place; if (!p || !p.deep) return; p.goStop(p.stop + dir); this.sound.click(); this.drawDeep(true); }
+  toggleLamp() { const p = this.place; if (!p || !p.deep) return; p.lampOn = !p.lampOn; this.drawDeep(true); }
+  drawDeep(force) {
+    const p = this.place; if (!p || !p.deep) return; const now = performance.now(); if (!force && now - (this._dd || 0) < 120) return; this._dd = now;
+    const d = p.depth; $('#dDepth').textContent = Math.round(d).toLocaleString('en-IN') + ' m';
+    $('#dZone').textContent = this.L(ZONES[zoneAt(d)]);
+    const light = 100 * Math.exp(-0.035 * d); $('#dLight').textContent = `☀ ${this.L(UI.light)}: ${light < 1e-3 ? this.L(UI.noSun) : (light < 1 ? light.toFixed(3) : light.toFixed(0)) + '%'}`;
+    $('#dPress').textContent = `⬇ ${this.L(UI.pressure)}: ≈ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}`;
+    $('#dTemp').textContent = `🌡 ${this.L(UI.temp)}: ${tempAt(d).toFixed(1)} °C`;
+    const st = STOPS[p.stop]; $('#dStop').textContent = this.L(st.name); $('#dText').textContent = this.L(st.text);
+    $('#dLamp').classList.toggle('on', p.lampOn);
+    for (const b of document.querySelectorAll('#stops button')) b.classList.toggle('on', +b.dataset.s === p.stop);
+    $('#gauge i').style.top = Math.min(100, (Math.log10(1 + d) / Math.log10(11000)) * 100) + '%';
+    if (this.xr.on) this.xr.drawHud(p);
+  }
+
+  // ------------------------------------------------------------------ moving about
+  input() {
+    const c = this.renderer.domElement; let down = null, moved = 0;
+    c.addEventListener('pointerdown', (e) => { this.sound.unlock(); if (this.phone.on) return; down = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', (e) => {
+      if (this.phone.on) return;
+      if (down && down.id === e.pointerId) { const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;
+        this.yaw -= dx * 0.0042; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * 0.0042)); this.glide = null; }
+      else if (!PHONE && e.pointerType === 'mouse') { const now = performance.now(); if (now - (this._hv || 0) > 80) { this._hv = now; const h = this.pickAt(e.clientX, e.clientY); c.style.cursor = h ? 'pointer' : 'grab'; } }
+    });
+    c.addEventListener('pointerup', (e) => { if (!down || down.id !== e.pointerId) return; if (moved < 8) { const h = this.pickAt(e.clientX, e.clientY); if (h) this.showCard(h.id); } down = null; });
+    c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.place && this.place.deep) return; const f = this.forward(); this.pos.addScaledVector(f, -Math.sign(e.deltaY) * 0.6); this.clamp(this.pos); }, { passive: false });
+    addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.keys[e.code] = true; this.sound.unlock(); if (e.code === 'Escape') this.closeCard(); });
+    addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+    // the round pad on touch screens
+    const pad = $('#joy'), knob = $('#joy i'); let pid = null, cx = 0, cy = 0;
+    pad.addEventListener('pointerdown', (e) => { pid = e.pointerId; const r = pad.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; pad.setPointerCapture(pid); mv(e); this.sound.unlock(); });
+    const mv = (e) => { if (e.pointerId !== pid) return; let dx = (e.clientX - cx) / 50, dy = (e.clientY - cy) / 50; const L = Math.hypot(dx, dy); if (L > 1) { dx /= L; dy /= L; } this.joy.x = dx; this.joy.y = -dy; knob.style.transform = `translate(${dx * 34}px,${dy * 34}px)`; };
+    pad.addEventListener('pointermove', mv); const up = (e) => { if (e.pointerId !== pid) return; pid = null; this.joy.x = this.joy.y = 0; knob.style.transform = ''; }; pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+    for (const [sel, v] of [['#jUp', 1], ['#jDn', -1]]) { const b = $(sel); b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.joy.up = v; }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { this.joy.up = 0; }); }
+  }
+  pickAt(x, y) { const nd = new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1); this.camera.updateMatrixWorld(); this.ray.setFromCamera(nd, this.camera); return this.pickRay(this.ray.ray); }
+  forward() { return V(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
+  clamp(p) {
+    const P0 = this.place; if (!P0) return p; const b = P0.bounds; const r = Math.hypot(p.x, p.z); if (r > b.r) { p.x *= b.r / r; p.z *= b.r / r; }
+    p.y = Math.min(b.top, Math.max(b.bottom, p.y)); const f = P0.floor(p.x, p.z) + 0.7; if (p.y < f) p.y = f; return p;
+  }
+  move(dt) {
+    if (!this.place || this.place.deep) { this.vel.set(0, 0, 0); return; }
+    const k = this.keys; const f = this.forward(), rgt = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    let fw = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + this.joy.y, st = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.joy.x, up = (k.KeyE || k.Space ? 1 : 0) - (k.KeyQ || k.ShiftLeft ? 1 : 0) + this.joy.up;
+    const sp = 1.8 * (k.ShiftRight ? 2 : 1); const want = V().addScaledVector(f, fw * sp).addScaledVector(rgt, st * sp); want.y += up * sp * 0.8;
+    if (fw || st || up) this.glide = null;
+    this.vel.lerp(want, Math.min(1, dt * 2.5)); this.pos.addScaledVector(this.vel, dt);
+    if (this.glide) { const g = this.glide; g.t = Math.min(1, g.t + dt / 2.2); const e = g.t * g.t * (3 - 2 * g.t); this.pos.lerpVectors(g.from, g.to, e); const c = this.centre(g.look, V()).sub(this.pos);
+      const ty = Math.atan2(-c.x, -c.z), tp = Math.atan2(c.y, Math.hypot(c.x, c.z)); let dy = ty - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 3); this.pitch += (tp - this.pitch) * Math.min(1, dt * 3); if (g.t >= 1 && Math.abs(dy) < 0.01) this.glide = null; }
+    this.clamp(this.pos);
+  }
+  // headset: left stick swims where you look; right stick turns / rises
+  vrMove(x, y, dt) {
+    if (!this.place || this.place.deep || this.xr.mode === 'ar' || (Math.abs(x) < 0.15 && Math.abs(y) < 0.15)) return;
+    const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); const f = V(0, 0, -1).applyQuaternion(q), r = V(1, 0, 0).applyQuaternion(q); r.y = 0;
+    const d = V().addScaledVector(f, y).addScaledVector(r, x).multiplyScalar(1.4 * dt); this.shiftPlayer(d);
+  }
+  vrRise(v, dt) { if (!this.place || this.place.deep || this.xr.mode === 'ar') return; this.shiftPlayer(V(0, v * 1.0 * dt, 0)); }
+  shiftPlayer(d) { const eye = V(); this.camera.getWorldPosition(eye); const want = eye.clone().add(d); this.clamp(want); this.player.position.add(want.sub(eye)); }
+  snapTurn(a) { const eye = V(); this.camera.getWorldPosition(eye); this.player.position.sub(eye).applyAxisAngle(V(0, 1, 0), a).add(eye); this.player.rotation.y += a; this.sound.click(); }
+
+  // ------------------------------------------------------------------ VR / AR, VR box, Camera AR
+  async startXR(mode) {
+    if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return;
+    this.sound.unlock();
+    if (mode === 'ar') { this.preAR = this.placeId; await this.goPlace('ar'); }
+    const ok = await this.xr.start(mode); if (!ok && mode === 'ar') this.goPlace(this.preAR || 'reef');
+  }
+  onXRStart(mode) {
+    document.body.classList.add('xr');
+    if (mode === 'ar') { this.dome.visible = false; this.rays.visible = false; this.renderer.setClearColor(0, 0); this.scene.background = null; }
+    this.xrPlace();
+  }
+  xrPlace() {
+    // put the player's feet so the eyes are where the screen camera was (the headset adds your real height)
+    this.player.rotation.set(0, this.yaw, 0);
+    if (this.xr.mode === 'ar') { this.player.position.set(0, 0, 0); this.player.rotation.set(0, 0, 0); }
+    else if (this.place && this.place.deep) this.player.position.set(0, -1.2, 0.2);
+    else this.player.position.copy(this.pos).add(V(0, -1.6, 0));
+    this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0);
+    this.drawDeep(true); this.xr.drawWrist();
+  }
+  onXREnd() {
+    document.body.classList.remove('xr'); this.renderer.setClearColor(0, 1); this.player.position.set(0, 0, 0); this.player.rotation.set(0, 0, 0);
+    if (this.placeId === 'ar') this.goPlace(this.preAR || 'reef'); else { this.dome.visible = true; this.rays.visible = !(this.place && this.place.deep); }
+    this.resize();
+  }
+  async startPhone(mode) {
+    if (!(await xrSafety(this.lang, mode))) return;
+    this.sound.unlock(); if (mode === 'cam') { this.preAR = this.placeId; await this.goPlace('ar'); }
+    const ok = await this.phone.start(mode); if (!ok && mode === 'cam') this.goPlace(this.preAR || 'reef');
+  }
+  onPhoneEnd(mode) { if (mode === 'cam') { this.renderer.setClearColor(0, 1); this.dome.visible = true; this.goPlace(this.preAR || 'reef'); } this.resize(); }
+  toggleSound() { this.sound.toggle(); this.drawUI(); }
+
+  // ------------------------------------------------------------------ every frame
+  frame() {
+    const dt = Math.min(0.05, this.clock.getDelta()); U.uTime.value += dt;
+    if (!this.xr.on && !this.phone.on) { this.move(dt); this.camera.position.copy(this.pos); this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); }
+    if (this.phone.on) this.phone.update(dt);
+    this.xr.update(dt);
+    const cam = V(); this.camera.getWorldPosition(cam); const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); U.uCamFwd.value.set(0, 0, -1).applyQuaternion(q);
+    if (this.place) { this.place.update(dt, cam); if (this.place.deep) this.drawDeep(false); }
+    if (this.rays.visible) this.rays.update(cam, dt);
+    this.sound.update(dt, this.place);
+    if (this.phone.on) this.phone.render(); else this.renderer.render(this.scene, this.camera);
+  }
+}
+const visibleUp = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+function disposeTree(g) {
+  const keep = new Set(); g.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry && o.geometry.dispose(); const ms = [].concat(o.material || []); for (const m of ms) { if (!m) continue; m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
+}
+
+// start once the page and the school-code check are ready
+function boot() { window.app = new App(); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

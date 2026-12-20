@@ -1,0 +1,148 @@
+// DUET Ocean Lab 360 · in a headset (Meta Quest): VR (you float in the sea) and AR ("ocean in my room", passthrough).
+// Left stick: swim where you look. Right stick: left/right turns you (30° steps), up/down rises and sinks.
+// Trigger (or pinch): point at an animal to learn about it, or press a button on a panel. Menu: the panel on your left
+// hand, or the ☰ / Y button. The panels are drawn on canvases in the scene (no HTML in a headset).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, tempAt, zoneAt } from './content.js';
+import { BASE } from './models.js';
+
+const FONT = '"Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif';
+const TAU = Math.PI * 2;
+
+// a flat panel drawn on a canvas; buttons are rectangles in canvas pixels
+export class Panel {
+  constructor(wM, hM, px = 1200) {
+    this.c = document.createElement('canvas'); this.c.width = px; this.c.height = Math.round(px * hM / wM); this.x = this.c.getContext('2d');
+    this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: true, toneMapped: false }));
+    this.mesh.renderOrder = 50; this.mesh.userData.panel = this; this.btns = []; this.hover = null;
+  }
+  get W() { return this.c.width; } get H() { return this.c.height; }
+  clear(bg = 'rgba(10,18,28,0.92)') { const x = this.x; this.btns = []; x.clearRect(0, 0, this.W, this.H); x.fillStyle = bg; rr(x, 0, 0, this.W, this.H, 36); x.fill(); x.strokeStyle = 'rgba(120,200,255,0.35)'; x.lineWidth = 3; rr(x, 2, 2, this.W - 4, this.H - 4, 34); x.stroke(); }
+  text(t, x0, y0, size = 40, col = '#eef6ff', weight = 600, maxW = 0, lh = 1.3) {
+    const x = this.x; x.font = `${weight} ${size}px ${FONT}`; x.fillStyle = col; x.textBaseline = 'top';
+    if (!maxW) { x.fillText(t, x0, y0); return y0 + size * lh; }
+    const words = String(t).split(' '); let line = '', y = y0;
+    for (const w of words) { const tt = line ? line + ' ' + w : w; if (x.measureText(tt).width > maxW && line) { x.fillText(line, x0, y); line = w; y += size * lh; } else line = tt; }
+    if (line) { x.fillText(line, x0, y); y += size * lh; } return y;
+  }
+  button(id, label, x0, y0, w, h, o = {}) {
+    const x = this.x; const on = this.hover === id;
+    x.fillStyle = o.active ? '#d9631e' : on ? 'rgba(80,160,220,0.55)' : 'rgba(255,255,255,0.10)'; rr(x, x0, y0, w, h, 22); x.fill();
+    if (o.locked) { x.fillStyle = 'rgba(0,0,0,0.35)'; rr(x, x0, y0, w, h, 22); x.fill(); }
+    x.font = `600 ${o.size || 38}px ${FONT}`; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText(label, x0 + w / 2, y0 + h / 2 + 2); x.textAlign = 'left';
+    this.btns.push({ id, x: x0, y: y0, w, h, cb: o.cb });
+  }
+  at(uv) { const px = uv.x * this.W, py = (1 - uv.y) * this.H; return this.btns.find((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) || null; }
+  done() { this.tex.needsUpdate = true; }
+}
+function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+
+export class XR {
+  constructor(app) {
+    this.app = app; const R = app.renderer; this.R = R; this.mode = null; this.ctrls = []; this.turnLock = [false, false];
+    this.ray = new THREE.Raycaster(); this.tmpM = new THREE.Matrix4();
+    // the panels
+    this.wrist = new Panel(0.22, 0.12, 700); this.menu = new Panel(0.9, 0.62, 1400); this.card = new Panel(0.62, 0.5, 1200); this.hud = new Panel(0.7, 0.26, 1300);
+    this.menu.mesh.visible = false; this.card.mesh.visible = false; this.hud.mesh.visible = false;
+    this.panels = [this.wrist, this.menu, this.card, this.hud];
+    const GL = new GLTFLoader(); this.models = {};
+    for (const h of ['left', 'right']) GL.load(BASE + 'lib/xr/touch-' + h + '.glb', (g) => { this.models[h] = g.scene; this.attachModels(); }, undefined, () => {});
+    for (let i = 0; i < 2; i++) {
+      const c = R.xr.getController(i), grip = R.xr.getControllerGrip(i);
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.7 }));
+      line.scale.z = 4; c.add(line);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.visible = false; app.scene.add(dot);
+      const st = { c, grip, line, dot, src: null, hand: null };
+      c.addEventListener('connected', (e) => { st.src = e.data; st.hand = e.data.handedness; line.visible = !e.data.hand; this.attachModels(); if (st.hand === 'left') { grip.add(this.wrist.mesh); this.wrist.mesh.position.set(0, 0.06, 0.02); this.wrist.mesh.rotation.set(-1.0, 0, 0); } });
+      c.addEventListener('disconnected', () => { st.src = null; });
+      c.addEventListener('selectstart', () => this.select(st));
+      this.ctrls.push(st);
+    }
+  }
+  attachModels() { for (const st of this.ctrls) { if (!st.hand || st.src?.hand || st.grip.userData.model) continue; const m = this.models[st.hand]; if (!m) continue; const mm = m.clone(true); st.grip.add(mm); st.grip.userData.model = mm; } }
+  get on() { return !!this.R.xr.getSession(); }
+  async start(mode) {
+    const app = this.app; if (!navigator.xr) return false;
+    const type = mode === 'ar' ? 'immersive-ar' : 'immersive-vr';
+    let s; try { s = await navigator.xr.requestSession(type, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] }); } catch (e) { app.toast({ en: 'Could not start: ' + e.message, hi: 'शुरू नहीं हो सका: ' + e.message, hg: 'Shuru nahi ho saka: ' + e.message }); return false; }
+    this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
+    for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); }
+    for (const p of [this.menu, this.card, this.hud]) app.scene.add(p.mesh);
+    s.addEventListener('end', () => { this.mode = null; for (const p of [this.menu, this.card, this.hud]) { p.mesh.visible = false; app.scene.remove(p.mesh); } app.onXREnd(); });
+    app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
+  }
+  end() { const s = this.R.xr.getSession(); if (s) s.end(); }
+  // panels: the menu and the card in front of you (where you look when they open), the dive HUD under the window
+  placePanels(which) {
+    const cam = this.app.camera, p = new THREE.Vector3(), q = new THREE.Quaternion(); cam.getWorldPosition(p); cam.getWorldQuaternion(q);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0; if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1); fwd.normalize();
+    const put = (panel, dist, side, dy) => { const right = new THREE.Vector3(-fwd.z, 0, fwd.x); panel.mesh.position.copy(p).addScaledVector(fwd, dist).addScaledVector(right, side); panel.mesh.position.y += dy; panel.mesh.lookAt(p.x, panel.mesh.position.y, p.z); };
+    if (!which || which === 'menu') put(this.menu, 0.95, 0, -0.1);
+    if (!which || which === 'card') put(this.card, 0.9, 0.45, -0.05);
+    if (!which || which === 'hud') put(this.hud, 0.85, 0, -0.42);
+  }
+  // ------------------------------------------------------------------ drawing
+  L(o) { return o ? (o[this.app.lang] || o.en) : ''; }
+  drawWrist() {
+    const w = this.wrist, app = this.app; w.clear(); const pl = PLACES.find((x) => x.id === app.placeId);
+    w.text(pl ? pl.icon + ' ' + this.L(pl.name) : 'DUET', 24, 18, 40, '#ffffff', 700, 640);
+    w.button('menu', '☰ ' + this.L(UI.menu), 24, 100, 310, 90, { cb: () => this.toggleMenu() });
+    w.button('exit', this.L(UI.exitVR), 360, 100, 310, 90, { cb: () => this.end() });
+    w.text(app.found() + ' ' + this.L(UI.found), 24, 210, 32, '#9fdcff', 600); w.done();
+  }
+  toggleMenu(v) { const m = this.menu.mesh; m.visible = v ?? !m.visible; if (m.visible) { this.drawMenu(); this.placePanels('menu'); } }
+  drawMenu() {
+    const m = this.menu, app = this.app; m.clear(); m.text(this.L(UI.places), 50, 36, 52, '#fff', 700);
+    PLACES.forEach((pl, i) => { const col = i % 2, row = Math.floor(i / 2); const locked = !pl.free && !app.licensed();
+      m.button('p-' + pl.id, pl.icon + '  ' + this.L(pl.name) + (locked ? '  🔒' : ''), 50 + col * 660, 120 + row * 130, 630, 110, { active: app.placeId === pl.id, locked, size: 42, cb: () => { this.toggleMenu(false); app.goPlace(pl.id); } }); });
+    const y = 520; m.text(this.L(UI.lang), 50, y, 36, '#9fdcff');
+    [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 50, 270, 100, { active: app.lang === k, cb: () => { app.setLang(k); this.drawMenu(); this.drawWrist(); } }));
+    m.button('snd', (app.sound.on ? '🔊 ' : '🔇 ') + this.L(UI.sound), 940, y + 50, 410, 100, { cb: () => { app.toggleSound(); this.drawMenu(); } });
+    m.button('close', '✕ ' + this.L(UI.close), 940, 36, 410, 80, { cb: () => this.toggleMenu(false) });
+    m.done();
+  }
+  showCard(id, move = true) {
+    const c = this.card, d = LIFE[id]; if (!d) return; this.cardId = id; c.clear(); let y = 34;
+    y = c.text(this.L(d.name), 44, y, 58, '#fff', 700, 1050); c.text(d.sci, 44, y, 32, '#9fdcff', 400); y += 54;
+    const row = (k, v) => { if (!v) return; c.text(this.L(UI[k]) + ':', 44, y, 32, '#f0a34a', 700); y = c.text(this.L(v), 260, y, 32, '#e8f0f8', 500, 880) + 6; };
+    row('size', d.size); row('eats', d.eats); row('lives', d.lives); if (d.st) row('status', STATUS[d.st]);
+    y += 6; c.text(this.L(UI.fact), 44, y, 34, '#7fe0b0', 700); y += 46; c.text(this.L(d.fact), 44, y, 34, '#ffffff', 500, 1100, 1.28);
+    c.button('close', '✕', c.W - 130, 24, 100, 90, { cb: () => { c.mesh.visible = false; } }); c.done();
+    c.mesh.visible = true; if (move) this.placePanels('card');
+  }
+  drawHud(dv) {
+    const h = this.hud, app = this.app; if (!dv) { h.mesh.visible = false; return; } h.mesh.visible = true; h.clear('rgba(6,10,16,0.9)');
+    const d = dv.depth; const z = zoneAt(d);
+    h.text(Math.round(d).toLocaleString('en-IN') + ' m', 40, 26, 84, '#ffffff', 700); h.text(this.L(ZONES[z]), 40, 130, 34, '#9fdcff', 600);
+    const light = 100 * Math.exp(-0.035 * d); h.text(`☀ ${light < 1e-3 ? this.L(UI.noSun) : light.toFixed(light < 1 ? 3 : 0) + '%'}   ⬇ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}   🌡 ${tempAt(d).toFixed(1)} °C`, 40, 190, 34, '#e8f0f8', 500);
+    h.button('up', '▲ ' + this.L(UI.up), 640, 24, 300, 100, { cb: () => app.deepGo(-1) }); h.button('down', '▼ ' + this.L(UI.down), 960, 24, 310, 100, { active: true, cb: () => app.deepGo(1) });
+    h.button('lamp', '💡 ' + this.L(UI.lamp), 640, 140, 300, 90, { active: dv.lampOn, cb: () => app.toggleLamp() });
+    const st = STOPS[dv.stop]; h.text(this.L(st.name), 960, 158, 30, '#f0a34a', 700, 320); h.done();
+  }
+  // ------------------------------------------------------------------ pointing and pressing
+  panelHit(raycaster) { const vis = this.panels.filter((p) => p.mesh.visible && p.mesh.parent).map((p) => p.mesh); const hits = raycaster.intersectObjects(vis, false); return hits[0] || null; }
+  select(st) {
+    if (!this.on) return; this.setRay(st); const h = this.panelHit(this.ray);
+    if (h) { const b = h.object.userData.panel.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } return; }
+    const hit = this.app.pickRay(this.ray.ray); if (hit) { this.app.onPick(hit.id); this.showCard(hit.id); }
+  }
+  setRay(st) { st.c.updateMatrixWorld(); this.tmpM.identity().extractRotation(st.c.matrixWorld); this.ray.ray.origin.setFromMatrixPosition(st.c.matrixWorld); this.ray.ray.direction.set(0, 0, -1).applyMatrix4(this.tmpM); }
+  update(dt) {
+    if (!this.on) return; const app = this.app;
+    for (const st of this.ctrls) {
+      if (!st.src) { st.dot.visible = false; continue; }
+      this.setRay(st); const h = this.panelHit(this.ray);
+      if (h) { st.dot.visible = true; st.dot.position.copy(h.point); st.line.scale.z = h.distance; const p = h.object.userData.panel, b = p.at(h.uv); const id = b ? b.id : null; if (p.hover !== id) { p.hover = id; this.redraw(p); } }
+      else { st.dot.visible = false; st.line.scale.z = 4; for (const p of this.panels) if (p.hover) { p.hover = null; this.redraw(p); } }
+      const gp = st.src.gamepad; if (!gp || !gp.axes) continue; const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0], gp.axes[1]];
+      if (st.hand === 'left') { app.vrMove(ax[0], -ax[1], dt); if (gp.buttons[5] && gp.buttons[5].pressed && !st.yDown) { this.toggleMenu(); } st.yDown = gp.buttons[5] && gp.buttons[5].pressed; }
+      if (st.hand === 'right') {
+        const i = 1; if (Math.abs(ax[0]) > 0.7 && !this.turnLock[i]) { this.turnLock[i] = true; app.snapTurn(ax[0] > 0 ? -Math.PI / 6 : Math.PI / 6); } if (Math.abs(ax[0]) < 0.3) this.turnLock[i] = false;
+        if (Math.abs(ax[1]) > 0.2) app.vrRise(-ax[1], dt);
+      }
+    }
+  }
+  redraw(p) { if (p === this.menu) this.drawMenu(); else if (p === this.wrist) this.drawWrist(); else if (p === this.hud) this.drawHud(this.app.place && this.app.place.deep ? this.app.place : null); else if (p === this.card && this.cardId && p.mesh.visible) this.showCard(this.cardId, false); }
+}
