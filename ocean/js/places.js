@@ -129,7 +129,7 @@ export function blobShadow(P0, obj, size, floor) {
 // ============================================================================= CORAL REEF
 export async function reef(ctx) {
   const P0 = base('reef', 'reef'); const r = rng(11); const Qm = ctx.q; // quality 0 low, 1 mid, 2 high
-  P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'shark', 'anthias', 'tang', 'clam', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
+  P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'shark', 'anthias', 'chromis', 'tang', 'clam', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
   // the reef: you hang in a sandy channel between two reef walls (spur and groove), with a reef wall across the far end
   // and coral heads (bommies) on the sand; more reef further out
   const mounds = [];
@@ -213,6 +213,9 @@ export async function reef(ctx) {
   const anthTex = tex('anth', () => P.fishTex('anthias')), anthGeo = P.fishGeo('deep', 0.12, Qm < 2 ? { N: 6, along: 10 } : {});
   const nAnth = [30, 45, 80][Qm];
   for (const [x, z] of [[2.2, -8], [-0.5, -13], [-4.2, -1], [4.4, -4]]) { const y = floor(x, z) + 1.2; school(P0, 'anthias', { geo: anthGeo, map: anthTex, n: nAnth, centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.07) * 0.6, Math.sin(t * 0.11) * 0.25, Math.cos(t * 0.05) * 0.6), shape: [1.7, 0.8, 1.7], speed: 0.12, avoid: 1.4, len: 0.11, amp: 0.2, seed: x * 10 | 0, size: [0.7, 1.2], tint: (i, rr) => new THREE.Color().setHSL(0.04 + rr() * 0.04, 0.9, 0.7 + rr() * 0.12) }); }
+  // blue-green chromis hovering over the branching corals (they dive into the branches when you come close)
+  const damTex = tex('dam', () => P.fishTex('damsel')), damGeo = P.fishGeo('deep', 0.08, Qm < 2 ? { N: 6, along: 8 } : {});
+  for (const [x, z] of [[-1.2, 1.5], [1.6, -3.5], [-2.5, -6.5]].slice(0, Qm ? 3 : 2)) { const y = floor(x, z) + 0.7; school(P0, 'chromis', { geo: damGeo, map: damTex, n: [14, 20, 30][Qm], centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.09) * 0.3, Math.sin(t * 0.13) * 0.12, Math.cos(t * 0.07) * 0.3), shape: [0.8, 0.35, 0.8], speed: 0.08, avoid: 1.2, len: 0.08, amp: 0.22, seed: (x * 31) | 0 }); }
   const tangTex = tex('tang', () => P.fishTex('tang'));
   school(P0, 'tang', { geo: P.fishGeo('tang', 0.26), map: tangTex, n: [10, 14, 18][Qm], centre: V(0, -6.3, -5), path: (t) => V(Math.cos(t * 0.11) * 3, Math.sin(t * 0.21) * 0.5, Math.sin(t * 0.11) * 7), shape: [2.2, 0.7, 1.6], speed: 0.9, avoid: 2.2, len: 0.26, size: [0.8, 1.1] });
   const fusTex = tex('fus', () => P.fishTex('fusilier'));
