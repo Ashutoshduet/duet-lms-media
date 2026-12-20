@@ -96,7 +96,7 @@ class App {
       $('#pname').textContent = pl.icon + ' ' + this.L(pl.name); $('#whereT').textContent = this.L(UI.where);
       const cur = this.site[pl.id] || pl.sites[0].id; $('#site').innerHTML = pl.sites.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${this.L(s.name)}</option>`).join('');
       this.drawFinds();
-      if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '')}</button>`).join(''); this.drawDeep(true); }
+      if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.stopName(s)}</button>`).join(''); this.drawDeep(true); }
     }
   }
   drawFinds() {
@@ -174,6 +174,7 @@ class App {
     c.classList.add('on'); if (!keep) this.onPick(id);
   }
   closeCard() { $('#card').classList.remove('on'); this.cardId = null; }
+  stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
   // the ocean in numbers and what lives at each depth, with the pressure there
   openChart() { this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
   closeChart() { $('#chart').classList.remove('on'); }
@@ -183,7 +184,7 @@ class App {
     $('#chart .nums').innerHTML = NUMBERS.map(([ic, big, txt]) => `<div><span aria-hidden="true">${ic}</span><b>${esc(this.L(big))}</b>${esc(this.L(txt))}</div>`).join('');
     let z = ''; const rows = [];
     STOPS.forEach((s, i) => { if (s.zone !== z) { z = s.zone; rows.push(`<tr class="z"><td colspan="4">${esc(this.L(ZONES[z]))}</td></tr>`); }
-      rows.push(`<tr><td class="d">${s.d.toLocaleString('en-IN')} m</td><td class="p">≈ ${Math.round(1 + s.d / 10).toLocaleString('en-IN')} ${esc(this.L(UI.atm))}<br><small>${tempAt(s.d).toFixed(1)} °C</small></td><td><b>${esc(this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, ''))}</b><small>${esc(this.L(s.life || ''))}</small></td><td><button class="g" data-g="${i}">${esc(this.L(UI.goStop))}</button></td></tr>`); });
+      rows.push(`<tr><td class="d">${s.d.toLocaleString('en-IN')} m</td><td class="p">≈ ${Math.round(1 + s.d / 10).toLocaleString('en-IN')} ${esc(this.L(UI.atm))}<br><small>${tempAt(s.d).toFixed(1)} °C</small></td><td><b>${esc(this.stopName(s))}</b><small>${esc(this.L(s.life || ''))}</small></td><td><button class="g" data-g="${i}">${esc(this.L(UI.goStop))}</button></td></tr>`); });
     $('#chart tbody').innerHTML = rows.join('');
   }
   // glide to a spot in front of an animal and look at it
