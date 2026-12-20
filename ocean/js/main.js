@@ -174,7 +174,7 @@ class App {
     c.classList.add('on'); if (!keep) this.onPick(id);
   }
   closeCard() { $('#card').classList.remove('on'); this.cardId = null; }
-  stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
+  stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '').replace(/,\s*[\d,.]+\s*(m|मी|मीटर)$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
   // the ocean in numbers and what lives at each depth, with the pressure there
   openChart() { this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
   closeChart() { $('#chart').classList.remove('on'); }

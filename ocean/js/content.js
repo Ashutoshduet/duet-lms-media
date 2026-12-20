@@ -28,7 +28,6 @@ export const UI = {
   chart: T3('Depth chart', 'गहराई का चार्ट', 'Gehraai chart'), chartT: T3('What lives at each depth', 'किस गहराई पर क्या रहता है', 'Kis gehraai par kya rehta hai'),
   colDepth: T3('Depth', 'गहराई', 'Gehraai'), colPress: T3('Pressure', 'दबाव', 'Dabaav'), colLife: T3('What you see', 'क्या दिखता है', 'Kya dikhta hai'), goStop: T3('Go', 'जाएँ', 'Jaayein'),
   numbers: T3('The ocean in numbers', 'संख्याओं में महासागर', 'Numbers mein mahasagar'),
-  close: T3('Close', 'बंद करें', 'Band karein'),
   credits: T3('3D scans and their licences', '3D स्कैन और उनके लाइसेंस', '3D scans aur unke licence'),
   locked: T3('Needs a school code', 'स्कूल कोड चाहिए', 'School code chahiye'),
   free: T3('Free', 'मुफ़्त', 'Free'),

@@ -66,7 +66,7 @@ body.side-on #side{transform:none}
 #sub::after{content:"";position:absolute;left:50%;top:47%;width:87vmin;height:87vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 0 1.2vmin #2a333c,inset 0 0 0 1.6vmin #0d1216,inset 0 0 6vmin rgba(160,220,255,.08)}
 body.deep #sub{display:block}
 #hud{position:fixed;right:12px;top:76px;z-index:16;width:min(330px,calc(100vw - 24px));padding:14px 16px;display:none}
-body.deep #hud{display:block}body.deep #finds{bottom:8px}body.deep #card{top:auto;bottom:90px}
+body.deep #hud{display:block}body.deep #finds{bottom:8px;max-height:88px;overflow-y:auto}#finds{max-height:34vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}body.deep #card{top:auto;bottom:90px}
 #dDepth{font-size:40px;font-weight:700;line-height:1.05}#dZone{color:#9fdcff;font-weight:600;margin-bottom:8px}
 #hud .row{font-size:14px;margin:2px 0}#dStop{color:var(--acc);font-weight:700;margin-top:10px}#dText{font-size:13.5px;color:#dbe9f4;margin:4px 0 10px}
 #hud .bt{display:flex;gap:6px;flex-wrap:wrap}#hud .bt button{flex:1;height:42px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-weight:700}
@@ -76,6 +76,7 @@ body.deep #hud{display:block}body.deep #finds{bottom:8px}body.deep #card{top:aut
 #gauge i{position:absolute;left:-5px;width:22px;height:4px;background:var(--acc);border-radius:2px;box-shadow:0 0 8px var(--acc);transition:top .2s}
 #stops{position:absolute;left:22px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto;scrollbar-width:none}
 .chartBtn{width:100%;height:40px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:rgba(240,163,74,.16);font-weight:700}
+#chart,#side{touch-action:pan-y;overscroll-behavior:contain}
 #chart{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:900px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#chart.on{display:block}
 #chart h2{margin:4px 0 10px;font-size:19px}#chart .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
 #chart .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:16px}#chart .nums div{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--dim)}#chart .nums b{display:block;font-size:17px;color:var(--acc);margin:2px 0}
@@ -104,7 +105,7 @@ body.pxr-cam #card{top:auto;bottom:70px}
 #pxr-safe h2{margin:0 0 10px;font-size:20px;display:flex;align-items:center;gap:8px}#pxr-safe ul{margin:0 0 16px;padding-left:20px}#pxr-safe li{margin:6px 0}
 #pxr-safe .b{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}#pxr-safe button{min-height:44px;padding:0 18px;border-radius:10px;border:0;font:600 16px var(--font)}
 #pxr-safe .no{background:#e7e9ee;color:#1b1f27}#pxr-safe .ok{background:#d9631e;color:#fff}
-@media (max-width:760px){#brand small,#placeBox label{display:none}#placeBox{order:3;width:100%;max-width:none}#site{flex:1;max-width:none}#tools button{padding:0 9px;font-size:12px}#card{top:auto;bottom:118px;max-height:46vh}#hud{top:auto;bottom:96px;width:calc(100vw - 24px);padding:10px 12px}#dDepth{font-size:30px}#gaugeBox{bottom:330px;width:120px}}
+@media (max-width:760px){#brand small,#placeBox label{display:none}#placeBox{order:3;width:100%;max-width:none}#site{flex:1;max-width:none}#tools button{padding:0 9px;font-size:12px}#card{top:auto;bottom:118px;max-height:46vh}#hud{top:auto;bottom:96px;width:calc(100vw - 24px);padding:10px 12px}#dDepth{font-size:30px}#gaugeBox{top:120px;bottom:330px;width:120px}#stops button{max-width:112px;overflow:hidden;text-overflow:ellipsis}}
 </style>
 <script src="./duetgate.js"></script><script>DuetGate.init({app:"ocean",title:"Ocean Lab 360",lang:()=>{try{return localStorage.getItem("duet.ocean.lang")||"en"}catch(e){return "en"}},demo:{en:"The Coral Reef",hi:"मूंगा चट्टान (कोरल रीफ़)",hg:"Coral Reef"}})</script>
 <script src="./duetperf.js"></script>

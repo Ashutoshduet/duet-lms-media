@@ -107,8 +107,8 @@ export class XR {
   drawMenu() {
     const m = this.menu, app = this.app; m.clear(); m.text(this.L(UI.places), 50, 36, 52, '#fff', 700);
     if (this.mode !== 'ar') PLACES.forEach((pl, i) => { const col = i % 2, row = Math.floor(i / 2); const locked = !pl.free && !app.licensed();
-      m.button('p-' + pl.id, pl.icon + '  ' + this.L(pl.name) + (locked ? '  🔒' : ''), 50 + col * 660, 120 + row * 130, 630, 110, { active: app.placeId === pl.id, locked, size: 42, cb: () => { this.toggleMenu(false); app.goPlace(pl.id); } }); });
-    const y = 520; m.text(this.L(UI.lang), 50, y, 36, '#9fdcff');
+      m.button('p-' + pl.id, pl.icon + '  ' + this.L(pl.name) + (locked ? '  🔒' : ''), 50 + col * 660, 120 + row * 112, 630, 100, { active: app.placeId === pl.id, locked, size: 38, cb: () => { this.toggleMenu(false); app.goPlace(pl.id); } }); });
+    const y = 120 + Math.ceil(PLACES.length / 2) * 112 + 24; m.text(this.L(UI.lang), 50, y, 36, '#9fdcff'); // below the last row of places
     [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 50, 270, 100, { active: app.lang === k, cb: () => { app.setLang(k); this.drawMenu(); this.drawWrist(); } }));
     m.button('snd', (app.sound.on ? '🔊 ' : '🔇 ') + this.L(UI.sound), 940, y + 50, 410, 100, { cb: () => { app.toggleSound(); this.drawMenu(); } });
     m.button('close', '✕ ' + this.L(UI.close), 940, 36, 410, 80, { cb: () => this.toggleMenu(false) });
