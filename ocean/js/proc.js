@@ -403,10 +403,10 @@ export function seaFanTex(col = '#e8e8e8') {
 // ----------------------------------------------------------------------------- plants: giant kelp, seagrass
 export function kelpGeo(H = 14, seed = 1) {
   const r = rng(seed), parts = [];
-  const stipe = new THREE.CylinderGeometry(0.012, 0.02, H, 4, 12, true); stipe.translate(0, H / 2, 0); setUV(stipe, 0.05, 0.5); parts.push(stipe.toNonIndexed());
+  const stipe = new THREE.CylinderGeometry(0.02, 0.03, H, 5, 12, true); stipe.translate(0, H / 2, 0); setUV(stipe, 0.05, 0.5); parts.push(stipe.toNonIndexed());
   // blades on short stalks, each with a gas float (pneumatocyst) at its base, all the way up
-  for (let y = 0.6; y < H; y += 0.28 + r() * 0.18) {
-    const a = r() * TAU, len = 0.6 + r() * 0.5, w = 0.09 + r() * 0.05;
+  for (let y = 0.4; y < H; y += 0.2 + r() * 0.14) {
+    const a = r() * TAU, len = 0.8 + r() * 0.6, w = 0.14 + r() * 0.1;
     const b = new THREE.PlaneGeometry(w, len, 1, 4); const p = b.attributes.position;
     for (let i = 0; i < p.count; i++) { const v = (p.getY(i) + len / 2) / len; p.setX(i, p.getX(i) * Math.sin(Math.min(1, v * 1.2) * Math.PI) * 1.2 + Math.sin(v * 9) * 0.01); p.setZ(i, Math.sin(v * 6 + a) * 0.04); }
     b.translate(0, len / 2 + 0.04, 0); b.rotateZ(-0.9 - r() * 0.4); b.rotateY(a); b.translate(0, y, 0);
@@ -420,7 +420,7 @@ export function kelpTex() { return canvasTex(128, 256, (x, W, H) => { x.fillStyl
 
 export function grassClumpGeo(seed = 1, n = 10, h = 0.45) {
   const r = rng(seed), parts = [];
-  for (let i = 0; i < n; i++) { const len = h * (0.6 + r() * 0.6), w = 0.008 + r() * 0.004; const b = new THREE.PlaneGeometry(w, len, 1, 4); const p = b.attributes.position;
+  for (let i = 0; i < n; i++) { const len = h * (0.6 + r() * 0.6), w = 0.009 + r() * 0.006; const b = new THREE.PlaneGeometry(w, len, 1, 2); const p = b.attributes.position;
     for (let k = 0; k < p.count; k++) { const v = (p.getY(k) + len / 2) / len; p.setZ(k, v * v * 0.06 * (r() - 0.3)); }
     b.translate(0, len / 2, 0); b.rotateY(r() * TAU); b.translate((r() - 0.5) * 0.1, 0, (r() - 0.5) * 0.1); parts.push(b.toNonIndexed()); }
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;

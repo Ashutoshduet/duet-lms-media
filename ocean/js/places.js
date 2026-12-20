@@ -239,9 +239,9 @@ export async function kelp(ctx) {
   // the forest: tall kelp from holdfasts on the rocks up to the surface
   const kelpMat = uwMat({ map: tex('kelp', () => P.kelpTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 14, amp: 0.045, caus: 0.3, emissive: 0x1a1404 });
   const kGeos = [1, 2, 3].map((s) => P.kelpGeo(13.5 + s * 0.4, s));
-  const nK = [24, 40, 60][Qm]; const kelpPos = [];
+  const nK = [45, 80, 120][Qm]; const kelpPos = [];
   kGeos.forEach((g, k) => { const n = Math.ceil(nK / 3); const im = new THREE.InstancedMesh(g, kelpMat, n); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-    for (let i = 0; i < n; i++) { let x, z; do { x = (r() - 0.5) * 70; z = (r() - 0.5) * 70; } while (Math.hypot(x, z - 4) < 4.5); const y = floor(x, z); kelpPos.push(V(x, y, z));
+    for (let i = 0; i < n; i++) { let x, z; do { x = (r() - 0.5) * 52; z = (r() - 0.5) * 52 - 4; } while (Math.hypot(x, z - 6) < 3.5); const y = floor(x, z); kelpPos.push(V(x, y, z));
       const s = (Math.abs(y) - 0.3) / (13.5 + (k + 1) * 0.4); Q.setFromEuler(E.set(0, r() * TAU, 0)); M.compose(V(x, y, z), Q, V(1, s, 1)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color().setHSL(0.11 + r() * 0.03, 0.55, 0.5 + r() * 0.15)); }
     im.computeBoundingSphere(); P0.add(im); });
   P0.kelpPos = kelpPos;
@@ -271,10 +271,10 @@ export async function grass(ctx) {
   P0.add(P.seabed({ size: 200, seg: [70, 100, 130][Qm], height: floor, map: sandTex(), repeat: 32, tint: 0xe8dcc0 }).mesh);
   // the meadow: thousands of clumps, thick in patches, thin over sandy gaps
   const gMat = uwMat({ map: tex('grass', () => P.grassTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 0.5, amp: 0.22, caus: 0.6 });
-  const nG = [700, 1400, 2400][Qm]; const geos = [1, 2, 3].map((s) => P.grassClumpGeo(s, 10, 0.4 + s * 0.05));
+  const nG = [1800, 3200, 5000][Qm]; const geos = [1, 2, 3].map((s) => P.grassClumpGeo(s, 10, 0.4 + s * 0.05));
   geos.forEach((g) => { const n = Math.ceil(nG / 3); const im = new THREE.InstancedMesh(g, gMat, n); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(); let i = 0;
-    while (i < n) { const x = (r() - 0.5) * 60, z = (r() - 0.5) * 60 - 4; const dens = fbm(x * 0.08, 5, z * 0.08, 2) + 0.15; if (dens < 0 || r() > dens * 2.2) continue;
-      Q.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.8 + r() * 0.7; M.compose(V(x, floor(x, z), z), Q, V(s, s, s)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color().setHSL(0.2 + r() * 0.05, 0.45, 0.42 + r() * 0.15)); i++; }
+    while (i < n) { const x = (r() - 0.5) * 34, z = (r() - 0.5) * 34 - 3; const dens = fbm(x * 0.08, 5, z * 0.08, 2) + 0.35; if (dens < 0 || r() > dens * 2.0) continue;
+      Q.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.8 + r() * 0.8; M.compose(V(x, floor(x, z) - 0.02, z), Q, V(s * 1.6, s, s * 1.6)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color().setHSL(0.2 + r() * 0.06, 0.5, 0.55 + r() * 0.2)); i++; }
     im.computeBoundingSphere(); P0.add(im); });
   P0.floorItem = 'seagrass';
   // a dugong grazing slowly along the meadow, tail beating up and down; a green turtle
