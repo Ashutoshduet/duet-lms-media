@@ -81,7 +81,9 @@ export async function scanInstances(name, count, place, o = {}) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), E = new THREE.Euler();
   const items = Array.from({ length: count }, (_, i) => place(i));
   for (const mesh of meshes) {
-    const geo = mesh.geometry.clone(); geo.applyMatrix4(mesh.matrixWorld); geo.applyMatrix4(fix);
+    // the scans are stored quantised (16-bit, scaled by their node): turn them into plain floats before moving them,
+    // or the numbers are clipped and the coral shrinks to nothing
+    const geo = dequantise(mesh.geometry.clone()); geo.applyMatrix4(mesh.matrixWorld); geo.applyMatrix4(fix);
     const om = mesh.material; const mat = uwMat({ map: om.map || null, color: om.color ? om.color.getHex() : 0xffffff, caus: o.caus ?? 0.7, motion: o.motion, amp: o.amp, centre: [0, 0, 0], half: (o.h ?? S.h ?? 0.5) });
     if (om.map) om.map.anisotropy = 4;
     const im = new THREE.InstancedMesh(geo, mat, count); im.name = name;
@@ -94,4 +96,14 @@ export async function scanInstances(name, count, place, o = {}) {
   }
   out.userData.items = items;
   return out;
+}
+
+export function dequantise(geo) {
+  for (const k of Object.keys(geo.attributes)) {
+    const a = geo.attributes[k]; if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute && !a.normalized) continue;
+    const n = a.count, sz = a.itemSize, out = new Float32Array(n * sz), get = [(i) => a.getX(i), (i) => a.getY(i), (i) => a.getZ(i), (i) => a.getW(i)];
+    for (let i = 0; i < n; i++) for (let j = 0; j < sz; j++) out[i * sz + j] = get[j](i);
+    geo.setAttribute(k, new THREE.BufferAttribute(out, sz));
+  }
+  return geo;
 }
