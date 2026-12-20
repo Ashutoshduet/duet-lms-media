@@ -63,6 +63,9 @@ class App {
     $('#card .x').onclick = () => this.closeCard();
     $('#dChart').onclick = () => this.openChart(); $('#sideChart').onclick = () => { document.body.classList.remove('side-on'); this.openChart(); };
     $('#chart .x').onclick = () => this.closeChart();
+    // on phones the depth list sits above the dive panel: keep its bottom clear of the panel, whatever height the panel has
+    const fitGauge = () => { const g = $('#gaugeBox'), h = $('#hud'); if (!g || !h) return; if (innerWidth <= 760 && document.body.classList.contains('deep')) { const r = h.getBoundingClientRect(); if (r.height) g.style.bottom = Math.max(110, Math.round(innerHeight - r.top + 8)) + 'px'; } else g.style.bottom = ''; };
+    try { new ResizeObserver(fitGauge).observe($('#hud')); } catch (e) { /* older browsers: the CSS default stays */ } addEventListener('resize', fitGauge);
     $('#allBtn').onclick = () => this.openAll(); $('#sideAll').onclick = () => { document.body.classList.remove('side-on'); this.openAll(); };
     $('#all').onclick = (e) => { if (e.target.closest('.x')) return this.closeAll(); const c = e.target.closest('[data-c]'); if (c) { this.closeAll(); this.showCard(c.dataset.c); return; } const b = e.target.closest('[data-s]'); if (b) { this.closeAll(); this.meet(b.dataset.i, b.dataset.s); } };
     $('#chart tbody').onclick = async (e) => { const b = e.target.closest('[data-g]'); if (!b) return; const i = +b.dataset.g; this.closeChart(); if (!(this.place && this.place.deep)) await this.goPlace('deep'); if (this.place && this.place.deep) { this.place.goStop(i); this.drawDeep(true); } };
