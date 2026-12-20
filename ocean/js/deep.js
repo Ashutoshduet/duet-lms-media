@@ -128,7 +128,7 @@ export async function deep(ctx) {
   for (let i = 0; i < wp.count; i++) { wp.setZ(i, wz(wp.getX(i), wp.getY(i))); wuv.setXY(i, wuv.getX(i) * 14, wuv.getY(i) * 36); }
   wallG.computeVertexNormals();
   // the wall stands off to the right, facing the windows at a slant, so you see open blue water and the reef side by side
-  const wall = new THREE.Group(); const wallM = new THREE.Mesh(wallG, uwMat({ map: photo('reefrock'), caus: 0.6, color: 0xd8d0c4 })); wallM.position.set(3.2, 0, -8); wallM.rotation.y = -1.35; // about 5 m to the right of the windows wall.add(wallM); at(wall, WALL, 0, 0, 0);
+  const wall = new THREE.Group(); const wallM = new THREE.Mesh(wallG, uwMat({ map: photo('reefrock'), caus: 0.6, color: 0xd8d0c4 })); wallM.position.set(3.2, 0, -8); wallM.rotation.y = -1.35; /* about 5 m to the right of the windows */ wall.add(wallM); at(wall, WALL, 0, 0, 0);
   const onWall = (x, dd, out = 0.15) => V(x, WALL - dd, wz(x, WALL - dd) + out); // in the wall's own frame (children of wallM)
   const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E4 = new THREE.Euler();
   const band = () => { const k = r(); return k < 0.5 ? 10 + (r() - 0.5) * 12 : k < 0.8 ? 40 + (r() - 0.5) * 12 : 100 + (r() - 0.5) * 14; }; // most coral round the three stops
