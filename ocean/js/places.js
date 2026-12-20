@@ -5,6 +5,8 @@ import { U, uwMat } from './water.js';
 import { scan, scanInstances, BASE } from './models.js';
 import { School } from './school.js';
 import * as P from './proc.js';
+import * as T from './things.js';
+import { merge } from './things.js';
 
 const { TAU, rng, fbm } = P;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -359,4 +361,138 @@ export async function arRoom(ctx) {
   return P0;
 }
 
-export const BUILDERS = { reef, kelp, grass, blue };
+
+// ============================================================================= SHIPWRECK & TREASURE
+// an old wooden sailing ship broken open on the sand (cannons, anchor, a chest of gold, jars and barrels), and the bow of a
+// steel steamer with its huge propeller further off; groupers, a moray, barracudas, batfish and sweepers live round them.
+export async function wreck(ctx) {
+  const P0 = base('wreck', 'wreck'); const r = rng(37); const Qm = ctx.q;
+  P0.finds = ['galleon', 'treasure', 'cannon', 'anchor', 'amphora', 'steamer', 'propeller', 'grouper', 'moray', 'barracuda', 'sweeper', 'batfish', 'turtle'];
+  const G = { x: 2, z: -6, yaw: 0.5 };
+  const dunes = []; for (let i = 0; i < 26; i++) dunes.push([(r() - 0.5) * 110, (r() - 0.5) * 110, 5 + r() * 9, 0.3 + r() * 0.6]);
+  const bump = bumps(dunes);
+  const floor = P0.floor = (x, z) => -20 + fbm(x * 0.035, 2.2, z * 0.035, 3) * 1.4 + bump(x, z) * 0.5 - 0.4 * Math.exp(-((x - G.x) ** 2 + (z - G.z) ** 2) / 90);
+  const rl = []; for (let i = 0; i < 22; i++) { const a = r() * TAU, d = 24 + r() * 26; const x = Math.cos(a) * d, z = Math.sin(a) * d - 6, s = 0.8 + r() * 2.2; rl.push([x, floor(x, z) - s * 0.35, z, s, r() * TAU, 0.6 + r() * 0.4]); }
+  const AO = rockAO(rl);
+  const local = (x, z, o) => { const dx = x - o.x, dz = z - o.z, c = Math.cos(o.yaw), s = Math.sin(o.yaw); return [dx * c - dz * s, dx * s + dz * c]; };
+  const hullAO = (x, z) => { const [lx, lz] = local(x, z, G); return 1 - 0.5 * Math.exp(-(Math.pow(lx / 13, 4) + Math.pow(lz / 4.6, 2))); };
+  P0.add(P.seabed({ size: 200, seg: [80, 110, 150][Qm], height: floor, map: sandTex(), repeat: 30, tint: 0xc0b6a2, ripple: 1, ao: (x, z) => AO(x, z) * hullAO(x, z) }).mesh);
+  rocks(P0, rl, 'coral', 7, Qm > 0 ? 3 : 2, [0xffffff, 0xe8d8c8, 0xd8e8d0]);
+  // the wooden ship, listing to starboard, its keel deep in the sand
+  const gal = T.galleonWreck(26, 4); gal.rotation.set(0.26, G.yaw, 0, 'YXZ'); gal.position.set(G.x, floor(G.x, G.z) + 1.7, G.z); P0.add(gal); gal.updateMatrixWorld(true);
+  const shipW = (lx, ly, lz) => gal.localToWorld(V(lx, ly, lz)); const pick = (id, p, rr) => { const o = new THREE.Object3D(); o.position.copy(p); P0.add(o); P0.animal(id, o, rr); };
+  pick('galleon', shipW(-2, 0.5, -1), 5);
+  const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
+  const onSand = (lx, lz, dy = 0) => { const w = shipW(lx, 0, lz); w.y = floor(w.x, w.z) + dy; return w; };
+  // sea fans along the port rail, sponges on the planking
+  const sec = gal.userData.section, Lg = gal.userData.L;
+  const fanG = new THREE.PlaneGeometry(1, 1, 4, 4); fanG.translate(0, 0.5, 0);
+  const fanMat = uwMat({ map: tex('fan', () => P.seaFanTex('#e8e8e8')), side: THREE.DoubleSide, alphaTest: 0.35, motion: 'sway', centre: [0, 0, 0], half: 1, amp: 0.05, caus: 0.4 });
+  const nF = [6, 9, 12][Qm]; const fans = new THREE.InstancedMesh(fanG, fanMat, nF);
+  for (let i = 0; i < nF; i++) { const s = 0.12 + (i / nF) * 0.75 + r() * 0.04; const [zz, yy] = sec(s, 0.98); const p = shipW((s - 0.5) * Lg, yy, -zz); Qq.setFromEuler(E.set(-0.2, G.yaw + (r() - 0.5) * 0.6, 0)); const sc = 0.7 + r() * 0.7; M.compose(p, Qq, V(sc * 1.2, sc, sc)); fans.setMatrixAt(i, M); fans.setColorAt(i, new THREE.Color([0x9a3a4a, 0xc8642a, 0x7a3a6a, 0xc8a040][i % 4])); }
+  fans.computeBoundingSphere(); P0.add(fans);
+  for (let i = 0; i < (Qm ? 2 : 1); i++) { const s = 0.3 + i * 0.35; const [zz, yy] = sec(s, 0.6); const sp = scan('sponge', { k: 0.8 + r() * 0.5 }); sp.position.copy(shipW((s - 0.5) * Lg, yy, -zz - 0.1)); P0.add(sp); }
+  // cannons spilled on the sand (most on the side that fell open)
+  const cMat = uwMat({ map: tex('rustC', () => T.rustTex(false, 11)), color: 0x8a7a6a, caus: 0.8 }); const cGeo = T.cannonGeo(2.4);
+  const cList = [[-8, 5.6], [-3.5, 6.4], [1.5, 6.0], [6, 5.4], [-6, -5.6], [4, -6.0], [11, 7.6]]; const cIm = new THREE.InstancedMesh(cGeo, cMat, cList.length);
+  cList.forEach(([lx, lz], i) => { const w = onSand(lx, lz, 0.1); Qq.setFromEuler(E.set((r() - 0.5) * 0.15, r() * TAU, (r() - 0.5) * 0.1)); M.compose(w, Qq, V(1, 1, 1)); cIm.setMatrixAt(i, M); pick('cannon', w.clone().add(V(0, 0.2, 0)), 0.9); });
+  cIm.computeBoundingSphere(); P0.add(cIm);
+  // the anchor by the bow, lying on its side with the stock pointing up
+  const anc = new THREE.Mesh(T.anchorGeo(3), uwMat({ map: tex('rustA', () => T.rustTex(false, 13)), color: 0x7a6a5a, caus: 0.8 })); const aw = onSand(16.5, 3, 0.12);
+  anc.position.copy(aw); anc.rotation.set(-Math.PI / 2 + 0.1, G.yaw + 0.7, 0, 'YXZ'); P0.add(anc); pick('anchor', aw.clone().add(V(0, 0.4, 0)), 1.8);
+  // the treasure chest by the stern, gold coins and blue-and-white plates round it
+  const cw = onSand(-15.5, -1.4, -0.1); const chest = T.chestGroup(0.95, 6); chest.position.copy(cw); chest.rotation.set(0.08, G.yaw + 0.6, -0.05); P0.add(chest); pick('treasure', cw.clone().add(V(0, 0.45, 0)), 0.9);
+  const coins = T.coinsAround([60, 90, 140][Qm], 2.4, (x, z) => floor(cw.x + x, cw.z + z), 7); coins.position.set(cw.x, 0, cw.z); P0.add(coins);
+  const nP = [8, 12, 16][Qm]; const plates = new THREE.InstancedMesh(T.plateGeo(), uwMat({ map: tex('porc', () => T.porcelainTex()), caus: 1 }), nP);
+  for (let i = 0; i < nP; i++) { const w = onSand(-13 + r() * 5, (r() - 0.5) * 6, 0.012); Qq.setFromEuler(E.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3)); M.compose(w, Qq, V(1, 1, 1)); plates.setMatrixAt(i, M); }
+  plates.computeBoundingSphere(); P0.add(plates);
+  // clay jars (amphorae) and barrels from the hold
+  const clay = tex('clay', () => P.canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#a8684a'; x.fillRect(0, 0, W, H); const q = rng(3); for (let i = 0; i < 500; i++) { x.fillStyle = q() < 0.5 ? `rgba(60,36,24,${q() * 0.3})` : `rgba(230,220,200,${q() * 0.35})`; x.beginPath(); x.arc(q() * W, q() * H, 1 + q() * 3, 0, TAU); x.fill(); } }, { repeat: [1, 1] }));
+  const amList = []; for (let i = 0; i < 9; i++) { const up = i % 3 === 0; amList.push([-2 + r() * 6, 3.6 + r() * 3.2, up]); }
+  const am = new THREE.InstancedMesh(T.amphoraGeo(0.8), uwMat({ map: clay, caus: 0.9 }), amList.length);
+  amList.forEach(([lx, lz, up], i) => { const w = onSand(lx, lz, up ? -0.25 : 0.15); Qq.setFromEuler(up ? E.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3) : E.set(Math.PI / 2, 0, r() * TAU, 'YXZ')); M.compose(w, Qq, V(1, 1, 1)); am.setMatrixAt(i, M); });
+  am.computeBoundingSphere(); P0.add(am); pick('amphora', onSand(1, 5, 0.4), 1.8);
+  const ba = new THREE.InstancedMesh(T.barrelGeo(0.9), uwMat({ map: tex('woodB', () => T.woodTex(0, 23)), caus: 0.8 }), 4);
+  for (let i = 0; i < 4; i++) { const w = onSand(-11.5 - i * 0.6, (i % 2 ? 1 : -1) * (2.6 + r()), 0.3); Qq.setFromEuler(E.set(0, r() * TAU, Math.PI / 2, 'YXZ')); M.compose(w, Qq, V(1, 1, 1)); ba.setMatrixAt(i, M); }
+  ba.computeBoundingSphere(); P0.add(ba);
+  // the steel steamer's bow and its propeller, further off
+  const S0 = { x: -27, z: -26, yaw: 2.3 }; const st = T.steelBow(24, 10, 7, { caus: 0.7, rusticles: false, seed: 12 }); st.rotation.set(0, S0.yaw, 0.12, 'YXZ'); st.position.set(S0.x, floor(S0.x, S0.z) - 0.7, S0.z); P0.add(st); st.updateMatrixWorld(true);
+  pick('steamer', st.localToWorld(V(12, 4, 0)), 6);
+  const pw = st.localToWorld(V(-5, 0, 3.5)); pw.y = floor(pw.x, pw.z) + 2.1; const prop = new THREE.Mesh(T.propellerGeo(2.8), uwMat({ map: tex('rustP', () => T.rustTex(false, 17)), color: 0xa08050, caus: 0.8 })); prop.position.copy(pw); prop.rotation.set(0, S0.yaw + 0.9, 0.35, 'YXZ'); P0.add(prop); pick('propeller', pw, 2.4);
+  { const top = st.userData.top, hb = st.userData.hb; const nF2 = [4, 6, 8][Qm]; const f2 = new THREE.InstancedMesh(fanG, fanMat, nF2); for (let i = 0; i < nF2; i++) { const s = 0.15 + i / nF2 * 0.7, sd = i % 2 ? 1 : -1; const p = st.localToWorld(V(s * 24, top(s) + 0.05, sd * hb(s) * 0.9)); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const sc = 0.8 + r() * 0.6; M.compose(p, Qq, V(sc * 1.2, sc, sc)); f2.setMatrixAt(i, M); f2.setColorAt(i, new THREE.Color([0xc8642a, 0x9a3a4a, 0xc8a040][i % 3])); } f2.computeBoundingSphere(); P0.add(f2); }
+  // life round the wrecks
+  school(P0, 'sweeper', { geo: P.fishGeo('deep', 0.13), map: tex('sweep', () => P.fishTex('sweeper')), n: [40, 60, 100][Qm], centre: shipW(-3, -0.6, 0), path: (t) => V(Math.sin(t * 0.15) * 2.2, Math.sin(t * 0.4) * 0.25, Math.cos(t * 0.11) * 0.8), shape: [3.5, 0.7, 1.3], speed: 0.25, avoid: 1.2, len: 0.13, size: [0.8, 1.2] });
+  school(P0, 'barracuda', { geo: P.fishGeo('barra', 1.0, Qm < 2 ? { N: 8, along: 12 } : {}), map: tex('barra', () => P.fishTex('barracuda')), n: [10, 16, 24][Qm], centre: V(G.x, -11, G.z), path: (t) => V(Math.cos(t * 0.05) * 10, Math.sin(t * 0.13) * 1.2, Math.sin(t * 0.05) * 8), shape: [3, 1, 3], speed: 0.6, avoid: 3, len: 1.0, size: [0.8, 1.15] });
+  const grpTex = tex('grp', () => P.fishTex('grouper')); const grpGeo = P.fishGeo('round', 1.1);
+  for (let i = 0; i < 2; i++) { const g = creature(grpGeo, { map: grpTex, motion: 'swim', amp: 0.08, rate: 0.7 }); P0.add(g); P0.ticks.push(wander(g, { box: [G.x - 12, G.x + 12, -19, -16, G.z - 8, G.z + 8], speed: 0.25, floor, above: 0.9, seed: 80 + i, turn: 0.5 })); P0.animal('grouper', g, 0.7); }
+  { const [zz, yy] = sec(0.6, 0.4); const head = shipW((0.6 - 0.5) * Lg, yy, zz + 0.2); const mo = creature(P.fishGeo('eel', 1.2), { map: tex('moray', () => P.fishTex('moray')), motion: 'swim', amp: 0.1, rate: 0.5 });
+    const dir = V(Math.sin(G.yaw), 0, Math.cos(G.yaw)); mo.position.copy(head).addScaledVector(dir, -0.4); mo.rotation.y = G.yaw - Math.PI / 2; P0.add(mo); const ry0 = mo.rotation.y; P0.ticks.push((dt) => { mo.tick(dt); mo.rotation.y = ry0 + Math.sin(U.uTime.value * 0.4) * 0.25; }); P0.animal('moray', mo, 0.5); }
+  const batTex = tex('bat', () => P.fishTex('batfish')); const batGeo = P.fishGeo('tang', 0.4);
+  for (let i = 0; i < 4; i++) { const b = creature(batGeo, { map: batTex, motion: 'swim', amp: 0.1, rate: 1.0 }); P0.add(b); P0.ticks.push(wander(b, { box: [G.x - 8, G.x + 8, -16, -12, G.z - 5, G.z + 5], speed: 0.3, seed: 90 + i })); P0.animal('batfish', b, 0.35); }
+  const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; P0.add(tur); P0.ticks.push(cruise(tur, { c: V(G.x, -14.5, G.z), rx: 12, rz: 9, speed: 0.45, bob: 0.5, a0: 1.5 })); P0.animal('turtle', tur, 0.7); blobShadow(P0, tur, 1.4, floor);
+  P0.start = { p: V(G.x + 3, -14, G.z + 20), yaw: 0.08, pitch: -0.22 }; P0.bounds = { r: 48, top: -1.5, bottom: -19.2 };
+  return P0;
+}
+
+// ============================================================================= SUNKEN CITY
+// dressed stone blocks, walls, a platform with steps, temple pillars and a carved lintel, and old stone anchors, in murky
+// green coastal water like that off Dwarka and Mahabalipuram.
+export async function city(ctx) {
+  const P0 = base('city', 'coast'); const r = rng(53); const Qm = ctx.q;
+  P0.finds = ['ruins', 'pillar', 'steps', 'frieze', 'stoneanchor', 'bluestripe', 'grouper', 'octopus', 'starfish', 'sardine'];
+  const floor = P0.floor = (x, z) => -8.5 + fbm(x * 0.06, 3.3, z * 0.06, 3) * 0.7;
+  const stone = uwMat({ map: photo('reefrock'), tri: 1.3, caus: 0.8, color: 0xd8d2c4 });
+  const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
+  const pick = (id, p, rr) => { const o = new THREE.Object3D(); o.position.copy(p); P0.add(o); P0.animal(id, o, rr); };
+  const blocks = (geo, list) => { const im = new THREE.InstancedMesh(geo, stone, list.length); list.forEach(([x, y, z, ry, rx = 0, rz = 0], i) => { Qq.setFromEuler(E.set(rx, ry, rz)); M.compose(V(x, y, z), Qq, V(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, new THREE.Color().setScalar(0.75 + r() * 0.35)); }); im.computeBoundingSphere(); P0.add(im); return im; };
+  const bA = T.blockGeo(1.2, 0.45, 0.8, 1), bB = T.blockGeo(0.9, 0.5, 0.6, 2), bC = T.blockGeo(1.6, 0.55, 0.9, 3);
+  const PL = { x: 0, z: -6, y: floor(0, -6) + 0.1 }; // the platform's centre and top-of-sand height
+  const A = [], B = [], C = [], foot = [];
+  // the platform: a grid of flat blocks, a few missing or tipped
+  for (let i = 0; i < 8; i++) for (let k = 0; k < 6; k++) { if (r() < 0.12) continue; const x = PL.x - 4.2 + i * 1.2, z = PL.z - 2.4 + k * 0.85; const tip = r() < 0.12; A.push([x + (r() - 0.5) * 0.08, PL.y + 0.2 + (tip ? 0.15 : 0), z, (r() - 0.5) * 0.06, tip ? (r() - 0.5) * 0.4 : 0, tip ? (r() - 0.5) * 0.3 : 0]); }
+  foot.push([PL.x, 0, PL.z, 4.5]);
+  // steps up to the platform on its front
+  for (let s = 0; s < 3; s++) for (let i = 0; i < 4; i++) B.push([PL.x - 1.35 + i * 0.9, PL.y + 0.2 - s * 0.3, PL.z + 2.9 + s * 0.6, (r() - 0.5) * 0.05]); // each step 0.3 m lower and 0.6 m further out
+  pick('steps', V(PL.x, PL.y + 0.3, PL.z + 3.4), 1.6);
+  // an L-shaped wall, partly fallen, on the left; a curved bastion on the right
+  for (let c = 0; c < 3; c++) { const n = 7 - c * 2; for (let i = 0; i < 7; i++) { if (c > 0 && r() < 0.25 + c * 0.2) continue; const off = c % 2 ? 0.6 : 0; C.push([-11 + i * 1.6 + off, floor(-11 + i * 1.6, -11) + 0.28 + c * 0.55, -11, (r() - 0.5) * 0.04]); } for (let i = 0; i < 4; i++) { if (c > 0 && r() < 0.3 + c * 0.2) continue; C.push([-11.5, floor(-11.5, -9.4 + i * 1.6) + 0.28 + c * 0.55, -9.4 + i * 1.6, Math.PI / 2]); } }
+  for (let i = 0; i < 7; i++) { const x = -9 + r() * 8, z = -9 + r() * 3; C.push([x, floor(x, z) + 0.15, z, r() * TAU, (r() - 0.5) * 0.8, (r() - 0.5) * 0.8]); } // fallen from the wall
+  foot.push([-7, 0, -11, 3.5], [-11.5, 0, -7, 2.5]); pick('ruins', V(-8, floor(-8, -11) + 1.2, -10.5), 3);
+  for (let c = 0; c < 2; c++) for (let i = 0; i < 12; i++) { if (c && r() < 0.35) continue; const a = -0.3 + i / 11 * Math.PI * 1.05, x = 9 + Math.cos(a) * 3, z = -8 - Math.sin(a) * 3; B.push([x, floor(x, z) + 0.25 + c * 0.5, z, -a + Math.PI / 2]); }
+  foot.push([9, 0, -9, 3]);
+  // scattered dressed stones, half buried
+  const nS = [30, 45, 70][Qm]; for (let i = 0; i < nS; i++) { const a = r() * TAU, d = 5 + r() * 18; const x = Math.cos(a) * d, z = Math.sin(a) * d - 6; (i % 2 ? A : B).push([x, floor(x, z) + 0.08, z, r() * TAU, (r() - 0.5) * 0.6, (r() - 0.5) * 0.6]); }
+  blocks(bA, A); blocks(bB, B); blocks(bC, C);
+  // pillars: three standing, one broken, two fallen in pieces; a gateway with a carved lintel at the front
+  const colGeo = T.pillarGeo(3, 0.32, 0), brokeGeo = T.pillarGeo(3, 0.32, 0.5), drumGeo = merge([new THREE.CylinderGeometry(0.32, 0.33, 0.9, 16, 2)]);
+  const cols = [[-3, -7.6], [0, -7.6], [3, -7.6]]; const colIm = new THREE.InstancedMesh(colGeo, stone, cols.length);
+  cols.forEach(([x, z], i) => { Qq.setFromEuler(E.set((r() - 0.5) * 0.06, r(), (r() - 0.5) * 0.06)); M.compose(V(x, PL.y + 0.42, z), Qq, V(1, 1, 1)); colIm.setMatrixAt(i, M); pick('pillar', V(x, PL.y + 2, z), 0.8); });
+  colIm.computeBoundingSphere(); P0.add(colIm);
+  const br = new THREE.Mesh(brokeGeo, stone); br.position.set(-3, PL.y + 0.42, -4.8); P0.add(br); pick('pillar', V(-3, PL.y + 1.2, -4.8), 0.8);
+  const drums = []; for (let i = 0; i < 3; i++) drums.push([3.2 + i * 0.95, PL.y + 0.75, -4.4 + i * 0.1, 0.1, 0, Math.PI / 2]); for (let i = 0; i < 3; i++) { const x = 6 + i * 1.0, z = -1 + i * 0.4; drums.push([x, floor(x, z) + 0.3, z, 0.4, 0, Math.PI / 2]); }
+  blocks(drumGeo, drums);
+  const gate = [[-1.7, -3.1], [1.7, -3.1]]; const gIm = new THREE.InstancedMesh(colGeo, stone, 2); gate.forEach(([x, z], i) => { M.compose(V(x, PL.y + 0.42, z), new THREE.Quaternion(), V(1, 1, 1)); gIm.setMatrixAt(i, M); }); gIm.computeBoundingSphere(); P0.add(gIm);
+  const frieze = uwMat({ map: tex('frieze', () => T.friezeTex()), caus: 0.8 });
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.55, 0.7), [stone, stone, stone, stone, frieze, stone]); lintel.position.set(0, PL.y + 0.42 + 3.35 + 0.27, -3.1); lintel.rotation.z = 0.03; P0.add(lintel); pick('frieze', lintel.position.clone(), 1.6);
+  // stone anchors in the old harbour channel, front right
+  const anMat = uwMat({ map: photo('darkrock'), tri: 0.8, caus: 0.9, color: 0xc8c0b0 });
+  for (const [kind, n, S] of [['tri', 5, 0.85], ['ring', 3, 0.7], ['grapnel', 2, 0.8]]) { const im = new THREE.InstancedMesh(T.stoneAnchorGeo(kind, S), anMat, n);
+    for (let i = 0; i < n; i++) { const x = 3 + r() * 8, z = 2 + r() * 7; Qq.setFromEuler(E.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3)); M.compose(V(x, floor(x, z) - 0.02, z), Qq, V(1, 1, 1)); im.setMatrixAt(i, M); pick('stoneanchor', V(x, floor(x, z) + 0.2, z), 0.6); }
+    im.computeBoundingSphere(); P0.add(im); }
+  // the sea floor, darker round the stones; seaweed in tufts
+  const AO = rockAO(foot, 1.0);
+  P0.add(P.seabed({ size: 160, seg: [70, 100, 130][Qm], height: floor, map: sandTex(), repeat: 26, tint: 0x9c9a84, ripple: 0.7, ao: (x, z) => AO(x, z), blend: (x, z) => Math.min(1, Math.max(0, fbm(x * 0.15, 6, z * 0.15, 2) * 1.6 + 0.2)), map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 2.4, tri: 2.2 }).mesh);
+  const gMat = uwMat({ map: tex('grass', () => P.grassTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 0.5, amp: 0.08, caus: 0.5 }); const gGeo = P.grassClumpGeo(4, 8, 0.4);
+  const nG = [40, 70, 110][Qm]; const grass = new THREE.InstancedMesh(gGeo, gMat, nG); for (let i = 0; i < nG; i++) { const x = (r() - 0.5) * 34, z = (r() - 0.5) * 30 - 4; Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.7 + r() * 0.8; M.compose(V(x, floor(x, z), z), Qq, V(s, s, s)); grass.setMatrixAt(i, M); grass.setColorAt(i, new THREE.Color().setHSL(0.2 + r() * 0.06, 0.4, 0.4 + r() * 0.2)); }
+  grass.computeBoundingSphere(); P0.add(grass);
+  // fish and animals
+  school(P0, 'bluestripe', { geo: P.fishGeo('slim', 0.25), map: tex('bstripe', () => P.fishTex('bluestripe')), n: [30, 45, 70][Qm], centre: V(1, -6.2, -5), path: (t) => V(Math.sin(t * 0.08) * 3, Math.sin(t * 0.25) * 0.4, Math.cos(t * 0.06) * 2), shape: [2.5, 0.8, 1.6], speed: 0.35, avoid: 1.6, len: 0.25, size: [0.85, 1.15] });
+  school(P0, 'sardine', { geo: P.fishGeo('slim', 0.16), map: tex('sard', () => P.fishTex('sardine')), n: [60, 90, 140][Qm], centre: V(0, -3.5, -7), path: (t) => V(Math.cos(t * 0.07) * 12, Math.sin(t * 0.2) * 0.8, Math.sin(t * 0.09) * 8), shape: [3, 1.2, 2], speed: 1.2, avoid: 2.4, len: 0.16 });
+  const gr = creature(P.fishGeo('round', 1.0), { map: tex('grp', () => P.fishTex('grouper')), motion: 'swim', amp: 0.08, rate: 0.7 }); P0.add(gr); P0.ticks.push(wander(gr, { box: [-11, -4, -8.3, -7, -10, -6], speed: 0.2, floor, above: 0.6, seed: 61, turn: 0.4 })); P0.animal('grouper', gr, 0.6);
+  const oc = scan('octopus', { motion: 'swim', amp: 0.04, k2: 6, rate: 0.3, face: [0.3, 1] }); oc.position.set(1.2, PL.y + 0.45, PL.z + 0.8); P0.add(oc); P0.ticks.push((dt) => oc.tick(dt)); P0.animal('octopus', oc, 0.35, 0.1);
+  for (let i = 0; i < 2; i++) { const s2 = scan('starfish'); s2.position.set(-1.8 + i * 3.6, PL.y + 0.43, PL.z - 1 + i); s2.rotation.y = r() * TAU; P0.add(s2); P0.animal('starfish', s2, 0.18, 0.02); }
+  P0.start = { p: V(0, -6.2, 9), yaw: 0, pitch: -0.2 }; P0.bounds = { r: 34, top: -1, bottom: -7.8 };
+  return P0;
+}
+
+export const BUILDERS = { reef, kelp, grass, blue, wreck, city };

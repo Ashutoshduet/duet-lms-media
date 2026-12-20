@@ -153,8 +153,8 @@ function finGeo(outline, zc = 0, tilt = null) {
 const ensure = (g) => { if (!g.index) return g; return g; };
 // kind: 'slim' (sardine, fusilier), 'deep' (anthias, tang, damsel), 'clown', 'tang'; L metres. Head at +x.
 export function fishGeo(kind = 'slim', L = 0.2, o = {}) {
-  const D = { slim: 0.1, deep: 0.17, clown: 0.16, tang: 0.26, round: 0.2, eel: 0.05 }[kind] ?? 0.12; // half body depth / length
-  const W = { slim: 0.055, deep: 0.06, clown: 0.07, tang: 0.05, round: 0.11, eel: 0.04 }[kind] ?? 0.06;
+  const D = { slim: 0.1, deep: 0.17, clown: 0.16, tang: 0.26, round: 0.2, eel: 0.05, barra: 0.075 }[kind] ?? 0.12; // half body depth / length
+  const W = { slim: 0.055, deep: 0.06, clown: 0.07, tang: 0.05, round: 0.11, eel: 0.04, barra: 0.045 }[kind] ?? 0.06;
   const H = D * L, Wd = W * L;
   const st = [[0, Wd * 0.12, H * 0.2, 0], [0.12, Wd * 0.25, H * 0.32, 0], [0.35, Wd * 0.8, H * 0.82, 0], [0.6, Wd, H, H * 0.03], [0.82, Wd * 0.85, H * 0.82, 0], [0.95, Wd * 0.45, H * 0.45, -H * 0.05], [1, Wd * 0.05, H * 0.08, -H * 0.1]];
   const parts = [loftBody(st, L, o.N ?? 10, o.along ?? 16)];
@@ -197,6 +197,18 @@ export function fishTex(species) {
       lantern: () => { grad([[0, '#9aa6b0'], [0.3, '#5e6a74'], [0.45, '#1a222a'], [0.55, '#1a222a'], [0.7, '#5e6a74'], [1, '#9aa6b0']]); },
       shrimp: () => { grad([[0, '#f0e6dc'], [0.5, '#d8c4b4'], [1, '#f0e6dc']]); },
       snail: () => { grad([[0, '#f2d6d2'], [0.5, '#e8b8b4'], [1, '#f2d6d2']]); },
+      grouper: () => { grad([[0, '#c8b49a'], [0.3, '#8a6a4a'], [0.5, '#5e4632'], [0.7, '#8a6a4a'], [1, '#c8b49a']]);
+        for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(${200 + r() * 40},${180 + r() * 40},${140 + r() * 30},${0.25 + r() * 0.3})`; x.beginPath(); x.ellipse(r() * W, BH * (0.15 + r() * 0.7), 4 + r() * 9, 3 + r() * 6, r() * 3, 0, TAU); x.fill(); }
+        for (let i = 0; i < 160; i++) { x.fillStyle = 'rgba(40,24,14,0.35)'; x.beginPath(); x.arc(r() * W, BH * r(), 1.5 + r() * 2, 0, TAU); x.fill(); } },
+      sweeper: () => { grad([[0, '#f2d2b0'], [0.3, '#d8955c'], [0.5, '#b8703c'], [0.7, '#d8955c'], [1, '#f2d2b0']]); x.fillStyle = 'rgba(255,240,220,0.3)'; x.fillRect(0, BH * 0.25, W, BH * 0.5); },
+      barracuda: () => { grad([[0, '#f0f4f6'], [0.25, '#c8d4da'], [0.4, '#7a8e9a'], [0.5, '#3e5260'], [0.6, '#7a8e9a'], [0.75, '#c8d4da'], [1, '#f0f4f6']]);
+        for (let i = 0; i < 18; i++) { x.fillStyle = 'rgba(30,44,54,0.5)'; const u = W * (0.12 + i * 0.045); x.beginPath(); x.moveTo(u, BH * 0.32); x.lineTo(u + 10, BH * 0.46); x.lineTo(u + 15, BH * 0.46); x.lineTo(u + 5, BH * 0.32); x.fill(); x.beginPath(); x.moveTo(u, BH * 0.68); x.lineTo(u + 10, BH * 0.54); x.lineTo(u + 15, BH * 0.54); x.lineTo(u + 5, BH * 0.68); x.fill(); } },
+      moray: () => { x.fillStyle = '#6a6230'; x.fillRect(0, 0, W, BH); for (let i = 0; i < 400; i++) { x.fillStyle = r() < 0.5 ? 'rgba(30,28,10,0.6)' : 'rgba(200,190,110,0.5)'; x.beginPath(); x.arc(r() * W, r() * BH, 1.5 + r() * 3.5, 0, TAU); x.fill(); } },
+      hatchet: () => { grad([[0, '#e8eef2'], [0.2, '#c8d6de'], [0.38, '#8a9aa6'], [0.47, '#202830'], [0.53, '#202830'], [0.62, '#8a9aa6'], [0.8, '#c8d6de'], [1, '#e8eef2']]);
+        for (let i = 0; i < 12; i++) { x.fillStyle = '#0c1014'; x.beginPath(); x.arc(W * (0.2 + i * 0.055), BH * 0.05, 2.5, 0, TAU); x.arc(W * (0.2 + i * 0.055), BH * 0.95, 2.5, 0, TAU); x.fill(); } },
+      batfish: () => { grad([[0, '#e4e6e4'], [0.5, '#b8bcbc'], [1, '#e4e6e4']]); for (const [u, w] of [[0.82, 0.05], [0.6, 0.06]]) { x.fillStyle = 'rgba(30,30,32,0.75)'; x.fillRect(W * u, 0, W * w, BH); } },
+      bluestripe: () => { grad([[0, '#fff3c8'], [0.3, '#f5c83a'], [0.5, '#f0b828'], [0.7, '#f5c83a'], [1, '#fff3c8']]);
+        x.fillStyle = '#3a7ad8'; for (const v of [0.2, 0.3, 0.4, 0.6, 0.7, 0.8]) x.fillRect(W * 0.05, BH * v - 2, W * 0.9, 3); },
     };
     (S[species] || S.sardine)();
     // scale glints and noise
@@ -490,4 +502,58 @@ export function clamTex(hue = 0.58) {
     const c1 = `hsl(${hue * 360},80%,45%)`, c2 = `hsl(${(hue + 0.12) * 360},70%,35%)`; const m = x.createLinearGradient(W / 2, 0, W, 0); m.addColorStop(0, c2); m.addColorStop(0.5, c1); m.addColorStop(1, c2); x.fillStyle = m; x.fillRect(W / 2, 0, W / 2, H);
     const r = rng(Math.round(hue * 100)); for (let i = 0; i < 260; i++) { x.fillStyle = `hsla(${(hue + 0.05 + r() * 0.1) * 360},90%,${60 + r() * 25}%,0.8)`; x.beginPath(); x.arc(W / 2 + r() * W / 2, r() * H, 1.5 + r() * 4, 0, TAU); x.fill(); }
   });
+}
+
+
+// ----------------------------------------------------------------------------- whales of the deep: sperm whale (~14 m) and Cuvier's beaked whale (~6 m)
+// stations are fractions of the length; head at +x. 'sperm': the huge square head; 'beaked': rounded melon and a short beak.
+export function deepWhaleGeo(kind = 'sperm', L = 14) {
+  const S = kind === 'sperm'
+    ? [[0, 0.012, 0.03, 0], [0.08, 0.03, 0.05, 0], [0.2, 0.06, 0.08, 0], [0.4, 0.1, 0.11, 0.005], [0.6, 0.11, 0.12, 0.01], [0.75, 0.105, 0.125, 0.012], [0.92, 0.1, 0.12, 0.014], [0.985, 0.092, 0.11, 0.014], [1, 0.03, 0.05, 0.01]]
+    : [[0, 0.012, 0.025, 0], [0.1, 0.03, 0.045, 0], [0.3, 0.07, 0.08, 0], [0.55, 0.085, 0.095, 0], [0.75, 0.08, 0.085, 0], [0.88, 0.065, 0.07, 0.005], [0.95, 0.04, 0.045, 0], [0.975, 0.022, 0.022, -0.01], [1, 0.01, 0.01, -0.012]];
+  const st = S.map(([s, w, h, y]) => [s, w * L, h * L, y * L]);
+  const parts = [loftBody(st, L, 16, 30)];
+  const t0 = -0.5 * L, span = (kind === 'sperm' ? 0.27 : 0.25) * L;
+  // the flukes: flat and wide, with a notch in the middle
+  parts.push(finGeo([[t0 + 0.03 * L, 0.012 * L], [t0 - 0.05 * L, span / 2], [t0 - 0.09 * L, span / 2 - 0.02 * L], [t0 - 0.05 * L, 0], [t0 - 0.09 * L, -span / 2 + 0.02 * L], [t0 - 0.05 * L, -span / 2], [t0 + 0.03 * L, -0.012 * L]], 0, new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+  const top = (kind === 'sperm' ? 0.105 : 0.09) * L;
+  if (kind === 'sperm') parts.push(finGeo([[-0.2 * L, top * 0.6], [-0.15 * L, top * 0.85], [-0.1 * L, top * 0.62]])); // a low hump, not a fin
+  else parts.push(finGeo([[-0.22 * L, top * 0.75], [-0.17 * L, top * 1.1], [-0.12 * L, top * 0.8]]));
+  for (const sd of [-1, 1]) parts.push(finGeo([[0.2 * L, 0], [0.12 * L, -0.03 * L], [0.09 * L, -0.02 * L], [0.17 * L, 0.01 * L]], 0, new THREE.Matrix4().makeRotationX(sd * (Math.PI / 2 - 0.6)).premultiply(new THREE.Matrix4().makeTranslation(0.08 * L, -0.07 * L, sd * 0.08 * L))));
+  if (kind === 'sperm') { // the narrow lower jaw under the front of the head
+    const jaw = new THREE.CylinderGeometry(0.018 * L, 0.012 * L, 0.3 * L, 8, 1); jaw.rotateZ(Math.PI / 2); jaw.translate(0.33 * L, -0.085 * L, 0); setUV(jaw, 0.95, 0.05); parts.push(jaw);
+  }
+  const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
+}
+export function deepWhaleTex(kind = 'sperm') {
+  return canvasTex(1024, 256, (x, W, H) => {
+    const BH = H * FV0, r = rng(kind === 'sperm' ? 41 : 43);
+    const g = x.createLinearGradient(0, 0, 0, BH);
+    const c = kind === 'sperm' ? ['#6a6866', '#4a4848', '#3a3a3c'] : ['#a89c8c', '#6e6254', '#5a4e42'];
+    g.addColorStop(0, c[0]); g.addColorStop(0.3, c[1]); g.addColorStop(0.5, c[2]); g.addColorStop(0.7, c[1]); g.addColorStop(1, c[0]); x.fillStyle = g; x.fillRect(0, 0, W, BH);
+    if (kind === 'sperm') { // wrinkled skin behind the head, round scars from the suckers of giant squid
+      x.strokeStyle = 'rgba(20,20,22,0.35)'; x.lineWidth = 2; for (let i = 0; i < 90; i++) { const yy = r() * BH; x.beginPath(); x.moveTo(W * r() * 0.6, yy); x.bezierCurveTo(W * (0.2 + r() * 0.4), yy + 6, W * (0.3 + r() * 0.3), yy - 6, W * (0.4 + r() * 0.25), yy); x.stroke(); }
+      x.strokeStyle = 'rgba(210,205,200,0.5)'; x.lineWidth = 2; for (let i = 0; i < 60; i++) { x.beginPath(); x.arc(W * (0.55 + r() * 0.42), BH * (0.15 + r() * 0.7), 3 + r() * 6, 0, TAU); x.stroke(); }
+      x.fillStyle = 'rgba(230,226,220,0.8)'; x.fillRect(W * 0.98, 0, W * 0.02, BH * 0.25); x.fillRect(W * 0.98, BH * 0.75, W * 0.02, BH * 0.25); // pale lips
+    } else { // a pale head and long paired scars from other males' teeth
+      const hg = x.createLinearGradient(W * 0.7, 0, W, 0); hg.addColorStop(0, 'rgba(220,212,196,0)'); hg.addColorStop(1, 'rgba(226,218,204,0.9)'); x.fillStyle = hg; x.fillRect(W * 0.7, 0, W * 0.3, BH);
+      x.strokeStyle = 'rgba(236,232,224,0.75)'; x.lineWidth = 2.5; for (let i = 0; i < 26; i++) { const u = W * (0.15 + r() * 0.65), v = BH * (0.2 + r() * 0.6), a = (r() - 0.5) * 0.6, L2 = 40 + r() * 90; for (const o of [0, 6]) { x.beginPath(); x.moveTo(u, v + o); x.lineTo(u + Math.cos(a) * L2, v + o + Math.sin(a) * L2); x.stroke(); } }
+    }
+    for (let i = 0; i < 2000; i++) { x.fillStyle = `rgba(255,255,255,${r() * 0.05})`; x.fillRect(r() * W, r() * BH, 2, 2); }
+    x.fillStyle = c[2]; x.fillRect(0, BH, W, H - BH);
+  });
+}
+// ----------------------------------------------------------------------------- vampire squid (Vampyroteuthis infernalis), ~0.28 m; mantle up (+y), the webbed cape below
+export function vampireGeo(L = 0.28) {
+  const k = L / 0.28, parts = [];
+  const prof = [[0.001, 0.16], [0.022, 0.155], [0.04, 0.13], [0.05, 0.09], [0.048, 0.05], [0.052, 0.0]].map(([rr, y]) => new THREE.Vector2(rr * k, y * k));
+  const mantle = new THREE.LatheGeometry(prof, 20); setUV(mantle, 0.5, 0.3); parts.push(mantle);
+  // the web between the eight arms: a scalloped cape
+  const NA = 48, NR = 6, pos = [], idx = [];
+  for (let i = 0; i <= NR; i++) { const t = i / NR; for (let j = 0; j <= NA; j++) { const th = j / NA * TAU; const rr = (0.05 + (0.13 * (0.82 + 0.18 * Math.cos(8 * th)) - 0.05) * t) * k; pos.push(Math.cos(th) * rr, -0.11 * Math.pow(t, 0.8) * k, Math.sin(th) * rr); } }
+  for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + NA + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const web = new THREE.BufferGeometry(); web.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); web.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0.5), 2)); web.setIndex(idx); web.computeVertexNormals(); parts.push(web);
+  for (let a = 0; a < 8; a++) { const th = (a + 0.5) / 8 * TAU; const arm = new THREE.CylinderGeometry(0.004 * k, 0.0015 * k, 0.15 * k, 5, 1); arm.translate(0, -0.075 * k, 0); arm.rotateZ(-1.0); arm.rotateY(-th); setUV(arm, 0.5, 0.5); parts.push(arm); }
+  for (const sd of [-1, 1]) { const fin = new THREE.CircleGeometry(0.03 * k, 12); fin.scale(1, 0.6, 1); fin.rotateY(Math.PI / 2); fin.translate(0, 0.12 * k, sd * 0.06 * k); setUV(fin, 0.5, 0.5); parts.push(fin); }
+  const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
 }

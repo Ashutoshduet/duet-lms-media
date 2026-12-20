@@ -74,7 +74,13 @@ body.deep #hud{display:block}body.deep #finds{bottom:8px}body.deep #card{top:aut
 #gaugeBox{position:fixed;left:14px;top:80px;bottom:110px;z-index:16;width:150px;display:none}body.deep #gaugeBox{display:block}body.deep #bBox{display:none}
 #gauge{position:absolute;left:0;top:0;bottom:0;width:12px;border-radius:6px;background:linear-gradient(#5ec8ff,#1a6aa8 12%,#0d2e52 30%,#061426 55%,#03070d)}
 #gauge i{position:absolute;left:-5px;width:22px;height:4px;background:var(--acc);border-radius:2px;box-shadow:0 0 8px var(--acc);transition:top .2s}
-#stops{position:absolute;left:22px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between}
+#stops{position:absolute;left:22px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto;scrollbar-width:none}
+.chartBtn{width:100%;height:40px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:rgba(240,163,74,.16);font-weight:700}
+#chart{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:900px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#chart.on{display:block}
+#chart h2{margin:4px 0 10px;font-size:19px}#chart .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
+#chart .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:16px}#chart .nums div{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--dim)}#chart .nums b{display:block;font-size:17px;color:var(--acc);margin:2px 0}
+#chart table{width:100%;border-collapse:collapse;font-size:13.5px}#chart th,#chart td{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}#chart th{color:var(--dim);font-weight:600}#chart tr.z td{background:rgba(240,163,74,.1);color:var(--acc);font-weight:700}#chart td.d{white-space:nowrap;font-weight:700}#chart td.p{white-space:nowrap}#chart td b{display:block;color:#fff}#chart td small{color:var(--dim)}#chart button.g{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.1);font-weight:700}
+@media (max-height:520px){#stops{justify-content:flex-start;gap:2px}#stops button{font-size:10px;padding:2px 6px}}
 #stops button{font-size:11.5px;text-align:left;padding:3px 8px;border-radius:8px;border:1px solid transparent;background:rgba(0,0,0,.35);color:var(--dim);white-space:nowrap}
 #stops button.on{border-color:var(--acc);color:#fff;background:rgba(240,163,74,.2)}
 /* touch controls */
@@ -91,7 +97,7 @@ body.loading #loading{opacity:1;pointer-events:auto}#loading .w{width:64px;heigh
 #pxr{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;display:none;gap:10px}body.pxr-on #pxr{display:flex}
 #pxr button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(12,15,22,.72);color:#fff;font:600 20px system-ui}
 body.pxr-box #pxr{top:auto;bottom:6px}body.pxr-box #pxr button{width:36px;height:36px;font-size:16px;opacity:.6}
-body.pxr-on #top,body.pxr-on #finds,body.pxr-on #joy,body.pxr-on #jud,body.pxr-on #hud,body.pxr-on #gaugeBox,body.pxr-on #sub,body.pxr-box #card,body.xr #card{display:none!important}
+body.pxr-on #chart,body.xr #chart,body.pxr-on #top,body.pxr-on #finds,body.pxr-on #joy,body.pxr-on #jud,body.pxr-on #hud,body.pxr-on #gaugeBox,body.pxr-on #sub,body.pxr-box #card,body.xr #card{display:none!important}
 body.pxr-cam #card{top:auto;bottom:70px}
 #pxr-safe{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(6,9,14,.78)}
 #pxr-safe .c{max-width:460px;width:100%;max-height:100%;overflow:auto;background:#fff;color:#1b1f27;border-radius:16px;padding:20px 20px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45);font:16px/1.45 var(--font)}
@@ -116,10 +122,11 @@ body.pxr-cam #card{top:auto;bottom:70px}
   <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
 </div>
 <div id="scrim" onclick="document.body.classList.remove('side-on')"></div>
-<nav id="side" class="glass"><h3 id="sideT"></h3><div class="list"></div><a id="credits" href="credits.html"></a></nav>
+<nav id="side" class="glass"><h3 id="sideT"></h3><div class="list"></div><button id="sideChart" class="chartBtn"></button><a id="credits" href="credits.html"></a></nav>
+<div id="chart" class="glass" role="dialog" aria-modal="true" aria-labelledby="chartT"><button class="x" aria-label="Close">✕</button><h2 id="numT"></h2><div class="nums"></div><h2 id="chartT"></h2><table><thead><tr><th id="cD"></th><th id="cP"></th><th id="cL"></th><th></th></tr></thead><tbody></tbody></table></div>
 <div id="finds" class="glass"></div>
 <aside id="card" class="glass" aria-live="polite"><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><dl></dl><div class="fact"><b></b><p></p></div><button class="go"></button></aside>
-<div id="hud" class="glass"><div id="dDepth">0 m</div><div id="dZone"></div><div class="row" id="dLight"></div><div class="row" id="dPress"></div><div class="row" id="dTemp"></div><div id="dStop"></div><div id="dText"></div><div class="bt"><button id="dUp"></button><button id="dDown"></button><button id="dLamp"></button></div></div>
+<div id="hud" class="glass"><div id="dDepth">0 m</div><div id="dZone"></div><div class="row" id="dLight"></div><div class="row" id="dPress"></div><div class="row" id="dTemp"></div><div id="dStop"></div><div id="dText"></div><div class="bt"><button id="dUp"></button><button id="dDown"></button><button id="dLamp"></button></div><button id="dChart" class="chartBtn"></button></div>
 <div id="gaugeBox"><div id="gauge"><i></i></div><div id="stops"></div></div>
 <div id="joy" aria-label="Swim"><i></i></div>
 <div id="jud"><button id="jUp" aria-label="Up">▲</button><button id="jDn" aria-label="Down">▼</button></div>

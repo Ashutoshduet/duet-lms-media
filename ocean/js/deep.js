@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { U, uwMat, makeBubbles } from './water.js';
 import { scan } from './models.js';
 import { School } from './school.js';
-import { creature } from './places.js';
+import { creature, photo, cruise } from './places.js';
+import * as T from './things.js';
 import { STOPS } from './content.js';
 import * as P from './proc.js';
 
@@ -16,7 +17,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export async function deep(ctx) {
   const Qm = ctx.q, r = rng(71);
   const group = new THREE.Group(); group.name = 'place-deep';
-  const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['jellyfish', 'lantern', 'blackchin', 'squid', 'angler', 'atolla', 'vent', 'tubeworm', 'shrimp', 'nodules', 'cucumber', 'brittlestar', 'dumbo', 'snailfish', 'amphipod'] };
+  const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'sanjose', 'vampire', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod'] };
   P0.depth = 2; P0.target = 2; P0.stop = 0; P0.lamp = 0; P0.lampOn = true;
   P0.start = { p: V(0, 0, 0), yaw: 0, pitch: -0.05 }; P0.bounds = { r: 3, top: 1.5, bottom: -1.5 };
   P0.floor = () => -1e5;
@@ -94,23 +95,99 @@ export async function deep(ctx) {
     for (let i = 0; i < nod.count; i++) { const x = (r() - 0.5) * 30, z = (r() - 0.5) * 30 - 4; Q.setFromEuler(E.set(r() * 3, r() * 3, r() * 3)); const s = 0.5 + r() * 1.2; M.compose(V(x, f.userData.h(x, z) + 0.01, z), Q, V(s, s * 0.6, s)); nod.setMatrixAt(i, M); }
     nod.computeBoundingSphere(); f.add(nod);
     const nr = new THREE.Object3D(); nr.position.set(0.6, f.userData.h(0.6, -2.4) + 0.05, -2.4); f.add(nr); P0.animal('nodules', nr, 0.5);
+    if (fd === 4500) { const wf = T.whaleSkeleton(16, 3); wf.position.set(-3, f.userData.h(-3, -9) - 0.15, -9); wf.rotation.y = 0.35; f.add(wf); const o = new THREE.Object3D(); o.position.set(-3, f.userData.h(-3, -9) + 0.6, -9); f.add(o); P0.animal('whalefall', o, 4); }
     for (let i = 0; i < 3; i++) { const c = creature(P.cucumberGeo(0.25), { color: 0xf09ab0, transparent: true, opacity: 0.75, motion: 'swim', amp: 0.08, rate: 0.25, caus: 0, depthWrite: false, emissive: 0x1a0408 });
       c.position.set(-2 + i * 1.8, f.userData.h(-2 + i * 1.8, -3 - i) + 0.08 + (i === 1 ? 0.6 : 0), -3 - i); c.rotation.y = r() * TAU; f.add(c); P0.ticks.push((dt) => c.tick(dt)); P0.animal('cucumber', c, 0.18); }
     for (let i = 0; i < 2; i++) { const b = scan('brittlestar', { k: 1.1 }); b.position.set(1.5 - i * 3.4, f.userData.h(1.5 - i * 3.4, -1.6 - i), -1.6 - i); b.rotation.y = r() * TAU; f.add(b); P0.animal('brittlestar', b, 0.2, 0.02); }
     if (fd === 6000) { const du = creature(P.dumboGeo(0.3), { map: P.dumboTex(), motion: 'flap', axis: [0, 0, 1], sideAx: [1, 0, 0], half: 0.3, amp: 0.4, rate: 0.6, side: THREE.DoubleSide, caus: 0 });
       du.children[0].material.userData.u.uCtr.value.set(0, 0.35, 0); f.add(du); const ph = r() * 10; P0.ticks.push((dt) => { du.tick(dt); const t = U.uTime.value * 0.15 + ph; du.position.set(Math.sin(t) * 1.8, f.userData.h(0, -3) + 1.0 + Math.sin(t * 2.3) * 0.25, -3 + Math.cos(t) * 1.2); du.rotation.y = -t; }); P0.animal('dumbo', du, 0.3); }
   }
-  // --- the trench (8,000 m): snailfish over pale mud; Challenger Deep (10,935 m): amphipods
-  const fT = floorPatch(8000, 'mud'); at(fT, 8002.4, 0, 0, 0);
+  // --- 6,957 m: the deepest octopus ever seen, on a trench slope (Java Trench, 2019)
+  const fD = floorPatch(6957, 'trench'); at(fD, 6959.4, 0, 0, 0);
+  const du2 = creature(P.dumboGeo(0.3), { map: P.dumboTex(), motion: 'flap', axis: [0, 0, 1], sideAx: [1, 0, 0], half: 0.3, amp: 0.4, rate: 0.6, side: THREE.DoubleSide, caus: 0 });
+  du2.children[0].material.userData.u.uCtr.value.set(0, 0.35, 0); fD.add(du2);
+  P0.ticks.push((dt) => { du2.tick(dt); const t = U.uTime.value * 0.13 + 4; du2.position.set(Math.sin(t) * 1.5, fD.userData.h(0, -3) + 0.9 + Math.sin(t * 2.1) * 0.2, -3 + Math.cos(t) * 1.0); du2.rotation.y = -t; }); P0.animal('dumbo', du2, 0.3);
+  // --- the trench (8,336 m, the deepest fish ever filmed): snailfish over pale mud; Challenger Deep (10,935 m): amphipods
+  const fT = floorPatch(8336, 'trench'); at(fT, 8338.4, 0, 0, 0);
   const snailMat = { map: P.fishTex('snail'), transparent: true, opacity: 0.82, motion: 'swim', amp: 0.12, rate: 0.7, caus: 0, depthWrite: true };
   for (let i = 0; i < 5; i++) { const s = creature(P.snailfishGeo(0.25), snailMat); fT.add(s); const ph = r() * 10, R = 1.2 + r() * 2;
     P0.ticks.push((dt) => { s.tick(dt); const t = U.uTime.value * 0.12 + ph; s.position.set(Math.cos(t) * R, fT.userData.h(0, -4) + 0.4 + Math.sin(t * 3) * 0.15, -4 + Math.sin(t) * R * 0.7); s.rotation.y = -t - Math.PI / 2; }); P0.animal('snailfish', s, 0.18); }
   const fC = floorPatch(10935, 'mud'); at(fC, 10937.4, 0, 0, 0);
-  for (const [hold, d] of [[fT, 8000], [fC, 10935]]) {
+  for (const [hold, d] of [[fT, 8336], [fC, 10935]]) {
     const amp = new School({ geo: P.fishGeo('round', 0.035), map: P.fishTex('shrimp'), n: [40, 60, 90][Qm], centre: V(0.5, hold.userData.h(0, -3) + 0.35, -3), path: (t) => V(Math.cos(t * 0.4) * 0.6, Math.sin(t * 0.7) * 0.1, Math.sin(t * 0.4) * 0.6), shape: [1.2, 0.25, 1.2], speed: 0.2, avoid: 0.6, len: 0.035, amp: 0.4 });
     hold.add(amp.mesh); P0.schools.push({ s: amp, hold }); P0.animals.push({ id: 'amphipod', school: amp, r: 1.2, hold });
   }
   for (let i = 0; i < 2; i++) { const c = creature(P.cucumberGeo(0.2), { color: 0xf5c0c8, transparent: true, opacity: 0.7, motion: 'swim', amp: 0.08, rate: 0.25, caus: 0, depthWrite: false }); c.position.set(-1.2 + i * 2.6, fC.userData.h(-1.2 + i * 2.6, -2.6) + 0.06, -2.6); fC.add(c); P0.ticks.push((dt) => c.tick(dt)); P0.animal('cucumber', c, 0.15); }
+
+
+  // ================= more depths: a reef wall in the sunlit zone, then a stop for each famous depth
+  // --- the reef wall (about 3–150 m): corals thick near the top, only sea fans and plate corals by 100 m
+  const WALL = 76; // the wall's middle depth: an item at depth dd sits at local y = WALL − dd
+  const wallG = new THREE.PlaneGeometry(56, 146, 56, 146); const wp = wallG.attributes.position, wuv = wallG.attributes.uv;
+  const wz = (x, y) => fbm(x * 0.12, y * 0.08, 1.3, 4) * 2.2 + Math.pow(Math.max(0, Math.sin(y * 0.33 + fbm(x * 0.1, 2, 0, 2) * 2)), 3) * 1.2; // relief and ledges
+  for (let i = 0; i < wp.count; i++) { wp.setZ(i, wz(wp.getX(i), wp.getY(i))); wuv.setXY(i, wuv.getX(i) * 14, wuv.getY(i) * 36); }
+  wallG.computeVertexNormals();
+  const wall = new THREE.Group(); const wallM = new THREE.Mesh(wallG, uwMat({ map: photo('reefrock'), caus: 0.6, color: 0xd8d0c4 })); wallM.position.z = -7; wall.add(wallM); at(wall, WALL, 0, 0, 0);
+  const onWall = (x, dd, out = 0.15) => V(x, WALL - dd, -7 + wz(x, WALL - dd) + out);
+  const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E4 = new THREE.Euler();
+  { // staghorn and table corals near the top, sea fans all the way down
+    const stagMat = uwMat({ map: P.coralTex('#a8865a', '#efe2c4'), caus: 0.7 }); const stagG = P.staghornGeo(2, 0.9); const nS = [14, 22, 34][Qm]; const stag = new THREE.InstancedMesh(stagG, stagMat, nS);
+    for (let i = 0; i < nS; i++) { const dd = 4 + Math.pow(r(), 1.6) * 45, x = (r() - 0.5) * 40; const p = onWall(x, dd, 0); Q4.setFromEuler(E4.set(Math.PI / 2 - 0.3, 0, r() * TAU)); const s = 0.7 + r() * 0.8; M4.compose(p, Q4, V(s, s, s)); stag.setMatrixAt(i, M4); stag.setColorAt(i, new THREE.Color().setHSL(0.08 + r() * 0.05, 0.3, 0.55 + r() * 0.2)); }
+    stag.computeBoundingSphere(); wall.add(stag);
+    const tabMat = uwMat({ map: P.tableTex(), caus: 0.8, side: THREE.DoubleSide }); const tabG = P.tableCoralGeo(1, 3); const nT = [6, 9, 14][Qm]; const tab = new THREE.InstancedMesh(tabG, tabMat, nT);
+    for (let i = 0; i < nT; i++) { const dd = i < nT - 3 ? 6 + r() * 40 : 92 + r() * 30, x = (r() - 0.5) * 40; const p = onWall(x, dd, 0.3); Q4.setFromEuler(E4.set(0.15, r() * TAU, 0)); const s = dd > 80 ? 0.9 + r() * 0.6 : 0.5 + r() * 0.5; M4.compose(p, Q4, V(s, s * 0.5, s)); tab.setMatrixAt(i, M4); }
+    tab.computeBoundingSphere(); wall.add(tab);
+    const fanG = new THREE.PlaneGeometry(1, 1, 4, 4); fanG.translate(0, 0.5, 0);
+    const fanMat = uwMat({ map: P.seaFanTex('#e8e8e8'), side: THREE.DoubleSide, alphaTest: 0.35, motion: 'sway', centre: [0, 0, 0], half: 1, amp: 0.05, caus: 0.4 }); const nF = [16, 24, 36][Qm]; const fans = new THREE.InstancedMesh(fanG, fanMat, nF);
+    for (let i = 0; i < nF; i++) { const dd = 8 + r() * 120, x = (r() - 0.5) * 44; const p = onWall(x, dd, 0.1); Q4.setFromEuler(E4.set(0.5, (r() - 0.5) * 0.6, 0)); const s = 0.8 + r() * 1.2; M4.compose(p, Q4, V(s * 1.2, s, s)); fans.setMatrixAt(i, M4); fans.setColorAt(i, new THREE.Color([0x9a3a4a, 0xc8642a, 0x7a3a6a, 0xc8a040, 0xb85a3a][i % 5])); }
+    fans.computeBoundingSphere(); wall.add(fans);
+    for (const [dd, id, rr] of [[10, 'staghorn', 2.5], [40, 'seafan', 2.5], [100, 'tablecoral', 2.5], [104, 'seafan', 2.5]]) { const o = new THREE.Object3D(); o.position.copy(onWall(0, dd, 0.8)); wall.add(o); P0.animal(id, o, rr); }
+  }
+  // fish by the wall: anthias at 10 m, a turtle, sharks and a grouper at 40 m, a whale shark at 100 m
+  const reefHold = new THREE.Group(); at(reefHold, 10, 0, 0, 0);
+  const anth = new School({ geo: P.fishGeo('deep', 0.1), map: P.fishTex('anthias'), n: [30, 45, 70][Qm], centre: V(1, 0.5, -4.5), path: (t) => V(Math.sin(t * 0.12) * 2.5, Math.sin(t * 0.3) * 0.5, Math.cos(t * 0.1) * 0.6), shape: [2.5, 1, 1], speed: 0.3, avoid: 1.2, len: 0.1 });
+  reefHold.add(anth.mesh); P0.schools.push({ s: anth, hold: reefHold }); P0.animals.push({ id: 'anthias', school: anth, r: 2.5, hold: reefHold });
+  const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; const turHold = new THREE.Group(); turHold.add(tur); at(turHold, 14, 0, 0, 0); P0.ticks.push(cruise(tur, { c: V(0, 0, -3.5), rx: 7, rz: 2.2, speed: 0.45, bob: 0.4 })); P0.animal('turtle', tur, 0.7);
+  const sharkHold = new THREE.Group(); at(sharkHold, 40, 0, 0, 0);
+  for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 0.9; sharkHold.add(sh); P0.ticks.push(cruise(sh, { c: V(0, i * 1.5 - 0.5, -3), rx: 8 + i * 3, rz: 2.5 + i, speed: 0.9, a0: i * 2.5, dir: i ? -1 : 1, bob: 0.4, roll: 0.15 })); P0.animal('shark', sh, 1.0); }
+  const grpTex = P.fishTex('grouper'); const grp = creature(P.fishGeo('round', 1.1), { map: grpTex, motion: 'swim', amp: 0.08, rate: 0.7 }); sharkHold.add(grp); grp.position.set(-2.5, 0.6, -5.4); grp.rotation.y = 0.3; P0.ticks.push((dt) => { grp.tick(dt); grp.position.x = -2.5 + Math.sin(U.uTime.value * 0.1) * 1.5; grp.rotation.y = Math.cos(U.uTime.value * 0.1) > 0 ? 0 : Math.PI; }); P0.animal('grouper', grp, 0.7);
+  const wsHold = new THREE.Group(); at(wsHold, 100, 0, 0, 0); const ws = creature(P.whaleSharkGeo(9), { map: P.whaleSharkTex(), motion: 'swim', amp: 0.06, rate: 0.25, caus: 0 }); wsHold.add(ws);
+  P0.ticks.push(cruise(ws, { c: V(0, 1, -2), rx: 16, rz: 4, speed: 1.0, bob: 0.6, a0: 2 })); P0.animal('whaleshark', ws, 3);
+  // --- twilight: a school of hatchetfish with glowing bellies (about 300 m)
+  const hEm = P.canvasTex(256, 160, (x, W, H) => { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#7fd8ff'; for (let i = 0; i < 12; i++) for (const v of [0.05, 0.85]) { x.beginPath(); x.arc(W * (0.2 + i * 0.055), H * v + 4, 3, 0, TAU); x.fill(); } });
+  const hatch = new School({ geo: P.fishGeo('deep', 0.07), map: P.fishTex('hatchet'), emissiveMap: hEm, emissive: 0x66ccff, glow: 1.2, n: [40, 60, 90][Qm], centre: V(0, 0, -5), path: (t) => V(Math.cos(t * 0.12) * 3, Math.sin(t * 0.25) * 0.5, Math.sin(t * 0.12) * 2), shape: [2.5, 1.2, 2], speed: 0.4, avoid: 1.3, len: 0.07 });
+  const hatchHold = new THREE.Group(); hatchHold.add(hatch.mesh); at(hatchHold, 300, 0, 0, 0); P0.schools.push({ s: hatch, hold: hatchHold }); P0.animals.push({ id: 'hatchet', school: hatch, r: 2.5, hold: hatchHold });
+  // --- 332 m: the depth line of the deepest scuba dive, with a tag
+  const rope = new THREE.Group(); rope.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 160, 5), uwMat({ color: 0xe8d8a0, caus: 0 })));
+  const tagTex = P.canvasTex(256, 128, (x, W, H) => { x.fillStyle = '#f0b030'; x.fillRect(0, 0, W, H); x.fillStyle = '#1a1a1a'; x.font = 'bold 64px sans-serif'; x.textAlign = 'center'; x.fillText('332 m', W / 2, 78); x.font = '22px sans-serif'; x.fillText('2014', W / 2, 112); });
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), uwMat({ map: tagTex, side: THREE.DoubleSide, caus: 0, emissive: 0x302008 })); tag.position.set(0.2, 0, 0); rope.add(tag);
+  for (const dy of [-30, -12, 12, 30]) { const w = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), uwMat({ color: 0x404040 })); w.position.y = dy; rope.add(w); }
+  at(rope, 332, 1.3, 0, -2.6);
+  // --- 600 m: a treasure galleon on a ledge, gold coins in the lamp light
+  const ledge = floorPatch(600, 'mud', 34, 34); at(ledge, 602.6, 0, 0, -20);
+  const gal = T.galleonWreck(24, 9); gal.rotation.set(0.3, 0.9, 0, 'YXZ'); gal.position.set(-1.5, ledge.userData.h(-1.5, 11) + 1.2, 11); ledge.add(gal);
+  gal.traverse((m) => { if (m.isMesh) { m.material.userData.u.uMatCaus.value = 0; } });
+  const gc = T.coinsAround([60, 90, 140][Qm], 3, (x, z) => ledge.userData.h(2.5 + x, 15 + z), 31); gc.position.set(2.5, 0, 15); ledge.add(gc);
+  const ch = T.chestGroup(1.0, 8); ch.position.set(2.5, ledge.userData.h(2.5, 15) - 0.08, 15); ch.rotation.y = -0.5; ledge.add(ch);
+  const cGeo = T.cannonGeo(2.4); const cMat = uwMat({ color: 0x4a3e34, caus: 0 }); for (const [x, z, ry] of [[-5, 15, 0.4], [5, 13, 2.0], [-2, 16, 1.2]]) { const c = new THREE.Mesh(cGeo, cMat); c.position.set(x, ledge.userData.h(x, z) + 0.1, z); c.rotation.y = ry; ledge.add(c); }
+  { const o = new THREE.Object3D(); o.position.set(0, ledge.userData.h(0, 13) + 1.0, 13); ledge.add(o); P0.animal('sanjose', o, 3.5); }
+  // --- 700 m: vampire squid in the low-oxygen layer, eyes and fin lights glowing blue
+  for (let i = 0; i < 2; i++) {
+    const vs = creature(P.vampireGeo(0.28), { color: 0x5a1420, caus: 0, side: THREE.DoubleSide, emissive: 0x120206 });
+    for (const sd of [-1, 1]) { const e = glowSprite(0x4ab0ff, 0.05); e.position.set(0.035, 0.11, sd * 0.03); vs.add(e); const f = glowSprite(0x4ab0ff, 0.07); f.position.set(0, 0.14, sd * 0.065); vs.add(f); }
+    const vh = new THREE.Group(); vh.add(vs); at(vh, 700 + i * 0.9, -0.8 + i * 1.7, 0, -2.4 - i * 0.6); const ph = r() * 10;
+    P0.ticks.push(() => { const t = U.uTime.value + ph; vs.position.set(Math.sin(t * 0.2) * 0.3, Math.sin(t * 0.7) * 0.15, 0); vs.rotation.set(Math.sin(t * 0.5) * 0.25, t * 0.15, Math.sin(t * 0.4) * 0.2); });
+    P0.animal('vampire', vs, 0.25, 0.05);
+  }
+  // --- 2,250 m: a sperm whale hunting in the dark; 2,992 m: two Cuvier's beaked whales
+  const swHold = new THREE.Group(); at(swHold, 2250, 0, 0, 0); const sw = creature(P.deepWhaleGeo('sperm', 13), { map: P.deepWhaleTex('sperm'), motion: 'swim', amp: 0.04, rate: 0.2, caus: 0 }); swHold.add(sw);
+  P0.ticks.push(cruise(sw, { c: V(0, 0.5, -9), rx: 14, rz: 6, speed: 1.2, bob: 0.8, a0: 1.2, roll: 0.1 })); P0.animal('spermwhale', sw, 4);
+  const bwHold = new THREE.Group(); at(bwHold, 2992, 0, 0, 0); for (let i = 0; i < 2; i++) { const bw = creature(P.deepWhaleGeo('beaked', 5.8), { map: P.deepWhaleTex('beaked'), motion: 'swim', amp: 0.05, rate: 0.3, caus: 0 }); bwHold.add(bw);
+    P0.ticks.push(cruise(bw, { c: V(0, i * 1.6 - 0.6, -6), rx: 9 + i * 2, rz: 3.5 + i, speed: 1.4, a0: i * 2.2, dir: i ? -1 : 1, bob: 0.5, roll: 0.12 })); P0.animal('beaked', bw, 1.8); }
+  // --- 3,800 m: the bow of a great liner on the mud, hung with rusticles (like the Titanic's)
+  const fTi = floorPatch(3800, 'mud', 60, 50); at(fTi, 3802.6, 0, 0, -18);
+  const bow = T.steelBow(36, 22, 12, { caus: 0, seed: 5, n: [140, 220, 320][Qm] }); bow.rotation.y = -1.21; bow.position.set(-9.6, fTi.userData.h(-9.6, -24.8) - 1.5, -24.8); fTi.add(bow); // the stem rises about 9 m in front of the windows
+  { const o = new THREE.Object3D(); o.position.set(32, 7, 0); bow.add(o); P0.animal('titanic', o, 6); }
 
   // bubbles streaming up past the hull while you move
   const bub = makeBubbles([V(-0.9, -1.2, -1.2), V(0.9, -1.2, -1.2), V(0, -1.4, 0.8)], 120); bub.material.uniforms.uRise.value = 3; group.add(bub);
