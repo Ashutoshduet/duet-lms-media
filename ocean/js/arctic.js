@@ -62,10 +62,10 @@ function sharkGeo(L = 4.4) { // a thick, slow sleeper shark: small fins, short r
 }
 function jellyGeo(R = 0.45, T = 4, n = 90, seed = 5) { // a wide, lobed bell and a mane of long thin tentacles, hanging down from y = 0
   const r = rng(seed), parts = [];
-  const bell = new THREE.SphereGeometry(R, 32, 10, 0, TAU, 0, Math.PI * 0.42); { const p = bell.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const k = 1 + 0.06 * Math.cos(a * 8); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); p.setY(i, p.getY(i) * 0.45); } bell.computeVertexNormals(); }
+  const bell = new THREE.SphereGeometry(R, 32, 10, 0, TAU, 0, Math.PI * 0.42); { const p = bell.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); const k = 1 + 0.06 * Math.cos(a * 8); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); p.setY(i, p.getY(i) * 0.6); } bell.computeVertexNormals(); }
   P.setUV(bell, 0.5, 0.9); parts.push(bell);
-  for (let i = 0; i < n; i++) { const a = r() * TAU, rr = R * (0.55 + r() * 0.4), L = T * (0.45 + r() * 0.55); const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(V(Math.cos(a) * rr * (1 - t * 0.3) + Math.sin(t * 5 + i) * 0.05, -t * L, Math.sin(a) * rr * (1 - t * 0.3) + Math.cos(t * 4 + i) * 0.05)); }
-    const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.005 + r() * 0.004, 3); P.setUV(tg, 0.5, 0.2); parts.push(tg); }
+  for (let i = 0; i < n; i++) { const a = r() * TAU, rr = R * (0.5 + r() * 0.5), L = T * (0.35 + r() * 0.65), sp = 0.6 + r() * 0.9; const pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; const w = Math.sin(t * (4 + r() * 2) + i) * 0.18 * t; pts.push(V(Math.cos(a) * rr * (1 + t * sp) + Math.cos(a + 1.6) * w, -t * L, Math.sin(a) * rr * (1 + t * sp) + Math.sin(a + 1.6) * w)); }
+    const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.004 + r() * 0.004, 3); P.setUV(tg, 0.5, 0.2); parts.push(tg); }
   for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; const pts = []; for (let k = 0; k <= 6; k++) { const t = k / 6; pts.push(V(Math.cos(a) * R * 0.25 * (1 + t), -t * T * 0.35, Math.sin(a) * R * 0.25 * (1 + t))); } const og = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.05 * (1 - 0.3), 6); P.setUV(og, 0.5, 0.5); parts.push(og); } // frilly mouth arms
   return merge(parts);
 }
@@ -109,10 +109,10 @@ export async function arctic(ctx) {
     x.fillStyle = '#c9a48c'; for (const v of [0.35, 0.65]) { x.beginPath(); x.ellipse(W * 0.95, Y(v), W * 0.04, H * 0.08, 0, 0, TAU); x.fill(); } })); // the pale whisker pad
   const tuskM = uwMat({ map: tex('tusk', tuskTex), caus: 0.4 });
   const puffMap = tex('mud', () => canvasTex(64, 64, (x, W, H) => { const g = x.createRadialGradient(W / 2, H / 2, 2, W / 2, H / 2, W / 2); g.addColorStop(0, 'rgba(120,110,90,0.8)'); g.addColorStop(1, 'rgba(120,110,90,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }));
-  for (let i = 0; i < [1, 2, 2][Qm]; i++) { const L = 3.0 - i * 0.4; const w = creature(sealGeo(L, { head: 0.16, snout: 0.075 }), { map: wmap, motion: 'swim', amp: 0.05, rate: 0.3 });
-    for (const sd of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.007 * L, 0.02 * L, 0.24 * L, 8), tuskM); t.position.set(0.48 * L, -0.11 * L, sd * 0.03 * L); t.rotation.z = 0.25; w.add(t); } // two long tusks pointing down
+  for (let i = 0; i < [1, 2, 2][Qm]; i++) { const L = 3.0 - i * 0.4; const wg = sealGeo(L, { head: 0.15, snout: 0.085 }); wg.scale(1, 1.45, 1.5); wg.computeBoundingBox(); const w = creature(wg, { map: wmap, motion: 'swim', amp: 0.05, rate: 0.3 });
+    for (const sd of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.007 * L, 0.02 * L, 0.24 * L, 8), tuskM); t.position.set(0.47 * L, -0.15 * L, sd * 0.035 * L); t.rotation.z = 0.25; w.add(t); } // two long tusks pointing down
     const pivot = new THREE.Group(); w.rotation.z = -0.35; pivot.add(w); pivot.tick = (dt) => w.tick(dt); P0.add(pivot);
-    P0.ticks.push(crawl(pivot, { box: [-4 + i * 4, -1 + i * 4, -15, -14.99, -9, -3], speed: 0.25, floor, above: 0.25 * L * 0.5 + 0.15, seed: 270 + i, turn: 0.4 }));
+    P0.ticks.push(crawl(pivot, { box: [-4 + i * 4, -1 + i * 4, -15, -14.99, -9, -3], speed: 0.25, floor, above: 0.3 * L * 0.5 + 0.2, seed: 270 + i, turn: 0.4 }));
     const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffMap, transparent: true, depthWrite: false })); puff.visible = false; P0.add(puff); let next = 3 + r() * 4, age = -1;
     P0.ticks.push((dt) => { next -= dt; if (next < 0 && age < 0) { age = 0; next = 5 + r() * 5; const f = V(Math.cos(pivot.rotation.y), 0, -Math.sin(pivot.rotation.y)); puff.position.copy(pivot.position).addScaledVector(f, L * 0.5); puff.position.y = floor(puff.position.x, puff.position.z) + 0.2; }
       if (age >= 0) { age += dt; const t = age / 3; puff.visible = true; puff.scale.setScalar(0.3 + t * 1.5); puff.material.opacity = Math.max(0, 0.7 * (1 - t)); puff.position.y += dt * 0.08; if (t >= 1) { age = -1; puff.visible = false; } } });
@@ -136,7 +136,7 @@ export async function arctic(ctx) {
   // ---- a polar bear paddling across the lead at the surface, big front paws pulling, back legs trailing
   { const L = 2.1, fur = uwMat({ map: tex('bear', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67)), caus: 0.6 });
     const bear = creature(bearGeo(L), { map: tex('bear', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67)), motion: 'swim', amp: 0.01, rate: 0.4 });
-    const legG = new THREE.CapsuleGeometry(0.085, 0.42, 4, 8); legG.translate(0, -0.26, 0); const legs = [];
+    const legG = merge([(() => { const g = new THREE.CapsuleGeometry(0.11, 0.42, 4, 8); g.translate(0, -0.28, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.13, 10, 6); g.scale(1.25, 0.55, 1.1); g.translate(0.03, -0.56, 0); return g; })()]); const legs = [];
     for (const [x, sd, front] of [[0.55, 1, 1], [0.55, -1, 1], [-0.55, 1, 0], [-0.55, -1, 0]]) { const lg = new THREE.Mesh(legG, fur); lg.position.set(x, -0.08, sd * 0.17); bear.add(lg); legs.push([lg, sd, front]); }
     const pivot = new THREE.Group(); bear.rotation.z = 0.12; pivot.add(bear); pivot.tick = (dt) => bear.tick(dt); P0.add(pivot); let t = 0;
     P0.ticks.push(cruise(pivot, { c: V(leadX(-4), -0.3, -4), rx: 0.8, rz: 7, speed: 0.6, bob: 0.04, a0: 0.3 }));
@@ -147,7 +147,7 @@ export async function arctic(ctx) {
     n: [60, 100, 160][Qm], centre: V(-5, -3.8, -3), path: (tt) => V(Math.sin(tt * 0.06) * 4, Math.sin(tt * 0.2) * 0.25, Math.cos(tt * 0.05) * 3), shape: [3, 0.6, 2.5], speed: 0.4, avoid: 1.5, len: 0.2, amp: 0.22, size: [0.8, 1.25] });
   // ---- lion's mane jellyfish drifting, their manes trailing
   for (let i = 0; i < [1, 2, 3][Qm]; i++) { const R = 0.45 + i * 0.12, T = 3.5 + i; const g = jellyGeo(R, T, [50, 80, 120][Qm], 7 + i);
-    const j = creature(g, { color: 0xd8703a, motion: 'pulse', half: T + R * 0.45, amp: 0.18, rate: 0.35, transparent: true, opacity: 0.72, emissive: 0x281008, depthWrite: false });
+    const j = creature(g, { color: 0xe0844a, motion: 'pulse', half: T + R * 0.6, amp: 0.18, rate: 0.35, transparent: true, opacity: 0.6, emissive: 0x281008, depthWrite: false });
     j.children[0].material.userData.u.uCtr.value.set(0, -T, 0); const c = V(-7 + i * 7, -5.5 - i * 0.8, -9 + i * 3); j.position.copy(c); P0.add(j); const ph = r() * 10;
     P0.ticks.push((dt) => { j.tick(dt); const tt = performance.now() / 1000 + ph; j.position.set(c.x + Math.sin(tt * 0.05) * 1.5, c.y + Math.sin(tt * 0.35) * 0.15, c.z + Math.cos(tt * 0.04) * 1.2); });
     P0.animal('lionsmane', j, R + 0.3, -0.3); }
