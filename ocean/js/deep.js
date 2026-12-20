@@ -205,7 +205,7 @@ export async function deep(ctx) {
   { const be = creature(P.fishGeo('slim', 0.15), { color: 0x6a5040, motion: 'swim', amp: 0.05, rate: 0.5, caus: 0 });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10), uwMat({ color: 0xd8f4ff, transparent: true, opacity: 0.3, depthWrite: false, emissive: 0x0a1418, caus: 0 })); dome.scale.set(1.5, 1, 0.9); dome.position.set(0.045, 0.017, 0); be.add(dome);
     for (const sd of [-1, 1]) { const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.016, 10), new THREE.MeshBasicMaterial({ color: 0x5aff8a })); eye.position.set(0.045, 0.02, sd * 0.006); be.add(eye); }
-    const bh = new THREE.Group(); bh.add(be); at(bh, 700.5, 0.15, 0, -1.9); // inside the porthole's view, beside the vampire squid const ph = r() * 9;
+    const bh = new THREE.Group(); bh.add(be); at(bh, 700.5, 0.15, 0, -1.9); /* inside the porthole's view, beside the vampire squid */ const ph = r() * 9;
     P0.ticks.push((dt) => { be.tick(dt); const t = U.uTime.value + ph; be.position.set(Math.sin(t * 0.08) * 0.2, Math.sin(t * 0.4) * 0.05, 0); be.rotation.y = Math.sin(t * 0.08) * 0.6 + 1.2; });
     P0.animal('barreleye', be, 0.12, 0.02); }
   { const L = 0.8; const pts = []; for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(V(-L * t, Math.sin(t * 5) * 0.03, Math.sin(t * 7 + 1) * 0.06)); }
