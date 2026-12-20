@@ -30,10 +30,10 @@ function crocGeo(L = 4.2) {
     [0.8, 0.055, 0.048, 0.002], [0.86, 0.056, 0.044, 0.004], [0.93, 0.032, 0.022, -0.004], [1, 0.018, 0.014, -0.008]].map(([s, w, h, y]) => [s, w * L, h * L, y * L]);
   const parts = [loftBody(st, L, 12, 34)];
   const uvAt = (g, u, v) => { const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[2 * i] = u; a[2 * i + 1] = v; } g.setAttribute('uv', new THREE.BufferAttribute(a, 2)); return g; };
-  for (let i = 0; i < 22; i++) { const s = 0.06 + i * 0.022; const hh = (0.03 + 0.03 * sstep(0, 0.5, s)) * L; for (const sd of [-1, 1]) { const c = new THREE.ConeGeometry(0.012 * L, 0.03 * L, 4); c.translate((s - 0.5) * L, hh + 0.008 * L, sd * (s < 0.3 ? 0.006 : 0.016) * L); parts.push(uvAt(c, s, 0.45)); } } // the tail's double crest of scutes
+  for (let i = 0; i < 22; i++) { const s = 0.06 + i * 0.022; const hh = (0.03 + 0.03 * sstep(0, 0.5, s)) * L; for (const sd of [-1, 1]) { const c = new THREE.ConeGeometry(0.006 * L, 0.014 * L, 4); c.translate((s - 0.5) * L, hh + 0.002 * L, sd * (s < 0.3 ? 0.005 : 0.014) * L); parts.push(uvAt(c, s, 0.45)); } } // the tail's double crest of scutes
   for (const sd of [-1, 1]) { const e = new THREE.SphereGeometry(0.014 * L, 8, 6); e.translate(0.37 * L, 0.05 * L, sd * 0.03 * L); parts.push(uvAt(e, 0.87, 0.4)); // eyes on top of the head
     const n = new THREE.SphereGeometry(0.008 * L, 6, 4); n.translate(0.495 * L, 0.012 * L, sd * 0.008 * L); parts.push(uvAt(n, 0.99, 0.45)); // nostrils at the tip
-    for (const [s, len] of [[0.74, 0.13], [0.5, 0.15]]) { const l = new THREE.CylinderGeometry(0.02 * L, 0.012 * L, len * L, 6); l.rotateZ(Math.PI / 2 + 0.25); l.rotateY(sd * 0.5); l.translate((s - 0.5 - len * 0.4) * L, -0.03 * L, sd * 0.075 * L); parts.push(uvAt(l, s, 0.2)); } } // legs folded back while swimming
+    for (const [s, len] of [[0.74, 0.13], [0.5, 0.15]]) { const l = new THREE.CapsuleGeometry(0.013 * L, len * L, 3, 8); l.scale(1, 1, 0.7); l.rotateZ(Math.PI / 2 - 0.12); l.rotateY(sd * 0.18); l.translate((s - 0.5 - len * 0.45) * L, -0.025 * L, sd * (s > 0.6 ? 0.07 : 0.078) * L); parts.push(uvAt(l, s, 0.2)); } } // legs folded back while swimming
   return merge(parts);
 }
 function crocTex() {
