@@ -16,10 +16,13 @@ export const SCAN = {
   sponge: { h: 0.45 }, squid: { len: 0.45, head: [-1, 0] }, starfish: { len: 0.22 }, turban: { len: 0.1 }, whale: { len: 15, head: [0, 1], clip: 1 },
 };
 let GL = null; const CACHE = {};
+// lighter copies (about a quarter of the triangles, made with gltfpack) for the Quest and phones
+const LIGHT = new Set(['parrotfish', 'puffer', 'octopus', 'sponge', 'starfish', 'crab', 'halibut', 'turban', 'squid', 'lanternfish', 'brittlestar', 'seaturtle', 'shark', 'dolphin', 'whale']);
+let QUALITY = 2; export const setQuality = (q) => { QUALITY = q; };
 export const BASE = new URL('../', import.meta.url).href;
 export function loadScan(name) {
   if (!CACHE[name]) { GL ||= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    CACHE[name] = GL.loadAsync(BASE + 'models/' + name + '.glb'); }
+    CACHE[name] = GL.loadAsync(BASE + 'models/' + name + (QUALITY < 2 && LIGHT.has(name) ? '_q' : '') + '.glb'); }
   return CACHE[name];
 }
 export const preload = (names) => Promise.all(names.map((n) => loadScan(n).catch((e) => { console.warn('scan', n, e); return null; })));

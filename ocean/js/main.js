@@ -7,6 +7,7 @@ import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, tempAt, zoneAt } from './conten
 import { XR } from './xr.js';
 import { PhoneVR, xrSafety } from './phone.js';
 import { Sound } from './audio.js';
+import { setQuality } from './models.js';
 
 const ua = navigator.userAgent;
 const QUEST = /OculusBrowser|Quest/i.test(ua);
@@ -14,6 +15,7 @@ const PHONE = !QUEST && (!!window.DuetNative || /Android|iPhone|iPad|iPod|Mobi/i
 const qArg = /[?&]q=(\d)/.exec(location.search);
 const Q = qArg ? +qArg[1] : PHONE ? 0 : QUEST ? (/Quest 3/i.test(ua) ? 2 : 1) : 2;
 const TEST = /[?&](test|shot)\b/.test(location.search);
+setQuality(Q);
 const $ = (s) => document.querySelector(s);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
