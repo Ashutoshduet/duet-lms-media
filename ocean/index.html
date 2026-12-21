@@ -61,6 +61,7 @@ body.side-on #side{transform:none}
 #card .fact{background:rgba(127,224,176,.08);border:1px solid rgba(127,224,176,.3);border-radius:10px;padding:10px 12px}#card .fact b{color:#7fe0b0}#card .fact p{margin:4px 0 0}
 #card .ph{margin:0 0 12px}#card .ph img{display:block;width:100%;max-height:230px;object-fit:cover;border-radius:10px;background:rgba(255,255,255,.05)}#card .ph figcaption{font-size:11px;line-height:1.35;color:#9fb8c8;margin-top:4px}#card .ph a{color:#9fdcff}
 #finds[hidden]{display:none!important}
+#card .tax{display:flex;flex-wrap:wrap;gap:3px 5px;margin:-4px 0 10px}#card .tax span{background:rgba(255,255,255,.07);border-radius:6px;padding:1px 6px;font-size:11.5px}#card .tax em{font-style:normal;color:var(--acc);margin-right:3px}#card .tax[hidden]{display:none}
 #card .x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.1);font-size:18px}
 #card .go{margin-top:12px;height:40px;padding:0 16px;border-radius:10px;border:0;background:var(--acc2);color:#fff;font-weight:700}
 #card .acts{display:flex;gap:8px;flex-wrap:wrap}#card .acts button[hidden]{display:none}
@@ -92,6 +93,13 @@ body.deep #hud{display:block}body.deep #finds{bottom:8px;max-height:88px;overflo
 #all{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:960px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#all.on{display:block}
 #all h2{margin:4px 0 6px;font-size:19px}#all .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
 #all .big{margin:0 0 6px;color:var(--dim);font-size:13.5px}#all .big b{font-size:26px;color:#fff;margin-right:6px}
+#all .srch input{width:100%;box-sizing:border-box;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;font-size:15px;padding:0 14px}
+#all .sinfo{margin:6px 0 4px;font-size:12.5px;color:var(--dim)}#all .body[hidden]{display:none}
+#sres{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}#sres .sr{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:13px}
+#sres .sr.card{border-color:rgba(127,224,176,.55)}#sres .t{font-size:15px;font-weight:700}#sres .sc{color:#9fdcff;margin:1px 0 5px}#sres .sc small{color:var(--dim);font-style:normal}
+#sres .rks{display:flex;flex-wrap:wrap;gap:3px 5px;margin:2px 0 4px}#sres .rks span{background:rgba(255,255,255,.07);border-radius:6px;padding:1px 6px;font-size:11.5px}#sres .rks em{font-style:normal;color:var(--acc);margin-right:3px}
+#sres .al{font-size:12px;color:#c8d8e6;margin:2px 0}#sres .hb{font-size:11px;color:#f0c890}#sres .ac{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}
+#sres .ac button,#sres .ac a{height:30px;border-radius:8px;border:0;background:rgba(255,255,255,.12);color:inherit;font-size:13px;padding:0 9px;display:inline-flex;align-items:center;text-decoration:none}#sres .ac .c{background:rgba(127,224,176,.2)}
 #all .grp{margin:14px 0 6px;font-weight:700;font-size:15px}#all .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
 #all .it{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:4px 6px}
 #all .it .n{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font-size:13.5px;padding:6px 2px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -144,10 +152,10 @@ body.pxr-cam #card{top:auto;bottom:70px}
 </div>
 <div id="scrim" onclick="document.body.classList.remove('side-on')"></div>
 <nav id="side" class="glass" aria-label="Dive sites"><h3 id="sideT"></h3><div class="list"></div><button id="sideChart" class="chartBtn"></button><button id="sideAll" class="chartBtn"></button><a id="credits" href="credits.html"></a></nav>
-<div id="all" class="glass" role="dialog" aria-modal="true" aria-labelledby="allT"><button class="x" aria-label="Close">✕</button><h2 id="allT"></h2><p class="big"></p><div class="body"></div></div>
+<div id="all" class="glass" role="dialog" aria-modal="true" aria-labelledby="allT"><button class="x" aria-label="Close">✕</button><h2 id="allT"></h2><p class="big"></p><div class="srch"><input id="sq" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"><p class="sinfo" id="sinfo" role="status"></p><div id="sres" role="list"></div></div><div class="body"></div></div>
 <div id="chart" class="glass" role="dialog" aria-modal="true" aria-labelledby="chartT"><button class="x" aria-label="Close">✕</button><h2 id="numT"></h2><div class="nums"></div><h2 id="chartT"></h2><table><thead><tr><th id="cD"></th><th id="cP"></th><th id="cL"></th><th></th></tr></thead><tbody></tbody></table></div>
 <div id="finds" class="glass"></div>
-<aside id="card" class="glass" aria-live="polite" inert><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><figure class="ph" hidden><img alt="" decoding="async"><figcaption></figcaption></figure><dl></dl><div class="fact"><b></b><p></p></div><div class="acts"><button class="look" hidden></button><button class="go"></button></div></aside>
+<aside id="card" class="glass" aria-live="polite" inert><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><div class="tax"></div><figure class="ph" hidden><img alt="" decoding="async"><figcaption></figcaption></figure><dl></dl><div class="fact"><b></b><p></p></div><div class="acts"><button class="look" hidden></button><button class="go"></button></div></aside>
 <div id="look" class="glass" role="region" hidden inert><div class="t"><b class="nm"></b><small class="sz"></small><small class="hint"></small></div><div class="b"><button class="l">⟲</button><button class="r">⟳</button><button class="out">－</button><button class="in">＋</button><button class="info"></button><button class="x">✕</button></div></div>
 <div id="hud" class="glass"><div id="dDepth">0 m</div><div id="dZone"></div><div class="row" id="dLight"></div><div class="row" id="dPress"></div><div class="row" id="dTemp"></div><div class="row" id="dCol"><span class="lab"></span><i aria-hidden="true" style="--c:#e8402a"></i><i aria-hidden="true" style="--c:#f08a2a"></i><i aria-hidden="true" style="--c:#f0d02a"></i><i aria-hidden="true" style="--c:#3ac06a"></i><i aria-hidden="true" style="--c:#2a7ae8"></i><span class="sr"></span></div><div id="dStop"></div><div id="dText"></div><div class="bt"><button id="dUp"></button><button id="dDown"></button><button id="dLamp"></button></div><button id="dChart" class="chartBtn"></button></div>
 <div id="gaugeBox"><div id="gauge"><i></i></div><div id="stops"></div></div>
