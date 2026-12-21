@@ -35,6 +35,8 @@ export class Sound {
     // the submersible's motors (only in the deep)
     this.hum = c.createOscillator(); this.hum.type = 'sawtooth'; this.hum.frequency.value = 48; const hl = c.createBiquadFilter(); hl.type = 'lowpass'; hl.frequency.value = 140; this.humG = c.createGain(); this.humG.gain.value = 0;
     this.hum.connect(hl).connect(this.humG).connect(this.master); this.hum.start();
+    // white noise for the diver's breathing through the regulator
+    this.wn = c.createBuffer(1, c.sampleRate * 3, c.sampleRate); { const w = this.wn.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1; }
     this.mode(this.place);
   }
   toggle() { this.on = !this.on; try { localStorage.setItem('duet.ocean.sound', this.on ? '1' : '0'); } catch (e) {} if (!this.on && this.ctx) { this.ctx.suspend(); } else if (this.on) { if (this.ctx) this.ctx.resume(); else this.unlock(); } }
@@ -67,11 +69,26 @@ export class Sound {
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.05);
   }
   click() { this.blip(1800, 900, 0.06, 0.08, 'triangle'); }
+  // the diver breathing: in through the regulator (a rising hiss), out as a rumble of bubbles
+  breathIn() {
+    const c = this.ctx; if (!c || !this.on || !this.wn) return; const t = c.currentTime, s = c.createBufferSource(), bp = c.createBiquadFilter(), hp = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.wn; bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(800, t); bp.frequency.linearRampToValueAtTime(1500, t + 1.5); hp.type = 'highpass'; hp.frequency.value = 500;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.35); g.gain.setValueAtTime(0.11, t + 1.2); g.gain.linearRampToValueAtTime(0, t + 1.7);
+    s.connect(bp).connect(hp).connect(g).connect(this.master); s.start(t, Math.random() * 1.2, 1.8);
+  }
+  breathOut() {
+    const c = this.ctx; if (!c || !this.on || !this.wn) return; const t = c.currentTime, s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), o = c.createOscillator(), og = c.createGain();
+    s.buffer = this.wn; lp.type = 'lowpass'; lp.frequency.setValueAtTime(650, t); lp.frequency.linearRampToValueAtTime(380, t + 2);
+    o.type = 'square'; o.frequency.setValueAtTime(19, t); o.frequency.linearRampToValueAtTime(13, t + 2); og.gain.value = 0.5; am.gain.value = 0.5; o.connect(og).connect(am.gain); // the gurgle of the bubbles
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.25); g.gain.setValueAtTime(0.16, t + 1.4); g.gain.linearRampToValueAtTime(0, t + 2.1);
+    s.connect(lp).connect(am).connect(g).connect(this.master); s.start(t, Math.random() * 0.8, 2.2); o.start(t); o.stop(t + 2.3);
+    for (let i = 0; i < 6; i++) setTimeout(() => { const f = 350 + Math.random() * 700; this.blip(f, f * 1.7, 0.05, 0.03); }, 200 + Math.random() * 1600);
+  }
   ping() { // sonar: a clean tone and its echo
     const c = this.ctx; if (!c || !this.on) return; this.blip(1250, 1180, 1.6, 0.07); setTimeout(() => this.blip(1250, 1180, 1.2, 0.025), 900);
   }
   update(dt, place) {
-    if (!this.ctx || !this.on) return; this.t += dt; const deep = place && place.deep;
+    if (!this.ctx || !this.on) return; this.t += dt; const diver = place && place.mode === 'dive', deep = place && place.deep && !diver; // a diver hears no motors or sonar
     this.humG.gain.setTargetAtTime(deep ? (place.moving ? 0.07 : 0.025) : 0, this.ctx.currentTime, 0.3);
     if (this.t > this.nextBub && !deep && this.place !== 'ar') { this.nextBub = this.t + 0.4 + Math.random() * 2.5; const f = 500 + Math.random() * 900; this.blip(f, f * 1.8, 0.05 + Math.random() * 0.05, 0.03); }
     const C = CALLS[this.place];

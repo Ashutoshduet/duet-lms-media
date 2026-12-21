@@ -79,6 +79,7 @@ class App {
     $('#card .go').onclick = () => { this.look.close(); this.goTo(this.cardId); };
     $('#card .look').onclick = () => this.lookAt(this.cardId, this.cardRec);
     $('#bSea').onclick = () => this.seaUpDown();
+    $('#bJump').onclick = () => this.jumpIn(); $('#dMode').onclick = () => { const p = this.place; if (p && p.setMode) this.setDiveMode(p.mode === 'dive' ? 'sub' : 'dive'); };
     $('#bGal').onclick = () => this.openGal(); $('#gal').onclick = (e) => { if (e.target.closest('.x')) this.closeGal(); };
     { const sq = $('#sq'); let t = 0; sq.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => this.renderSearch(sq.value), 160); });
       sq.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (sq.value) { sq.value = ''; this.renderSearch(''); } else this.closeAll(); } }); }
@@ -116,7 +117,7 @@ class App {
     if (pl) {
       $('#pname').textContent = pl.icon + ' ' + this.L(pl.name); $('#whereT').textContent = this.L(UI.where);
       const cur = this.site[pl.id] || pl.sites[0].id; $('#site').innerHTML = pl.sites.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${this.L(s.name)}</option>`).join('');
-      this.drawFinds(); this.drawSea(); this.drawGalBtn(); if ($('#gal').classList.contains('on')) this.drawGal(); if (this.xr.gal && this.xr.gal.mesh.visible) this.xr.drawGal();
+      this.drawFinds(); this.drawSea(); this.drawGalBtn(); this.drawJumpBtn(); if ($('#gal').classList.contains('on')) this.drawGal(); if (this.xr.gal && this.xr.gal.mesh.visible) this.xr.drawGal();
       if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.stopName(s)}</button>`).join(''); this.drawDeep(true); }
     }
   }
@@ -149,7 +150,7 @@ class App {
     if (id !== 'ar') { this.lastPlace = id; history.replaceState(null, '', '#' + id); }
     setWater(this.place.waterNow || WATERS[this.place.water] || WATERS.reef); U.uSurf.value = this.place.surf ?? 0; U.uLamp.value = 0; this.setBio(0);
     const s = this.place.start; this.pos.copy(s.p); this.yaw = s.yaw; this.pitch = s.pitch; this.vel.set(0, 0, 0);
-    const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow);
+    const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow); document.body.classList.toggle('dive', !!(deepNow && this.place.mode === 'dive'));
     this.rays.visible = !deepNow && id !== 'ar' && !this.place.noRays; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on)) && !this.place.photo && !this.place.air;
     this.sound.mode(id);
     if (this.xr.on) this.xrPlace();
@@ -247,6 +248,9 @@ class App {
     $('#chart tbody').innerHTML = rows.join('');
   }
   // every kind of living thing in the app, by group, with the dive sites where each one can be met
+  // from the boat, straight into the sea as a diver
+  drawJumpBtn() { const b = $('#bJump'); b.hidden = this.placeId !== 'surface' || this.phone.on; icon(b, '🤿', this.L(UI.jumpIn)); b.title = this.L(UI.jumpTip); b.setAttribute('aria-label', b.title); }
+  async jumpIn() { await this.goPlace('deep'); const p = this.place; if (this.placeId !== 'deep' || !p || !p.setMode) return; p.depth = p.target = 1.5; p.stop = 0; this.setDiveMode('dive'); }
   // real photos of real sunken places, from the Sunken City (sunken.js)
   drawGalBtn() { const b = $('#bGal'); b.hidden = this.placeId !== 'city' || this.phone.on; icon(b, '📷', this.L(UI.galBtn)); b.title = this.L(UI.galT); }
   openGal() { if ($('#all').classList.contains('on')) this.closeAll(); if ($('#chart').classList.contains('on')) this.closeChart(); this._galFrom = document.activeElement; this.drawGal(); $('#gal').classList.add('on'); $('#gal .x').focus(); }
@@ -317,7 +321,16 @@ class App {
   }
 
   // ------------------------------------------------------------------ the deep dive
-  deepGo(dir) { const p = this.place; if (!p || !p.deep) return; p.goStop(p.stop + dir); this.sound.click(); this.drawDeep(true); }
+  deepGo(dir) { const p = this.place; if (!p || !p.deep) return; if (p.mode === 'dive' && STOPS[Math.max(0, Math.min(STOPS.length - 1, p.stop + dir))].d > p.LIMIT) { this.toast(UI.diveLimit, 9000); return; } p.goStop(p.stop + dir); this.sound.click(); this.drawDeep(true); }
+  // you are the diver: breathe (in, out with bubbles past the mask), and hear what each depth holds as you pass it
+  diverTick(dt) {
+    const p = this.place; this._br = (this._br || 0) + dt; const cyc = 5.2;
+    if (this._br >= cyc) this._br -= cyc; const b = this._br, was = this._brWas || 0; this._brWas = b;
+    if (was > b || (was < 0.05 && b >= 0.05 && !this._brIn)) { this._brIn = true; this.sound.breathIn(); }
+    if (was < 2.3 && b >= 2.3) { this._brIn = false; this.sound.breathOut(); p.exhale(this.camera); setTimeout(() => { if (this.place === p && p.mode === 'dive') p.exhale(this.camera); }, 650); }
+    let i = 0; for (let j = 0; j < STOPS.length; j++) if (STOPS[j].d <= p.depth + 0.5) i = j; // the deepest point passed so far
+    if (i !== p.stop) { const down = i > p.stop; p.stop = i; if (down) this.toast(this.L(STOPS[i].name) + ' — ' + this.L(STOPS[i].text), 11000); this.drawDeep(true); }
+  }
   toggleLamp() { const p = this.place; if (!p || !p.deep) return; p.lampOn = !p.lampOn; this.drawDeep(true); }
   drawDeep(force) {
     const p = this.place; if (!p || !p.deep) { if (this.xr.on) this.xr.drawHud(null); return; } const now = performance.now(); if (!force && now - (this._dd || 0) < 120) return; this._dd = now;
@@ -329,6 +342,8 @@ class App {
     { const cut = [10, 40, 100, 150, 1000]; $('#dCol .lab').textContent = '🎨 ' + this.L(UI.colours) + ': '; $('#dCol').querySelectorAll('i').forEach((el, i) => el.classList.toggle('gone', d > cut[i])); const left = UI.colNames.filter((c, i) => d <= cut[i]).map((c) => this.L(c)); $('#dCol .sr').textContent = left.length ? left.join(', ') : this.L(UI.noSun); } // which colours of sunlight still reach this depth
     const st = STOPS[p.stop]; $('#dStop').textContent = this.L(st.name); $('#dText').textContent = this.L(st.text);
     $('#dLamp').classList.toggle('on', p.lampOn);
+    { const dv = p.mode === 'dive', m = $('#dMode'); m.hidden = !p.setMode || (!dv && d > p.LIMIT + 0.5); icon(m, dv ? '🚢' : '🤿', this.L(dv ? UI.toSub : UI.swimOut));
+      const t = Math.floor(p.diveTime || 0); $('#dTime').textContent = dv ? `⏱ ${this.L(UI.diveTime)}: ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : ''; }
     for (const b of document.querySelectorAll('#stops button')) { const on = +b.dataset.s === p.stop; if (on && !b.classList.contains('on')) { const box = $('#stops'); if (box && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, b.offsetTop - (box.clientHeight - b.offsetHeight) / 2); } b.classList.toggle('on', on); } // keep the current stop in view when the list scrolls
     $('#gauge i').style.top = Math.min(100, (Math.log10(1 + d) / Math.log10(11000)) * 100) + '%';
     if (this.xr.on) this.xr.drawHud(p);
@@ -372,23 +387,40 @@ class App {
     if (P0.keepIn) P0.keepIn(p); p.y = Math.min(b.top, Math.max(b.bottom, p.y)); const f = (P0.solid || P0.floor)(p.x, p.z) + 0.6; if (p.y < f) p.y = f; return p;
   }
   move(dt) {
-    if (!this.place || this.place.deep || this.look.on) { this.vel.set(0, 0, 0); return; }
+    const diving = this.place && this.place.mode === 'dive';
+    if (!this.place || (this.place.deep && !diving) || this.look.on) { this.vel.set(0, 0, 0); return; }
     const k = this.keys; const f = this.forward(), rgt = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     let fw = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + this.joy.y, st = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.joy.x, up = (k.KeyE || k.Space ? 1 : 0) - (k.KeyQ || k.ShiftLeft ? 1 : 0) + this.joy.up;
     const sp = 1.8 * (k.ShiftRight ? 2 : 1); const want = V().addScaledVector(f, fw * sp).addScaledVector(rgt, st * sp); want.y += up * sp * 0.8;
     if (fw || st || up) this.glide = null;
-    this.vel.lerp(want, Math.min(1, dt * 2.5)); this.pos.addScaledVector(this.vel, dt);
+    this.vel.lerp(want, Math.min(1, dt * 2.5));
+    if (diving) { this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.diveBy(this.vel.y * dt, Math.abs(this.vel.y) > 0.05); this.clamp(this.pos); return; } // up and down are the depth
+    this.pos.addScaledVector(this.vel, dt);
     if (this.glide) { const g = this.glide; g.t = Math.min(1, g.t + dt / 2.2); const e = g.t * g.t * (3 - 2 * g.t); this.pos.lerpVectors(g.from, g.to, e); const c = this.centre(g.look, V()).sub(this.pos);
       const ty = Math.atan2(-c.x, -c.z), tp = Math.atan2(c.y, Math.hypot(c.x, c.z)); let dy = ty - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 3); this.pitch += (tp - this.pitch) * Math.min(1, dt * 3); if (g.t >= 1 && Math.abs(dy) < 0.01) this.glide = null; }
     this.clamp(this.pos);
   }
   // headset: left stick swims where you look; right stick turns / rises
   vrMove(x, y, dt) {
-    if (!this.place || this.place.deep || this.xr.mode === 'ar' || (Math.abs(x) < 0.15 && Math.abs(y) < 0.15)) return;
+    const diving = this.place && this.place.mode === 'dive';
+    if (!this.place || (this.place.deep && !diving) || this.xr.mode === 'ar' || (Math.abs(x) < 0.15 && Math.abs(y) < 0.15)) return;
     const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); const f = V(0, 0, -1).applyQuaternion(q), r = V(1, 0, 0).applyQuaternion(q); r.y = 0;
-    const d = V().addScaledVector(f, y).addScaledVector(r, x).multiplyScalar(1.4 * dt); this.shiftPlayer(d);
+    const d = V().addScaledVector(f, y).addScaledVector(r, x).multiplyScalar(1.4 * dt);
+    if (diving) { this.diveBy(d.y, true); d.y = 0; } this.shiftPlayer(d);
   }
-  vrRise(v, dt) { if (!this.place || this.place.deep || this.xr.mode === 'ar') return; this.shiftPlayer(V(0, v * 1.0 * dt, 0)); }
+  vrRise(v, dt) { if (!this.place || this.xr.mode === 'ar') return; if (this.place.mode === 'dive') { this.diveBy(v * dt, Math.abs(v) > 0.15); return; } if (this.place.deep) return; this.shiftPlayer(V(0, v * 1.0 * dt, 0)); }
+  // the diver going up (dy > 0) or down: deeper is faster, as you would sink once past the first metres; never deeper
+  // than any person has dived in a suit (P0.LIMIT): there the submarine takes over
+  diveBy(dy, active) {
+    const p = this.place; if (!p || p.mode !== 'dive' || !active) return; const k = 1 + p.depth / 70;
+    let d = p.depth - dy * k; if (d > p.LIMIT) { d = p.LIMIT; if (!this._limitT || performance.now() - this._limitT > 8000) { this._limitT = performance.now(); this.toast(UI.diveLimit, 9000); } }
+    p.depth = p.target = Math.max(0.6, d);
+  }
+  setDiveMode(m) { // the diver and the submarine: the same dive, two ways of going down
+    const p = this.place; if (!p || !p.setMode) return; if (!p.setMode(m)) { this.toast(UI.diveLimit, 9000); return; }
+    document.body.classList.toggle('dive', m === 'dive'); this.pos.set(0, 0, 0); this.vel.set(0, 0, 0); this.pitch = m === 'dive' ? -0.05 : -0.18;
+    if (this.xr.on) this.xrPlace(); this.sound.click(); this.drawDeep(true); if (m === 'dive') this.toast(UI.diveHint, 7000);
+  }
   shiftPlayer(d) { const eye = V(); this.camera.getWorldPosition(eye); const want = eye.clone().add(d); this.clamp(want); this.player.position.add(want.sub(eye)); }
   snapTurn(a) { const eye = V(); this.camera.getWorldPosition(eye); this.player.position.sub(eye).applyAxisAngle(V(0, 1, 0), a).add(eye); this.player.rotation.y += a; this.sound.click(); }
 
@@ -410,7 +442,7 @@ class App {
     // put the player's feet so the eyes are where the screen camera was (the headset adds your real height)
     this.player.rotation.set(0, this.yaw, 0);
     if (this.xr.mode === 'ar') { this.player.position.set(0, 0, 0); this.player.rotation.set(0, 0, 0); }
-    else if (this.place && this.place.deep) this.player.position.set(0, -1.2, 0.2);
+    else if (this.place && this.place.deep) this.player.position.set(0, this.place.mode === 'dive' ? -1.6 : -1.2, 0.2);
     else this.player.position.copy(this.pos).add(V(0, -1.6, 0));
     this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0);
     this.drawDeep(true); this.xr.drawWrist(); if (this.xr.on) this.xr.placePanels();
@@ -437,7 +469,7 @@ class App {
     if (this.phone.on) this.phone.update(dt);
     this.xr.update(dt); this.look.update(dt);
     const cam = V(); this.camera.getWorldPosition(cam); const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); U.uCamFwd.value.set(0, 0, -1).applyQuaternion(q);
-    if (this.place) { this.place.update(dt, cam); if (this.place.deep) this.drawDeep(false); }
+    if (this.place) { this.place.update(dt, cam); if (this.place.deep) this.drawDeep(false); if (this.place.mode === 'dive') this.diverTick(dt); }
     if (this.rays.visible) this.rays.update(cam, dt);
     this.sound.update(dt, this.place);
     const calm = !TEST && performance.now() - this.lastUI > 4500 && !this.cardId && !document.body.classList.contains('side-on') && !(this.place && this.place.deep);

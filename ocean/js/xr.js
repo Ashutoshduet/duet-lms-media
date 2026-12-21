@@ -145,12 +145,13 @@ export class XR {
   }
   drawHud(dv) {
     const h = this.hud, app = this.app; if (!dv) { h.mesh.visible = false; return; } if (!h.mesh.visible) { h.mesh.visible = true; this.placePanels('hud'); }
-    const key = [Math.round(dv.depth), dv.stop, dv.lampOn, app.lang, h.hover].join('|'); if (key === this._hudKey) return; this._hudKey = key; h.clear('rgba(6,10,16,0.9)');
+    const key = [Math.round(dv.depth), dv.stop, dv.lampOn, dv.mode, app.lang, h.hover].join('|'); if (key === this._hudKey) return; this._hudKey = key; h.clear('rgba(6,10,16,0.9)');
     const d = dv.depth; const z = zoneAt(d);
     h.text(Math.round(d).toLocaleString('en-IN') + ' m', 40, 26, 84, '#ffffff', 700); h.text(this.L(ZONES[z]), 40, 130, 34, '#9fdcff', 600, 580);
     const light = 100 * Math.exp(-0.035 * d); h.text(`☀ ${light < 1e-3 ? this.L(UI.noSun) : light.toFixed(light < 1 ? 3 : 0) + '%'}`, 40, 190, 32, '#e8f0f8', 500, 580); h.text(`⬇ ${Math.round(1 + d / 10).toLocaleString('en-IN')} ${this.L(UI.atm)}`, 40, 240, 32, '#e8f0f8', 500, 580); h.text(`🌡 ${tempAt(d).toFixed(1)} °C`, 40, 290, 32, '#e8f0f8', 500, 580);
     h.button('up', '▲ ' + this.L(UI.up), 640, 24, 300, 100, { cb: () => app.deepGo(-1) }); h.button('down', '▼ ' + this.L(UI.down), 960, 24, 310, 100, { active: true, cb: () => app.deepGo(1) });
     h.button('lamp', '💡 ' + this.L(UI.lamp), 640, 140, 300, 90, { active: dv.lampOn, cb: () => app.toggleLamp() });
+    if (dv.setMode && (dv.mode === 'dive' || dv.depth <= dv.LIMIT + 0.5)) h.button('mode', (dv.mode === 'dive' ? '🚢 ' + this.L(UI.toSub) : '🤿 ' + this.L(UI.swimOut)), 640, 250, 630, 90, { size: 32, cb: () => app.setDiveMode(dv.mode === 'dive' ? 'sub' : 'dive') });
     const st = STOPS[dv.stop]; h.text(this.L(st.name), 960, 158, 30, '#f0a34a', 700, 320); h.done();
   }
   // ------------------------------------------------------------------ pointing and pressing
@@ -171,7 +172,8 @@ export class XR {
   }
   setRay(st) { st.c.updateMatrixWorld(); this.tmpM.identity().extractRotation(st.c.matrixWorld); this.ray.ray.origin.setFromMatrixPosition(st.c.matrixWorld); this.ray.ray.direction.set(0, 0, -1).applyMatrix4(this.tmpM); }
   update(dt) {
-    if (!this.on) return; const app = this.app;
+    if (!this.on) { if (this.mask && this.mask.parent) this.diverMask(false); return; } const app = this.app;
+    this.diverMask(!!(app.place && app.place.mode === 'dive' && this.mode !== 'ar'));
     if (this._again && this._again.size) { app.player.updateMatrixWorld(true); for (const [w, n] of [...this._again]) { this._placeNow(w === '*' ? undefined : w); if (n <= 1) this._again.delete(w); else this._again.set(w, n - 1); } }
     const hov = new Map();
     for (const st of this.ctrls) {
@@ -189,6 +191,13 @@ export class XR {
       }
     }
     for (const p of this.panels) { const id = hov.has(p) ? hov.get(p) : null; if (p.hover !== id) { p.hover = id; this.redraw(p); } }
+  }
+  diverMask(on) {
+    if (on && !this.mask) { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); const g = x.createRadialGradient(256, 250, 150, 256, 250, 300);
+      g.addColorStop(0, 'rgba(2,6,9,0)'); g.addColorStop(0.62, 'rgba(2,6,9,0)'); g.addColorStop(0.85, 'rgba(2,6,9,0.55)'); g.addColorStop(1, 'rgba(2,5,7,0.95)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.mask = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.34), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      this.mask.position.set(0, -0.005, -0.1); this.mask.renderOrder = 999; this.mask.frustumCulled = false; }
+    if (!this.mask) return; if (on && this.mask.parent !== this.app.camera) this.app.camera.add(this.mask); if (!on && this.mask.parent) this.mask.parent.remove(this.mask);
   }
   redraw(p) { if (p === this.menu) this.drawMenu(); else if (p === this.wrist) this.drawWrist(); else if (p === this.hud) this.drawHud(this.app.place && this.app.place.deep ? this.app.place : null); else if (p === this.card && this.cardId && p.mesh.visible) this.showCard(this.cardId, false); else if (p === this.gal && p.mesh.visible) this.drawGal(); }
   // real photos of real sunken places (sunken.js), one at a time on a big panel, from the menu in the Sunken City
