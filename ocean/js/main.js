@@ -94,7 +94,7 @@ class App {
   drawUI() {
     for (const b of document.querySelectorAll('#lang button')) { b.classList.toggle('on', b.dataset.l === this.lang); b.setAttribute('aria-pressed', b.dataset.l === this.lang ? 'true' : 'false'); }
     $('#title').textContent = this.L(UI.title); $('#tag').textContent = this.L(UI.tag);
-    $('#sideT').textContent = this.L(UI.places); $('#menuBtn').setAttribute('aria-label', this.L(UI.places)); $('#snd').setAttribute('aria-label', this.L(UI.sound)); $('#help').setAttribute('aria-label', this.L(UI.help)); for (const x of document.querySelectorAll('.x')) x.setAttribute('aria-label', this.L(UI.close));
+    $('#sideT').textContent = this.L(UI.places); $('#side').setAttribute('aria-label', this.L(UI.places)); $('#menuBtn').setAttribute('aria-label', this.L(UI.places)); $('#snd').setAttribute('aria-label', this.L(UI.sound)); $('#help').setAttribute('aria-label', this.L(UI.help)); for (const x of document.querySelectorAll('.x')) x.setAttribute('aria-label', this.L(UI.close));
     $('#side .list').innerHTML = PLACES.map((p) => `<button data-p="${p.id}" class="pl${p.id === this.placeId ? ' on' : ''}"><span class="ic">${p.icon}</span><span class="tx"><b>${this.L(p.name)}</b><small>${this.L(p.blurb)}</small></span><span class="lk">${p.free ? this.L(UI.free) : this.licensed() ? '' : '🔒'}</span></button>`).join('');
     $('#bVR').textContent = '🥽 ' + this.L(UI.vr); $('#bAR').textContent = '🏠 ' + this.L(UI.ar); $('#bBox').textContent = '📦 ' + this.L(UI.box); $('#bCam').textContent = '📷 ' + this.L(UI.cam);
     $('#snd').textContent = this.sound.on ? '🔊' : '🔇'; $('#snd').title = this.L(UI.sound); $('#help').title = this.L(UI.help);
@@ -262,6 +262,13 @@ class App {
     });
     c.addEventListener('pointerup', (e) => { if (!down || down.id !== e.pointerId) return; if (moved < 8) { const h = this.pickAt(e.clientX, e.clientY); if (h) this.showCard(h.id); } down = null; });
     c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.place && this.place.deep) return; const f = this.forward(); this.pos.addScaledVector(f, -Math.sign(e.deltaY) * 0.6); this.clamp(this.pos); }, { passive: false });
+    // while "All sea life" or the depth chart is open, Tab and Shift+Tab stay inside it
+    addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return; const box = ['#all', '#chart'].map((s) => $(s)).find((b) => b && b.classList.contains('on')); if (!box) return;
+      const f = [...box.querySelectorAll('button,a[href],[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null); if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : (i < 0 || i === f.length - 1)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
+    });
     addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.keys[e.code] = true; this.sound.unlock(); if (e.code === 'Escape') { if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     // the round pad on touch screens
