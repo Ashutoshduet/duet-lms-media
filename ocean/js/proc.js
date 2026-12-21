@@ -191,6 +191,10 @@ export function sharkGeo(L = 1.8, o = {}) {
   if (o.hammer) { const hm = new THREE.BoxGeometry(L * 0.06, H * 0.35, L * 0.3, 1, 1, 2); hm.translate(L * 0.47, H * 0.08, 0); setUV(hm, 0.97, FV0 * 0.45); parts.push(hm.toNonIndexed()); }
   const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
 }
+// schooling bannerfish: a deep butterflyfish body with a long white streamer trailing from the back fin
+export function bannerGeo(L = 0.18, o = {}) { return fishGeo('deep', L, { ...o, extra: (L, H) => [finGeo([[0.1 * L, H * 1.05], [-0.05 * L, H * 3.4], [-0.32 * L, H * 3.9], [-0.1 * L, H * 2.6], [-0.08 * L, H * 1.0]])] }); }
+// flyingfish: a slim body with huge side fins spread like wings
+export function flyingGeo(L = 0.28, o = {}) { return fishGeo('slim', L, { ...o, cheap: true, extra: (L, H, Wd) => [1, -1].map((sd) => finGeo([[0.18 * L, 0], [0.05 * L, H * 0.3], [-0.25 * L, H * 4.2], [-0.32 * L, H * 3.4], [-0.02 * L, -H * 0.1]], 0, new THREE.Matrix4().makeRotationX(sd * Math.PI / 2 * 0.92).premultiply(new THREE.Matrix4().makeTranslation(0, H * 0.25, sd * Wd)))) }); }
 // ----------------------------------------------------------------------------- new fish of the open sea (Dec 2026)
 // Indo-Pacific sailfish: a slim body, a long spear of a bill and the huge blue sail of a back fin (raised when it hunts)
 export function sailfishGeo(L = 2.4, o = {}) {
@@ -285,9 +289,24 @@ export function fishTex(species) {
       pomfret: () => { grad([[0, '#f2f4f6'], [0.3, '#dde2e6'], [0.5, '#b6bec6'], [0.7, '#dde2e6'], [1, '#f2f4f6']]);
         for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(60,70,80,${0.15 + r() * 0.3})`; x.fillRect(r() * W, r() * BH, 1.5, 1.5); } },
       // bumphead parrotfish: dark green-grey, the big forehead and beak paler
-      bumphead: () => { grad([[0, '#6a8070'], [0.5, '#38483e'], [1, '#6a8070']]); const hg = x.createLinearGradient(W * 0.78, 0, W, 0); hg.addColorStop(0, 'rgba(180,210,180,0)'); hg.addColorStop(1, 'rgba(190,220,190,0.85)'); x.fillStyle = hg; x.fillRect(W * 0.78, 0, W * 0.22, BH);
+      bumphead: () => { grad([[0, '#8aa090'], [0.5, '#4e6256'], [1, '#8aa090']]); const hg = x.createLinearGradient(W * 0.78, 0, W, 0); hg.addColorStop(0, 'rgba(180,210,180,0)'); hg.addColorStop(1, 'rgba(190,220,190,0.85)'); x.fillStyle = hg; x.fillRect(W * 0.78, 0, W * 0.22, BH);
         for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(20,30,24,${r() * 0.25})`; x.fillRect(r() * W, r() * BH, 3, 2); } },
       // live sharksucker (remora): a dark stripe from snout to tail, edged white
+      // Indo-Pacific sergeant: pale yellow-green back, silver-white sides, five black bars
+      sergeant: () => { grad([[0, '#f2f4ee'], [0.3, '#e6eee0'], [0.42, '#d8e08a'], [0.5, '#c8d070'], [0.58, '#d8e08a'], [0.7, '#e6eee0'], [1, '#f2f4ee']]); x.fillStyle = 'rgba(20,22,24,0.85)'; for (let i = 0; i < 5; i++) x.fillRect(W * (0.18 + i * 0.14), 0, W * 0.05, BH); },
+      // schooling bannerfish: white with two broad black bands, yellow back and tail
+      bannerfish: () => { x.fillStyle = '#f4f4ee'; x.fillRect(0, 0, W, BH); x.fillStyle = '#141414'; x.fillRect(W * 0.66, 0, W * 0.12, BH); x.fillRect(W * 0.32, 0, W * 0.16, BH); x.fillStyle = '#f2d22a'; x.fillRect(0, 0, W * 0.2, BH); x.fillRect(0, BH * 0.4, W * 0.3, BH * 0.2); },
+      // humphead wrasse: green-blue with dark wavy lines on the head
+      napoleon: () => { grad([[0, '#5a8a7a'], [0.5, '#2e6a64'], [1, '#5a8a7a']]); x.strokeStyle = 'rgba(10,40,40,0.55)'; x.lineWidth = 2; for (let i = 0; i < 26; i++) { x.beginPath(); x.moveTo(W * (0.15 + i * 0.03), 0); x.lineTo(W * (0.13 + i * 0.03), BH); x.stroke(); }
+        x.strokeStyle = 'rgba(240,200,90,0.6)'; x.lineWidth = 1.5; for (let i = 0; i < 10; i++) { x.beginPath(); x.moveTo(W * 0.82, BH * (0.1 + i * 0.08)); x.bezierCurveTo(W * 0.86, BH * (0.05 + i * 0.08), W * 0.9, BH * (0.15 + i * 0.08), W * 0.97, BH * (0.1 + i * 0.08)); x.stroke(); } },
+      // yellowfin goatfish: white with a yellow stripe along the side
+      goatfish: () => { grad([[0, '#f6f2ea'], [0.32, '#efe6d8'], [0.37, '#f2c830'], [0.42, '#e8dcc8'], [0.5, '#d8c8b0'], [0.58, '#e8dcc8'], [0.63, '#f2c830'], [0.68, '#efe6d8'], [1, '#f6f2ea']]); },
+      // oriental sweetlips: black and white stripes along the body, yellow lips
+      sweetlips: () => { x.fillStyle = '#f4f2ea'; x.fillRect(0, 0, W, BH); x.fillStyle = '#1a1a1c'; for (const v of [0.1, 0.22, 0.34, 0.46, 0.54, 0.66, 0.78, 0.9]) x.fillRect(0, BH * v - 3, W * 0.92, 6); x.fillStyle = '#f2c82a'; x.fillRect(W * 0.95, BH * 0.3, W * 0.05, BH * 0.4); },
+      // convict surgeonfish: pale green-white with six thin black bars
+      convict: () => { grad([[0, '#f2f4ea'], [0.5, '#d6e0c8'], [1, '#f2f4ea']]); x.fillStyle = '#18181a'; for (let i = 0; i < 6; i++) x.fillRect(W * (0.12 + i * 0.14), 0, 4, BH); },
+      // flyingfish: dark blue back, silver belly
+      flyingfish: () => { grad([[0, '#eef2f6'], [0.3, '#c8d4e0'], [0.42, '#3a5a90'], [0.5, '#1e3466'], [0.58, '#3a5a90'], [0.7, '#c8d4e0'], [1, '#eef2f6']]); },
       shark: () => { grad([[0, '#f0f2f2'], [0.3, '#e6e8e8'], [0.36, '#8a9096'], [0.46, '#62686e'], [0.54, '#62686e'], [0.64, '#8a9096'], [0.7, '#e6e8e8'], [1, '#f0f2f2']]); },
       hammerhead: () => { grad([[0, '#eeeee8'], [0.3, '#e0e0d8'], [0.36, '#9a988a'], [0.46, '#6e6c60'], [0.54, '#6e6c60'], [0.64, '#9a988a'], [0.7, '#e0e0d8'], [1, '#eeeee8']]); },
       remora: () => { grad([[0, '#c8ccc8'], [0.32, '#9aa09a'], [0.4, '#f2f2ee'], [0.43, '#262a2a'], [0.57, '#262a2a'], [0.6, '#f2f2ee'], [0.68, '#9aa09a'], [1, '#c8ccc8']]); },
@@ -298,7 +317,7 @@ export function fishTex(species) {
     // the eye, near the snout on both sides
     for (const vy of [0.25, 0.65]) { x.fillStyle = '#e8e0c8'; x.beginPath(); x.arc(W * 0.93, BH * (vy + 0.05), 5, 0, TAU); x.fill(); x.fillStyle = '#0a0a0a'; x.beginPath(); x.arc(W * 0.93, BH * (vy + 0.05), 3.2, 0, TAU); x.fill(); }
     // fin strip
-    const fin = { clown: ['#f2741e', '#111'], tang: ['#1d56c8', '#0d1630'], garibaldi: ['#ff7a10', '#ff9a40'], anthias: ['#ff9a6c', '#ffcf9a'], fusilier: ['#f5d52f', '#e8e0f0'], tuna: ['#e8c838', '#c8a828'], sailfish: ['#1c3060', '#0a1430'], mackerel: ['#c8c070', '#9aa8a0'], bumphead: ['#4a5c50', '#2a3830'], remora: ['#3a3e3e', '#c8ccc8'], shark: ['#7a8288', '#141618'], hammerhead: ['#8a887c', '#5a5850'], trevally: ['#9aa8b0', '#4a5a66'] }[species] || ['rgba(220,228,232,1)', 'rgba(160,175,185,1)'];
+    const fin = { bannerfish: ['#f4f4ee', '#ffffff'], sweetlips: ['#f2c82a', '#e0b020'], napoleon: ['#3e7a70', '#2a5a54'], flyingfish: ['#5a7ab0', '#c8d8f0'], goatfish: ['#f2d040', '#f6e8a0'], clown: ['#f2741e', '#111'], tang: ['#1d56c8', '#0d1630'], garibaldi: ['#ff7a10', '#ff9a40'], anthias: ['#ff9a6c', '#ffcf9a'], fusilier: ['#f5d52f', '#e8e0f0'], tuna: ['#e8c838', '#c8a828'], sailfish: ['#1c3060', '#0a1430'], mackerel: ['#c8c070', '#9aa8a0'], bumphead: ['#4a5c50', '#2a3830'], remora: ['#3a3e3e', '#c8ccc8'], shark: ['#7a8288', '#141618'], hammerhead: ['#8a887c', '#5a5850'], trevally: ['#9aa8b0', '#4a5a66'] }[species] || ['rgba(220,228,232,1)', 'rgba(160,175,185,1)'];
     const g = x.createLinearGradient(0, H * FV0, 0, H); g.addColorStop(0, fin[0]); g.addColorStop(1, fin[1]); x.fillStyle = g; x.fillRect(0, H * FV0, W, H * (1 - FV0));
   });
 }

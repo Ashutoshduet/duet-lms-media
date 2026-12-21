@@ -3,6 +3,13 @@
 // kingdom, phylum, class, order, family, genus]. Made by devtools/ocean card_tax.py from the cards' scientific names
 // (old names followed to the accepted one). Wrecks, ice and other things have none.
 export const TAX = {"amphipod":[428677,"Hirondellea gigas","(Birstein & M. Vinogradov, 1955)","species","Animalia","Arthropoda","Malacostraca","Amphipoda","Hirondelleidae","Hirondellea"],
+  "sergeant":[212879,"Abudefduf vaigiensis","(Quoy & Gaimard, 1825)","species","Animalia","Chordata","Teleostei","Ovalentaria incertae sedis","Pomacentridae","Abudefduf"],
+  "bannerfish":[218763,"Heniochus diphreutes","Jordan, 1903","species","Animalia","Chordata","Teleostei","Chaetodontiformes","Chaetodontidae","Heniochus"],
+  "napoleon":[218945,"Cheilinus undulatus","Rüppell, 1835","species","Animalia","Chordata","Teleostei","Labriformes","Labridae","Cheilinus"],
+  "goatfish":[218648,"Mulloidichthys vanicolensis","(Valenciennes, 1831)","species","Animalia","Chordata","Teleostei","Mulliformes","Mullidae","Mulloidichthys"],
+  "sweetlips":[218545,"Plectorhinchus vittatus","(Linnaeus, 1758)","species","Animalia","Chordata","Teleostei","Eupercaria incertae sedis1","Haemulidae","Plectorhinchus"],
+  "convict":[219630,"Acanthurus triostegus","(Linnaeus, 1758)","species","Animalia","Chordata","Teleostei","Acanthuriformes","Acanthuridae","Acanthurus"],
+  "flyingfish":[126385,"Exocoetus volitans","Linnaeus, 1758","species","Animalia","Chordata","Teleostei","Beloniformes","Exocoetidae","Exocoetus"],
   "trevally":[218404,"Caranx sexfasciatus","Quoy & Gaimard, 1825","species","Animalia","Chordata","Teleostei","Carangiformes","Carangidae","Caranx"],
   "mackerel":[127020,"Rastrelliger kanagurta","(Cuvier, 1816)","species","Animalia","Chordata","Teleostei","Scombriformes","Scombridae","Rastrelliger"],
   "tuna":[127027,"Thunnus albacares","(Bonnaterre, 1788)","species","Animalia","Chordata","Teleostei","Scombriformes","Scombridae","Thunnus"],
