@@ -79,7 +79,7 @@ class App {
     $('#card .look').onclick = () => this.lookAt(this.cardId, this.cardRec);
     $('#bSea').onclick = () => this.seaUpDown();
     { const sq = $('#sq'); let t = 0; sq.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => this.renderSearch(sq.value), 160); });
-      sq.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); if (sq.value) { sq.value = ''; this.renderSearch(''); } else this.closeAll(); } }); }
+      sq.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (sq.value) { sq.value = ''; this.renderSearch(''); } else this.closeAll(); } }); }
     $('#look').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.className;
       if (k === 'x') this.look.close(); else if (k === 'l') this.look.turn(-0.35, 0); else if (k === 'r') this.look.turn(0.35, 0); else if (k === 'in') this.look.zoomBy(1.2); else if (k === 'out') this.look.zoomBy(1 / 1.2);
       else if (k === 'info' && this.look.id) this.showCard(this.look.id, true, this.look.rec); };
@@ -194,7 +194,7 @@ class App {
     c.querySelector('.sci').textContent = tx ? tx[1] + (tx[2] ? ' ' + tx[2] : '') + (tx[3] !== 'species' && UI.rk[tx[3]] ? ' · ' + this.L(UI.aGroup) + ' ' + this.L(UI.rk[tx[3]]).toLowerCase() : '') : typeof d.sci === 'string' ? d.sci : this.L(d.sci);
     if (tx) { tax.setAttribute('aria-label', this.L(UI.tree)); const steps = [['kingdom', tx[4]], ['phylum', tx[5]], ['class', tx[6]], ['order', tx[7]], ['family', tx[8]], ['genus', tx[9]]];
       if (tx[3] === 'species') steps.push(['species', tx[1]]); else if (UI.rk[tx[3]] && !steps.some((s) => s[0] === tx[3] && s[1])) steps.push([tx[3], tx[1]]);
-      for (const [k, v] of steps) { if (!v) continue; const s = document.createElement('span'), e = document.createElement('em'); e.textContent = this.L(UI.rk[k]); s.append(e, v); tax.append(s); } }
+      for (const [k, v] of steps) { if (!v) continue; const s = document.createElement('span'), e = document.createElement('em'); e.textContent = this.L(UI.rk[k]); s.append(e, ' ', v); s.setAttribute('aria-label', this.L(UI.rk[k]) + ': ' + v); tax.append(s); } }
     // a real photo from Wikimedia Commons, with its author and licence under it (the licences ask for that credit)
     const ph = PHOTO[id], fig = c.querySelector('.ph'), img = fig.querySelector('img'), cap = fig.querySelector('figcaption');
     fig.hidden = !ph;
@@ -272,13 +272,13 @@ class App {
     const title = card ? this.L(LIFE[card].name) : names[0] ? names[0].charAt(0).toUpperCase() + names[0].slice(1) : '';
     if (title) it.append(el('div', 't', title));
     const sc = el('div', 'sc'); const sn = el('i', null, D.name[i]); if (!title) { sn.className = 't'; } sc.append(sn); if (D.auth[i]) sc.append(' ', el('small', null, this.L(UI.sNamed) + ': ' + D.auth[i])); it.append(sc);
-    const rk = el('div', 'rks'); for (const [k, v] of [...ranks(D, i), ['genus', D.name[i].split(' ')[0]]]) { const s = el('span'); s.append(el('em', null, this.L(UI.rk[k])), v); rk.append(s); } it.append(rk);
+    const rk = el('div', 'rks'); for (const [k, v] of [...ranks(D, i), ['genus', D.name[i].split(' ')[0]]]) { const s = el('span'); s.append(el('em', null, this.L(UI.rk[k])), ' ', v); s.setAttribute('aria-label', this.L(UI.rk[k]) + ': ' + v); rk.append(s); } it.append(rk);
     const other = names.filter((n) => n.toLowerCase() !== title.toLowerCase()); if (other.length) it.append(el('div', 'al', this.L(UI.sAlso) + ': ' + other.join(', ')));
     const hb = [D.hab[i].includes('f') && this.L(UI.sFresh), D.hab[i].includes('t') && this.L(UI.sLand)].filter(Boolean); if (hb.length) it.append(el('div', 'hb', hb.join(' · ')));
     const ac = el('div', 'ac');
     if (card) { const b = el('button', 'c', '📖 ' + this.L(UI.sCard)); b.dataset.c = card; ac.append(b);
-      const pl = Object.fromEntries(PLACES.map((p) => [p.id, p])); for (const s of (this._where && this._where[card]) || []) { if (!pl[s]) continue; const t = this.L(UI.meetAt) + ': ' + this.L(pl[s].name); const b2 = el('button', 's', pl[s].icon); b2.dataset.i = card; b2.dataset.s = s; b2.title = t; b2.setAttribute('aria-label', t); ac.append(b2); } }
-    const a = el('a', null, this.L(UI.sWorms) + ' ↗'); a.href = 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=' + (D.id[i] | 0); a.target = '_blank'; a.rel = 'noopener'; ac.append(a);
+      const pl = (this._plById ||= Object.fromEntries(PLACES.map((p) => [p.id, p]))); for (const s of (this._where && this._where[card]) || []) { if (!pl[s]) continue; const t = this.L(UI.meetAt) + ': ' + this.L(pl[s].name); const b2 = el('button', 's', pl[s].icon); b2.dataset.i = card; b2.dataset.s = s; b2.title = t; b2.setAttribute('aria-label', t); ac.append(b2); } }
+    const a = el('a', null, this.L(UI.sWorms) + ' ↗'); a.href = 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=' + (D.id[i] >>> 0); a.target = '_blank'; a.rel = 'noopener noreferrer'; ac.append(a);
     it.append(ac); return it;
   }
   // go to a dive site and swim up to one kind of animal there
