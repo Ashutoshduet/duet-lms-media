@@ -131,8 +131,9 @@ export function schoolGeo(name, len) {
     const S = SCAN[name] || {}, root = g.scene.clone(true); root.updateMatrixWorld(true); const parts = []; let map = null;
     root.traverse((x) => { if (!x.isMesh) return; const geo = dequantise(x.geometry.clone()); geo.applyMatrix4(x.matrixWorld);
       for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
-      if (!geo.attributes.uv || !geo.attributes.normal) return; parts.push(geo.index ? geo.toNonIndexed() : geo); map ||= [].concat(x.material)[0].map || null; });
-    const geo = mergeGeometries(parts); const head = S.head || [1, 0]; geo.rotateY(-ang(head[0], head[1]));
+      if (!geo.attributes.uv || !geo.attributes.normal) return; parts.push(geo.index ? geo.toNonIndexed() : geo); map ||= [].concat(x.material)[0]?.map || null; });
+    if (!parts.length) throw new Error('empty school geo: ' + name);
+    const geo = mergeGeometries(parts); if (!geo) throw new Error('school geo does not merge: ' + name); const head = S.head || [1, 0]; geo.rotateY(-ang(head[0], head[1]));
     geo.computeBoundingBox(); const b = geo.boundingBox, c = b.getCenter(new THREE.Vector3()); geo.translate(-c.x, -c.y, -c.z);
     const k = len / Math.max(1e-6, b.max.x - b.min.x); geo.scale(k, k, k); geo.computeBoundingSphere(); geo.userData.keep = true;
     return { geo, map };
@@ -140,7 +141,12 @@ export function schoolGeo(name, len) {
 }
 // swap a school's drawn fish for the scan once it has loaded (the school keeps swimming meanwhile)
 export function upgradeSchool(sc, name, len) {
-  schoolGeo(name, len).then(({ geo, map }) => { if (sc.dead || !sc.mesh) return; sc.mesh.geometry = geo; if (map) { sc.mat.map = map; sc.mat.needsUpdate = true; } }).catch((e) => console.warn('school scan', name, e));
+  schoolGeo(name, len).then(({ geo, map }) => {
+    if (sc.dead || !sc.mesh || sc.mesh.userData.dead) return; // the site was left before the scan arrived
+    const old = sc.mesh.geometry; sc.mesh.geometry = geo;
+    if (old && old !== geo && !old.userData.keep) old.dispose(); // the drawn fish it replaces
+    if (map) { sc.mat.map = map; sc.mat.needsUpdate = true; }
+  }).catch((e) => console.warn('school scan', name, e));
 }
 
 export function dequantise(geo) {
