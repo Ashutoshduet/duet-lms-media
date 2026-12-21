@@ -251,7 +251,7 @@ export async function reef(ctx) {
     gschool(P0, 'sweetlips', { mode: 'cloud', geo: P.fishGeo('deep', 0.6, { N: 6, along: 8 }), map: tex('swl', () => P.fishTex('sweetlips')), n: [4, 6, 9][Qm], centre: V(-4.6, floor(-4.6, -7) + 0.55, -7), shape: [1.2, 0.25, 0.7], wander: 0.12, turn: 0.15, dir: current, avoid: 1.6, len: 0.6, amp: 0.08, size: [0.85, 1.15], flash: 0, seed: 830 });
     gschool(P0, 'convict', { mode: 'stream', geo: R2('tang', 0.22), map: tex('conv', () => P.fishTex('convict')), A: 7, B: 5, rise: 0.3, speed: 0.6, band: 6, W: 1.2, Hs: 0.35, n: [30, 70, 140][Qm], centre: V(0.5, floor(0.5, -6) + 0.9, -6), avoid: 1.6, len: 0.22, flash: 0.25, seed: 840 });
     const nap = creature(P.fishGeo('round', 1.6, { N: 12, along: 16 }), { map: tex('nap', () => P.fishTex('napoleon')), motion: 'swim', amp: 0.07, k: 2.6, rate: 0.6 }); P0.add(nap);
-    P0.ticks.push(wander(nap, { box: [-6, 6, -6.6, -5.2, -14, 2], speed: 0.35, floor, above: 1.0, seed: 851 })); P0.animal('napoleon', nap, 0.9, 0.2); }
+    P0.ticks.push(wander(nap, { box: [-6, 6, -6.6, -5.2, -14, 2], speed: 0.35, floor, above: 1.0, seed: 852 })); P0.animal('napoleon', nap, 0.9, 0.2); }
   // a herd of bumphead parrotfish grazing along the reef: the biggest parrotfish, over a metre long, crunching coral
   school(P0, 'bumphead', { geo: P.fishGeo('round', 1.0, { N: 12, along: 16 }), map: tex('bump', () => P.fishTex('bumphead')), n: [4, 7, 11][Qm], centre: V(-5, -6.1, -9), path: (t) => V(Math.sin(t * 0.03) * 5, Math.sin(t * 0.11) * 0.2, Math.cos(t * 0.025) * 4), shape: [2.6, 0.5, 1.6], speed: 0.35, avoid: 2.5, len: 1.0, amp: 0.1, size: [0.8, 1.15] });
   // the big animals: a green turtle, two blacktip sharks, parrotfish, a puffer
@@ -361,6 +361,9 @@ export async function blue(ctx) {
   gschool(P0, 'mackerel', { mode: 'stream', A: 34, B: 22, rise: 1.6, speed: 2.3, band: 26, W: 2.3, Hs: 1.0, n: [200, 600, 1100][Qm], centre: V(0, -7, -5), geo: cheap('slim', 0.25), map: tex('mack', () => P.fishTex('mackerel')), len: 0.25, size: [0.85, 1.15], avoid: 2.2, seed: 104 });
   gschool(P0, 'tuna', { mode: 'stream', A: 26, B: 18, rise: 3, speed: 5, band: 12, W: 2, Hs: 1.2, n: [10, 22, 40][Qm], centre: V(5, -14, -15), geo: P.fishGeo('tuna', 1.4, { N: 6, along: 8 }), map: tex('tuna', () => P.fishTex('tuna')), len: 1.4, amp: 0.08, size: [0.8, 1.2], flash: 0.35, avoid: 3, seed: 105 });
   gschool(P0, 'mobula', { mode: 'stream', A: 30, B: 20, rise: 0.8, speed: 1.6, band: 18, W: 4, Hs: 0.7, n: [8, 16, 40][Qm], centre: V(-6, -4.5, 4), geo: P.mantaGeo(1.8, 18, 10), map: tex('mobula', () => P.mobulaTex()), motion: 'flap', half: 0.9, amp: 0.22, k: 1, len: 1.8, size: [0.8, 1.15], flash: 0, avoid: 3, seed: 106 });
+  // a blue whale gliding past below: 24 m long, the biggest animal that has ever lived (its flukes beat up and down)
+  const bw = creature(P.blueWhaleGeo(24), { map: tex('bwhale', () => P.blueWhaleTex()), motion: 'swim', sideAx: [0, 1, 0], amp: 0.035, k: 2, rate: 0.22 }); P0.add(bw);
+  P0.ticks.push(cruise(bw, { c: V(-4, -27, -14), rx: 46, rz: 32, speed: 1.7, a0: 4.2, bob: 1.5, dir: -1 })); P0.animal('bluewhale', bw, 6, 0.5);
   // flyingfish skimming just under the surface, ready to burst out and glide away from the tuna
   gschool(P0, 'flyingfish', { mode: 'stream', A: 24, B: 17, rise: 0.15, speed: 3.2, band: 9, W: 2, Hs: 0.25, n: [12, 30, 60][Qm], centre: V(2, -0.9, -2), geo: P.flyingGeo(0.28), map: tex('flyf', () => P.fishTex('flyingfish')), len: 0.28, amp: 0.1, size: [0.85, 1.15], flash: 0.4, avoid: 2.5, seed: 107 });
   // remoras riding under the whale shark and the manta
