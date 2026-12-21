@@ -59,6 +59,7 @@ body.side-on #side{transform:none}
 #card h2{margin:0;font-size:22px;padding-right:36px}#card .sci{color:#9fdcff;font-style:italic;font-size:13px;margin:2px 0 10px}
 #card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0 0 12px;font-size:14px}#card dt{color:var(--acc);font-weight:700}#card dd{margin:0}
 #card .fact{background:rgba(127,224,176,.08);border:1px solid rgba(127,224,176,.3);border-radius:10px;padding:10px 12px}#card .fact b{color:#7fe0b0}#card .fact p{margin:4px 0 0}
+#card .ph{margin:0 0 12px}#card .ph img{display:block;width:100%;max-height:230px;object-fit:cover;border-radius:10px;background:rgba(255,255,255,.05)}#card .ph figcaption{font-size:11px;line-height:1.35;color:#9fb8c8;margin-top:4px}#card .ph a{color:#9fdcff}
 #card .x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.1);font-size:18px}
 #card .go{margin-top:12px;height:40px;padding:0 16px;border-radius:10px;border:0;background:var(--acc2);color:#fff;font-weight:700}
 /* deep dive: the round window, the instruments */
@@ -136,7 +137,7 @@ body.pxr-cam #card{top:auto;bottom:70px}
 <div id="all" class="glass" role="dialog" aria-modal="true" aria-labelledby="allT"><button class="x" aria-label="Close">✕</button><h2 id="allT"></h2><p class="big"></p><div class="body"></div></div>
 <div id="chart" class="glass" role="dialog" aria-modal="true" aria-labelledby="chartT"><button class="x" aria-label="Close">✕</button><h2 id="numT"></h2><div class="nums"></div><h2 id="chartT"></h2><table><thead><tr><th id="cD"></th><th id="cP"></th><th id="cL"></th><th></th></tr></thead><tbody></tbody></table></div>
 <div id="finds" class="glass"></div>
-<aside id="card" class="glass" aria-live="polite"><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><dl></dl><div class="fact"><b></b><p></p></div><button class="go"></button></aside>
+<aside id="card" class="glass" aria-live="polite"><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><figure class="ph" hidden><img alt="" decoding="async"><figcaption></figcaption></figure><dl></dl><div class="fact"><b></b><p></p></div><button class="go"></button></aside>
 <div id="hud" class="glass"><div id="dDepth">0 m</div><div id="dZone"></div><div class="row" id="dLight"></div><div class="row" id="dPress"></div><div class="row" id="dTemp"></div><div class="row" id="dCol"><span class="lab"></span><i aria-hidden="true" style="--c:#e8402a"></i><i aria-hidden="true" style="--c:#f08a2a"></i><i aria-hidden="true" style="--c:#f0d02a"></i><i aria-hidden="true" style="--c:#3ac06a"></i><i aria-hidden="true" style="--c:#2a7ae8"></i><span class="sr"></span></div><div id="dStop"></div><div id="dText"></div><div class="bt"><button id="dUp"></button><button id="dDown"></button><button id="dLamp"></button></div><button id="dChart" class="chartBtn"></button></div>
 <div id="gaugeBox"><div id="gauge"><i></i></div><div id="stops"></div></div>
 <div id="joy" aria-label="Swim"><i></i></div>

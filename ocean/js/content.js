@@ -11,7 +11,7 @@ export const UI = {
   allFound: T3('You found them all! You are a marine biologist now.', 'आपने सब खोज लिए! अब आप समुद्री जीवविज्ञानी हैं।', 'Aapne sab khoj liye! Ab aap marine biologist hain.'),
   where: T3('You are diving at', 'आप यहाँ गोता लगा रहे हैं', 'Aap yahan gota laga rahe hain'),
   size: T3('Size', 'आकार', 'Size'), eats: T3('Eats', 'खाता है', 'Khaata hai'), lives: T3('Lives', 'रहता है', 'Rehta hai'),
-  status: T3('Status', 'स्थिति', 'Status'), fact: T3('Did you know?', 'क्या आप जानते हैं?', 'Kya aap jaante hain?'),
+  status: T3('Status', 'स्थिति', 'Status'), fact: T3('Did you know?', 'क्या आप जानते हैं?', 'Kya aap jaante hain?'), photo: T3('Photo', 'फ़ोटो', 'Photo'),
   depth: T3('Depth', 'गहराई', 'Gehraai'), light: T3('Sunlight', 'धूप', 'Dhoop'), pressure: T3('Pressure', 'दबाव', 'Dabaav'), temp: T3('Water', 'पानी', 'Paani'),
   lamp: T3('Lamps', 'लाइट', 'Lights'), down: T3('Dive deeper', 'और गहरे जाएँ', 'Aur gehre jaayein'), up: T3('Go up', 'ऊपर जाएँ', 'Upar jaayein'),
   noSun: T3('no sunlight', 'धूप नहीं', 'dhoop nahi'), atm: T3('atm', 'वायुमंडल', 'atm'),

@@ -4,6 +4,7 @@ import { U, makeDome, makeGodRays, makeSnow, setWater, WATERS } from './water.js
 import { BUILDERS, arRoom } from './places.js';
 import { deep } from './deep.js';
 import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, NUMBERS, GROUPS, HOME, tempAt, zoneAt } from './content.js';
+import { PHOTO } from './photos.js';
 import { XR } from './xr.js';
 import { PhoneVR, xrSafety } from './phone.js';
 import { Sound } from './audio.js';
@@ -175,6 +176,14 @@ class App {
   showCard(id, keep) {
     const d = LIFE[id]; if (!d) return; this.cardId = id; const c = $('#card');
     c.querySelector('h2').textContent = this.L(d.name); c.querySelector('.sci').textContent = typeof d.sci === 'string' ? d.sci : this.L(d.sci);
+    // a real photo from Wikimedia Commons, with its author and licence under it (the licences ask for that credit)
+    const ph = PHOTO[id], fig = c.querySelector('.ph'), img = fig.querySelector('img'), cap = fig.querySelector('figcaption');
+    fig.hidden = !ph;
+    if (ph) {
+      img.onerror = () => { fig.hidden = true; }; img.alt = this.L(d.name); img.src = 'photos/' + id + '.webp';
+      cap.textContent = ''; cap.append(this.L(UI.photo) + ': ' + ph.by + ' · ' + ph.lic + ' · ');
+      const a = document.createElement('a'); a.href = ph.src; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Wikimedia Commons'; cap.append(a);
+    }
     const rows = [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['at', d.at], ['when', d.when], ['status', d.st ? STATUS[d.st] : null]].filter((r) => r[1]);
     c.querySelector('dl').innerHTML = rows.map(([k, v]) => `<dt>${this.L(UI[k])}</dt><dd>${this.L(v)}</dd>`).join('');
     c.querySelector('.fact b').textContent = this.L(UI.fact); c.querySelector('.fact p').textContent = this.L(d.fact);
