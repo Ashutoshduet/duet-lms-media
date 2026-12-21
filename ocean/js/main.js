@@ -124,7 +124,7 @@ class App {
     $('#finds').hidden = !p.finds.length; // Real 360° photos have nothing to find
   }
   found() { const p = this.place; if (!p) return '0/0'; const f = this.foundSet[p.id] || []; return p.finds.filter((id) => f.includes(id)).length + '/' + p.finds.length; }
-  setSite(id) { const pl = PLACES.find((p) => p.id === this.placeId); this.site[pl.id] = id; this.drawSea(); if ($('#site').value !== id) $('#site').value = id; const s = pl.sites.find((x) => x.id === id); if (s) this.toast(s.fact, 9000); if (this.place && this.place.onSite) { this.place.onSite(id); if (this.place.air) { this.drawFinds(); this.drawSea(); } } }
+  setSite(id) { const pl = PLACES.find((p) => p.id === this.placeId); this.site[pl.id] = id; this.drawSea(); if ($('#site').value !== id) $('#site').value = id; const s = pl.sites.find((x) => x.id === id); if (s) this.toast(s.fact, 9000); if (this.place && this.place.onSite) { if (this.place.air) { this.closeCard(); if (this.look.on) this.look.close(); if (this.xr.card) this.xr.card.mesh.visible = false; } this.place.onSite(id); if (this.place.air) { this.drawFinds(); this.drawSea(); } } }
 
   // ------------------------------------------------------------------ the dive sites
   async goPlace(id, first = false) {

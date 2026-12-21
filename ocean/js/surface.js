@@ -15,6 +15,7 @@ import { uwMat, setWater } from './water.js';
 import { scan } from './models.js';
 import * as P from './proc.js';
 import { base, keep } from './places.js';
+const ICE = {}; const keepM = (m) => { m.userData.keep = true; return m; };
 
 const { TAU, rng, fbm } = P;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -66,7 +67,7 @@ void main() {
   float rz = noise(rp + vec2(0.0, e) + uT * 0.6) + 0.5 * noise((rp + vec2(0.0, e)) * 2.3 - uT * 0.9);
   float rip = 0.35 * (1.0 - smoothstep(20.0, 160.0, dist));
   vec3 n = normalize(vN + vec3(r0 - rx, 0.0, r0 - rz) * rip / e * 0.12);
-  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+  float fres = 0.02 + 0.98 * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 5.0);
   vec3 r = reflect(-v, n); r.y = abs(r.y);
   vec3 sky = mix(uSkyHor, uSkyTop, pow(clamp(r.y, 0.0, 1.0), 0.55));
   vec3 body = mix(uDeep, uShallow, clamp(0.35 + vH * 0.25 + max(0.0, n.y - 0.85) * 1.5, 0.0, 1.0));
@@ -164,8 +165,8 @@ function boat() {
   const sh = new THREE.Shape(); sh.moveTo(-2.2, -3); sh.lineTo(2.2, -3); sh.lineTo(2.0, 2.2); sh.quadraticCurveTo(0, 5.5, -2.0, 2.2); sh.lineTo(-2.2, -3);
   const deck = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: false }), deckM); deck.rotation.x = -Math.PI / 2; deck.position.y = 0.95; g.add(deck);
   const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: true, bevelSize: 0.15, bevelThickness: 0.1, bevelSegments: 1 }), hullM); hull.rotation.x = -Math.PI / 2; hull.position.y = -0.7; g.add(hull);
-  const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-2.1, 1.9, 3), V(-1.9, 1.9, -2.2), V(0, 1.9, -5.2), V(1.9, 1.9, -2.2), V(2.1, 1.9, 3)]), 60, 0.04, 6), railM); g.add(rail);
-  for (const [x, z] of [[-2.05, 2.5], [-2, 0], [-1.9, -2.2], [-1, -4.2], [0, -5.1], [1, -4.2], [1.9, -2.2], [2, 0], [2.05, 2.5]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.95, 5), railM); p.position.set(x, 1.45, z); g.add(p); }
+  const rail = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-2.1, 1.9, 3), V(-1.9, 1.9, -2.2), V(0, 1.9, -3.75), V(1.9, 1.9, -2.2), V(2.1, 1.9, 3)]), 60, 0.04, 6), railM); g.add(rail);
+  for (const [x, z] of [[-2.05, 2.5], [-2, 0], [-1.9, -2.2], [-1, -3.3], [0, -3.7], [1, -3.3], [1.9, -2.2], [2, 0], [2.05, 2.5]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.95, 5), railM); p.position.set(x, 1.45, z); g.add(p); }
   return g;
 }
 
@@ -196,7 +197,7 @@ function whaleLife(P0, sp, o) {
       if (was > -L * 0.1 && y <= -L * 0.1 && vy < 0) { sp.splash(V(x, 0, z).addScaledVector(fwd(), L * 0.2), true); }
       if (y < -L * 0.5) { st = 'cruise'; t = 0; next = 10 + r() * 12; w.rotation.x = 0; roll = 0; }
     }
-    const db = Math.hypot(x, z); if (db < 22) { x *= 22 / db; z *= 22 / db; hd += 0.6 * dt; } // never through the boat
+    const db = Math.hypot(x, z); if (db < 22) { if (db > 0.01) { x *= 22 / db; z *= 22 / db; } else { x = 22; z = 0; } hd += 0.6 * dt; } // never through the boat
     w.rotation.y = hd; w.position.set(x, y, z);
   });
   (P0.whales ||= []).push({ w, leap: () => { if (o.leap !== 0) { st = 'deep'; t = 3; } }, blow: () => { blowT = 0; } }); // (tests: make it leap now)
@@ -230,7 +231,7 @@ function onIce(P0, model, id, n, o) {
   const r = rng(o.seed); for (let i = 0; i < n; i++) { let a = scan(model, { play: o.play !== false, k: o.k ?? 1 });
     if (o.stand) { const g = new THREE.Group(); a.rotation.z = Math.PI / 2; a.position.set(o.stand[1] || 0, o.stand[0] / 2, 0); g.add(a); a = g; } // the scan is laid flat to swim (head +x, feet at its middle): stood on its feet, belly forward; o.stand = [length, body depth / 2] (the scan arrives later, so no box yet)
     a.position.set(o.x + (r() - 0.5) * o.w, o.y, o.z + (r() - 0.5) * o.d); a.rotation.y = r() * TAU; (o.raft || P0).add(a); if (i < 3) P0.animal(id, a, o.r || 0.8, o.yc || 0.4);
-    if (o.walk && i < o.walk) { const x0 = a.position.x, z0 = a.position.z, ph = r() * TAU; P0.ticks.push(() => { const t = (P0._t || 0) * 0.12 + ph; a.position.x = x0 + Math.cos(t) * o.walkR; a.position.z = z0 + Math.sin(t) * o.walkR * 0.6; a.rotation.y = -t + Math.PI; a.rotation.z = Math.sin(t * 40) * 0.05; }); } }
+    if (o.walk && i < o.walk) { const x0 = a.position.x, z0 = a.position.z, ph = r() * TAU; P0.ticks.push(() => { const t = (P0._t || 0) * 0.12 + ph; a.position.x = x0 + Math.cos(t) * o.walkR; a.position.z = z0 + Math.sin(t) * o.walkR * 0.6; a.rotation.y = Math.atan2(-0.6 * Math.cos(t), -Math.sin(t)); a.rotation.z = Math.sin(t * 40) * 0.05; }); } }
 }
 
 // ---------------------------------------------------------------------------- each ocean
@@ -293,8 +294,9 @@ export async function surface(ctx) {
   const skyU = { uTop: { value: lin('#5f9cd4') }, uHor: { value: lin('#dfeaf2') }, uSunDir: { value: V(0, 1, 0) }, uHaze: { value: lin('#d8e4ec') }, uCloud: { value: 0.4 }, uT: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false }));
   sky.renderOrder = -20; sky.frustumCulled = false; sky.userData.noLook = true; P0.add(sky);
-  const iceM = uwMat({ map: keep(iceTexture()), color: 0xf4f9fc, caus: 0, emissive: 0x24323c });
-  const floeM = uwMat({ map: iceM.map, color: 0xffffff, caus: 0, emissive: 0x46525c }); floeM.userData.keep = true; iceM.userData.floeM = floeM; // sea ice: snow on top, whiter than the bergs' old blue ice
+  // the ice materials are made once and shared by every visit (kept when the place is left, so none pile up)
+  const iceM = ICE.m ||= keepM(uwMat({ map: keep(iceTexture()), color: 0xf4f9fc, caus: 0, emissive: 0x24323c }));
+  ICE.floe ||= keepM(uwMat({ map: iceM.map, color: 0xffffff, caus: 0, emissive: 0x46525c })); iceM.userData.floeM = ICE.floe; // sea ice: snow on top, whiter than the bergs' old blue ice
   const me = boat(); me.position.set(0, 0, 1.2); P0.add(me);
   const oceanGroup = new THREE.Group(); P0.add(oceanGroup);
   let W = wavesOf(1), wind = V(1.2, 0, 0.4), cur = null, made = [];
@@ -316,6 +318,7 @@ export async function surface(ctx) {
   };
   const camP = V();
   P0.update = (dt, cam) => {
+    dt = Math.min(dt, 0.1); // a stalled frame must not throw the whales or the spray
     P0._t = (P0._t || 0) + dt; seaU.uT.value = P0._t; skyU.uT.value = P0._t; if (cam) { seaU.uCam.value.copy(cam); sky.position.copy(cam); camP.copy(cam); }
     for (const t of P0.ticks) t(dt); sp.update(dt, wind);
     me.position.y = waveHeight(W, 0, 1.2, P0._t) * 0.35; me.rotation.z = Math.sin(P0._t * 0.7) * 0.02; me.rotation.x = Math.sin(P0._t * 0.5 + 1) * 0.015; // the boat rides the swell
