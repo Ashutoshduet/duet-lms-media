@@ -70,7 +70,9 @@ export class Look {
     copy.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(copy); const size = box.getSize(V()), c = box.getCenter(V());
     copy.position.copy(c).multiplyScalar(-1); this.pivot.add(copy);
     const maxD = Math.max(size.x, size.y, size.z, 1e-3), xr = app.xr.on;
-    this.fit = (xr ? 0.42 : Math.min(0.5, 0.62 * Math.max(0.55, app.camera.aspect))) / maxD; this.zoom = 1;
+    // on a screen it fills most of the view (1 m away: the view is 1.4 m high, 1.4 m × the screen's shape wide)
+    const vh = 2 * Math.tan(THREE.MathUtils.degToRad(app.camera.fov / 2)), vw = vh * app.camera.aspect;
+    this.fit = (xr ? 0.42 : Math.min(0.62 * vw, 0.72 * vh)) / maxD; this.zoom = 1;
     // seen from the side first: its long side across your view
     this.pivot.quaternion.setFromAxisAngle(UP, size.z > size.x ? Math.PI / 2 : 0); this.pivot.rotateX(0.12);
     this.spin = true; this.grab = null; this.pts.clear();
@@ -79,7 +81,7 @@ export class Look {
       const f = V(0, 0, -1).applyQuaternion(q); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
       this.stage.position.copy(p).addScaledVector(f, 0.62); this.stage.position.y -= 0.18; this.stage.quaternion.setFromUnitVectors(V(0, 0, -1), f); app.scene.add(this.stage);
       this.drawHint(); this.hint.mesh.visible = true; this.placeHint();
-    } else { this.stage.position.set(0, -0.03, -1); this.stage.quaternion.identity(); app.camera.add(this.stage); }
+    } else { this.stage.position.set(0, 0.05, -1); this.stage.quaternion.identity(); app.camera.add(this.stage); } // a little high: the bar is below
     this.dim.material.opacity = xr && app.xr.mode === 'ar' ? 0.35 : 0.55; app.camera.add(this.dim);
     this.applyZoom(); app.onLook(true); return true;
   }
