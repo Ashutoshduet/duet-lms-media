@@ -116,7 +116,7 @@ class App {
     if (pl) {
       $('#pname').textContent = pl.icon + ' ' + this.L(pl.name); $('#whereT').textContent = this.L(UI.where);
       const cur = this.site[pl.id] || pl.sites[0].id; $('#site').innerHTML = pl.sites.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${this.L(s.name)}</option>`).join('');
-      this.drawFinds(); this.drawSea(); this.drawGalBtn(); if ($('#gal').classList.contains('on')) this.drawGal();
+      this.drawFinds(); this.drawSea(); this.drawGalBtn(); if ($('#gal').classList.contains('on')) this.drawGal(); if (this.xr.gal && this.xr.gal.mesh.visible) this.xr.drawGal();
       if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.stopName(s)}</button>`).join(''); this.drawDeep(true); }
     }
   }
@@ -254,11 +254,14 @@ class App {
   drawGal() {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     $('#galT').textContent = this.L(UI.galT); $('#gal .big').textContent = this.L(UI.galSub);
+    const had = $('#gal .gl').contains(document.activeElement); // (a link inside is about to be replaced)
     $('#gal .gl').replaceChildren(...SUNKEN.map((s) => { const f = el('figure'); f.setAttribute('role', 'listitem'); const by = SUNKEN_BY[s.id] || ['', '', ''];
       const im = el('img'); im.src = 'real-photos/' + s.id + '.webp'; im.width = s.w; im.height = s.h; im.loading = 'lazy'; im.decoding = 'async'; im.alt = this.L(s.title) + ' — ' + this.L(s.where);
       const fc = el('figcaption'); fc.append(el('b', null, this.L(s.title)), el('span', 'wh', this.L(s.where)), el('p', null, this.L(s.text)));
-      const sm = el('small', null, this.L(UI.photo) + ': ' + by[0] + ' · ' + by[1] + ' · '); const a = el('a', null, 'Wikimedia Commons'); a.href = 'https://commons.wikimedia.org/wiki/' + by[2]; a.target = '_blank'; a.rel = 'noopener noreferrer'; sm.append(a); fc.append(sm);
+      const sm = el('small', null, this.L(UI.photo) + ': ' + by[0] + ' · '); const lk = (t, u) => { const a = el('a', null, t); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+      sm.append(by[3] ? lk(by[1], by[3]) : by[1], ' · ', lk('Wikimedia Commons', 'https://commons.wikimedia.org/wiki/' + by[2]), ' · ' + this.L(UI.resized)); fc.append(sm);
       f.append(im, fc); return f; }));
+    if (had) $('#gal .x').focus();
   }
   openAll() { if ($('#chart').classList.contains('on')) this.closeChart(); if ($('#gal').classList.contains('on')) this.closeGal(); this._allFrom = document.activeElement; this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
   closeAll() { $('#all').classList.remove('on'); const f = this._allFrom; this._allFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }

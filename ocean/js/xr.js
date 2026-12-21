@@ -82,7 +82,7 @@ export class XR {
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
     for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
     for (const p of [this.menu, this.card, this.hud, this.gal]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); }
+    s.addEventListener('end', () => { this.mode = null; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this.galImg = {}; /* the photos' pictures, freed */
       for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
@@ -123,7 +123,8 @@ export class XR {
       m.text(this.L(UI.sites) + ':', 50, ys, 28, '#9fdcff');
       here.sites.forEach((s, i) => m.button('s-' + s.id, cut(this.L(s.name).split(',')[0], Math.max(8, Math.floor(w / 17))), 50 + i * (w + 10), ys + 38, w, 74, { active: cur === s.id, size: 26, cb: () => { app.setSite(s.id); app.drawUI(); this.drawMenu(); this.drawWrist(); } })); }
     m.button('close', '✕ ' + this.L(UI.close), 940, 36, 410, 80, { cb: () => this.toggleMenu(false) });
-    if (this.mode !== 'ar' && app.placeId === 'city' && PLACES.length < 15) m.button('gal', '📷 ' + cut(this.L(UI.galBtn), 20), 50 + 2 * 440, 120 + 4 * 100, 420, 88, { size: 30, cb: () => { this.toggleMenu(false); this.showGal(0); } }); // in the free slot after the places
+    const gi = PLACES.length; // the photos button takes the next free place slot (there is room while the places fill fewer than five rows)
+    if (this.mode !== 'ar' && app.placeId === 'city' && gi < 15) m.button('gal', '📷 ' + cut(this.L(UI.galBtn), 20), 50 + (gi % 3) * 440, 120 + Math.floor(gi / 3) * 100, 420, 88, { size: 30, cb: () => { this.toggleMenu(false); this.showGal(0); } }); // in the free slot after the places
     const sea = this.mode !== 'ar' && app.seaOf(); // up to the ocean's surface, or down into its dive (as on the screen)
     if (sea) { const up = sea !== 'surface'; m.button('sea', (up ? '⬆ ' : '⬇ ') + this.L(up ? UI.goUp : UI.goDown), 510, 36, 410, 80, { cb: () => { this.toggleMenu(false); app.seaUpDown(); } }); }
     m.done();

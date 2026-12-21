@@ -13,7 +13,7 @@ export const SUNKEN = [
       'Baiae Naples ke paas samundar kinare ka shehar tha, jahan ameer Roman log bangle banate the. Wahan zameen dheere-dheere dhansti aur uthti hai (bradyseism, Campi Flegrei jwalamukhi ki wajah se), isliye neeche wala shehar samundar mein chala gaya; 8vi sadi tak zyada hissa paani ke neeche tha. Emperor Claudius ki maa Antonia Minor ki yeh moorti unke fountain wale dining hall mein khadi thi. Moortiyan 1969 mein lagbhag 7 m gehrai par mili; ab divers usi jagah unki nakal dekhte hain, asli moortiyan museum mein hain.') },
   { id: 'baiae-dionysus', w: 960, h: 1280, where: BAIAE,
     title: T3('Young Dionysus, god of wine', 'युवा डायोनिसस, मदिरा के देवता', 'Young Dionysus, wine ke devta'),
-    text: T3('Another statue of Claudius’s sunken dining hall at Punta Epitaffio: the young Dionysus, a fitting god for a banquet room. Sea life has grown over the copy that stands on the seabed.',
+    text: T3('Another statue from Claudius’s sunken dining hall at Punta Epitaffio: the young Dionysus, a fitting god for a banquet room. Sea life has grown over the copy that stands on the seabed.',
       'पुंटा एपिटाफ़ियो में क्लॉडियस के डूबे भोज-कक्ष की एक और मूर्ति: युवा डायोनिसस, भोज के कमरे के लिए सही देवता। समुद्र-तल पर खड़ी इस नकल पर समुद्री जीव उग आए हैं।',
       'Punta Epitaffio mein Claudius ke doobe dining hall ki ek aur moorti: young Dionysus, dawat wale kamre ke liye sahi devta. Samundar ke tal par khadi is nakal par samudri jeev ug aaye hain.') },
   { id: 'baiae-ulysses', w: 1280, h: 960, where: BAIAE,
@@ -57,7 +57,8 @@ export const SUNKEN = [
       'कैसरिया के उथले समुद्र में प्राचीन संगमरमर के खंभों की एक कतार पड़ी है। राजा हेरोद ने बिना प्राकृतिक बंदरगाह वाले तट पर 22 से 15 ईसा पूर्व के बीच इसका बंदरगाह सेबास्टोस बनवाया, और चूने व ज्वालामुखी राख का कंक्रीट पानी के नीचे डाला। यह अपने समय के सबसे शानदार बंदरगाहों में से एक था।',
       'Caesarea ke uthle samundar mein purane marble ke khambon ki ek line padi hai. Raja Herod ne bina natural bandargah wale kinare par 22 se 15 BC ke beech iska bandargah Sebastos banwaya, aur choone aur jwalamukhi raakh ka concrete paani ke neeche daala. Yeh apne samay ke sabse shandaar bandargahon mein se ek tha.') },
 ];
-// who took each photo, its licence and its page (shown under the photo and on the credits page)
+// who took each photo, its licence, its page and (for licences that ask for it) a link to the licence; shown under
+// the photo and on the credits page. Every photo was resized, which the caption says.
 export const SUNKEN_BY = {
   'baiae-antonia': ['Ruthven', 'CC0', 'File:Parco_archeologico_di_Baia_-_Ninfeo_punta_Epitaffio_-_statua_Antonia_Minore.jpg'],
   'baiae-dionysus': ['Ruthven', 'CC0', 'File:Parco_archeologico_di_Baia_-_Ninfeo_punta_Epitaffio_8_-_statua_Dioniso.jpg'],
@@ -68,5 +69,5 @@ export const SUNKEN_BY = {
   'baiae-street': ['Ruthven', 'CC0', 'File:Parco_archeologico_di_Baia_-_via_herculanea.jpg'],
   'yonaguni-terrace': ['Melkov', 'CC0', 'File:Yonaguni_Monument_Main_Terrace.jpg'],
   'yonaguni-megaliths': ['Melkov', 'CC0', 'File:Yonaguni_Monument_Twin_Megaliths_with_Divers.jpg'],
-  'caesarea-columns': ['Ron Gafni (SkyPics)', 'CC BY-SA 4.0', 'File:Line_of_ancient_marble_poles_below_the_water_%D7%A9%D7%95%D7%A8%D7%AA_%D7%94%D7%A8%D7%99%D7%A1%D7%95%D7%AA_%D7%A2%D7%9E%D7%95%D7%99_%D7%94%D7%A9%D7%99%D7%A9_%D7%A0%D7%99%D7%A8%D7%90%D7%AA_%D7%9E%D7%91%D7%A2%D7%93_%D7%9C%D7%9E%D7%99%D7%9D_%D7%94%D7%A6%D7%9C%D7%95%D7%9C%D7%99%D7%9D.jpg'],
+  'caesarea-columns': ['Ron Gafni (SkyPics)', 'CC BY-SA 4.0', 'File:Line_of_ancient_marble_poles_below_the_water_%D7%A9%D7%95%D7%A8%D7%AA_%D7%94%D7%A8%D7%99%D7%A1%D7%95%D7%AA_%D7%A2%D7%9E%D7%95%D7%99_%D7%94%D7%A9%D7%99%D7%A9_%D7%A0%D7%99%D7%A8%D7%90%D7%AA_%D7%9E%D7%91%D7%A2%D7%93_%D7%9C%D7%9E%D7%99%D7%9D_%D7%94%D7%A6%D7%9C%D7%95%D7%9C%D7%99%D7%9D.jpg', 'https://creativecommons.org/licenses/by-sa/4.0/'],
 };
