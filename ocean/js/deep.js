@@ -20,6 +20,9 @@ export async function deep(ctx) {
   const group = new THREE.Group(); group.name = 'place-deep';
   const P0 = { id: 'deep', group, animals: [], ticks: [], schools: [], water: 'deep', deep: true, finds: ['turtle', 'shark', 'grouper', 'whaleshark', 'jellyfish', 'hatchet', 'lantern', 'blackchin', 'squid', 'nautilus', 'combjelly', 'sanjose', 'isopod', 'vampire', 'barreleye', 'gulper', 'angler', 'atolla', 'spermwhale', 'vent', 'tubeworm', 'shrimp', 'beaked', 'titanic', 'nodules', 'cucumber', 'whalefall', 'brittlestar', 'dumbo', 'snailfish', 'amphipod', 'lophelia', 'coldseep', 'brinepool', 'squatlobster'] };
   P0.depth = 2; P0.target = 2; P0.stop = 0; P0.lamp = 0; P0.lampOn = true;
+  // two ways down: 'sub' (in the submersible, stop by stop) or 'dive' (you are the diver: swim anywhere, down to the
+  // deepest any person has dived in a suit, 332 m; deeper than that only a submersible can go)
+  P0.mode = 'sub'; P0.LIMIT = 332; P0.diveTime = 0;
   P0.start = { p: V(0, 0, 0), yaw: 0, pitch: -0.18 }; P0.bounds = { r: 3, top: 1.5, bottom: -1.5 };
   P0.floor = () => -1e5;
   // things anchored at a depth: { obj, d } → obj.position.y = uSurf − d + its own offset
@@ -265,6 +268,26 @@ export async function deep(ctx) {
   // bubbles streaming up past the hull while you move
   const bub = makeBubbles([V(-0.9, -1.2, -1.2), V(0.9, -1.2, -1.2), V(0, -1.4, 0.8)], 120); bub.material.uniforms.uRise.value = 3; group.add(bub);
 
+  // breath bubbles: each breath out sends a puff of bubbles up past the sides of your mask
+  const NB = 70, bp = new Float32Array(NB * 3), bl = new Float32Array(NB).fill(9), bv = new Float32Array(NB * 3); let bn = 0;
+  for (let k = 0; k < NB; k++) bp[k * 3 + 1] = -1e4; // unused bubbles wait out of sight
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bg.boundingSphere = new THREE.Sphere(V(0, 0, 0), 1e5);
+  const bTex = P.canvasTex(64, 64, (x) => { const g = x.createRadialGradient(28, 26, 2, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.55, 'rgba(210,235,255,0.35)'); g.addColorStop(0.8, 'rgba(230,245,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+  const breath = new THREE.Points(bg, new THREE.PointsMaterial({ map: bTex, size: 0.035, transparent: true, depthWrite: false, sizeAttenuation: true, color: 0xdff2ff }));
+  breath.frustumCulled = false; breath.renderOrder = 30; breath.visible = false; group.add(breath);
+  P0.exhale = (cam) => { // a puff from beside the mouthpiece, left and right of the mask
+    const q = new THREE.Quaternion(); cam.getWorldQuaternion(q); const p = V(); cam.getWorldPosition(p);
+    for (let i = 0; i < 26; i++) { const k = bn++ % NB, side = i % 2 ? 1 : -1; const o = V(side * (0.09 + Math.random() * 0.05), -0.1 - Math.random() * 0.04, -0.06 - Math.random() * 0.05).applyQuaternion(q).add(p);
+      bp.set([o.x, o.y, o.z], k * 3); bv.set([side * 0.04 * Math.random(), 0.5 + Math.random() * 0.45, (Math.random() - 0.5) * 0.06], k * 3); bl[k] = -i * 0.035; }
+    breath.visible = true; };
+  P0.ticks.push((dt) => { if (!breath.visible) return; let any = false; for (let k = 0; k < NB; k++) { if (bl[k] > 4) continue; bl[k] += dt; any = true; const w = Math.sin(bl[k] * 9 + k) * 0.08;
+    bp[k * 3] += (bv[k * 3] + w * 0.3) * dt; bp[k * 3 + 1] += bv[k * 3 + 1] * dt * (1 + bl[k] * 0.4); bp[k * 3 + 2] += (bv[k * 3 + 2] + w * 0.2) * dt; if (bl[k] > 4) bp[k * 3 + 1] = -1e4; }
+    bg.attributes.position.needsUpdate = true; if (!any) breath.visible = false; });
+  P0.setMode = (m) => { // returns false when a diver may not go out here (deeper than any diver has been)
+    if (m === 'dive' && P0.depth > P0.LIMIT + 0.5) return false;
+    if (m !== 'dive') { breath.visible = false; bl.fill(9); for (let k = 0; k < NB; k++) bp[k * 3 + 1] = -1e4; bg.attributes.position.needsUpdate = true; }
+    P0.mode = m; P0.target = P0.depth; P0.bounds = m === 'dive' ? { r: 22, top: 1.6, bottom: -1.6 } : { r: 3, top: 1.5, bottom: -1.5 }; return true; };
+
   // ---- the dive itself
   const stopsAt = STOPS.map((s) => s.d);
   P0.goStop = (i) => { P0.stop = Math.max(0, Math.min(STOPS.length - 1, i)); P0.target = Math.max(2, stopsAt[P0.stop]); };
@@ -273,7 +296,7 @@ export async function deep(ctx) {
     const now = performance.now(), rdt = Math.min(0.5, (now - (P0._t || now)) / 1000); P0._t = now; // real time, even when frames are slow
     const diff = P0.target - P0.depth; const v = Math.sign(diff) * Math.min(Math.abs(diff) * 0.9 + 2, 900 + Math.abs(diff) * 0.35);
     P0.depth += Math.abs(v * rdt) > Math.abs(diff) ? diff : v * rdt;
-    P0.moving = Math.abs(diff) > 0.5; bub.visible = P0.moving;
+    P0.moving = Math.abs(diff) > 0.5; bub.visible = P0.moving && P0.mode === 'sub'; if (P0.mode === 'dive') P0.diveTime += rdt;
     U.uSurf.value = P0.depth;
     // lamps: on by themselves once it gets dark, unless switched off
     const want = P0.lampOn && P0.depth > 150 ? 3.6 : 0; P0.lamp += (want - P0.lamp) * Math.min(1, rdt * 2); U.uLamp.value = P0.lamp;
