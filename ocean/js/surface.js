@@ -300,7 +300,7 @@ export async function surface(ctx) {
   P0.onSite = (id) => {
     const o = OCEANS[id] || OCEANS.southern; if (cur === id) return; cur = id;
     // take away the last ocean's things (the shapes made here are freed with it; the models' shapes are shared and kept)
-    for (const m of made) { oceanGroup.remove(m); m.traverse((x) => { x.userData.dead = true; if (!x.isMesh) return; if (x.geometry && !x.geometry.userData.keep) x.geometry.dispose(); for (const mt of [].concat(x.material || [])) if (mt && mt !== iceM && !mt.userData.keep) mt.dispose(); }); }
+    for (const m of made) { oceanGroup.remove(m); m.traverse((x) => { x.userData.dead = true; if (x.isSkinnedMesh && x.skeleton) x.skeleton.dispose(); /* its bone texture */ if (!x.isMesh) return; if (x.geometry && !x.geometry.userData.keep) x.geometry.dispose(); for (const mt of [].concat(x.material || [])) if (mt && mt !== iceM && !mt.userData.keep) mt.dispose(); }); }
     made = []; P0.ticks.length = 0; P0.animals.length = 0; P0.whales = [];
     const before = new Set(P0.group.children); const add0 = P0.add; P0.add = (x) => { oceanGroup.add(x); made.push(x); return x; };
     W = wavesOf(o.waves); seaU.uW.value = W.map((w) => new THREE.Vector4(...w));
