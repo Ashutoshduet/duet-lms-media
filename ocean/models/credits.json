@@ -294,7 +294,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/09def5dc51e047739741fe1306f43596",
   "source": "Sketchfab (open licences only)",
-  "changes": "Museum scale sculpture scan: the wooden stand, its label and the posts cut away, simplified from 2.1 million to 58k triangles (vertex colours kept), meshopt-compressed; swims in code with a gentle body wave. The young one is tinted grey in the app; scan pieces merged before simplifying."
+  "changes": "Museum scale sculpture scan: the wooden stand, its label and the posts cut away, the scan pieces merged and simplified from 2.1 million to 22k triangles (vertex colours kept), meshopt-compressed; swims in code with a gentle body wave. The young one is tinted grey in the app."
  },
  {
   "id": "narwhal",
@@ -438,18 +438,18 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/14861dc81071430e9ecac668864ea743",
   "source": "Sketchfab (open licences only)",
-  "changes": "Museum scale sculpture scan: the rock base cut away, simplified from 3.3 million to 84k triangles, 1024 px WebP, meshopt-compressed; tipped forward in the app so it roots in the mud; display stand cut away and the belly closed."
+  "changes": "Museum scale sculpture scan: the rock base cut away and the belly closed, the scan pieces merged and simplified from 3.3 million to 17k triangles, 1024 px WebP, meshopt-compressed; tipped forward in the app so it roots in the mud."
  },
  {
   "id": "hammerhead",
-  "name": "CC0 シロシュモクザメ 🦈 ♂ Smooth Hammerhead Shark",
+  "name": "Great Hammerhead Shark",
   "authors": {
-   "ffish.asia / floraZia.com": "All"
+   "Alenzo": "All"
   },
-  "user": "ffishAsia-and-floraZia",
-  "license": "CC0",
-  "url": "https://sketchfab.com/3d-models/3d1e1898e87c4187bbf3e6a264a9f933",
+  "user": "alextkd2003",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/4af6f335bb9c416985e42af05dc08c06",
   "source": "Sketchfab (open licences only)",
-  "changes": "Specimen scan: the colour-checker card removed, simplified from 1.8 million to 97k triangles, colour maps as 1024 px WebP, meshopt-compressed; swims in code."
+  "changes": "Sea floor and particles removed; only the swimming animation kept; textures resized to WebP and the file compressed."
  }
 ]
