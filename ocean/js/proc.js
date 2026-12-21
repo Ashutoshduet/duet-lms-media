@@ -187,9 +187,11 @@ export function fishTex(species) {
       fusilier: () => { grad([[0, '#f2f0f5'], [0.28, '#cfd6ea'], [0.36, '#3f7fd8'], [0.43, '#f3d12a'], [0.5, '#f5d52f'], [0.57, '#f3d12a'], [0.64, '#3f7fd8'], [0.72, '#cfd6ea'], [1, '#f2f0f5']]); },
       anthias: () => { grad([[0, '#ffb07a'], [0.3, '#ff8a5c'], [0.45, '#f2604a'], [0.55, '#f2604a'], [0.7, '#ff8a5c'], [1, '#ffb07a']]);
         x.strokeStyle = 'rgba(160,90,230,0.8)'; x.lineWidth = 3; x.beginPath(); x.moveTo(W * 0.78, BH * 0.36); x.lineTo(W * 0.98, BH * 0.43); x.moveTo(W * 0.78, BH * 0.64); x.lineTo(W * 0.98, BH * 0.57); x.stroke(); },
-      tang: () => { grad([[0, '#3d6fc4'], [0.5, '#2c5aae'], [1, '#3d6fc4']]); x.fillStyle = '#0d1630';
+      tang: () => { grad([[0, '#1a3a86'], [0.22, '#2552b2'], [0.5, '#3a72cc'], [0.78, '#2552b2'], [1, '#1a3a86']]); // darker along the back
+        for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(10,20,60,${r() * 0.18})`; x.fillRect(r() * W, r() * BH, 2, 2); } // mottling, so it is not one flat blue
+        x.fillStyle = '#0b1328'; x.filter = 'blur(1.5px)'; // the black "palette" mark, with soft edges
         const blob = (vy) => { x.beginPath(); x.moveTo(W * 0.2, BH * vy); x.bezierCurveTo(W * 0.45, BH * (vy - 0.12), W * 0.8, BH * (vy - 0.05), W * 0.86, BH * vy); x.bezierCurveTo(W * 0.6, BH * (vy + 0.08), W * 0.4, BH * (vy + 0.05), W * 0.2, BH * vy); x.fill(); };
-        blob(0.36); blob(0.64); x.fillStyle = '#f2d52a'; x.fillRect(0, 0, W * 0.08, BH); },
+        blob(0.36); blob(0.64); x.filter = 'none'; const tg = x.createLinearGradient(0, 0, W * 0.1, 0); tg.addColorStop(0, '#e6c21e'); tg.addColorStop(1, 'rgba(230,194,30,0)'); x.fillStyle = tg; x.fillRect(0, 0, W * 0.1, BH); },
       clown: () => { x.fillStyle = '#f2741e'; x.fillRect(0, 0, W, BH); const bar = (u, w) => { x.fillStyle = '#16130f'; x.fillRect(W * u - 3, 0, W * w + 6, BH); x.fillStyle = '#fbfbf6'; x.fillRect(W * u, 0, W * w, BH); };
         bar(0.78, 0.07); bar(0.48, 0.09); bar(0.14, 0.05); x.fillStyle = 'rgba(255,190,120,0.35)'; x.fillRect(0, 0, W, BH * 0.12); x.fillRect(0, BH * 0.88, W, BH * 0.12); },
       garibaldi: () => { grad([[0, '#ff8a1a'], [0.5, '#ff6a00'], [1, '#ff8a1a']]); },
@@ -378,20 +380,20 @@ export function anemoneGeo(R = 0.35, n = 90, seed = 4) {
   const r = rng(seed), parts = [];
   const col = new THREE.CylinderGeometry(R * 0.6, R * 0.7, R * 0.16, 18, 1, false); col.translate(0, R * 0.08, 0); setUV(col, 0.1, 0.5); parts.push(col.toNonIndexed());
   const T = new THREE.Vector3(), M = new THREE.Matrix4();
-  for (let i = 0, N = Math.round(n * 2); i < N; i++) {
-    const a = r() * TAU, d = Math.sqrt(r()) * R * 0.98, f = d / R, len = R * (0.15 + r() * 0.13 + f * 0.12), rad = R * (0.011 + r() * 0.006);
+  for (let i = 0, N = Math.round(n * 2.6); i < N; i++) {
+    const a = r() * TAU, d = Math.sqrt(r()) * R * 0.98, f = d / R, len = R * (0.11 + r() * 0.1 + f * 0.08), rad = R * (0.015 + r() * 0.007);
     const t = new THREE.CylinderGeometry(rad * 0.6, rad, len, 5, 4, true); t.translate(0, len / 2, 0);
     const p = t.attributes.position, uv = t.attributes.uv, bend = (0.12 + r() * 0.3) * len;
     for (let k = 0; k < p.count; k++) { const y = Math.max(0, Math.min(1, p.getY(k) / len)); p.setX(k, p.getX(k) + bend * y * y); uv.setXY(k, 0.6 + uv.getX(k) * 0.1, 0.04 + y * 0.9); }
     const tip = new THREE.SphereGeometry(rad * 0.72, 5, 3); tip.translate(bend, len, 0); const tu = tip.attributes.uv; for (let k = 0; k < tu.count; k++) tu.setXY(k, 0.65, 0.985);
     const g1 = mergeGeometries([t.toNonIndexed(), tip.toNonIndexed()]);
     g1.rotateY(-a); // the curve now points outwards
-    T.set(-Math.sin(a), 0, Math.cos(a)); g1.applyMatrix4(M.makeRotationAxis(T, -(0.15 + f * 0.95 + (r() - 0.5) * 0.3))); // lean outwards
+    T.set(-Math.sin(a), 0, Math.cos(a)); g1.applyMatrix4(M.makeRotationAxis(T, -(0.05 + f * 0.55 + (r() - 0.5) * 0.35))); // lean outwards a little, more at the rim
     g1.translate(Math.cos(a) * d, R * 0.14, Math.sin(a) * d); parts.push(g1);
   }
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
 }
-export function anemoneTex() { return canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#9a2a3a'; x.fillRect(0, 0, W * 0.5, H); const g = x.createLinearGradient(0, H, 0, 0); g.addColorStop(0, '#5e5a34'); g.addColorStop(0.35, '#8f8a54'); g.addColorStop(0.75, '#c2bb84'); g.addColorStop(0.95, '#d6c9a4'); g.addColorStop(0.975, '#d39cc4'); g.addColorStop(1, '#c47ab6'); x.fillStyle = g; x.fillRect(W * 0.5, 0, W * 0.5, H); }); }
+export function anemoneTex() { return canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#9a2a3a'; x.fillRect(0, 0, W * 0.5, H); const g = x.createLinearGradient(0, H, 0, 0); g.addColorStop(0, '#5a4a2c'); g.addColorStop(0.35, '#8a7650'); g.addColorStop(0.75, '#b8a47a'); g.addColorStop(0.95, '#cdbd96'); g.addColorStop(0.975, '#c99ab4'); g.addColorStop(1, '#b97aa8'); x.fillStyle = g; x.fillRect(W * 0.5, 0, W * 0.5, H); }); }
 
 // ----------------------------------------------------------------------------- staghorn coral (Acropora): branching, pale tips
 export function staghornGeo(seed = 1, size = 0.8) {
