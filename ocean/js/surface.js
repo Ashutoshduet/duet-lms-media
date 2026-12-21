@@ -148,7 +148,7 @@ function iceTexture() { // white snow, blue-white ice, pale blue streaks where o
 }
 function floeGeo(seed, w, d) { // a flat floe of sea ice
   const r = rng(seed), sh = new THREE.Shape(), N = 14; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, rr = 0.75 + r() * 0.35; const x = Math.cos(a) * w * rr, z = Math.sin(a) * d * rr; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 1, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); g.computeVertexNormals(); return g;
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.12, bevelSegments: 1, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); // sea ice rides low: its top only about 0.3 m out of the water g.computeVertexNormals(); return g;
 }
 // a long line of white ice cliffs or snowy mountains far off, closing part of the horizon
 function farRange(seed, R, h, arc0, arc1, col) {
@@ -223,11 +223,13 @@ function surfacers(P0, sp, o) {
       if (o.blow && up > 0.85 && t - blown > 6) { blown = t; const h = a.localToWorld(V(o.len * 0.3, o.len * 0.06, 0)); h.y = 0.2; sp.blow(h, o.blow); } });
   }
 }
+// a raft: a floe and whatever rests on it rise and fall with the swell at its middle
+function raft(P0, x, z) { const g = new THREE.Group(); P0.add(g); P0.ticks.push(() => { g.position.y = P0.waveAt ? P0.waveAt(x, z) : 0; }); return g; }
 // animals resting on a floe or berg
 function onIce(P0, model, id, n, o) {
   const r = rng(o.seed); for (let i = 0; i < n; i++) { let a = scan(model, { play: o.play !== false, k: o.k ?? 1 });
     if (o.stand) { const g = new THREE.Group(); a.rotation.z = Math.PI / 2; a.position.set(o.stand[1] || 0, o.stand[0] / 2, 0); g.add(a); a = g; } // the scan is laid flat to swim (head +x, feet at its middle): stood on its feet, belly forward; o.stand = [length, body depth / 2] (the scan arrives later, so no box yet)
-    a.position.set(o.x + (r() - 0.5) * o.w, o.y, o.z + (r() - 0.5) * o.d); a.rotation.y = r() * TAU; P0.add(a); if (i < 3) P0.animal(id, a, o.r || 0.8, o.yc || 0.4);
+    a.position.set(o.x + (r() - 0.5) * o.w, o.y, o.z + (r() - 0.5) * o.d); a.rotation.y = r() * TAU; (o.raft || P0).add(a); if (i < 3) P0.animal(id, a, o.r || 0.8, o.yc || 0.4);
     if (o.walk && i < o.walk) { const x0 = a.position.x, z0 = a.position.z, ph = r() * TAU; P0.ticks.push(() => { const t = (P0._t || 0) * 0.12 + ph; a.position.x = x0 + Math.cos(t) * o.walkR; a.position.z = z0 + Math.sin(t) * o.walkR * 0.6; a.rotation.y = -t + Math.PI; a.rotation.z = Math.sin(t * 40) * 0.05; }); } }
 }
 
@@ -235,11 +237,11 @@ function onIce(P0, model, id, n, o) {
 function southern(P0, sp, r, iceM) {
   P0.add(farRange(3, 420, 26, -2.2, -0.6, '#eef4f8')); // the white cliffs of the ice shelf, far off
   for (let i = 0; i < 7; i++) { const tab = i % 3 !== 2, s = tab ? 18 + r() * 22 : 9 + r() * 8, a = -1.9 + i * 0.55 + r() * 0.2, d = 120 + r() * 220; const b = new THREE.Mesh(icebergGeo(20 + i, tab, s), iceM); b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = r() * TAU; P0.add(b); }
-  const floe = new THREE.Mesh(floeGeo(5, 12, 7), iceM); floe.position.set(-10, 0.05, -19); P0.add(floe); // the penguins' floe
-  onIce(P0, 'emperor', 'emperor', 26, { x: -10, y: 0.68, z: -19, w: 14, d: 6, seed: 7, walk: 4, walkR: 2, r: 0.6, yc: 0.6, stand: [1.15, 0.2], play: false });
-  const floe2 = new THREE.Mesh(floeGeo(6, 9, 6), iceM); floe2.position.set(15, 0.05, -26); P0.add(floe2);
-  onIce(P0, 'seal', 'weddell', 2, { x: 15, y: 0.45, z: -26, w: 8, d: 4, seed: 9, r: 1.2, yc: 0.3 });
-  onIce(P0, 'leopardseal', 'leopardseal', 1, { x: 18, y: 0.45, z: -24, w: 2, d: 2, seed: 10, r: 1.2, yc: 0.3 });
+  const R1 = raft(P0, -10, -19), floe = new THREE.Mesh(floeGeo(5, 12, 7), iceM); floe.position.set(-10, 0.05, -19); R1.add(floe); // the penguins' floe
+  onIce(P0, 'emperor', 'emperor', 26, { x: -10, y: 0.27, z: -19, w: 14, d: 6, seed: 7, walk: 4, walkR: 2, r: 0.6, yc: 0.6, stand: [1.15, 0.2], play: false, raft: R1 });
+  const R2 = raft(P0, 15, -26), floe2 = new THREE.Mesh(floeGeo(6, 9, 6), iceM); floe2.position.set(15, 0.05, -26); R2.add(floe2);
+  onIce(P0, 'seal', 'weddell', 2, { x: 15, y: 0.22, z: -26, w: 8, d: 4, seed: 9, r: 1.2, yc: 0.3, raft: R2 });
+  onIce(P0, 'leopardseal', 'leopardseal', 1, { x: 18, y: 0.22, z: -24, w: 2, d: 2, seed: 10, r: 1.2, yc: 0.3, raft: R2 });
   for (let i = 0; i < 4; i++) whaleLife(P0, sp, { model: 'humpback', id: 'humpback', len: 14, x: -36 + i * 24, z: -52 - (i % 2) * 26, hd: 0.3 + i * 0.4, speed: 1.6, roam: 34, seed: 30 + i, leap: 0.65, blowH: 0.8 });
   surfacers(P0, sp, { model: 'orca', id: 'orca', n: 3, len: 7, x: -40, z: -38, hd: 2.6, speed: 2.2, path: 140, spread: 10, seed: 40, blow: 0.5 });
   P0.finds = ['emperor', 'humpback', 'orca', 'weddell', 'leopardseal'];
@@ -248,11 +250,11 @@ function arctic(P0, sp, r, iceM) {
   P0.add(farRange(4, 430, 34, 2.4, 3.9, '#e6ebee')); // snowy Svalbard mountains far off
   for (let i = 0; i < 46; i++) { const a = r() * TAU, d = 18 + r() * 200, fw = 3 + r() * 12, fd = 2 + r() * 8; if (Math.abs(Math.atan2(Math.sin(a + 1.57), Math.cos(a + 1.57))) < 0.35 && d < 90) continue; // a lead of open water ahead of you
     if (d - Math.max(fw, fd) * 1.1 < 9) continue; // none touching the boat
-    const f = new THREE.Mesh(floeGeo(50 + i, fw, fd), iceM); f.position.set(Math.cos(a) * d, 0.05, Math.sin(a) * d); f.rotation.y = r() * TAU; P0.add(f); }
-  const big = new THREE.Mesh(floeGeo(90, 12, 8), iceM); big.position.set(-13, 0.05, -21); P0.add(big);
-  onIce(P0, 'polarbear', 'polarbear', 1, { x: -13, y: 0.68, z: -21, w: 4, d: 3, seed: 3, walk: 1, walkR: 6, r: 1.4, yc: 0.7 });
-  const wf = new THREE.Mesh(floeGeo(91, 10, 7), iceM); wf.position.set(18, 0.05, -28); P0.add(wf);
-  onIce(P0, 'walrus', 'walrus', 4, { x: 18, y: 0.45, z: -28, w: 9, d: 5, seed: 4, r: 1.6, yc: 0.5 });
+    const f = new THREE.Mesh(floeGeo(50 + i, fw, fd), iceM); f.position.set(Math.cos(a) * d, 0.05, Math.sin(a) * d); f.rotation.y = r() * TAU; raft(P0, f.position.x, f.position.z).add(f); }
+  const R1 = raft(P0, -13, -21), big = new THREE.Mesh(floeGeo(90, 12, 8), iceM); big.position.set(-13, 0.05, -21); R1.add(big);
+  onIce(P0, 'polarbear', 'polarbear', 1, { x: -13, y: 0.27, z: -21, w: 4, d: 3, seed: 3, walk: 1, walkR: 6, r: 1.4, yc: 0.7, raft: R1 });
+  const R2 = raft(P0, 18, -28), wf = new THREE.Mesh(floeGeo(91, 10, 7), iceM); wf.position.set(18, 0.05, -28); R2.add(wf);
+  onIce(P0, 'walrus', 'walrus', 4, { x: 18, y: 0.22, z: -28, w: 9, d: 5, seed: 4, r: 1.6, yc: 0.5, raft: R2 });
   surfacers(P0, sp, { model: 'narwhal', id: 'narwhal', n: 4, len: 6, x: 0, z: -48, hd: 1.57, speed: 1.4, path: 120, spread: 8, seed: 5 });
   surfacers(P0, sp, { model: 'beluga', id: 'beluga', n: 4, len: 4, x: 6, z: -32, hd: -1.2, speed: 1.2, path: 100, spread: 9, seed: 6, blow: 0.35 });
   whaleLife(P0, sp, { model: 'bowhead', id: 'bowhead', len: 15, x: 40, z: -80, hd: 2.4, speed: 1.0, roam: 30, seed: 7, leap: 0, blowH: 1, vBlow: true });
