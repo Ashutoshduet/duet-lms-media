@@ -249,8 +249,8 @@ class App {
   }
   // every kind of living thing in the app, by group, with the dive sites where each one can be met
   // from the boat, straight into the sea as a diver
-  drawJumpBtn() { const b = $('#bJump'); b.hidden = this.placeId !== 'surface' || this.phone.on; icon(b, '🤿', this.L(UI.jumpIn)); b.title = this.L(UI.jumpTip); b.setAttribute('aria-label', b.title); }
-  async jumpIn() { await this.goPlace('deep'); const p = this.place; if (this.placeId !== 'deep' || !p || !p.setMode) return; p.depth = p.target = 1.5; p.stop = 0; this.setDiveMode('dive'); }
+  drawJumpBtn() { const b = $('#bJump'); b.hidden = this.placeId !== 'surface' || this.phone.on; icon(b, '🤿', this.L(UI.jumpIn)); b.title = this.L(UI.jumpTip); }
+  async jumpIn() { await this.goPlace('deep'); const p = this.place; if (this.placeId !== 'deep' || !p || !p.setMode) return; p.depth = p.target = 1.5; p.stop = 0; p.diveTime = 0; p._seen = 0; this.setDiveMode('dive'); }
   // real photos of real sunken places, from the Sunken City (sunken.js)
   drawGalBtn() { const b = $('#bGal'); b.hidden = this.placeId !== 'city' || this.phone.on; icon(b, '📷', this.L(UI.galBtn)); b.title = this.L(UI.galT); }
   openGal() { if ($('#all').classList.contains('on')) this.closeAll(); if ($('#chart').classList.contains('on')) this.closeChart(); this._galFrom = document.activeElement; this.drawGal(); $('#gal').classList.add('on'); $('#gal .x').focus(); }
@@ -329,7 +329,9 @@ class App {
     if (was > b || (was < 0.05 && b >= 0.05 && !this._brIn)) { this._brIn = true; this.sound.breathIn(); }
     if (was < 2.3 && b >= 2.3) { this._brIn = false; this.sound.breathOut(); p.exhale(this.camera); setTimeout(() => { if (this.place === p && p.mode === 'dive') p.exhale(this.camera); }, 650); }
     let i = 0; for (let j = 0; j < STOPS.length; j++) if (STOPS[j].d <= p.depth + 0.5) i = j; // the deepest point passed so far
-    if (i !== p.stop) { const down = i > p.stop; p.stop = i; if (down) this.toast(this.L(STOPS[i].name) + ' — ' + this.L(STOPS[i].text), 11000); this.drawDeep(true); }
+    if (!p.moving && i !== p.stop) { p.stop = i; this.drawDeep(true); } // the stop follows the depth only when the buttons are not taking you somewhere
+    if (p._seen === undefined) p._seen = i;
+    if (i !== p._seen) { if (i > p._seen) this.toast(this.L(STOPS[i].name) + ' — ' + this.L(STOPS[i].text), 11000); p._seen = i; } // a note for each depth passed going down
   }
   toggleLamp() { const p = this.place; if (!p || !p.deep) return; p.lampOn = !p.lampOn; this.drawDeep(true); }
   drawDeep(force) {
@@ -419,6 +421,7 @@ class App {
   setDiveMode(m) { // the diver and the submarine: the same dive, two ways of going down
     const p = this.place; if (!p || !p.setMode) return; if (!p.setMode(m)) { this.toast(UI.diveLimit, 9000); return; }
     document.body.classList.toggle('dive', m === 'dive'); this.pos.set(0, 0, 0); this.vel.set(0, 0, 0); this.pitch = m === 'dive' ? -0.05 : -0.18;
+    if (m === 'dive') { this._br = this._brWas = 0; this._brIn = false; p._seen = undefined; } // breathing starts with a breath in
     if (this.xr.on) this.xrPlace(); this.sound.click(); this.drawDeep(true); if (m === 'dive') this.toast(UI.diveHint, 7000);
   }
   shiftPlayer(d) { const eye = V(); this.camera.getWorldPosition(eye); const want = eye.clone().add(d); this.clamp(want); this.player.position.add(want.sub(eye)); }

@@ -63,26 +63,26 @@ export class Sound {
     let node = s.connect(lp).connect(g); if (pan) { pan.pan.value = Math.random() * 1.4 - 0.7; node = node.connect(pan); } node.connect(this.master);
     s.start(t, off, len); return true;
   }
-  blip(f0, f1, dur, vol, type = 'sine') {
-    const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type;
+  blip(f0, f1, dur, vol, type = 'sine', at = 0) {
+    const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.05);
   }
   click() { this.blip(1800, 900, 0.06, 0.08, 'triangle'); }
   // the diver breathing: in through the regulator (a rising hiss), out as a rumble of bubbles
   breathIn() {
-    const c = this.ctx; if (!c || !this.on || !this.wn) return; const t = c.currentTime, s = c.createBufferSource(), bp = c.createBiquadFilter(), hp = c.createBiquadFilter(), g = c.createGain();
+    const c = this.ctx; if (!c || c.state !== 'running' || !this.on || !this.wn) return; const t = c.currentTime, s = c.createBufferSource(), bp = c.createBiquadFilter(), hp = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.wn; bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(800, t); bp.frequency.linearRampToValueAtTime(1500, t + 1.5); hp.type = 'highpass'; hp.frequency.value = 500;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11, t + 0.35); g.gain.setValueAtTime(0.11, t + 1.2); g.gain.linearRampToValueAtTime(0, t + 1.7);
     s.connect(bp).connect(hp).connect(g).connect(this.master); s.start(t, Math.random() * 1.2, 1.8);
   }
   breathOut() {
-    const c = this.ctx; if (!c || !this.on || !this.wn) return; const t = c.currentTime, s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), o = c.createOscillator(), og = c.createGain();
+    const c = this.ctx; if (!c || c.state !== 'running' || !this.on || !this.wn) return; const t = c.currentTime, s = c.createBufferSource(), lp = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), o = c.createOscillator(), og = c.createGain();
     s.buffer = this.wn; lp.type = 'lowpass'; lp.frequency.setValueAtTime(650, t); lp.frequency.linearRampToValueAtTime(380, t + 2);
     o.type = 'square'; o.frequency.setValueAtTime(19, t); o.frequency.linearRampToValueAtTime(13, t + 2); og.gain.value = 0.5; am.gain.value = 0.5; o.connect(og).connect(am.gain); // the gurgle of the bubbles
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.25); g.gain.setValueAtTime(0.16, t + 1.4); g.gain.linearRampToValueAtTime(0, t + 2.1);
     s.connect(lp).connect(am).connect(g).connect(this.master); s.start(t, Math.random() * 0.8, 2.2); o.start(t); o.stop(t + 2.3);
-    for (let i = 0; i < 6; i++) setTimeout(() => { const f = 350 + Math.random() * 700; this.blip(f, f * 1.7, 0.05, 0.03); }, 200 + Math.random() * 1600);
+    for (let i = 0; i < 6; i++) { const f = 350 + Math.random() * 700; this.blip(f, f * 1.7, 0.05, 0.03, 'sine', 0.2 + Math.random() * 1.6); } // on the audio clock, so they never outlive the breath
   }
   ping() { // sonar: a clean tone and its echo
     const c = this.ctx; if (!c || !this.on) return; this.blip(1250, 1180, 1.6, 0.07); setTimeout(() => this.blip(1250, 1180, 1.2, 0.025), 900);

@@ -195,8 +195,8 @@ export class XR {
   diverMask(on) {
     if (on && !this.mask) { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); const g = x.createRadialGradient(256, 250, 150, 256, 250, 300);
       g.addColorStop(0, 'rgba(2,6,9,0)'); g.addColorStop(0.62, 'rgba(2,6,9,0)'); g.addColorStop(0.85, 'rgba(2,6,9,0.55)'); g.addColorStop(1, 'rgba(2,5,7,0.95)'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.mask = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.34), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-      this.mask.position.set(0, -0.005, -0.1); this.mask.renderOrder = 999; this.mask.frustumCulled = false; }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.mask = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.7), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      this.mask.position.set(0, -0.025, -0.5); this.mask.renderOrder = 30; this.mask.frustumCulled = false; } // half a metre out (no double image, clear of the near plane), drawn under the panels
     if (!this.mask) return; if (on && this.mask.parent !== this.app.camera) this.app.camera.add(this.mask); if (!on && this.mask.parent) this.mask.parent.remove(this.mask);
   }
   redraw(p) { if (p === this.menu) this.drawMenu(); else if (p === this.wrist) this.drawWrist(); else if (p === this.hud) this.drawHud(this.app.place && this.app.place.deep ? this.app.place : null); else if (p === this.card && this.cardId && p.mesh.visible) this.showCard(this.cardId, false); else if (p === this.gal && p.mesh.visible) this.drawGal(); }
