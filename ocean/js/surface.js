@@ -148,7 +148,7 @@ function iceTexture() { // white snow, blue-white ice, pale blue streaks where o
 }
 function floeGeo(seed, w, d) { // a flat floe of sea ice
   const r = rng(seed), sh = new THREE.Shape(), N = 14; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, rr = 0.75 + r() * 0.35; const x = Math.cos(a) * w * rr, z = Math.sin(a) * d * rr; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 1, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); // its top about 0.7 m out of the water (lower and the wave crests wash over it) g.computeVertexNormals(); return g;
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 1, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); g.computeVertexNormals(); return g; // its top about 0.7 m out of the water (lower and the wave crests wash over it)
 }
 // a long line of white ice cliffs or snowy mountains far off, closing part of the horizon
 function farRange(seed, R, h, arc0, arc1, col) {
