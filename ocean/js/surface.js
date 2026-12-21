@@ -226,7 +226,8 @@ function surfacers(P0, sp, o) {
 // animals resting on a floe or berg
 function onIce(P0, model, id, n, o) {
   const r = rng(o.seed); for (let i = 0; i < n; i++) { let a = scan(model, { play: o.play !== false, k: o.k ?? 1 });
-    if (o.stand) { const g = new THREE.Group(); a.rotation.z = Math.PI / 2; a.position.set(o.stand[1] || 0, o.stand[0] / 2, 0); g.add(a); a = g; } // the scan is laid flat to swim (head +x, feet at its middle): stood on its feet, belly forward; o.stand = [length, body depth / 2] (the scan arrives later, so no box yet) a.position.set(o.x + (r() - 0.5) * o.w, o.y, o.z + (r() - 0.5) * o.d); a.rotation.y = r() * TAU; P0.add(a); if (i < 3) P0.animal(id, a, o.r || 0.8, o.yc || 0.4);
+    if (o.stand) { const g = new THREE.Group(); a.rotation.z = Math.PI / 2; a.position.set(o.stand[1] || 0, o.stand[0] / 2, 0); g.add(a); a = g; } // the scan is laid flat to swim (head +x, feet at its middle): stood on its feet, belly forward; o.stand = [length, body depth / 2] (the scan arrives later, so no box yet)
+    a.position.set(o.x + (r() - 0.5) * o.w, o.y, o.z + (r() - 0.5) * o.d); a.rotation.y = r() * TAU; P0.add(a); if (i < 3) P0.animal(id, a, o.r || 0.8, o.yc || 0.4);
     if (o.walk && i < o.walk) { const x0 = a.position.x, z0 = a.position.z, ph = r() * TAU; P0.ticks.push(() => { const t = (P0._t || 0) * 0.12 + ph; a.position.x = x0 + Math.cos(t) * o.walkR; a.position.z = z0 + Math.sin(t) * o.walkR * 0.6; a.rotation.y = -t + Math.PI; a.rotation.z = Math.sin(t * 40) * 0.05; }); } }
 }
 
