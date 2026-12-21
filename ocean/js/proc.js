@@ -326,7 +326,7 @@ export function mantaGeo(span = 4.5, NC = 34, NS = 26) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv.map((v, i) => (i % 2 === 0 ? v * 0.5 + u0 : v)), 2)); g.setIndex(idx); g.computeVertexNormals(); return g.toNonIndexed(); };
   const parts = [mk(top, uvT, false, 0), mk(bot, uvB, true, 0.5)];
   // cephalic fins (the two rolled "horns" at the front) and the whip-like tail
-  for (const sd of [-1, 1]) { const g = new THREE.CylinderGeometry(0.035 * span, 0.05 * span, 0.16 * span, 8, 1, true); g.rotateZ(Math.PI / 2 + 0.15); g.translate(chord * 0.5 + 0.06 * span, 0.0, sd * 0.11 * span); setUV(g, 0.02, 0.98); parts.push(g.toNonIndexed()); }
+  const hk = NC < 30 ? 0.6 : 1; for (const sd of [-1, 1]) { const g = new THREE.CylinderGeometry(0.035 * span * hk, 0.05 * span * hk, 0.16 * span * hk, NC < 30 ? 5 : 8, 1, true); g.rotateZ(Math.PI / 2 + 0.15); g.translate(chord * 0.5 + 0.06 * span, 0.0, sd * 0.11 * span); setUV(g, 0.02, 0.98); parts.push(g.toNonIndexed()); }
   const tail = new THREE.CylinderGeometry(0.004 * span, 0.018 * span, 0.35 * span, 6, 1, true); tail.rotateZ(Math.PI / 2); tail.translate(-chord * 0.5 * 0.85 - 0.17 * span, 0, 0); setUV(tail, 0.02, 0.98); parts.push(tail.toNonIndexed());
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
 }
