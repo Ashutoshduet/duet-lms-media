@@ -408,12 +408,12 @@ void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.
 // K: light lost per metre going down; C: per metre of sight (absorption + haze); water: the water's own glow.
 export const WATERS = {
   // K: light lost per metre going down; C: per metre of sight (absorption + 0.045 haze); colours: level / up / down, at refD
-  reef:  { K: [0.18, 0.055, 0.025], C: [0.225, 0.10, 0.07], water: '#0b7f9e', up: '#46b6d6', down: '#022f4c', refD: 6, sun: 1.0, caus: 1.0, snow: 1.0 },
+  reef:  { K: [0.18, 0.055, 0.025], C: [0.17, 0.078, 0.056], water: '#0b7f9e', up: '#46b6d6', down: '#022f4c', refD: 6, sun: 1.0, caus: 1.0, snow: 1.0 },
   kelp:  { K: [0.22, 0.065, 0.06], C: [0.25, 0.09, 0.095], water: '#1a6e6a', up: '#5aa8a0', down: '#05302e', refD: 7, sun: 0.95, caus: 0.8, snow: 1.3 },
-  grass: { K: [0.18, 0.06, 0.045], C: [0.22, 0.085, 0.075], water: '#1f8a96', up: '#62c0c8', down: '#0a4248', refD: 3, sun: 1.0, caus: 1.0, snow: 1.2 },
+  grass: { K: [0.18, 0.06, 0.045], C: [0.17, 0.068, 0.06], water: '#1f8a96', up: '#62c0c8', down: '#0a4248', refD: 3, sun: 1.0, caus: 1.0, snow: 1.2 },
   blue:  { K: [0.20, 0.045, 0.018], C: [0.24, 0.085, 0.058], water: '#0a5b8e', up: '#3c9fd0', down: '#021c38', refD: 10, sun: 1.0, caus: 0.5, snow: 0.8 },
   deep:  { K: [0.20, 0.04, 0.012], C: [0.11, 0.085, 0.075], water: '#0a5b8e', up: '#3c9fd0', down: '#021c38', refD: 0, sun: 1.0, caus: 0.0, snow: 1.2 },
-  wreck: { K: [0.17, 0.045, 0.022], C: [0.2, 0.085, 0.062], water: '#127aa0', up: '#4ab0d8', down: '#053552', refD: 10, sun: 1.0, caus: 0.9, snow: 1.2 },
+  wreck: { K: [0.17, 0.045, 0.022], C: [0.16, 0.07, 0.052], water: '#127aa0', up: '#4ab0d8', down: '#053552', refD: 10, sun: 1.0, caus: 0.9, snow: 1.2 },
   coast: { K: [0.22, 0.075, 0.09], C: [0.24, 0.1, 0.13], water: '#2c6656', up: '#6a9e88', down: '#0e2c24', refD: 4, sun: 0.9, caus: 0.7, snow: 2.0 },
   mangrove: { K: [0.24, 0.13, 0.3], C: [0.2, 0.14, 0.24], water: '#58583a', up: '#8e8e62', down: '#24220f', refD: 1.5, sun: 0.85, caus: 0.45, snow: 2.6 },
   polar: { K: [0.16, 0.05, 0.035], C: [0.12, 0.065, 0.055], water: '#0e506c', up: '#6aaec8', down: '#03202e', refD: 4, sun: 0.85, caus: 0.25, snow: 0.5 },
