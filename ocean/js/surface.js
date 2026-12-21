@@ -188,7 +188,7 @@ function whaleLife(P0, sp, o) {
       x += fwd().x * sp0 * dt * (1 - k * 0.5); z += fwd().z * sp0 * dt * (1 - k * 0.5);
       if (t > 4) { w.visible = false; } if (t > 14 + r() * 4) { w.visible = true; st = 'cruise'; t = 0; next = 8 + r() * 10; w.rotation.z = 0; }
     } else if (st === 'deep') { // below, getting ready to leap
-      w.visible = false; if (t > 3) { st = 'leap'; t = 0; vy = Math.sqrt(2 * 9.8 * L * 0.55); y = -L * 0.45; w.visible = true; roll = 0; }
+      w.visible = false; if (t > 3) { st = 'leap'; t = 0; vy = Math.sqrt(2 * 9.8 * L * 0.7); y = -L * 0.42; w.visible = true; roll = 0; } // a breach: most of the body clears the water
     } else if (st === 'leap') { // up out of the water, twisting on its side, and back in with a great splash
       const was = y; vy -= 9.8 * dt; y += vy * dt; x += fwd().x * 2.5 * dt; z += fwd().z * 2.5 * dt;
       w.rotation.z = Math.atan2(vy, 3.0) * 0.9; roll = Math.min(1.5, roll + dt * 1.1); w.rotation.x = roll;
