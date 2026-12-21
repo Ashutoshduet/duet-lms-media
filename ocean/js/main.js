@@ -135,7 +135,7 @@ class App {
     try {
       this.place = id === 'deep' ? await deep(ctx) : id === 'ar' ? await arRoom(ctx) : await BUILDERS[id](ctx);
       if (BUILDERS[id] && !this.place.photo) addLife2(this.place, id, ctx); // the extra shells, corals, seaweeds and animals
-      if (this.place.onSite && pl) { const sid = this.site[pl.id] || pl.sites[0].id; this.place.onSite(sid); const s = pl.sites.find((x) => x.id === sid); if (s) setTimeout(() => this.toast(s.fact, 9000), 600); } // Real 360° photos: the chosen photo, and its credit
+      if (this.place.onSite && pl) { const sid = this.site[pl.id] || pl.sites[0].id; this.place.onSite(sid); const s = pl.sites.find((x) => x.id === sid); if (s) setTimeout(() => { if (this.placeId === id) this.toast(s.fact, 9000); }, 600); } // Real 360° photos: the chosen photo, and its credit
     } catch (e) { console.error(e); this.toast('Error: ' + e.message, 8000); this.loadingNow = false; document.body.classList.remove('loading'); return; }
     this.placeId = id; this.scene.add(this.place.group);
     if (id !== 'ar') { this.lastPlace = id; history.replaceState(null, '', '#' + id); }
