@@ -362,7 +362,7 @@ const visibleUp = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) retu
 function disposeTree(g) {
   // geometries, materials and the textures made for this site go; shared ones (marked keep) and the scans' own stay
   g.traverse((o) => { o.userData.dead = true; if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); /* its bone texture */ if (o.isMesh || o.isPoints || o.isLine || o.isSprite) { if (o.geometry && !o.isSprite && !o.geometry.userData.keep) o.geometry.dispose(); const ms = [].concat(o.material || []).filter((x) => x && !x.userData.keep);
-    for (const m of ms) { if (!m) continue; for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) { const t = m[k]; if (t && (t.isCanvasTexture || t.isDataTexture) && !t.userData.keep) t.dispose(); } m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
+    for (const m of ms) { if (!m) continue; for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap']) { const t = m[k]; if (t && (t.isCanvasTexture || t.isDataTexture || t.userData.own) && !t.userData.keep) t.dispose(); } m.dispose(); } } if (o.isInstancedMesh) o.dispose(); });
 }
 
 // saved on the device for use without internet (sw.js lists every file; duetoffline.js shows the progress)
