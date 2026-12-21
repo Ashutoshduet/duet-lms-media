@@ -135,7 +135,7 @@ function icebergGeo(seed, tabular, size) {
     const sh = new THREE.Shape(), N = 18; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, rr = size * (0.7 + r() * 0.45) * (i % 2 ? 1 : 0.92); const x = Math.cos(a) * rr * 1.5, z = Math.sin(a) * rr; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
     g = new THREE.ExtrudeGeometry(sh, { depth: size * 0.55, bevelEnabled: true, bevelSize: size * 0.08, bevelThickness: size * 0.06, bevelSegments: 2, curveSegments: 2, steps: 4 }); g.rotateX(-Math.PI / 2); g.translate(0, -size * 0.12, 0);
   } else { g = new THREE.IcosahedronGeometry(size, 3); g.scale(1.1, 1.5, 0.9); }
-  g = g.toNonIndexed(); const p = g.attributes.position, v = V();
+  if (g.index) g = g.toNonIndexed(); const p = g.attributes.position, v = V();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = fbm(v.x * 0.07 + seed, v.y * 0.09, v.z * 0.07, 4) - 0.5;
     if (tabular) { if (v.y > size * 0.3) v.y += n * size * 0.05; else { v.x += n * size * 0.25; v.z += n * size * 0.25; } } else v.multiplyScalar(1 + n * 0.55);
     if (v.y < -1) v.y = -1 - (v.y + 1) * 0.15; p.setXYZ(i, v.x, v.y, v.z); }
@@ -276,7 +276,8 @@ function warm(P0, sp, r, which) {
 
 export async function surface(ctx) {
   const P0 = base('surface', 'air'); P0.air = true; P0.noRays = true;
-  P0.floor = () => 1.0; P0.start = { p: V(0, 1.2 + 1.6, 1.2), yaw: 0, pitch: -0.06 }; // your eyes on the boat's deck P0.bounds = { r: 160, top: 40, bottom: 2.4 };
+  P0.floor = () => 1.0; P0.start = { p: V(0, 1.2 + 1.6, 1.2), yaw: 0, pitch: -0.06 }; // your eyes on the boat's deck
+  P0.bounds = { r: 160, top: 40, bottom: 2.4 };
   const sp = new Spray(ctx.q >= 2 ? 1800 : 1100); P0.add(sp.points);
   const seaU = { uT: { value: 0 }, uW: { value: [] }, uCam: { value: V() }, uDeep: { value: lin('#0b3550') }, uShallow: { value: lin('#1e6a86') }, uSkyTop: { value: lin('#5f9cd4') }, uSkyHor: { value: lin('#dfeaf2') }, uSunDir: { value: V(0, 1, 0) }, uHaze: { value: lin('#d8e4ec') } };
   const seg = ctx.q >= 2 ? 220 : ctx.q >= 1 ? 160 : 110; const seaG = new THREE.PlaneGeometry(900, 900, seg, seg); seaG.rotateX(-Math.PI / 2);
