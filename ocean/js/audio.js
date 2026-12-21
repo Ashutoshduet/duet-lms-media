@@ -13,7 +13,7 @@ const CALLS = {
   reef: { gap: [40, 70], list: [['dolphins', 0.15]] },
 };
 // snapping shrimp: the crackle that fills every real coral reef (loudest on reefs, quiet in the open sea)
-const CRACKLE = { reef: 0.16, wreck: 0.1, city: 0.08, grass: 0.06, kelp: 0.05, mangrove: 0.05, tidepool: 0.07, odisha: 0.03 };
+const CRACKLE = { real360: 0.12, reef: 0.16, wreck: 0.1, city: 0.08, grass: 0.06, kelp: 0.05, mangrove: 0.05, tidepool: 0.07, odisha: 0.03 };
 
 export class Sound {
   constructor() { this.on = (() => { try { return localStorage.getItem('duet.ocean.sound') !== '0'; } catch (e) { return true; } })(); this.ctx = null; this.place = 'reef'; this.t = 0; this.nextBub = 1; this.nextCall = 6; this.nextPing = 4; this.nextSperm = 3; this.buf = {}; this.loading = {}; }

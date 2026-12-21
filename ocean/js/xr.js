@@ -1,7 +1,8 @@
 // DUET Ocean Lab 360 · in a headset (Meta Quest): VR (you float in the sea) and AR ("ocean in my room", passthrough).
 // Left stick: swim where you look. Right stick: left/right turns you (30° steps), up/down rises and sinks.
 // Trigger (or pinch): point at an animal to learn about it, or press a button on a panel. Menu: the panel on your left
-// hand, or the ☰ / Y button. The panels are drawn on canvases in the scene (no HTML in a headset).
+// hand, or the ☰ / Y button. Grip: point at an animal and squeeze to Look closer (a still copy floats in front of you; hold
+// the grip and turn your hand to turn it; right stick turns and zooms it, left stick tips it, A or X puts it back). The panels are drawn on canvases in the scene (no HTML in a headset).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, tempAt, zoneAt } from './content.js';
@@ -56,8 +57,9 @@ export class XR {
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.visible = false; app.scene.add(dot);
       const st = { c, grip, line, dot, src: null, hand: null };
       c.addEventListener('connected', (e) => { st.src = e.data; st.hand = e.data.handedness; line.visible = !e.data.hand; this.attachModels(); if (st.hand === 'left') { grip.add(this.wrist.mesh); this.wrist.mesh.position.set(0, 0.06, 0.02); this.wrist.mesh.rotation.set(-1.0, 0, 0); } });
-      c.addEventListener('disconnected', () => { st.src = null; });
+      c.addEventListener('disconnected', () => { st.src = null; this.app.look.grabEnd(st); });
       c.addEventListener('selectstart', () => this.select(st));
+      c.addEventListener('squeezestart', () => this.squeeze(st, true)); c.addEventListener('squeezeend', () => this.squeeze(st, false));
       this.ctrls.push(st);
     }
   }
@@ -116,11 +118,14 @@ export class XR {
   }
   showCard(id, move = true) {
     const c = this.card, d = LIFE[id]; if (!d) return; this.cardId = id; c.clear(); let y = 34;
-    y = c.text(this.L(d.name), 44, y, 58, '#fff', 700, 1050); c.text(typeof d.sci === 'string' ? d.sci : this.L(d.sci), 44, y, 32, '#9fdcff', 400); y += 54;
+    const lk = this.app.look, rec = lk.record(id, this.app.cardRec);
+    y = c.text(this.L(d.name), 44, y, 58, '#fff', 700, rec ? 600 : 1050); c.text(typeof d.sci === 'string' ? d.sci : this.L(d.sci), 44, y, 32, '#9fdcff', 400); y += 54;
     const row = (k, v) => { if (!v) return; c.text(this.L(UI[k]) + ':', 44, y, 32, '#f0a34a', 700); y = c.text(this.L(v), 260, y, 32, '#e8f0f8', 500, 880) + 6; };
     row('size', d.size); row('eats', d.eats); row('lives', d.lives); row('at', d.at); row('when', d.when); if (d.st) row('status', STATUS[d.st]);
     y += 6; c.text(this.L(UI.fact), 44, y, 34, '#7fe0b0', 700); y += 46; c.text(this.L(d.fact), 44, y, 34, '#ffffff', 500, 1100, 1.28);
-    c.button('close', '✕', c.W - 130, 24, 100, 90, { cb: () => { c.mesh.visible = false; } }); c.done();
+    c.button('close', '✕', c.W - 130, 24, 100, 90, { cb: () => { c.mesh.visible = false; } });
+    if (rec) c.button('look', '🔍 ' + this.L(UI.look), c.W - 540, 24, 390, 90, { size: 36, active: lk.on && lk.id === id, cb: () => { const a = lk.record(id, this.app.cardRec); if (a) lk.open(a); this.showCard(id, false); } });
+    c.done();
     c.mesh.visible = true; if (move) this.placePanels('card');
   }
   drawHud(dv) {
@@ -138,7 +143,16 @@ export class XR {
   select(st) {
     if (!this.on) return; this.setRay(st); const h = this.panelHit(this.ray);
     if (h) { const b = h.object.userData.panel.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } return; }
-    const hit = this.app.pickRay(this.ray.ray); if (hit) { this.app.onPick(hit.id); this.showCard(hit.id); }
+    const hit = this.app.pickRay(this.ray.ray); if (hit) { this.app.cardRec = hit.a || null; this.app.onPick(hit.id); this.showCard(hit.id); }
+  }
+  // grip: point and squeeze to Look closer; while looking, squeeze to hold the copy and turn it with your hand
+  squeeze(st, on) {
+    if (!this.on) return; const lk = this.app.look;
+    if (!on) { lk.grabEnd(st); return; }
+    if (lk.on) { lk.grabStart(st); return; }
+    this.setRay(st); if (this.panelHit(this.ray)) return;
+    const hit = this.app.pickRay(this.ray.ray); if (!hit) return; const a = lk.record(hit.id, hit.a); if (!a) return;
+    this.app.cardRec = a; if (lk.open(a)) { this.app.onPick(hit.id); this.showCard(hit.id); this.app.sound.click(); }
   }
   setRay(st) { st.c.updateMatrixWorld(); this.tmpM.identity().extractRotation(st.c.matrixWorld); this.ray.ray.origin.setFromMatrixPosition(st.c.matrixWorld); this.ray.ray.direction.set(0, 0, -1).applyMatrix4(this.tmpM); }
   update(dt) {
@@ -151,6 +165,8 @@ export class XR {
       if (h) { st.dot.visible = true; st.dot.position.copy(h.point); st.line.scale.z = h.distance; const p = h.object.userData.panel, b = p.at(h.uv); if (!hov.has(p) || b) hov.set(p, b ? b.id : null); }
       else { st.dot.visible = false; st.line.scale.z = 4; }
       const gp = st.src.gamepad; if (!gp || !gp.axes) continue; const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0], gp.axes[1]];
+      const ab = !!(gp.buttons[4] && gp.buttons[4].pressed); if (ab && !st.abDown && app.look.on) app.look.close(); st.abDown = ab; // A / X: put the copy back
+      if (app.look.on) { app.look.stick(ax[0], -ax[1], st.hand, dt); if (st.hand === 'left') { if (gp.buttons[5] && gp.buttons[5].pressed && !st.yDown) this.toggleMenu(); st.yDown = gp.buttons[5] && gp.buttons[5].pressed; } continue; }
       if (st.hand === 'left') { app.vrMove(ax[0], -ax[1], dt); if (gp.buttons[5] && gp.buttons[5].pressed && !st.yDown) { this.toggleMenu(); } st.yDown = gp.buttons[5] && gp.buttons[5].pressed; }
       if (st.hand === 'right') {
         const i = 1; if (Math.abs(ax[0]) > 0.7 && !this.turnLock[i]) { this.turnLock[i] = true; app.snapTurn(ax[0] > 0 ? -Math.PI / 6 : Math.PI / 6); } if (Math.abs(ax[0]) < 0.3) this.turnLock[i] = false;
