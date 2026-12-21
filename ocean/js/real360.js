@@ -11,6 +11,7 @@ export const PHOTOS360 = { heron: 'heron-bommie', ladyelliot: 'lady-elliot' };
 
 export async function real360(ctx) {
   const P0 = base('real360', 'photo360'); P0.noRays = true; P0.photo = true;
+  P0.floor = () => -100; // no sea floor to stand on: you only look round
   const geo = new THREE.SphereGeometry(30, 96, 48); geo.scale(-1, 1, 1); // seen from the inside
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, depthWrite: false });
   const sph = new THREE.Mesh(geo, mat); sph.renderOrder = -10; sph.frustumCulled = false; P0.add(sph);
