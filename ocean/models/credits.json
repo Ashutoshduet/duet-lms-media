@@ -283,5 +283,173 @@
   "url": "https://polyhaven.com/a/coast_sand_01",
   "source": "Poly Haven",
   "changes": "Colour map only, resized to 1024 px WebP; used for the sea floor under water."
+ },
+ {
+  "id": "beluga",
+  "name": "White whale  Delphinapterus leucas",
+  "authors": {
+   "Museo [UV] Historia Natural": "All"
+  },
+  "user": "MUVHN",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/09def5dc51e047739741fe1306f43596",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Museum scale sculpture scan: the wooden stand, its label and the posts cut away, simplified from 2.1 million to 58k triangles (vertex colours kept), meshopt-compressed; swims in code with a gentle body wave. The young one is tinted grey in the app."
+ },
+ {
+  "id": "narwhal",
+  "name": "Narwhal or narwhale (Monodon monoceros)",
+  "authors": {
+   "Cosmic_dust": "All"
+  },
+  "user": "Cosmic_dust",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/38c3d6a171f14186a1c482c7030fb178",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Simplified from 367k to 33k triangles, specular-glossiness converted to metal-roughness, colour map as a 1024 px WebP (other maps removed), meshopt-compressed; swims in code."
+ },
+ {
+  "id": "emperor",
+  "name": "Пингвин императорский | Emperor penguin",
+  "authors": {
+   "darwinmuseum.ru": "All"
+  },
+  "user": "darwinmuseum.ru",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/c698d3e3f4564103a7bbf1ce4b9fdf3e",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Specimen scan: the base plate cut away, laid flat to swim (turned 90°), simplified to 16k triangles, 1024 px WebP, meshopt-compressed."
+ },
+ {
+  "id": "orca",
+  "name": "Killer Whale",
+  "authors": {
+   "Trouvaille": "All"
+  },
+  "user": "dashdu",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/63b680d7e58f463a9868ed7bf163094a",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Colour map as a 1024 px WebP (normal map removed), meshopt-compressed; plays its own swim animation."
+ },
+ {
+  "id": "humpback",
+  "name": "Game-ready Humpback Whale",
+  "authors": {
+   "Allie2k": "All"
+  },
+  "user": "Allie2k",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/da07e3ff73914ff28d2b8cf9da794036",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Colour map as a 1024 px WebP (normal map removed), meshopt-compressed; swims in code."
+ },
+ {
+  "id": "bowhead",
+  "name": "North Atlantic right whale",
+  "authors": {
+   "VoltVeigh": "All"
+  },
+  "user": "voltairevillela",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/dde97017e85c4c7f9a1893b4ec345a15",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Used to show a bowhead whale, the right whale's closest relative: the callosities on its head painted out of the colour map, 1024 px WebP, meshopt-compressed; swims in code."
+ },
+ {
+  "id": "leopardseal",
+  "name": "Leopard Seal",
+  "authors": {
+   "Grace Belt": "All"
+  },
+  "user": "neatGrace",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3f4a2090598b4741ac38e0d255ece191",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Simplified from 180k to 57k triangles, colour maps as 1024 px WebP (other maps removed), meshopt-compressed; swims in code."
+ },
+ {
+  "id": "seal",
+  "name": "Aniamted Seal",
+  "authors": {
+   "igor-lir": "All"
+  },
+  "user": "igor-lir",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/28d9c15e455b4bbca3843ca1a3629b76",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Its 119-frame shape animation removed (it swims in code instead), meshopt-compressed; tinted in the app to stand for Weddell and crabeater seals."
+ },
+ {
+  "id": "spermwhale",
+  "name": "Animated Sperm Whale",
+  "authors": {
+   "Anees Animates": "All"
+  },
+  "user": "AneesAnimates",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3076676b30294c119ec2065c3bf3dc47",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Simplified from 84k to 34k triangles, specular-glossiness converted to metal-roughness, colour map as a 1024 px WebP, meshopt-compressed; plays its own swim animation."
+ },
+ {
+  "id": "polarbear",
+  "name": "Polar Bear",
+  "authors": {
+   "cedes": "All"
+  },
+  "user": "cedes",
+  "license": "CC BY-SA 4.0",
+  "url": "https://sketchfab.com/3d-models/401e5a7e5ad04f498cbfe1b7054d83ec",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Colour maps as 1024 px WebP (other maps removed), meshopt-compressed; its walk plays as the paddling of a swimming bear. Shared under the same CC BY-SA 4.0 licence."
+ },
+ {
+  "id": "crocodile",
+  "name": "Nile Crocodile (Crocodylus niloticus) Animated",
+  "authors": {
+   "Animal Animator": "All"
+  },
+  "user": "animalanimator",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/e1c06a4e9d7044a1a72f4e5933b1a5a2",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Used to show a saltwater crocodile (a close relative): simplified from 132k to 45k triangles, the eyelid membrane removed, colour maps as 1024 px WebP, meshopt-compressed; plays its own Swim animation."
+ },
+ {
+  "id": "irrawaddy",
+  "name": "Pesut Mahakam",
+  "authors": {
+   "Rzyas": "All"
+  },
+  "user": "rzyas",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/d89cf8b9d0af41ef88c60584afd3dcb1",
+  "source": "Sketchfab (open licences only)",
+  "changes": "One of the two dolphins kept and put back in its modelled (unbent) pose, simplified to 12k triangles, 1024 px WebP, meshopt-compressed; swims in code."
+ },
+ {
+  "id": "walrus",
+  "name": "Walrus (Odobenus rosmarus)",
+  "authors": {
+   "Museo [UV] Historia Natural": "All"
+  },
+  "user": "MUVHN",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/14861dc81071430e9ecac668864ea743",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Museum scale sculpture scan: the rock base cut away, simplified from 3.3 million to 84k triangles, 1024 px WebP, meshopt-compressed; tipped forward in the app so it roots in the mud."
+ },
+ {
+  "id": "hammerhead",
+  "name": "CC0 シロシュモクザメ 🦈 ♂ Smooth Hammerhead Shark",
+  "authors": {
+   "ffish.asia / floraZia.com": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/3d1e1898e87c4187bbf3e6a264a9f933",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Specimen scan: the colour-checker card removed, simplified from 1.8 million to 97k triangles, colour maps as 1024 px WebP, meshopt-compressed; swims in code."
  }
 ]

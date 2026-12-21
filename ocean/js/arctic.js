@@ -112,9 +112,9 @@ export async function arctic(ctx) {
     x.fillStyle = '#c9a48c'; for (const v of [0.35, 0.65]) { x.beginPath(); x.ellipse(W * 0.95, Y(v), W * 0.04, H * 0.08, 0, 0, TAU); x.fill(); } })); // the pale whisker pad
   const tuskM = uwMat({ map: tex('tusk', tuskTex), caus: 0.4 });
   const puffMap = tex('mud', () => canvasTex(64, 64, (x, W, H) => { const g = x.createRadialGradient(W / 2, H / 2, 2, W / 2, H / 2, W / 2); g.addColorStop(0, 'rgba(120,110,90,0.8)'); g.addColorStop(1, 'rgba(120,110,90,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }));
-  for (let i = 0; i < [1, 2, 2][Qm]; i++) { const L = 3.0 - i * 0.4; const wg = sealGeo(L, { head: 0.15, snout: 0.085 }); wg.scale(1, 1.45, 1.5); wg.computeBoundingBox(); const w = creature(wg, { map: wmap, motion: 'swim', amp: 0.05, rate: 0.3 });
-    for (const sd of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.007 * L, 0.02 * L, 0.24 * L, 8), tuskM); t.position.set(0.47 * L, -0.15 * L, sd * 0.035 * L); t.rotation.z = 0.25; w.add(t); } // two long tusks pointing down
-    const pivot = new THREE.Group(); w.rotation.z = -0.35; pivot.add(w); pivot.tick = (dt) => w.tick(dt); P0.add(pivot);
+  for (let i = 0; i < [1, 2, 2][Qm]; i++) { const L = 3.0 - i * 0.4; // a museum scan of a walrus (sitting up): tipped forward, face down in the mud
+    const w = scan('walrus', { len: L, motion: 'swim', amp: 0.02, rate: 0.3, centreY: true }); w.rotation.z = -0.95; w.position.y = 0.2;
+    const pivot = new THREE.Group(); pivot.add(w); pivot.tick = (dt) => w.tick(dt); P0.add(pivot);
     P0.ticks.push(crawl(pivot, { box: [-4 + i * 4, -1 + i * 4, -15, -14.99, -9, -3], speed: 0.25, floor, above: 0.3 * L * 0.5 + 0.2, seed: 270 + i, turn: 0.4 }));
     const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffMap, transparent: true, depthWrite: false })); puff.visible = false; P0.add(puff); let next = 3 + r() * 4, age = -1;
     P0.ticks.push((dt) => { next -= dt; if (next < 0 && age < 0) { age = 0; next = 5 + r() * 5; const f = V(Math.cos(pivot.rotation.y), 0, -Math.sin(pivot.rotation.y)); puff.position.copy(pivot.position).addScaledVector(f, L * 0.5); puff.position.y = floor(puff.position.x, puff.position.z) + 0.2; }
@@ -125,25 +125,18 @@ export async function arctic(ctx) {
     const cop = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.07, 5), uwMat({ color: 0xf2efe6, caus: 0.3, emissive: 0x202020 })); cop.position.set(0.41 * L, 0.02 * L, -0.055 * L); cop.rotation.x = 0.4; sh.add(cop);
     P0.add(sh); P0.ticks.push(cruise(sh, { c: V(-2, -12.6, -6), rx: 9, rz: 6, speed: 0.33, bob: 0.25, a0: 1.0 })); P0.animal('greenlandshark', sh, 1.6); }
   // ---- narwhals travelling up and down the lead, the males with tusks; belugas a little deeper
-  { const geo = P.deepWhaleGeo('narwhal', 4.2), map = tex('narwhal', narwhalTex), tg = tuskGeo(2.3);
-    for (let i = 0; i < [3, 4, 5][Qm]; i++) { const L = 4.2; const nw = creature(geo, { map, motion: 'swim', amp: 0.06, rate: 0.5 });
-      if (i % 3 !== 2) { const t = new THREE.Mesh(tg, tuskM); t.position.set(0.5 * L - 0.02, 0.0, -0.025 * L); nw.add(t); } // most males carry a tusk; females almost never do
-      nw.scale.setScalar(0.9 + r() * 0.2); P0.add(nw);
+  { for (let i = 0; i < [3, 4, 5][Qm]; i++) { const nw = scan('narwhal', { motion: 'swim', amp: 0.05, rate: 0.5, centreY: true, k: 0.9 + r() * 0.2 }); P0.add(nw); // an artist's model with tusks
       P0.ticks.push(cruise(nw, { c: V(leadX(-6), -3.6 - (i % 2) * 0.8, -6 + i * 1.5), rx: 1.4, rz: 13, speed: 1.6, bob: 0.4, bobK: 3, bobP: i, a0: i * 0.5, roll: 0.1 })); P0.animal('narwhal', nw, 1.8); } }
-  { const geo = P.deepWhaleGeo('beluga', 4.0);
-    for (let i = 0; i < [3, 4, 5][Qm]; i++) { const young = i === 1; const bl = creature(geo, { map: tex(young ? 'belugaG' : 'beluga', () => belugaTex(young)), motion: 'swim', amp: 0.06, rate: 0.45 }); if (young) bl.scale.setScalar(0.62); P0.add(bl);
+  { const grey = (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.setRGB(0.55, 0.58, 0.62); });
+    for (let i = 0; i < [3, 4, 5][Qm]; i++) { const young = i === 1; const bl = scan('beluga', { motion: 'swim', amp: 0.05, rate: 0.45, centreY: true, k: young ? 0.62 : 1, onLoad: young ? grey : undefined }); P0.add(bl); // a museum scan; the calf is still grey
       P0.ticks.push(cruise(bl, { c: V(-1, -6.5 - (i % 3) * 0.6, -7), rx: 8, rz: 9, speed: 1.3, bob: 0.6, a0: 3 + i * 0.35, dir: -1 })); P0.animal('beluga', bl, young ? 1.1 : 1.6); } }
   // ---- a bowhead whale passing far off
-  { const bw = creature(P.deepWhaleGeo('bowhead', 15), { map: tex('bowhead', bowheadTex), motion: 'swim', amp: 0.04, rate: 0.15 }); P0.add(bw);
+  { const bw = scan('bowhead', { motion: 'swim', amp: 0.04, rate: 0.15, centreY: true }); P0.add(bw); // a right whale model with its callosities painted out: its closest relative
     P0.ticks.push(cruise(bw, { c: V(0, -8.5, -14), rx: 24, rz: 14, speed: 1.4, bob: 0.4, a0: 2.2 })); P0.animal('bowhead', bw, 5); }
   // ---- a polar bear paddling across the lead at the surface, big front paws pulling, back legs trailing
-  { const L = 2.1, fur = uwMat({ map: tex('bear', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67)), caus: 0.6 });
-    const bear = creature(bearGeo(L), { map: tex('bearF', () => furTex('#efe8d6', 'rgba(255,252,240,0.4)', 67, true)), motion: 'swim', amp: 0.01, rate: 0.4 });
-    const legG = merge([(() => { const g = new THREE.CylinderGeometry(0.21, 0.13, 0.7, 12, 3); g.translate(0, -0.3, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.21, 12, 8); g.translate(0, 0.05, 0); return g; })(), (() => { const g = new THREE.SphereGeometry(0.16, 12, 8); g.scale(1.25, 0.62, 1.1); g.translate(0.05, -0.66, 0); return g; })()]); const legs = [];
-    for (const [x, sd, front] of [[0.16 * L, 1, 1], [0.16 * L, -1, 1], [-0.3 * L, 1, 0], [-0.3 * L, -1, 0]]) { const lg = new THREE.Mesh(legG, fur); lg.position.set(x, -0.26, sd * 0.2); bear.add(lg); legs.push([lg, sd, front]); } // shoulders and hips, under the body
-    const pivot = new THREE.Group(); bear.rotation.z = 0.12; pivot.add(bear); pivot.tick = (dt) => bear.tick(dt); P0.add(pivot); let t = 0;
-    P0.ticks.push(cruise(pivot, { c: V(leadX(-4), -0.3, -4), rx: 0.8, rz: 7, speed: 0.6, bob: 0.04, a0: 0.3 }));
-    P0.ticks.push((dt) => { t += dt; for (const [lg, sd, front] of legs) lg.rotation.z = front ? Math.sin(t * 2.4 + (sd > 0 ? 0 : Math.PI)) * 0.9 - 0.2 : -0.9 + Math.sin(t * 2.4 + (sd > 0 ? 1 : 1 + Math.PI)) * 0.25; });
+  { const bear = scan('polarbear', { play: true, centreY: true }); bear.userData.speed = 0.7; bear.rotation.z = 0.08; // an artist's model; its walk reads as paddling
+    const pivot = new THREE.Group(); pivot.add(bear); pivot.tick = (dt) => bear.tick(dt); P0.add(pivot);
+    P0.ticks.push(cruise(pivot, { c: V(leadX(-4), -0.45, -4), rx: 0.8, rz: 7, speed: 0.6, bob: 0.04, a0: 0.3 }));
     P0.animal('polarbear', pivot, 1.1); }
   // ---- polar cod: a school sheltering under the ice
   school(P0, 'polarcod', { geo: P.fishGeo('slim', 0.2), map: tex('pcod', () => canvasTex(128, 64, (x, W, H) => { const Y = (v) => H * (1 - v * FV0); x.fillStyle = '#c8ccc8'; x.fillRect(0, 0, W, H); x.fillStyle = '#6a6458'; x.fillRect(0, Y(0.62), W, Y(0.38) - Y(0.62)); x.fillStyle = 'rgba(50,46,40,0.6)'; for (let i = 0; i < 60; i++) x.fillRect(Math.random() * W, Y(0.4 + Math.random() * 0.2), 1.5, 1.5); x.fillStyle = '#9a9a92'; x.fillRect(0, 0, W, H * (1 - FV0) + 1); })),

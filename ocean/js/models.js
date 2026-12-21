@@ -14,6 +14,12 @@ export const SCAN = {
   parrotfish: { len: 0.5, head: [-1, 0] }, pinkcoral_lo: { h: 0.5 }, puffer: { len: 0.22, head: [-1, 0] }, redcoral_lo: { h: 0.45 },
   sardine_lo: { len: 0.2, head: [-1, 0] }, seaturtle: { len: 1.0, head: [0, 1], clip: 1 }, shark: { len: 1.8, head: [-1, 0], clip: 1 },
   sponge: { h: 0.45 }, squid: { len: 0.45, head: [-1, 0] }, starfish: { len: 0.22 }, turban: { len: 0.1 }, whale: { len: 15, head: [0, 1], clip: 1 },
+  // big animals from museum scans and artists' models (CC BY / CC BY-SA / CC0, see credits.json); anim: which clip to play,
+  // pose: put a skinned model back in the shape it was modelled in (its file is saved mid-leap)
+  beluga: { len: 4.0, head: [1, 0] }, narwhal: { len: 6.2, head: [0, 1] }, emperor: { len: 1.15, head: [-1, 0] }, orca: { len: 7, head: [0, 1], clip: 1 },
+  humpback: { len: 14, head: [0, 1] }, bowhead: { len: 15, head: [0, 1] }, leopardseal: { len: 3.0, head: [0, -1] }, seal: { len: 2.5, head: [1, 0] },
+  spermwhale: { len: 13, head: [0, -1], clip: 1 }, polarbear: { len: 2.2, head: [0, 1], clip: 1 }, crocodile: { len: 4.5, head: [0, 1], clip: 1, anim: 'Swim' },
+  irrawaddy: { len: 2.3, head: [0, 1], pose: true }, walrus: { len: 3.0, head: [0, 1] }, hammerhead: { len: 3.5, head: [-1, 0] },
 };
 let GL = null; const CACHE = {};
 // lighter copies (about a quarter of the triangles, made with gltfpack) for the Quest and phones
@@ -44,8 +50,9 @@ export function scan(name, o = {}) {
     const m = skinned ? skClone(g.scene) : g.scene.clone(true);
     const turn = new THREE.Group(); turn.add(m);
     if (S.clip && o.play !== false && g.animations.length) {
-      const mx = new THREE.AnimationMixer(m); const a = mx.clipAction(g.animations[0]); a.play(); a.time = Math.random() * a.getClip().duration; hold.userData.mixer = mx; mx.update(0);
+      const mx = new THREE.AnimationMixer(m); const a = mx.clipAction((S.anim && g.animations.find((c) => c.name === S.anim)) || g.animations[0]); a.play(); a.time = Math.random() * a.getClip().duration; hold.userData.mixer = mx; mx.update(0);
     }
+    if (S.pose) m.traverse((x) => { if (x.isSkinnedMesh) x.skeleton.pose(); });
     const head = S.head || [1, 0], face = o.face || [1, 0], th = ang(face[0], face[1]) - ang(head[0], head[1]);
     let b0 = BOX.get(name); if (!b0) { turn.updateMatrixWorld(true); b0 = new THREE.Box3().setFromObject(turn, true); BOX.set(name, b0); }
     const s = b0.getSize(new THREE.Vector3()), want = o.h ?? S.h, len = o.len ?? S.len;

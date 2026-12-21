@@ -151,7 +151,7 @@ export async function mangrove(ctx) {
   const mc = scan('crab', { face: [1, -0.3], k: 1.2, onLoad: (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(0x6a7a52)); }) });
   P0.add(mc); P0.ticks.push(crawl(mc, { box: [2, 5, -2.3, -2.29, -7, -3], speed: 0.06, floor, above: 0.0, seed: 152, turn: 0.4 })); P0.animal('mudcrab', mc, 0.22, 0.05);
   // a saltwater crocodile cruising the channel with only its eyes, nostrils and back at the surface
-  const cr = creature(crocGeo(4.2), { map: tex('croc', crocTex), motion: 'swim', amp: 0.1, k: 2, rate: 0.35 }); P0.add(cr);
+  const cr = scan('crocodile', { play: true, centreY: true, len: 4.2 }); cr.userData.speed = 0.8; P0.add(cr); // an animator's model of a Nile crocodile (a close relative), with its own swimming
   P0.ticks.push(cruise(cr, { c: V(0.5, -0.2, -3.5), rx: 7, rz: 3.8, speed: 0.45, bob: 0.03, a0: 2.2 })); P0.animal('crocodile', cr, 1.6, 0);
   P0.start = { p: V(0, -1.1, 6), yaw: 0, pitch: -0.08 }; P0.bounds = { r: 22, top: -0.3, bottom: -1.7 };
   return P0;

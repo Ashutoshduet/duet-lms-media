@@ -39,7 +39,8 @@ export async function odisha(ctx) {
   school(P0, 'sardine', { geo: P.fishGeo('slim', 0.16), map: tex('sard', () => P.fishTex('sardine')), n: [60, 100, 150][Qm], centre: V(4, -3.6, -6), path: (t) => V(Math.cos(t * 0.08) * 8, Math.sin(t * 0.2) * 0.6, Math.sin(t * 0.09) * 5), shape: [2.6, 1, 2], speed: 1.1, avoid: 2.4, len: 0.16 });
   // ---- Irrawaddy dolphins: round heads, no beak, a small rounded dorsal fin
   { const L = 2.3; const g = P.deepWhaleGeo('beluga', L); const fin = finGeo([[-0.09 * L, 0.095 * L], [-0.03 * L, 0.17 * L], [0.04 * L, 0.1 * L]]); const map = tex('irra', () => canvasTex(512, 128, (x, W, H) => { const Y = (v) => H * (1 - v * FV0); const g2 = x.createLinearGradient(0, Y(0), 0, Y(0.5)); g2.addColorStop(0, '#b8bcc0'); g2.addColorStop(1, '#5e666e'); x.fillStyle = g2; x.fillRect(0, Y(0.5), W, Y(0) - Y(0.5)); const g3 = x.createLinearGradient(0, Y(1), 0, Y(0.5)); g3.addColorStop(0, '#b8bcc0'); g3.addColorStop(1, '#5e666e'); x.fillStyle = g3; x.fillRect(0, Y(1), W, Y(0.5) - Y(1)); x.fillStyle = '#5e666e'; x.fillRect(0, 0, W, H * (1 - FV0) + 1); x.fillStyle = '#1a1e22'; for (const v of [0.38, 0.62]) { x.beginPath(); x.arc(W * 0.9, Y(v), 2, 0, TAU); x.fill(); } }));
-    for (let i = 0; i < 2; i++) { const d = creature(g, { map, motion: 'swim', amp: 0.07, rate: 0.7 }); const f = new THREE.Mesh(fin, d.userData.mats[0]); d.add(f); if (i) d.scale.setScalar(0.85); P0.add(d);
+    for (let i = 0; i < 2; i++) { const d = scan('irrawaddy', { motion: 'swim', amp: 0.06, rate: 0.7, centreY: true }); // an artist's model of a pesut (Irrawaddy dolphin)
+      if (i) d.scale.setScalar(0.85); P0.add(d);
       P0.ticks.push(cruise(d, { c: V(-3, -3.4 + i * 0.5, -5), rx: 7, rz: 6, speed: 1.6, bob: 0.6, bobK: 3, a0: 0.5 + i * 0.4, roll: 0.08 })); P0.animal('irrawaddy', d, 0.9); } }
   P0.start = { p: V(0, -3.5, 7), yaw: 0, pitch: -0.05 }; P0.bounds = { r: 22, top: -0.5, bottom: -5.8 };
   return P0;
