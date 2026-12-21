@@ -397,6 +397,7 @@ export async function wreck(ctx) {
   // the ship you see is a real underwater scan of the Dalarö wreck (a 17th-century ship off Sweden, 30 m down, masts still
   // standing; scanned by the Swedish National Maritime Museums), in place of the drawn hull, which stays only as the frame the
   // things on the sand are laid out in. Hull about 18 m, masts about 14 m, so their tips stay below the surface.
+  const sec = gal.userData.section, Lg = gal.userData.L; // the drawn hull's shape, still used to put the moray in a gap in the side
   gal.visible = false; const dal = scan('dalarowreck'); dal.rotation.y = G.yaw; dal.position.set(G.x, floor(G.x, G.z) - 0.8, G.z); P0.add(dal);
   for (let i = 0; i < (Qm ? 2 : 1); i++) { const sp = scan('sponge', { k: 0.8 + r() * 0.5 }); sp.position.copy(onSand(-6 + i * 9, 5.2 - i * 10.6, -0.05)); P0.add(sp); }
   // and two real cannons from a 17th-century Dutch warship, lying in the sand where divers scanned them (tinted to this sand)
