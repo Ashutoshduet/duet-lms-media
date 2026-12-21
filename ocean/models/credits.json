@@ -1,0 +1,587 @@
+[
+ {
+  "id": "sponge",
+  "name": "Spongia graminea tampa (sponge), 3D scan",
+  "authors": {
+   "Smithsonian National Museum of Natural History": "All"
+  },
+  "license": "CC0",
+  "url": "https://3d-api.si.edu/voyager/3d_package:89605c8a-2341-4e46-9868-95ad6f1c9bf4",
+  "source": "Smithsonian Open Access 3D",
+  "changes": "Re-meshed to 25k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 512 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "braincoral",
+  "name": "Brain Coral - Platygyra daedalea",
+  "authors": {
+   "jordanmakesmaps": "All"
+  },
+  "user": "jordanmakesmaps",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/0e9aa3ac05034dba8ebd3d0b8f24357a",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 30k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 1024 px WebP); the scanned base sheet cut away, sat on the ground at real size, meshopt-compressed; posed, placed and animated in code."
+ },
+ {
+  "id": "braincoral_lo",
+  "name": "Brain Coral - Platygyra daedalea",
+  "authors": {
+   "jordanmakesmaps": "All"
+  },
+  "user": "jordanmakesmaps",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/0e9aa3ac05034dba8ebd3d0b8f24357a",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 5k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 256 px WebP); a light copy for the reef around the student, sat on the ground at real size, meshopt-compressed; posed, placed and animated in code."
+ },
+ {
+  "id": "pinkcoral_lo",
+  "name": "Coral",
+  "authors": {
+   "RISDNaturelab": "All"
+  },
+  "user": "RISDNaturelab",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/665e3b345c754e618ae931d6fc786f7a",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 5k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 256 px WebP); a light copy for the reef decor, sat on the ground at real size, meshopt-compressed; posed, placed and animated in code."
+ },
+ {
+  "id": "redcoral_lo",
+  "name": "Corallium sp.",
+  "authors": {
+   "Smithsonian": "All"
+  },
+  "user": "Smithsonian",
+  "license": "CC0",
+  "url": "https://sketchfab.com/3d-models/86a4945328034cc89f648dc4e3d36672",
+  "source": "Smithsonian Open Access, via Sketchfab and Objaverse",
+  "changes": "Re-meshed to 5k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 256 px WebP); a light copy for the reef decor, sat on the ground at real size, meshopt-compressed; posed, placed and animated in code."
+ },
+ {
+  "id": "fingercoral_lo",
+  "name": "Madracis auretenra (yellow pencil coral), 3D scan",
+  "authors": {
+   "Smithsonian National Museum of Natural History": "All"
+  },
+  "license": "CC0",
+  "url": "https://3d-api.si.edu/voyager/3d_package:66a50976-d9dc-4e7b-83a8-b9865f9ef50b",
+  "source": "Smithsonian Open Access 3D",
+  "changes": "Re-meshed to 5k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 256 px WebP); a light copy for the reef decor, sat on the ground at real size, meshopt-compressed; posed, placed and animated in code."
+ },
+ {
+  "id": "jellyfish",
+  "name": "Jellyfish_001",
+  "authors": {
+   "n-": "All"
+  },
+  "user": "n-",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/d89af687535340609df38ef3325b285a",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Mesh reduced to 30k triangles, WebP textures (512 px); turned upright, tentacles made see-through, sat on the ground at real size, meshopt-compressed; placed and animated in code."
+ },
+ {
+  "id": "octopus",
+  "name": "イイダコ Webfoot Octopus, Octopus ocellatus",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/04e13f6fc8304c34b7928a7c7879a39a",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 30k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 1024 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "turban",
+  "name": "サザエ Turban Shell, Turbo sazae",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/10fe2105327741c3bb61611cd8c71508",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 20k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 512 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "crab",
+  "name": "タイワンガザミ ♀ Blue Manna Crab, Portunus pelagicus",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/6aa525f1b8d64f829d6ef5eca03ed54c",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 40k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 1024 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "starfish",
+  "name": "イトマキヒトデ Starfish, Patiria pectinifera",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/14319712a5f445fe8a1eb461eadf6527",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 25k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 1024 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "brittlestar",
+  "name": "ニホンクモヒトデ Brittle Star, Ophioplocus japonicus",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/da1968d4e0434afd9fc0abb37b9c050d",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 30k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 512 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "parrotfish",
+  "name": "アオブダイ ♂ Knobsnout Parrotfish, Scarus ovifrons",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/dac672386dd741af8485fcab811b9db4",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 30k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 1024 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "puffer",
+  "name": "クサフグ Grass Puffer, Takifugu niphobles",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/12385c7b9f434a7b9d4023f581cb6faa",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 25k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 512 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "sardine_lo",
+  "name": "マイワシ Spotline Sardine, Sardinops melanostictus",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3ca7caa7f6e14bbb8c5e17381d5d8c39",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 1.5k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 256 px WebP); drawn as one instanced shoal, sat on the ground at real size, meshopt-compressed; posed, placed and animated in code."
+ },
+ {
+  "id": "squid",
+  "name": "ケンサキイカ Swordtip Squid, Uroteuthis edulis",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/ff42bc83f0ac4a459199ed15e83975d2",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 30k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 512 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "lanternfish",
+  "name": "サンゴイワシ Shortfin Neoscopelid, N. microchir",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3060eb2ab3724241aa0974c4f0860f2a",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 20k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 512 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "anglerfish",
+  "name": "ミドリフサアンコウ Anglerfish, Chaunax abei",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/e9594462c7944bc9b205d6e36653c744",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 25k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 512 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code."
+ },
+ {
+  "id": "halibut",
+  "name": "ヒラメ Bastard Halibut, Paralichthys olivaceus",
+  "authors": {
+   "ffishAsia-and-floraZia": "All"
+  },
+  "user": "ffishAsia-and-floraZia",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/abaafcb174bc44f1a0206e267925bc8f",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Re-meshed to 25k triangles (simplified shape, new UV atlas, colour re-baked from the full scan onto one 1024 px WebP), sat on the ground at real size, meshopt-compressed; posed, placed and animated in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "dolphin",
+  "name": "Model 61A - Bottlenose Dolphin",
+  "authors": {
+   "DigitalLife3D": "All"
+  },
+  "user": "DigitalLife3D",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/2ec20f15b08c4c2fb16e4df5d837b893",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Mesh and textures reduced (40k triangles, WebP 1024 px), unused normal and roughness maps removed, meshopt-compressed; its own swim clip kept; placed and moved in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "shark",
+  "name": "Model 9A - Blacktip Shark",
+  "authors": {
+   "DigitalLife3D": "All"
+  },
+  "user": "DigitalLife3D",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3bdfcf9c47134d4b9dc9888963622be9",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Mesh and textures reduced (22k triangles, WebP 1024 px), unused normal and roughness maps removed, meshopt-compressed; its own swim clip kept; placed and moved in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "whale",
+  "name": "Model 55A - Southern Right Whale",
+  "authors": {
+   "DigitalLife3D": "All"
+  },
+  "user": "DigitalLife3D",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3bddfdfafc6c43758df9b94bc9e0fe9e",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Mesh and textures reduced (36k triangles, WebP 512 px), unused normal and roughness maps removed; specular-glossiness materials converted to metal-roughness, meshopt-compressed; its own swim clip kept; placed and moved in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "seaturtle",
+  "name": "Model 72B - Juvenile Green Sea Turtle",
+  "authors": {
+   "DigitalLife3D": "All"
+  },
+  "user": "DigitalLife3D",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/c90a930f8b2a4cc8bc516742a0df01d9",
+  "source": "Sketchfab via Objaverse (open licences only)",
+  "changes": "Mesh and textures reduced (27k triangles, WebP 1024 px), unused normal and roughness maps removed, meshopt-compressed; its own swim clip kept; placed and moved in code. Ocean Lab 360 also carries a lighter copy (about a quarter of the triangles) for headsets and phones."
+ },
+ {
+  "id": "seabed_sand",
+  "name": "Coast Sand 01 (texture)",
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/coast_sand_01",
+  "source": "Poly Haven",
+  "changes": "Colour map only, resized to 1024 px WebP; used for the sea floor under water."
+ },
+ {
+  "id": "beluga",
+  "name": "White whale  Delphinapterus leucas",
+  "authors": {
+   "Museo [UV] Historia Natural": "All"
+  },
+  "user": "MUVHN",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/09def5dc51e047739741fe1306f43596",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Museum scale sculpture scan: the wooden stand, its label and the posts cut away, the scan pieces merged and simplified from 2.1 million to 22k triangles (vertex colours kept), meshopt-compressed; swims in code with a gentle body wave. The young one is tinted grey in the app."
+ },
+ {
+  "id": "narwhal",
+  "name": "Narwhal or narwhale (Monodon monoceros)",
+  "authors": {
+   "Cosmic_dust": "All"
+  },
+  "user": "Cosmic_dust",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/38c3d6a171f14186a1c482c7030fb178",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Simplified from 367k to 33k triangles, specular-glossiness converted to metal-roughness, colour map as a 1024 px WebP (other maps removed), meshopt-compressed; swims in code."
+ },
+ {
+  "id": "emperor",
+  "name": "Пингвин императорский | Emperor penguin",
+  "authors": {
+   "darwinmuseum.ru": "All"
+  },
+  "user": "darwinmuseum.ru",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/c698d3e3f4564103a7bbf1ce4b9fdf3e",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Specimen scan: the base plate cut away, laid flat to swim (turned 90°), simplified to 16k triangles, 1024 px WebP, meshopt-compressed."
+ },
+ {
+  "id": "orca",
+  "name": "Killer Whale",
+  "authors": {
+   "Trouvaille": "All"
+  },
+  "user": "dashdu",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/63b680d7e58f463a9868ed7bf163094a",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Colour map as a 1024 px WebP (normal map removed), meshopt-compressed; plays its own swim animation."
+ },
+ {
+  "id": "humpback",
+  "name": "Game-ready Humpback Whale",
+  "authors": {
+   "Allie2k": "All"
+  },
+  "user": "Allie2k",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/da07e3ff73914ff28d2b8cf9da794036",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Colour map as a 1024 px WebP (normal map removed), meshopt-compressed; swims in code."
+ },
+ {
+  "id": "bowhead",
+  "name": "North Atlantic right whale",
+  "authors": {
+   "VoltVeigh": "All"
+  },
+  "user": "voltairevillela",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/dde97017e85c4c7f9a1893b4ec345a15",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Used to show a bowhead whale, the right whale's closest relative: the callosities on its head painted out of the colour map, 1024 px WebP, meshopt-compressed; swims in code."
+ },
+ {
+  "id": "leopardseal",
+  "name": "Leopard Seal",
+  "authors": {
+   "Grace Belt": "All"
+  },
+  "user": "neatGrace",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3f4a2090598b4741ac38e0d255ece191",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Simplified from 180k to 57k triangles, colour maps as 1024 px WebP (other maps removed), meshopt-compressed; swims in code."
+ },
+ {
+  "id": "seal",
+  "name": "Aniamted Seal",
+  "authors": {
+   "igor-lir": "All"
+  },
+  "user": "igor-lir",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/28d9c15e455b4bbca3843ca1a3629b76",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Its 119-frame shape animation removed (it swims in code instead), meshopt-compressed; tinted in the app to stand for Weddell and crabeater seals."
+ },
+ {
+  "id": "spermwhale",
+  "name": "Animated Sperm Whale",
+  "authors": {
+   "Anees Animates": "All"
+  },
+  "user": "AneesAnimates",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3076676b30294c119ec2065c3bf3dc47",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Simplified from 84k to 34k triangles, specular-glossiness converted to metal-roughness, colour map as a 1024 px WebP, meshopt-compressed; plays its own swim animation."
+ },
+ {
+  "id": "polarbear",
+  "name": "Polar Bear",
+  "authors": {
+   "cedes": "All"
+  },
+  "user": "cedes",
+  "license": "CC BY-SA 4.0",
+  "url": "https://sketchfab.com/3d-models/401e5a7e5ad04f498cbfe1b7054d83ec",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Colour maps as 1024 px WebP (other maps removed), meshopt-compressed; its walk plays as the paddling of a swimming bear. Shared under the same CC BY-SA 4.0 licence."
+ },
+ {
+  "id": "crocodile",
+  "name": "Nile Crocodile (Crocodylus niloticus) Animated",
+  "authors": {
+   "Animal Animator": "All"
+  },
+  "user": "animalanimator",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/e1c06a4e9d7044a1a72f4e5933b1a5a2",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Used to show a saltwater crocodile (a close relative): simplified from 132k to 45k triangles, the eyelid membrane removed, colour maps as 1024 px WebP, meshopt-compressed; plays its own Swim animation."
+ },
+ {
+  "id": "irrawaddy",
+  "name": "Pesut Mahakam",
+  "authors": {
+   "Rzyas": "All"
+  },
+  "user": "rzyas",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/d89cf8b9d0af41ef88c60584afd3dcb1",
+  "source": "Sketchfab (open licences only)",
+  "changes": "One of the two dolphins kept and put back in its modelled (unbent) pose, simplified to 12k triangles, 1024 px WebP, meshopt-compressed; swims in code."
+ },
+ {
+  "id": "walrus",
+  "name": "Walrus (Odobenus rosmarus)",
+  "authors": {
+   "Museo [UV] Historia Natural": "All"
+  },
+  "user": "MUVHN",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/14861dc81071430e9ecac668864ea743",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Museum scale sculpture scan: the rock base cut away and the belly closed, the scan pieces merged and simplified from 3.3 million to 17k triangles, 1024 px WebP, meshopt-compressed; tipped forward in the app so it roots in the mud."
+ },
+ {
+  "id": "hammerhead",
+  "name": "Great Hammerhead Shark",
+  "authors": {
+   "Alenzo": "All"
+  },
+  "user": "alextkd2003",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/4af6f335bb9c416985e42af05dc08c06",
+  "source": "Sketchfab (open licences only)",
+  "changes": "Sea floor and particles removed; only the swimming animation kept; textures resized to WebP and the file compressed."
+ },
+ {
+  "id": "clownfish",
+  "file": "clownfish.glb",
+  "name": "Clownfish",
+  "authors": {
+   "Bindestrek": "All"
+  },
+  "user": "KNUT-OLAV_UTISTOG",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/ba24a46bfa464cd2b59f5f6fcb718ad5",
+  "changes": "Textures resized to WebP, file compressed; drawn as a school of three over the anemone."
+ },
+ {
+  "id": "anemone_pink",
+  "file": "anemone_pink.glb",
+  "name": "Pink Sea Anemone L",
+  "authors": {
+   "stefanorivera": "All"
+  },
+  "user": "stefanorivera",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/44c7357fcc6c4fbbb13e72f1ceb058bf",
+  "changes": "Texture resized to WebP, file compressed."
+ },
+ {
+  "id": "bouldercoral",
+  "file": "bouldercoral.glb",
+  "name": "Boulder Star Coral / Orbicella franksi",
+  "authors": {
+   "Patric Lengacher": "All"
+  },
+  "user": "patric_ocean",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/2487c41810fa418595d1331c13aeda85",
+  "changes": "Underwater scan pieces merged and simplified from 1.3 million to 40k triangles, texture resized to WebP, file compressed."
+ },
+ {
+  "id": "butterfly_lined",
+  "file": "butterfly_lined.glb",
+  "name": "Lined Butterflyfish",
+  "authors": {
+   "Vltava": "All"
+  },
+  "user": "jaydynvo",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/31faec44a62f4ac6864b47977f1af9c4",
+  "changes": "Texture resized to WebP, file compressed; swims in code."
+ },
+ {
+  "id": "manta",
+  "file": "manta.glb",
+  "name": "Manta ray",
+  "authors": {
+   "Robert_the_whale": "All"
+  },
+  "user": "Robert_the_whale",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/494e827d52dc486db358cae3523b3a2a",
+  "changes": "Texture resized to WebP, file compressed; the wings beat in code."
+ },
+ {
+  "id": "seakrait",
+  "file": "seakrait.glb",
+  "name": "Sea krait / Sea snake",
+  "authors": {
+   "saltoc in training": "All"
+  },
+  "user": "saltoc",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3dc9ee24ad4248e9bd4c6ca2796c188b",
+  "changes": "Texture resized to WebP, file compressed; plays its own swim."
+ },
+ {
+  "id": "braincoral2",
+  "file": "braincoral2.glb",
+  "name": "Photorealistic Brain Coral",
+  "authors": {
+   "Patric Lengacher": "All"
+  },
+  "user": "patric_ocean",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/b474815522af41cdb609899d6e520fac",
+  "changes": "Underwater scan pieces merged and simplified from 274k to 33k triangles, texture resized to WebP, file compressed."
+ },
+ {
+  "id": "lettucecoral",
+  "file": "lettucecoral.glb",
+  "name": "Thin Leaf Lettuce Coral / Agaricia tenuifolia",
+  "authors": {
+   "Patric Lengacher": "All"
+  },
+  "user": "patric_ocean",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/bb8f65f9b13d4070b173f813b7dbe6bc",
+  "changes": "Underwater scan pieces merged and simplified from 961k to 38k triangles, texture resized to WebP, file compressed."
+ },
+ {
+  "id": "starcoral",
+  "file": "starcoral.glb",
+  "name": "Lobed Star Coral / Orbicella annularis",
+  "authors": {
+   "Patric Lengacher": "All"
+  },
+  "user": "patric_ocean",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/c0cd7232d2d94ffe994fdc2850625fc2",
+  "changes": "Underwater scan pieces merged and simplified from 824k to 37k triangles, texture resized to WebP, file compressed."
+ },
+ {
+  "id": "dalarowreck",
+  "file": "dalarowreck.glb",
+  "name": "The Dalarö wreck / Bodekull part 2",
+  "authors": {
+   "SWEDISH NATIONAL MUSEUMS, MTF": "All"
+  },
+  "user": "maritima",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/027900c8fdf840f589cadb9f4a60d78c",
+  "changes": "Square patch of scanned seabed removed; scan pieces merged and simplified from 860k to 47k triangles; textures resized to WebP (2048 px); file compressed."
+ },
+ {
+  "id": "dutchcannon",
+  "file": "dutchcannon.glb",
+  "name": "Cannon 17th c. Dutch warship Klein Hollandia",
+  "authors": {
+   "Stichting Maritieme Archeologie": "All"
+  },
+  "user": "stichtingmaritiemearcheologie",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/1552d62eb113493db782d2c07d6d2ddf",
+  "changes": "Scan pieces merged and simplified from 496k to 70k triangles; the patch of seabed levelled (turned 14 degrees) and its colours washed toward the sand of the app; textures resized to WebP; file compressed."
+ }
+]
