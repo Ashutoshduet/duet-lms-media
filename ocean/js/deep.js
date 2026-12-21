@@ -160,6 +160,14 @@ export async function deep(ctx) {
   const grpTex = P.fishTex('grouper'); const grp = creature(P.fishGeo('round', 1.1), { map: grpTex, motion: 'swim', amp: 0.08, rate: 0.7 }); sharkHold.add(grp); grp.position.set(-2.5, 0.6, -5.4); P0.ticks.push((dt) => { grp.tick(dt); const t = U.uTime.value * 0.1; grp.position.x = -2.5 + Math.sin(t) * 1.5; grp.position.z = -5.4 + Math.sin(t * 2) * 0.3; const want = Math.cos(t) >= 0 ? 0 : Math.PI; let d = want - grp.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); grp.rotation.y += d * Math.min(1, dt * 1.5); }); /* it turns round smoothly at each end */ P0.animal('grouper', grp, 0.7);
   const wsHold = new THREE.Group(); at(wsHold, 100, 0, 0, 0); const ws = creature(P.whaleSharkGeo(9), { map: P.whaleSharkTex(), motion: 'swim', amp: 0.06, rate: 0.25, caus: 0 }); wsHold.add(ws);
   P0.ticks.push(cruise(ws, { c: V(-9, 1, -6), rx: 6, rz: 9, speed: 1.0, bob: 0.6, a0: 2 })); P0.animal('whaleshark', ws, 3);
+  // --- a coelacanth hovering by the wall at about 200 m, a giant oarfish hanging head-up at about 350 m, a giant squid at about 700 m
+  { const co = creature(P.fishGeo('deep', 1.8, { N: 10, along: 14 }), { map: P.fishTex('coelacanth'), motion: 'swim', amp: 0.05, k: 2, rate: 0.35 }); at(co, 200, 1.4, 0, -3.4); co.rotation.y = 2.4;
+    P0.ticks.push((dt) => { co.tick(dt); co.rotation.y = 2.4 + Math.sin(U.uTime.value * 0.07) * 0.4; }); P0.animal('coelacanth', co, 0.9);
+    const oar = creature(P.oarfishGeo(7), { map: P.fishTex('oarfish'), motion: 'swim', amp: 0.1, k: 9, rate: 0.5 }); oar.rotation.z = Math.PI / 2; at(oar, 352, -1.6, 0, -4.2);
+    P0.ticks.push((dt) => oar.tick(dt)); P0.animal('oarfish', oar, 1.2);
+    const tint = (c) => (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(c)); });
+    const gsq = scan('squid', { len: 9, motion: 'swim', amp: 0.04, rate: 0.35, onLoad: tint(0xe08070) }); at(gsq, 702, 2.2, 0, -5.5); gsq.rotation.y = -0.6;
+    P0.ticks.push((dt) => { gsq.tick(dt); gsq.rotation.y = -0.6 + Math.sin(U.uTime.value * 0.05) * 0.3; }); P0.animal('giantsquid', gsq, 2.5); }
   // --- twilight: a school of hatchetfish with glowing bellies (about 300 m)
   const hEm = P.canvasTex(256, 160, (x, W, H) => { x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.fillStyle = '#7fd8ff'; for (let i = 0; i < 12; i++) for (const v of [0.05, 0.85]) { x.beginPath(); x.arc(W * (0.2 + i * 0.055), H * v + 4, 3, 0, TAU); x.fill(); } });
   const hatch = new School({ geo: P.fishGeo('deep', 0.07), map: P.fishTex('hatchet'), emissiveMap: hEm, emissive: 0x66ccff, glow: 1.2, n: [40, 60, 90][Qm], centre: V(0, 0, -5), path: (t) => V(Math.cos(t * 0.12) * 3, Math.sin(t * 0.25) * 0.5, Math.sin(t * 0.12) * 2), shape: [2.5, 1.2, 2], speed: 0.4, avoid: 1.3, len: 0.07 });
