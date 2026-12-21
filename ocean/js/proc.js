@@ -373,18 +373,25 @@ export function cucumberGeo(L = 0.25) {
 
 // ----------------------------------------------------------------------------- sea anemone with tentacles (for clownfish)
 export function anemoneGeo(R = 0.35, n = 90, seed = 4) {
+  // a host anemone (like Heteractis magnifica, where clownfish live): a low column under a dense carpet of thin,
+  // finger-like tentacles that curve outwards and end in rounded tips, the outer ones longer and leaning further
   const r = rng(seed), parts = [];
   const col = new THREE.CylinderGeometry(R * 0.6, R * 0.7, R * 0.16, 18, 1, false); col.translate(0, R * 0.08, 0); setUV(col, 0.1, 0.5); parts.push(col.toNonIndexed());
-  for (let i = 0; i < n; i++) {
-    const a = r() * TAU, d = Math.sqrt(r()) * R * 0.98, len = R * (0.2 + r() * 0.22);
-    const t = new THREE.CylinderGeometry(R * 0.022, R * 0.04, len, 5, 3, false); t.translate(0, len / 2, 0);
-    const uv = t.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.6 + uv.getX(k) * 0.1, uv.getY(k));
-    t.rotateZ((r() - 0.5) * 0.7 - Math.cos(a) * 1.1 * d / R); t.rotateX(Math.sin(a) * 1.1 * d / R); t.translate(Math.cos(a) * d, R * 0.14, Math.sin(a) * d);
-    parts.push(t.toNonIndexed());
+  const T = new THREE.Vector3(), M = new THREE.Matrix4();
+  for (let i = 0, N = Math.round(n * 2); i < N; i++) {
+    const a = r() * TAU, d = Math.sqrt(r()) * R * 0.98, f = d / R, len = R * (0.15 + r() * 0.13 + f * 0.12), rad = R * (0.011 + r() * 0.006);
+    const t = new THREE.CylinderGeometry(rad * 0.6, rad, len, 5, 4, true); t.translate(0, len / 2, 0);
+    const p = t.attributes.position, uv = t.attributes.uv, bend = (0.12 + r() * 0.3) * len;
+    for (let k = 0; k < p.count; k++) { const y = Math.max(0, Math.min(1, p.getY(k) / len)); p.setX(k, p.getX(k) + bend * y * y); uv.setXY(k, 0.6 + uv.getX(k) * 0.1, 0.04 + y * 0.9); }
+    const tip = new THREE.SphereGeometry(rad * 0.72, 5, 3); tip.translate(bend, len, 0); const tu = tip.attributes.uv; for (let k = 0; k < tu.count; k++) tu.setXY(k, 0.65, 0.985);
+    const g1 = mergeGeometries([t.toNonIndexed(), tip.toNonIndexed()]);
+    g1.rotateY(-a); // the curve now points outwards
+    T.set(-Math.sin(a), 0, Math.cos(a)); g1.applyMatrix4(M.makeRotationAxis(T, -(0.15 + f * 0.95 + (r() - 0.5) * 0.3))); // lean outwards
+    g1.translate(Math.cos(a) * d, R * 0.14, Math.sin(a) * d); parts.push(g1);
   }
   const g = mergeGeometries(parts); g.computeBoundingBox(); return g;
 }
-export function anemoneTex() { return canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#9a2a3a'; x.fillRect(0, 0, W * 0.5, H); const g = x.createLinearGradient(0, H, 0, 0); g.addColorStop(0, '#a9a070'); g.addColorStop(0.7, '#c8c088'); g.addColorStop(0.92, '#d8b0c8'); g.addColorStop(1, '#c070b0'); x.fillStyle = g; x.fillRect(W * 0.5, 0, W * 0.5, H); }); }
+export function anemoneTex() { return canvasTex(128, 128, (x, W, H) => { x.fillStyle = '#9a2a3a'; x.fillRect(0, 0, W * 0.5, H); const g = x.createLinearGradient(0, H, 0, 0); g.addColorStop(0, '#5e5a34'); g.addColorStop(0.35, '#8f8a54'); g.addColorStop(0.75, '#c2bb84'); g.addColorStop(0.95, '#d6c9a4'); g.addColorStop(0.975, '#d39cc4'); g.addColorStop(1, '#c47ab6'); x.fillStyle = g; x.fillRect(W * 0.5, 0, W * 0.5, H); }); }
 
 // ----------------------------------------------------------------------------- staghorn coral (Acropora): branching, pale tips
 export function staghornGeo(seed = 1, size = 0.8) {

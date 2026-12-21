@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { uwize, uwMat } from './water.js';
 
 // real length (len, metres, nose to tail) or height (h), and where the head points in the file ([x, z])
@@ -19,7 +20,10 @@ export const SCAN = {
   beluga: { len: 4.0, head: [1, 0], double: true }, narwhal: { len: 6.2, head: [0, 1] }, emperor: { len: 1.15, head: [-1, 0] }, orca: { len: 7, head: [0, 1], clip: 1 },
   humpback: { len: 14, head: [0, 1] }, bowhead: { len: 15, head: [0, 1] }, leopardseal: { len: 3.0, head: [0, -1] }, seal: { len: 2.5, head: [1, 0] },
   spermwhale: { len: 13, head: [0, -1], clip: 1 }, polarbear: { len: 2.2, head: [0, 1], clip: 1 }, crocodile: { len: 4.5, head: [0, 1], clip: 1, anim: 'Swim' },
-  irrawaddy: { len: 2.3, head: [1, 0], pose: true, rot: [0, 0, -Math.PI / 2] }, walrus: { len: 3.0, head: [-0.55, 0.85], double: true }, hammerhead: { len: 3.5, head: [0, 1], clip: 1 },
+  irrawaddy: { len: 2.3, head: [1, 0], pose: true, rot: [0, 0, -Math.PI / 2] },
+  // the reef (21 Dec): an artist's clownfish, butterflyfish and manta, an underwater scan of a living boulder star coral, a scanned rock with anemones
+  clownfish: { len: 0.1, head: [0, 1] }, butterfly_lined: { len: 0.2, head: [-1, 0] }, butterfly_copper: { len: 0.17, head: [-1, 0] }, manta: { len: 5, head: [0, -1] },
+  bouldercoral: { len: 1.6 }, anemone_pink: { len: 0.8 }, walrus: { len: 3.0, head: [-0.55, 0.85], double: true }, hammerhead: { len: 3.5, head: [0, 1], clip: 1 },
 };
 let GL = null; const CACHE = {};
 // lighter copies (about a quarter of the triangles, made with gltfpack) for the Quest and phones
@@ -66,6 +70,9 @@ export function scan(name, o = {}) {
       const ax = new THREE.Vector3(head[0], 0, head[1]).normalize(); const cc = b0.getCenter(new THREE.Vector3());
       const half = (Math.abs(ax.x) * s.x + Math.abs(ax.z) * s.z) / 2;
       mo = { motion: 'swim', axis: [ax.x, 0, ax.z], sideAx: [-ax.z, 0, ax.x], centre: [cc.x, cc.y, cc.z], half, amp: o.amp ?? 0.1, k: o.k2 ?? 3 };
+    } else if (o.motion === 'flap') { // rays: the wings beat up and down, more towards their tips
+      const ax = new THREE.Vector3(head[0], 0, head[1]).normalize(), sd = new THREE.Vector3(-ax.z, 0, ax.x), cc = b0.getCenter(new THREE.Vector3());
+      mo = { motion: 'flap', axis: [ax.x, 0, ax.z], sideAx: [sd.x, 0, sd.z], centre: [cc.x, cc.y, cc.z], half: (Math.abs(sd.x) * s.x + Math.abs(sd.z) * s.z) / 2, amp: o.amp ?? 0.3 };
     } else if (o.motion === 'pulse') {
       mo = { motion: 'pulse', centre: [0, b0.min.y, 0], half: s.y, amp: o.amp ?? 0.18 };
     } else if (o.motion === 'sway') {
@@ -112,6 +119,25 @@ export async function scanInstances(name, count, place, o = {}) {
   }
   out.userData.items = items;
   return out;
+}
+
+// a fish school drawn with a scanned fish: the scan's shape (head +X, centred, len long) and texture, made once and kept
+const SG = {};
+export function schoolGeo(name, len) {
+  return (SG[name + ':' + len] ||= loadScan(name).then((g) => {
+    const S = SCAN[name] || {}, root = g.scene.clone(true); root.updateMatrixWorld(true); const parts = []; let map = null;
+    root.traverse((x) => { if (!x.isMesh) return; const geo = dequantise(x.geometry.clone()); geo.applyMatrix4(x.matrixWorld);
+      for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+      if (!geo.attributes.uv || !geo.attributes.normal) return; parts.push(geo.index ? geo.toNonIndexed() : geo); map ||= [].concat(x.material)[0].map || null; });
+    const geo = mergeGeometries(parts); const head = S.head || [1, 0]; geo.rotateY(-ang(head[0], head[1]));
+    geo.computeBoundingBox(); const b = geo.boundingBox, c = b.getCenter(new THREE.Vector3()); geo.translate(-c.x, -c.y, -c.z);
+    const k = len / Math.max(1e-6, b.max.x - b.min.x); geo.scale(k, k, k); geo.computeBoundingSphere(); geo.userData.keep = true;
+    return { geo, map };
+  }));
+}
+// swap a school's drawn fish for the scan once it has loaded (the school keeps swimming meanwhile)
+export function upgradeSchool(sc, name, len) {
+  schoolGeo(name, len).then(({ geo, map }) => { if (sc.dead || !sc.mesh) return; sc.mesh.geometry = geo; if (map) { sc.mat.map = map; sc.mat.needsUpdate = true; } }).catch((e) => console.warn('school scan', name, e));
 }
 
 export function dequantise(geo) {

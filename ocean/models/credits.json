@@ -451,5 +451,77 @@
   "url": "https://sketchfab.com/3d-models/4af6f335bb9c416985e42af05dc08c06",
   "source": "Sketchfab (open licences only)",
   "changes": "Sea floor and particles removed; only the swimming animation kept; textures resized to WebP and the file compressed."
+ },
+ {
+  "id": "clownfish",
+  "file": "clownfish.glb",
+  "name": "Clownfish",
+  "authors": {
+   "Bindestrek": "All"
+  },
+  "user": "KNUT-OLAV_UTISTOG",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/ba24a46bfa464cd2b59f5f6fcb718ad5",
+  "changes": "Textures resized to WebP, file compressed; drawn as a school of three over the anemone."
+ },
+ {
+  "id": "anemone_pink",
+  "file": "anemone_pink.glb",
+  "name": "Pink Sea Anemone L",
+  "authors": {
+   "stefanorivera": "All"
+  },
+  "user": "stefanorivera",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/44c7357fcc6c4fbbb13e72f1ceb058bf",
+  "changes": "Texture resized to WebP, file compressed."
+ },
+ {
+  "id": "bouldercoral",
+  "file": "bouldercoral.glb",
+  "name": "Boulder Star Coral / Orbicella franksi",
+  "authors": {
+   "Patric Lengacher": "All"
+  },
+  "user": "patric_ocean",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/2487c41810fa418595d1331c13aeda85",
+  "changes": "Underwater scan pieces merged and simplified from 1.3 million to 40k triangles, texture resized to WebP, file compressed."
+ },
+ {
+  "id": "butterfly_lined",
+  "file": "butterfly_lined.glb",
+  "name": "Lined Butterflyfish",
+  "authors": {
+   "Vltava": "All"
+  },
+  "user": "jaydynvo",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/31faec44a62f4ac6864b47977f1af9c4",
+  "changes": "Texture resized to WebP, file compressed; swims in code."
+ },
+ {
+  "id": "butterfly_copper",
+  "file": "butterfly_copper.glb",
+  "name": "Copperband Butterflyfish",
+  "authors": {
+   "Dsanchez13": "All"
+  },
+  "user": "Dsanchez13",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/f96d04dc6ccb4fe4861622ea24fae361",
+  "changes": "Textures resized to WebP, file compressed; swims in code."
+ },
+ {
+  "id": "manta",
+  "file": "manta.glb",
+  "name": "Manta ray",
+  "authors": {
+   "Robert_the_whale": "All"
+  },
+  "user": "Robert_the_whale",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/494e827d52dc486db358cae3523b3a2a",
+  "changes": "Texture resized to WebP, file compressed; the wings beat in code."
  }
 ]

@@ -116,7 +116,7 @@ export function make(id) {
   const F = (kind, L, tex, o = {}) => { g = wrap(o.geo || fishGeo(kind, L), { map: fishT(tex), motion: 'swim', amp: o.amp ?? 0.14, rate: o.rate ?? 1.6, k: 3.2 }); g.userData.r = Math.max(0.12, L * 0.8); return g; };
   switch (id) {
     case 'lionfish': return F('deep', 0.3, 'lion', { geo: lionGeo(0.3), amp: 0.06, rate: 0.8 });
-    case 'butterfly': return F('tang', 0.18, 'butterfly');
+    case 'butterfly': { g = scan(Math.random() < 0.6 ? 'butterfly_lined' : 'butterfly_copper', { motion: 'swim', amp: 0.08, rate: 1.8, centreY: true }); g.userData.r = 0.18; return g; } // artists' models of lined and copperband butterflyfish
     case 'angel': return F('tang', 0.3, 'angel', { amp: 0.1 });
     case 'trigger': return F('deep', 0.3, 'trigger');
     case 'idol': { F('tang', 0.2, 'idol'); const fin = new THREE.Mesh(memo('idolfin', () => finGeo([[-0.02, 0.05], [-0.12, 0.2], [-0.03, 0.06]])), g.userData.mats[0]); g.add(fin); return g; }
