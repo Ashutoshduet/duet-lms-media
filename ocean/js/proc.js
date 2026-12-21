@@ -219,6 +219,15 @@ export function oarfishGeo(L = 7) {
   parts.push(finGeo([[0.46 * L, 0.04 * L], [0.43 * L, 0.16 * L], [0.41 * L, 0.15 * L], [0.44 * L, 0.04 * L]]), finGeo([[0.47 * L, 0.035 * L], [0.47 * L, 0.13 * L], [0.455 * L, 0.125 * L], [0.455 * L, 0.035 * L]])); // the crest
   const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
 }
+// largetooth sawfish: a flat shark-like ray with a long toothed saw for a snout
+export function sawfishGeo(L = 5) {
+  const g0 = sharkGeo(L * 0.78, { N: 10, along: 12 }); g0.scale(1, 0.7, 1.15); g0.translate(-L * 0.11, 0, 0);
+  const parts = [g0.toNonIndexed ? g0 : g0], rx = L * 0.28, xs = L * 0.28;
+  const saw = new THREE.BoxGeometry(rx, L * 0.012, L * 0.05); saw.translate(xs + rx / 2 - L * 0.02, 0, 0); setUV(saw, 0.97, FV0 * 0.45); parts.push(saw.toNonIndexed());
+  const flat = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+  for (let i = 0; i < 16; i++) for (const sd of [-1, 1]) { const x = xs + rx * (i / 16); const t = finGeo([[x, 0], [x + L * 0.006, L * 0.022], [x + L * 0.012, 0]]); t.applyMatrix4(flat); if (sd < 0) t.scale(1, 1, -1); t.translate(0, 0, sd * L * 0.024); parts.push(t); } // the teeth along both edges
+  const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
+}
 // ----------------------------------------------------------------------------- new fish of the open sea (Dec 2026)
 // Indo-Pacific sailfish: a slim body, a long spear of a bill and the huge blue sail of a back fin (raised when it hunts)
 export function sailfishGeo(L = 2.4, o = {}) {
@@ -336,6 +345,12 @@ export function fishTex(species) {
       coelacanth: () => { grad([[0, '#4a5c78'], [0.5, '#2a3a54'], [1, '#4a5c78']]); for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(230,236,240,${0.5 + r() * 0.4})`; x.beginPath(); x.ellipse(r() * W * 0.95, r() * BH, 3 + r() * 8, 2 + r() * 6, r() * 3, 0, TAU); x.fill(); } },
       // giant oarfish: bright silver, faint dark streaks and spots
       oarfish: () => { grad([[0, '#e8ecf0'], [0.5, '#c6ccd4'], [1, '#e8ecf0']]); x.strokeStyle = 'rgba(80,90,100,0.35)'; x.lineWidth = 1; for (let i = 0; i < 60; i++) { const u = r() * W; x.beginPath(); x.moveTo(u, BH * 0.25); x.lineTo(u - 6, BH * 0.65); x.stroke(); } for (let i = 0; i < 120; i++) { x.fillStyle = 'rgba(40,46,56,0.5)'; x.fillRect(r() * W, BH * (0.3 + r() * 0.4), 2, 2); } },
+      // sawfish: olive-grey back, pale belly
+      sawfish: () => { grad([[0, '#eae6da'], [0.3, '#dcd6c4'], [0.38, '#8a8468'], [0.5, '#6e6a52'], [0.62, '#8a8468'], [0.7, '#dcd6c4'], [1, '#eae6da']]); },
+      // tiger shark: grey back with dark vertical bars, white belly
+      tigershark: () => { grad([[0, '#f0f0ea'], [0.3, '#e2e2da'], [0.37, '#8a8e86'], [0.5, '#6a6e66'], [0.63, '#8a8e86'], [0.7, '#e2e2da'], [1, '#f0f0ea']]); x.fillStyle = 'rgba(40,44,40,0.45)'; for (let i = 0; i < 18; i++) { const u = W * (0.1 + i * 0.045); x.fillRect(u, BH * 0.33, 5, BH * 0.34); } },
+      // stonefish: lumpy rock colours, algae greens and rust
+      stonefish: () => { x.fillStyle = '#6a5a48'; x.fillRect(0, 0, W, BH); for (let i = 0; i < 380; i++) { const c = ['rgba(120,100,70,0.6)', 'rgba(60,70,50,0.6)', 'rgba(150,80,50,0.5)', 'rgba(170,160,130,0.5)', 'rgba(40,36,30,0.6)'][Math.floor(r() * 5)]; x.fillStyle = c; x.beginPath(); x.ellipse(r() * W, r() * BH, 3 + r() * 9, 2 + r() * 7, r() * 3, 0, TAU); x.fill(); } },
       // live sharksucker (remora): a dark stripe from snout to tail, edged white
       remora: () => { grad([[0, '#c8ccc8'], [0.32, '#9aa09a'], [0.4, '#f2f2ee'], [0.43, '#262a2a'], [0.57, '#262a2a'], [0.6, '#f2f2ee'], [0.68, '#9aa09a'], [1, '#c8ccc8']]); },
     };
@@ -345,7 +360,7 @@ export function fishTex(species) {
     // the eye, near the snout on both sides
     for (const vy of [0.25, 0.65]) { x.fillStyle = '#e8e0c8'; x.beginPath(); x.arc(W * 0.93, BH * (vy + 0.05), 5, 0, TAU); x.fill(); x.fillStyle = '#0a0a0a'; x.beginPath(); x.arc(W * 0.93, BH * (vy + 0.05), 3.2, 0, TAU); x.fill(); }
     // fin strip
-    const fin = { oarfish: ['#e0302a', '#ff6a4a'], coelacanth: ['#3a4c68', '#5a6c88'], bannerfish: ['#f4f4ee', '#ffffff'], sweetlips: ['#f2c82a', '#e0b020'], napoleon: ['#3e7a70', '#2a5a54'], flyingfish: ['#5a7ab0', '#c8d8f0'], goatfish: ['#f2d040', '#f6e8a0'], clown: ['#f2741e', '#111'], tang: ['#1d56c8', '#0d1630'], garibaldi: ['#ff7a10', '#ff9a40'], anthias: ['#ff9a6c', '#ffcf9a'], fusilier: ['#f5d52f', '#e8e0f0'], tuna: ['#e8c838', '#c8a828'], sailfish: ['#1c3060', '#0a1430'], mackerel: ['#c8c070', '#9aa8a0'], bumphead: ['#4a5c50', '#2a3830'], remora: ['#3a3e3e', '#c8ccc8'], shark: ['#7a8288', '#141618'], hammerhead: ['#8a887c', '#5a5850'], trevally: ['#9aa8b0', '#4a5a66'] }[species] || ['rgba(220,228,232,1)', 'rgba(160,175,185,1)'];
+    const fin = { sawfish: ['#8a8468', '#5a5644'], tigershark: ['#7a7e76', '#4a4e48'], stonefish: ['#6a5a48', '#4a3e32'], oarfish: ['#e0302a', '#ff6a4a'], coelacanth: ['#3a4c68', '#5a6c88'], bannerfish: ['#f4f4ee', '#ffffff'], sweetlips: ['#f2c82a', '#e0b020'], napoleon: ['#3e7a70', '#2a5a54'], flyingfish: ['#5a7ab0', '#c8d8f0'], goatfish: ['#f2d040', '#f6e8a0'], clown: ['#f2741e', '#111'], tang: ['#1d56c8', '#0d1630'], garibaldi: ['#ff7a10', '#ff9a40'], anthias: ['#ff9a6c', '#ffcf9a'], fusilier: ['#f5d52f', '#e8e0f0'], tuna: ['#e8c838', '#c8a828'], sailfish: ['#1c3060', '#0a1430'], mackerel: ['#c8c070', '#9aa8a0'], bumphead: ['#4a5c50', '#2a3830'], remora: ['#3a3e3e', '#c8ccc8'], shark: ['#7a8288', '#141618'], hammerhead: ['#8a887c', '#5a5850'], trevally: ['#9aa8b0', '#4a5a66'] }[species] || ['rgba(220,228,232,1)', 'rgba(160,175,185,1)'];
     const g = x.createLinearGradient(0, H * FV0, 0, H); g.addColorStop(0, fin[0]); g.addColorStop(1, fin[1]); x.fillStyle = g; x.fillRect(0, H * FV0, W, H * (1 - FV0));
   });
 }

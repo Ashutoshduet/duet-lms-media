@@ -3,6 +3,9 @@
 // kingdom, phylum, class, order, family, genus]. Made by devtools/ocean card_tax.py from the cards' scientific names
 // (old names followed to the accepted one). Wrecks, ice and other things have none.
 export const TAX = {"amphipod":[428677,"Hirondellea gigas","(Birstein & M. Vinogradov, 1955)","species","Animalia","Arthropoda","Malacostraca","Amphipoda","Hirondelleidae","Hirondellea"],
+  "sawfish":[105849,"Pristis pristis","(Linnaeus, 1758)","species","Animalia","Chordata","Elasmobranchii","Rhinopristiformes","Pristidae","Pristis"],
+  "tigershark":[105799,"Galeocerdo cuvier","(Péron & Lesueur, 1822)","species","Animalia","Chordata","Elasmobranchii","Carcharhiniformes","Galeocerdonidae","Galeocerdo"],
+  "stonefish":[215627,"Synanceia verrucosa","Bloch & Schneider, 1801","species","Animalia","Chordata","Teleostei","Perciformes","Synanceiidae","Synanceia"],
   "bluewhale":[137090,"Balaenoptera musculus","(Linnaeus, 1758)","species","Animalia","Chordata","Mammalia","Cetartiodactyla","Balaenopteridae","Balaenoptera"],
   "coelacanth":[217438,"Latimeria chalumnae","Smith, 1939","species","Animalia","Chordata","Actinistia","Coelacanthiformes","Latimeriidae","Latimeria"],
   "oarfish":[126525,"Regalecus glesne","Ascanius, 1772","species","Animalia","Chordata","Teleostei","Lampriformes","Regalecidae","Regalecus"],

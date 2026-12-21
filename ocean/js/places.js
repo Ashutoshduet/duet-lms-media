@@ -250,6 +250,8 @@ export async function reef(ctx) {
     gschool(P0, 'goatfish', { mode: 'cloud', geo: R2('slim', 0.3), map: tex('goat', () => P.fishTex('goatfish')), n: [8, 16, 30][Qm], centre: V(1, floor(1, -2) + 0.45, -2), path: (t) => V(Math.sin(t * 0.05) * 1.5, 0, Math.cos(t * 0.04) * 1), shape: [1.6, 0.25, 1.0], wander: 0.3, turn: 0.4, dir: current, avoid: 1.4, len: 0.3, size: [0.8, 1.15], flash: 0.3, seed: 820 });
     gschool(P0, 'sweetlips', { mode: 'cloud', geo: P.fishGeo('deep', 0.6, { N: 6, along: 8 }), map: tex('swl', () => P.fishTex('sweetlips')), n: [4, 6, 9][Qm], centre: V(-4.6, floor(-4.6, -7) + 0.55, -7), shape: [1.2, 0.25, 0.7], wander: 0.12, turn: 0.15, dir: current, avoid: 1.6, len: 0.6, amp: 0.08, size: [0.85, 1.15], flash: 0, seed: 830 });
     gschool(P0, 'convict', { mode: 'stream', geo: R2('tang', 0.22), map: tex('conv', () => P.fishTex('convict')), A: 7, B: 5, rise: 0.3, speed: 0.6, band: 6, W: 1.2, Hs: 0.35, n: [30, 70, 140][Qm], centre: V(0.5, floor(0.5, -6) + 0.9, -6), avoid: 1.6, len: 0.22, flash: 0.25, seed: 840 });
+    const sto = creature(P.fishGeo('round', 0.35, { N: 10, along: 10 }), { map: tex('stone', () => P.fishTex('stonefish')), motion: 'swim', amp: 0.01, k: 1, rate: 0.2 }); // a stonefish, still as a rock beside the coral
+    sto.position.set(-1.6, floor(-1.6, -2.2) + 0.05, -2.2); sto.rotation.y = 0.7; sto.scale.set(1, 0.75, 1.25); P0.add(sto); P0.ticks.push((dt) => sto.tick(dt)); P0.animal('stonefish', sto, 0.25, 0.05);
     const nap = creature(P.fishGeo('round', 1.6, { N: 12, along: 16 }), { map: tex('nap', () => P.fishTex('napoleon')), motion: 'swim', amp: 0.07, k: 2.6, rate: 0.6 }); P0.add(nap);
     P0.ticks.push(wander(nap, { box: [-6, 6, -6.6, -5.2, -14, 2], speed: 0.35, floor, above: 1.0, seed: 852 })); P0.animal('napoleon', nap, 0.9, 0.2); }
   // a herd of bumphead parrotfish grazing along the reef: the biggest parrotfish, over a metre long, crunching coral
@@ -327,6 +329,11 @@ export async function grass(ctx) {
   const cr = scan('crab', { face: [1, -0.3] }); P0.add(cr); P0.ticks.push(wander(cr, { box: [-3, 3, -6, -5, 2, 6], speed: 0.08, floor, above: 0.0, seed: 4 })); P0.animal('crab', cr, 0.2, 0.05);
   const pu = scan('puffer', { motion: 'swim', amp: 0.05, rate: 3 }); P0.add(pu); P0.ticks.push(wander(pu, { box: [-5, 5, -4.8, -3.5, -2, 5], speed: 0.15, floor, above: 0.4, seed: 9 })); P0.animal('puffer', pu, 0.2, 0.06);
   for (let i = 0; i < 2; i++) { const x = -2 + i * 3.5, z = 4 + i; const st = scan('starfish'); st.position.set(x, floor(x, z), z); st.rotation.y = r() * TAU; P0.add(st); P0.animal('starfish', st, 0.18, 0.02); }
+  // a largetooth sawfish gliding low over the sand between the grass, and a tiger shark patrolling the meadow (they hunt turtles here)
+  const saw = creature(P.sawfishGeo(4.5), { map: tex('saw', () => P.fishTex('sawfish')), motion: 'swim', amp: 0.07, k: 2.4, rate: 0.5 }); P0.add(saw);
+  P0.ticks.push(wander(saw, { box: [-9, 9, -4.9, -4.5, -14, 4], speed: 0.35, floor, above: 0.3, seed: 61 })); P0.animal('sawfish', saw, 1.6, 0.1);
+  const tig = creature(P.sharkGeo(3.6, { N: 10, along: 14 }), { map: tex('tig', () => P.fishTex('tigershark')), motion: 'swim', amp: 0.09, k: 2.4, rate: 0.6 }); P0.add(tig);
+  P0.ticks.push(cruise(tig, { c: V(1, -3.2, -9), rx: 13, rz: 9, speed: 1.0, a0: 2.2, bob: 0.4, roll: 0.15 })); P0.animal('tigershark', tig, 1.4, 0.2);
   gschool(P0, 'sardine', { mode: 'stream', geo: P.fishGeo('slim', 0.12, Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 4, along: 6, cheap: true }), map: tex('sard', () => P.fishTex('sardine')), A: 10, B: 7, rise: 0.4, speed: 1.1, band: 14, W: 1.6, Hs: 0.6, n: [150, 400, 900][Qm], centre: V(-4, -3, -4), avoid: 2.2, len: 0.12, seed: 502 });
   P0.start = { p: V(0, -3.2, 8), yaw: 0, pitch: -0.25 }; P0.bounds = { r: 40, top: -0.8, bottom: -4.9 };
   return P0;
