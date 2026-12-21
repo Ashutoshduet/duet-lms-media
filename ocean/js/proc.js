@@ -222,10 +222,9 @@ export function oarfishGeo(L = 7) {
 // largetooth sawfish: a flat shark-like ray with a long toothed saw for a snout
 export function sawfishGeo(L = 5) {
   const g0 = sharkGeo(L * 0.78, { N: 10, along: 12 }); g0.scale(1, 0.7, 1.15); g0.translate(-L * 0.11, 0, 0);
-  const parts = [g0.toNonIndexed ? g0 : g0], rx = L * 0.28, xs = L * 0.28;
+  const parts = [g0], rx = L * 0.28, xs = L * 0.28;
   const saw = new THREE.BoxGeometry(rx, L * 0.012, L * 0.05); saw.translate(xs + rx / 2 - L * 0.02, 0, 0); setUV(saw, 0.97, FV0 * 0.45); parts.push(saw.toNonIndexed());
-  const flat = new THREE.Matrix4().makeRotationX(Math.PI / 2);
-  for (let i = 0; i < 16; i++) for (const sd of [-1, 1]) { const x = xs + rx * (i / 16); const t = finGeo([[x, 0], [x + L * 0.006, L * 0.022], [x + L * 0.012, 0]]); t.applyMatrix4(flat); if (sd < 0) t.scale(1, 1, -1); t.translate(0, 0, sd * L * 0.024); parts.push(t); } // the teeth along both edges
+  for (let i = 0; i < 16; i++) for (const sd of [-1, 1]) { const x = xs + rx * (i / 16); const t = finGeo([[x, 0], [x + L * 0.006, L * 0.022], [x + L * 0.012, 0]]); t.rotateX(sd * Math.PI / 2); t.translate(0, 0, sd * L * 0.024); parts.push(t); } // the teeth along both edges
   const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
 }
 // ----------------------------------------------------------------------------- new fish of the open sea (Dec 2026)
