@@ -294,7 +294,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/09def5dc51e047739741fe1306f43596",
   "source": "Sketchfab (open licences only)",
-  "changes": "Museum scale sculpture scan: the wooden stand, its label and the posts cut away, simplified from 2.1 million to 58k triangles (vertex colours kept), meshopt-compressed; swims in code with a gentle body wave. The young one is tinted grey in the app."
+  "changes": "Museum scale sculpture scan: the wooden stand, its label and the posts cut away, simplified from 2.1 million to 58k triangles (vertex colours kept), meshopt-compressed; swims in code with a gentle body wave. The young one is tinted grey in the app; scan pieces merged before simplifying."
  },
  {
   "id": "narwhal",
@@ -438,7 +438,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/14861dc81071430e9ecac668864ea743",
   "source": "Sketchfab (open licences only)",
-  "changes": "Museum scale sculpture scan: the rock base cut away, simplified from 3.3 million to 84k triangles, 1024 px WebP, meshopt-compressed; tipped forward in the app so it roots in the mud."
+  "changes": "Museum scale sculpture scan: the rock base cut away, simplified from 3.3 million to 84k triangles, 1024 px WebP, meshopt-compressed; tipped forward in the app so it roots in the mud; display stand cut away and the belly closed."
  },
  {
   "id": "hammerhead",
