@@ -216,8 +216,10 @@ export async function deep(ctx) {
     P0.ticks.push((dt) => { gu.tick(dt); const t = U.uTime.value + ph; const a = t * 0.08; gu.position.set(Math.cos(a) * 0.8, Math.sin(t * 0.3) * 0.12, Math.sin(a) * 0.5); gu.rotation.y = Math.atan2(-Math.cos(a) * 0.5, -Math.sin(a) * 0.8); tip.material.opacity = 0.6 + 0.4 * Math.sin(t * 2.3); });
     P0.animal('gulper', gu, 0.4, 0); }
   // --- 2,250 m: a sperm whale hunting in the dark; 2,992 m: two Cuvier's beaked whales
-  const swHold = new THREE.Group(); at(swHold, 2250, 0, 0, 0); const sw = scan('spermwhale', { play: true, centreY: true }); sw.userData.speed = 0.5; swHold.add(sw); // an artist's sperm whale model, swimming
-  P0.ticks.push(cruise(sw, { c: V(0, 0.3, -7), rx: 10, rz: 3.5, speed: 1.1, bob: 0.6, a0: 1.6, roll: 0.1 })); P0.animal('spermwhale', sw, 4);
+  // a dark animal in the sub's lamps: its own materials catch more of the light, so it shows as more than a shadow
+  const lampLit = (k) => (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.userData.u) mm.userData.u.uLampMul.value = k; });
+  const swHold = new THREE.Group(); at(swHold, 2250, 0, 0, 0); const sw = scan('spermwhale', { play: true, centreY: true, onLoad: lampLit(2.6) }); sw.userData.speed = 0.5; swHold.add(sw); // an artist's sperm whale model, swimming
+  P0.ticks.push(cruise(sw, { c: V(0, 0.3, -6), rx: 9, rz: 2.5, speed: 1.1, bob: 0.6, a0: 1.6, roll: 0.1 })); P0.animal('spermwhale', sw, 4);
   const bwHold = new THREE.Group(); at(bwHold, 2992, 0, 0, 0); for (let i = 0; i < 2; i++) { const bw = creature(P.deepWhaleGeo('beaked', 5.8), { map: P.deepWhaleTex('beaked'), motion: 'swim', amp: 0.05, rate: 0.3, caus: 0 }); bwHold.add(bw);
     P0.ticks.push(cruise(bw, { c: V(0, i * 1.6 - 0.6, -6), rx: 9 + i * 2, rz: 3.5 + i, speed: 1.4, a0: i * 2.2, dir: i ? -1 : 1, bob: 0.5, roll: 0.12 })); P0.animal('beaked', bw, 1.8); }
   // --- 3,800 m: the bow of a great liner on the mud, hung with rusticles (like the Titanic's)
