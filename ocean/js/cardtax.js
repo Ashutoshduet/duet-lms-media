@@ -3,6 +3,16 @@
 // kingdom, phylum, class, order, family, genus]. Made by devtools/ocean card_tax.py from the cards' scientific names
 // (old names followed to the accepted one). Wrecks, ice and other things have none.
 export const TAX = {"amphipod":[428677,"Hirondellea gigas","(Birstein & M. Vinogradov, 1955)","species","Animalia","Arthropoda","Malacostraca","Amphipoda","Hirondelleidae","Hirondellea"],
+  "trevally":[218404,"Caranx sexfasciatus","Quoy & Gaimard, 1825","species","Animalia","Chordata","Teleostei","Carangiformes","Carangidae","Caranx"],
+  "mackerel":[127020,"Rastrelliger kanagurta","(Cuvier, 1816)","species","Animalia","Chordata","Teleostei","Scombriformes","Scombridae","Rastrelliger"],
+  "tuna":[127027,"Thunnus albacares","(Bonnaterre, 1788)","species","Animalia","Chordata","Teleostei","Scombriformes","Scombridae","Thunnus"],
+  "mobula":[105858,"Mobula mobular","(Bonnaterre, 1788)","species","Animalia","Chordata","Elasmobranchii","Myliobatiformes","Mobulidae","Mobula"],
+  "sailfish":[158812,"Istiophorus platypterus","(Shaw, 1792)","species","Animalia","Chordata","Teleostei","Carangiformes","Istiophoridae","Istiophorus"],
+  "molamola":[127405,"Mola mola","(Linnaeus, 1758)","species","Animalia","Chordata","Teleostei","Tetraodontiformes","Molidae","Mola"],
+  "remora":[126848,"Echeneis naucrates","Linnaeus, 1758","species","Animalia","Chordata","Teleostei","Carangiformes","Echeneidae","Echeneis"],
+  "bumphead":[219074,"Bolbometopon muricatum","(Valenciennes, 1840)","species","Animalia","Chordata","Teleostei","Labriformes","Labridae","Bolbometopon"],
+  "hilsa":[278568,"Tenualosa ilisha","(Hamilton, 1822)","species","Animalia","Chordata","Teleostei","Clupeiformes","Dorosomatidae","Tenualosa"],
+  "pomfret":[127075,"Pampus argenteus","(Euphrasen, 1788)","species","Animalia","Chordata","Teleostei","Scombriformes","Stromateidae","Pampus"],
   "anemone":[854493,"Radianthus magnifica","(Quoy & Gaimard, 1833)","species","Animalia","Cnidaria","Hexacorallia","Actiniaria","Stichodactylidae","Radianthus"],
   "angel":[220001,"Pomacanthus imperator","(Bloch, 1787)","species","Animalia","Chordata","Teleostei","Chaetodontiformes","Pomacanthidae","Pomacanthus"],
   "angler":[126556,"Melanocetus johnsonii","Günther, 1864","species","Animalia","Chordata","Teleostei","Lophiiformes","Melanocetidae","Melanocetus"],

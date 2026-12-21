@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, uwMat } from './water.js';
 import { scan, scanInstances, upgradeSchool, BASE } from './models.js';
 import { School } from './school.js';
+import { GSchool } from './gschool.js';
 import * as P from './proc.js';
 import * as T from './things.js';
 import { merge } from './things.js';
@@ -75,6 +76,8 @@ export function base(id, water) {
   P0.update = (dt, cam) => { for (const t of P0.ticks) t(dt); for (const s of P0.schools) s.update(dt, cam); };
   return P0;
 }
+// a big school moved by the graphics chip (gschool.js): thousands of fish for the cost of one
+export function gschool(P0, id, o) { const s = new GSchool(o); P0.schools.push(s); P0.add(s.mesh); P0.animals.push({ id, school: s, r: Math.min(6, s.R) }); return s; }
 export function school(P0, id, o) { const s = new School(o); if (o.scan) upgradeSchool(s, o.scan, o.len || 0.2); // o.scan: draw the fish with a scanned model once it loads
   P0.schools.push(s); P0.add(s.mesh); const r = Math.max(...(o.shape || [3, 2, 3])) + 0.5; P0.animals.push({ id, school: s, r }); return s; }
 
@@ -139,7 +142,7 @@ export function blobShadow(P0, obj, size, floor) {
 // ============================================================================= CORAL REEF
 export async function reef(ctx) {
   const P0 = base('reef', 'reef'); const r = rng(11); const Qm = ctx.q; // quality 0 low, 1 mid, 2 high
-  P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'shark', 'anthias', 'chromis', 'tang', 'fusilier', 'clam', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
+  P0.finds = ['turtle', 'clownfish', 'anemone', 'parrotfish', 'bumphead', 'shark', 'anthias', 'chromis', 'tang', 'fusilier', 'clam', 'braincoral', 'staghorn', 'tablecoral', 'seafan', 'octopus', 'puffer', 'sponge', 'starfish'];
   // the reef: you hang in a sandy channel between two reef walls (spur and groove), with a reef wall across the far end
   // and coral heads (bommies) on the sand; more reef further out
   const mounds = [];
@@ -228,16 +231,18 @@ export async function reef(ctx) {
   const clownGeo = P.fishGeo('clown', 0.09); const clownTex = tex('clown', () => P.fishTex('clown'));
   school(P0, 'clownfish', { geo: clownGeo, map: clownTex, scan: 'clownfish', n: 3, centre: anemAt.clone().add(V(0, 0.45, 0)), path: (t) => V(Math.sin(t * 0.4) * 0.12, Math.sin(t * 0.7) * 0.06, Math.cos(t * 0.33) * 0.12), shape: [0.25, 0.1, 0.25], speed: 0.1, avoid: 0.5, len: 0.09, amp: 0.25, pull: 3 });
   // reef fish
-  const anthTex = tex('anth', () => P.fishTex('anthias')), anthGeo = P.fishGeo('deep', 0.12, Qm < 2 ? { N: 6, along: 10 } : {});
-  const nAnth = [30, 45, 80][Qm];
-  for (const [x, z] of [[2.2, -8], [-0.5, -13], [-4.2, -1], [4.4, -4]]) { const y = floor(x, z) + 1.2; school(P0, 'anthias', { geo: anthGeo, map: anthTex, n: nAnth, centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.07) * 0.6, Math.sin(t * 0.11) * 0.25, Math.cos(t * 0.05) * 0.6), shape: [1.7, 0.8, 1.7], speed: 0.12, avoid: 1.4, len: 0.11, amp: 0.2, seed: x * 10 | 0, size: [0.7, 1.2], tint: (i, rr) => new THREE.Color().setHSL(0.04 + rr() * 0.04, 0.9, 0.7 + rr() * 0.12) }); }
+  const anthTex = tex('anth', () => P.fishTex('anthias'));
+  const reefCheap = (k, L) => P.fishGeo(k, L, Qm < 2 ? { N: 4, along: 5, cheap: true } : { N: 5, along: 7, cheap: true }), current = V(-1, 0, 0.35), anthGeo = reefCheap('deep', 0.12), damGeo0 = reefCheap('deep', 0.08);
+  for (const [x, z] of [[2.2, -8], [-0.5, -13], [-4.2, -1], [4.4, -4]]) { const y = floor(x, z) + 1.3; gschool(P0, 'anthias', { mode: 'cloud', geo: anthGeo, map: anthTex, n: [60, 150, 260][Qm], centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.05) * 0.4, Math.sin(t * 0.09) * 0.15, Math.cos(t * 0.04) * 0.4), shape: [2.3, 1.0, 2.3], wander: 0.35, turn: 0.55, dir: current, avoid: 1.4, len: 0.11, amp: 0.2, size: [0.7, 1.2], flash: 0.2, seed: (x * 10 | 0) + 300, tint: (i, rr) => rr() < 0.18 ? new THREE.Color().setHSL(0.8 + rr() * 0.05, 0.55, 0.62) : new THREE.Color().setHSL(0.04 + rr() * 0.04, 0.9, 0.7 + rr() * 0.12) }); } // a few purple males among the orange females
   // blue-green chromis hovering over the branching corals (they dive into the branches when you come close)
-  const damTex = tex('dam', () => P.fishTex('damsel')), damGeo = P.fishGeo('deep', 0.08, Qm < 2 ? { N: 6, along: 8 } : {});
-  for (const [x, z] of [[-1.2, 1.5], [1.6, -3.5], [-2.5, -6.5]].slice(0, Qm ? 3 : 2)) { const y = floor(x, z) + 0.7; school(P0, 'chromis', { geo: damGeo, map: damTex, n: [14, 20, 30][Qm], centre: V(x, y, z), path: (t) => V(Math.sin(t * 0.09) * 0.3, Math.sin(t * 0.13) * 0.12, Math.cos(t * 0.07) * 0.3), shape: [0.8, 0.35, 0.8], speed: 0.08, avoid: 1.2, len: 0.08, amp: 0.22, seed: (x * 31) | 0 }); }
+  const damTex = tex('dam', () => P.fishTex('damsel'));
+  for (const [x, z] of [[-1.2, 1.5], [1.6, -3.5], [-2.5, -6.5]].slice(0, Qm ? 3 : 2)) { const y = floor(x, z) + 0.75; gschool(P0, 'chromis', { mode: 'cloud', geo: damGeo0, map: damTex, n: [40, 90, 180][Qm], centre: V(x, y, z), shape: [1.0, 0.45, 1.0], wander: 0.18, turn: 0.8, dir: current, avoid: 1.2, len: 0.08, amp: 0.22, flash: 0.3, seed: ((x * 31) | 0) + 400 }); }
   const tangTex = tex('tang', () => P.fishTex('tang'));
   school(P0, 'tang', { geo: P.fishGeo('tang', 0.26), map: tangTex, n: [10, 14, 18][Qm], centre: V(0, -6.3, -5), path: (t) => V(Math.cos(t * 0.11) * 3, Math.sin(t * 0.21) * 0.5, Math.sin(t * 0.11) * 7), shape: [2.2, 0.7, 1.6], speed: 0.9, avoid: 2.2, len: 0.26, size: [0.8, 1.1] });
   const fusTex = tex('fus', () => P.fishTex('fusilier'));
-  school(P0, 'fusilier', { geo: P.fishGeo('slim', 0.26, Qm < 2 ? { N: 6, along: 10 } : {}), map: fusTex, n: [40, 60, 120][Qm], centre: V(0, -3.6, -8), path: (t) => V(Math.cos(t * 0.06) * 9, Math.sin(t * 0.13) * 0.6, Math.sin(t * 0.06) * 13), shape: [6, 1.4, 3], speed: 1.3, avoid: 2.8, len: 0.26, size: [0.8, 1.2] });
+  gschool(P0, 'fusilier', { mode: 'stream', geo: reefCheap('slim', 0.26), map: fusTex, A: 16, B: 24, rise: 0.8, speed: 1.4, band: 22, W: 2.6, Hs: 0.9, n: [150, 480, 900][Qm], centre: V(0, -3.4, -8), avoid: 2.6, len: 0.26, size: [0.8, 1.2], flash: 0.5, seed: 410 });
+  // a herd of bumphead parrotfish grazing along the reef: the biggest parrotfish, over a metre long, crunching coral
+  school(P0, 'bumphead', { geo: P.fishGeo('round', 1.0, { N: 8, along: 10 }), map: tex('bump', () => P.fishTex('bumphead')), n: [4, 7, 11][Qm], centre: V(-5, -6.1, -9), path: (t) => V(Math.sin(t * 0.03) * 5, Math.sin(t * 0.11) * 0.2, Math.cos(t * 0.025) * 4), shape: [2.6, 0.5, 1.6], speed: 0.35, avoid: 2.5, len: 1.0, amp: 0.1, size: [0.8, 1.15] });
   // the big animals: a green turtle, two blacktip sharks, parrotfish, a puffer
   const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; P0.add(tur); P0.ticks.push(cruise(tur, { c: V(0, -5.4, -5), rx: 3.2, rz: 8.5, speed: 0.4, bob: 0.5, a0: 0.3 })); P0.animal('turtle', tur, 0.7, 0); blobShadow(P0, tur, 1.4, floor);
   for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 0.9; P0.add(sh); P0.ticks.push(cruise(sh, { c: V(0, -6 + i * 1.2, -14), rx: 5 + i * 3, rz: 16 + i * 4, speed: 0.9, a0: i * 2.5, dir: i ? -1 : 1, bob: 0.4, roll: 0.15 })); P0.animal('shark', sh, 1.0, 0); blobShadow(P0, sh, 1.8, floor); }
@@ -280,7 +285,7 @@ export async function kelp(ctx) {
   // animals
   const garTex = tex('gar', () => P.fishTex('garibaldi')); const garGeo = P.fishGeo('deep', 0.3);
   for (let i = 0; i < 4; i++) { const g = creature(garGeo, { map: garTex, motion: 'swim', amp: 0.14, rate: 1.8 }); P0.add(g); P0.ticks.push(wander(g, { box: [-12, 12, -12, -8, -12, 6], speed: 0.4, floor, above: 0.8, seed: 50 + i })); P0.animal('garibaldi', g, 0.25); }
-  school(P0, 'sardine', { geo: P.fishGeo('slim', 0.18), map: tex('sard', () => P.fishTex('sardine')), n: [80, 120, 180][Qm], centre: V(0, -6, -6), path: (t) => V(Math.cos(t * 0.06) * 18, Math.sin(t * 0.17) * 1.5, Math.sin(t * 0.08) * 12), shape: [3.5, 1.6, 2.5], speed: 1.4, avoid: 2.6, len: 0.18, size: [0.8, 1.2] });
+  gschool(P0, 'sardine', { mode: 'stream', geo: P.fishGeo('slim', 0.18, Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 4, along: 6, cheap: true }), map: tex('sard', () => P.fishTex('sardine')), A: 18, B: 12, rise: 1.5, speed: 1.6, band: 24, W: 2.4, Hs: 1.2, n: [250, 700, 1600][Qm], centre: V(0, -6, -6), avoid: 2.6, len: 0.18, size: [0.8, 1.2], seed: 501 }); // a river of sardines winding through the kelp
   const hal = scan('halibut', { face: [0.4, 1] }); hal.position.set(2.5, floor(2.5, 3) - 0.02, 3); P0.add(hal); P0.animal('halibut', hal, 0.35, 0.03);
   for (let i = 0; i < 3; i++) { const b = rl[3 + i * 5]; const t = scan('turban'); t.position.set(b[0] + 0.2, b[1] + b[3] * 0.6 * (b[5] ?? 1), b[2]); t.rotation.y = r() * TAU; P0.add(t); P0.animal('turban', t, 0.1, 0.05); }
   const st = scan('starfish', { k: 1.2 }); { const b = rl[7]; st.position.set(b[0], b[1] + b[3] * 0.6 * (b[5] ?? 1), b[2]); } P0.add(st); P0.animal('starfish', st, 0.2, 0.02);
@@ -311,7 +316,7 @@ export async function grass(ctx) {
   const cr = scan('crab', { face: [1, -0.3] }); P0.add(cr); P0.ticks.push(wander(cr, { box: [-3, 3, -6, -5, 2, 6], speed: 0.08, floor, above: 0.0, seed: 4 })); P0.animal('crab', cr, 0.2, 0.05);
   const pu = scan('puffer', { motion: 'swim', amp: 0.05, rate: 3 }); P0.add(pu); P0.ticks.push(wander(pu, { box: [-5, 5, -4.8, -3.5, -2, 5], speed: 0.15, floor, above: 0.4, seed: 9 })); P0.animal('puffer', pu, 0.2, 0.06);
   for (let i = 0; i < 2; i++) { const x = -2 + i * 3.5, z = 4 + i; const st = scan('starfish'); st.position.set(x, floor(x, z), z); st.rotation.y = r() * TAU; P0.add(st); P0.animal('starfish', st, 0.18, 0.02); }
-  school(P0, 'sardine', { geo: P.fishGeo('slim', 0.12), map: tex('sard', () => P.fishTex('sardine')), n: [50, 80, 110][Qm], centre: V(-4, -3, -4), path: (t) => V(Math.cos(t * 0.07) * 10, Math.sin(t * 0.2) * 0.5, Math.sin(t * 0.07) * 7), shape: [2.4, 0.8, 1.8], speed: 1.0, avoid: 2.2, len: 0.12 });
+  gschool(P0, 'sardine', { mode: 'stream', geo: P.fishGeo('slim', 0.12, Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 4, along: 6, cheap: true }), map: tex('sard', () => P.fishTex('sardine')), A: 10, B: 7, rise: 0.4, speed: 1.1, band: 14, W: 1.6, Hs: 0.6, n: [150, 400, 900][Qm], centre: V(-4, -3, -4), avoid: 2.2, len: 0.12, seed: 502 });
   P0.start = { p: V(0, -3.2, 8), yaw: 0, pitch: -0.25 }; P0.bounds = { r: 40, top: -0.8, bottom: -4.9 };
   return P0;
 }
@@ -319,7 +324,7 @@ export async function grass(ctx) {
 // ============================================================================= OPEN OCEAN
 export async function blue(ctx) {
   const P0 = base('blue', 'blue'); const r = rng(53); const Qm = ctx.q;
-  P0.finds = ['whale', 'dolphin', 'whaleshark', 'manta', 'shark', 'sardine', 'jellyfish', 'squid'];
+  P0.finds = ['whale', 'dolphin', 'whaleshark', 'manta', 'shark', 'sardine', 'jellyfish', 'squid', 'trevally', 'mackerel', 'tuna', 'mobula', 'sailfish', 'molamola', 'remora'];
   P0.floor = () => -400;
   // a southern right whale passing slowly below; dolphins; a whale shark; a giant manta; a bait ball with sharks
   const wh = scan('whale', { play: true }); wh.userData.speed = 0.45; P0.add(wh); P0.ticks.push(cruise(wh, { c: V(0, -24, -22), rx: 34, rz: 22, speed: 1.6, bob: 1.2, a0: 1.2 })); P0.animal('whale', wh, 7, 1.5);
@@ -328,9 +333,28 @@ export async function blue(ctx) {
   P0.add(ws); P0.ticks.push(cruise(ws, { c: V(4, -12, -4), rx: 20, rz: 16, speed: 1.1, dir: -1, bob: 0.6, a0: 3.5 })); P0.animal('whaleshark', ws, 4.5);
   const mt = scan('manta', { motion: 'flap', amp: 0.3, rate: 0.3, centreY: true, double: true }); // an artist's model of a giant manta
   P0.add(mt); P0.ticks.push(cruise(mt, { c: V(-3, -15, -10), rx: 15, rz: 12, speed: 1.0, bob: 1.5, a0: 5.2, roll: 0.25 })); P0.animal('manta', mt, 2.4);
-  const ball = V(-10, -10, -20);
-  school(P0, 'sardine', { geo: P.fishGeo('slim', 0.2, Qm < 2 ? { N: 6, along: 10 } : {}), map: tex('sard', () => P.fishTex('sardine')), n: [140, 220, 360][Qm], centre: ball, path: (t) => V(Math.cos(t * 0.5) * 2.5, Math.sin(t * 0.3) * 0.8, Math.sin(t * 0.5) * 2.5), shape: [3.6, 2.8, 3.6], speed: 1.6, avoid: 3, len: 0.2, pull: 2.4, size: [0.85, 1.15] });
-  for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 1.0; P0.add(sh); P0.ticks.push(cruise(sh, { c: ball.clone().add(V(0, i - 0.5, 0)), rx: 7 + i * 2, rz: 6 + i, speed: 1.5, a0: i * 3, dir: i ? -1 : 1, bob: 0.8, roll: 0.25 })); P0.animal('shark', sh, 1.0); }
+  // the bait ball (devtools/OCEAN.md "schools"): thousands of sardines milling in a tight ball; two sharks and a sailfish
+  // dive through it and the fish open a hole round each one; a crowd of blacktip sharks circles further out
+  const ball = V(-10, -10, -20); const hunters = [];
+  for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 1.0; P0.add(sh); P0.ticks.push(cruise(sh, { c: ball.clone().add(V(0, i * 1.4 - 0.7, 0)), rx: 2.6 + i * 1.6, rz: 2.2 + i * 1.2, speed: 1.9, a0: i * 3, dir: i ? -1 : 1, bob: 1.1, roll: 0.25 })); P0.animal('shark', sh, 1.0); if (!i) hunters.push({ obj: sh, r: 1.6 }); }
+  const sail = creature(P.sailfishGeo(2.4), { map: tex('sailf', () => P.fishTex('sailfish')), motion: 'swim', amp: 0.06, k: 2.6, rate: 1.4 }); P0.add(sail);
+  P0.ticks.push(cruise(sail, { c: ball.clone().add(V(0, 0.4, 0)), rx: 3.4, rz: 2.8, speed: 3.2, a0: 1.6, bob: 1.4, bobK: 3, roll: 0.35 })); P0.animal('sailfish', sail, 1.2); hunters.push({ obj: sail, r: 1.8 });
+  const cheap = (k, L) => P.fishGeo(k, L, Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 4, along: 6, cheap: true }); // small and many: body, tail and back fin are enough
+  gschool(P0, 'sardine', { mode: 'mill', form: 'ball', R: 3.0, H: 5.0, hollow: 0.18, flash: 1.1, tint: (i, rr) => new THREE.Color().setScalar(0.5 + rr() * 0.32), n: [500, 1300, 2400][Qm], centre: ball, path: (t) => V(Math.cos(t * 0.11) * 1.2, Math.sin(t * 0.07) * 0.6, Math.sin(t * 0.09) * 1.2),
+    speed: 1.5, drift: 0.3, breathe: 0.08, geo: cheap('slim', 0.2), map: tex('sard', () => P.fishTex('sardine')), len: 0.2, size: [0.85, 1.15], avoid: 2.2, hunters, seed: 101 });
+  gschool(P0, 'shark', { mode: 'mill', form: 'ring', R: 10, H: 7, thick: 3, n: [6, 14, 24][Qm], centre: ball.clone().add(V(0, -1.5, 0)), speed: -1.7, drift: 1.2, geo: P.sharkGeo(1.8, Qm < 2 ? { N: 6, along: 8 } : {}), map: tex('sharkp', () => P.fishTex('shark')), len: 1.8, amp: 0.12, size: [0.75, 1.25], flash: 0, avoid: 3, seed: 102 });
+  // a tornado of bigeye trevally: hundreds of jacks circling round an empty middle, the inner ones faster
+  gschool(P0, 'trevally', { mode: 'mill', form: 'tornado', R: 4.6, Rb: 1.8, H: 14, hollow: 0.45, n: [120, 330, 600][Qm], centre: V(17, -17, -6), path: (t) => V(Math.sin(t * 0.05) * 2, 0, Math.cos(t * 0.04) * 2), speed: 1.1, drift: 0.6,
+    geo: cheap('jack', 0.6), map: tex('trev', () => P.fishTex('trevally')), len: 0.6, size: [0.8, 1.2], avoid: 2.6, seed: 103 });
+  // a river of Indian mackerel that sweeps round the whole area; yellowfin tuna racing past; a squadron of devil rays
+  gschool(P0, 'mackerel', { mode: 'stream', A: 34, B: 22, rise: 1.6, speed: 2.3, band: 26, W: 2.3, Hs: 1.0, n: [200, 600, 1100][Qm], centre: V(0, -7, -5), geo: cheap('slim', 0.25), map: tex('mack', () => P.fishTex('mackerel')), len: 0.25, size: [0.85, 1.15], avoid: 2.2, seed: 104 });
+  gschool(P0, 'tuna', { mode: 'stream', A: 26, B: 18, rise: 3, speed: 5, band: 12, W: 2, Hs: 1.2, n: [10, 22, 40][Qm], centre: V(5, -14, -15), geo: P.fishGeo('tuna', 1.4, { N: 6, along: 8 }), map: tex('tuna', () => P.fishTex('tuna')), len: 1.4, amp: 0.08, size: [0.8, 1.2], flash: 0.35, avoid: 3, seed: 105 });
+  gschool(P0, 'mobula', { mode: 'stream', A: 30, B: 20, rise: 0.8, speed: 1.6, band: 18, W: 4, Hs: 0.7, n: [8, 16, 40][Qm], centre: V(-6, -4.5, 4), geo: P.mantaGeo(1.8, 18, 10), map: tex('mobula', () => P.mobulaTex()), motion: 'flap', half: 0.9, amp: 0.22, k: 1, len: 1.8, size: [0.8, 1.15], flash: 0, avoid: 3, seed: 106 });
+  // remoras riding under the whale shark and the manta
+  const remGeo = P.fishGeo('remora', 0.45), remTex = tex('remora', () => P.fishTex('remora'));
+  for (const [host, list] of [[ws, [[1.2, -0.75, 0.35], [-0.6, -0.7, -0.3]]], [mt, [[0.2, -0.25, 0.25]]]]) for (const [x, y, z] of list) { const rm = creature(remGeo, { map: remTex, motion: 'swim', amp: 0.12, rate: 1 }); rm.position.set(x, y, z); host.add(rm); P0.ticks.push((dt) => rm.tick(dt)); P0.animal('remora', rm, 0.3); }
+  // an ocean sunfish drifting near the surface, the biggest bony fish
+  const mola = creature(P.molaGeo(1.8), { map: tex('mola', () => P.molaTex()), motion: 'swim', amp: 0.03, k: 1.5, rate: 0.5 }); P0.add(mola); P0.ticks.push(cruise(mola, { c: V(8, -3.2, 6), rx: 9, rz: 7, speed: 0.4, a0: 2, bob: 0.3 })); P0.animal('molamola', mola, 1.1);
   // drifting jellyfish and a small group of squid
   for (let i = 0; i < [2, 3, 7][Qm]; i++) { const j = scan('jellyfish', { motion: 'pulse', amp: 0.16, rate: 0.45, transparent: true, opacity: 0.6, double: true, emissive: 0x1a2a38, depthWrite: false, centreY: true }); const p = V((r() - 0.5) * 16, -4 - r() * 8, -2 - r() * 14); j.position.copy(p);
     const ph = r() * TAU; P0.ticks.push((dt) => { j.tick(dt); j.position.y += Math.sin(U.uTime.value * 0.4 + ph) * 0.004; j.position.x += dt * 0.05; }); P0.add(j); P0.animal('jellyfish', j, 0.35); }
@@ -436,8 +460,8 @@ export async function wreck(ctx) {
   const pw = st.localToWorld(V(-5, 0, 3.5)); pw.y = floor(pw.x, pw.z) + 2.1; const prop = new THREE.Mesh(T.propellerGeo(2.8), uwMat({ map: tex('rustP', () => T.rustTex(false, 17)), color: 0xa08050, caus: 0.8 })); prop.position.copy(pw); prop.rotation.set(0, S0.yaw + 0.9, 0.35, 'YXZ'); P0.add(prop); pick('propeller', pw, 2.4, prop);
   { const top = st.userData.top, hb = st.userData.hb; const nF2 = [4, 6, 8][Qm]; const f2 = new THREE.InstancedMesh(fanG, fanMat, nF2); for (let i = 0; i < nF2; i++) { const s = 0.15 + i / nF2 * 0.7, sd = i % 2 ? 1 : -1; const p = st.localToWorld(V(s * 24, top(s) + 0.05, sd * hb(s) * 0.9)); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const sc = 0.8 + r() * 0.6; M.compose(p, Qq, V(sc * 1.2, sc, sc)); f2.setMatrixAt(i, M); f2.setColorAt(i, new THREE.Color([0xc8642a, 0x9a3a4a, 0xc8a040][i % 3])); } f2.computeBoundingSphere(); P0.add(f2); }
   // life round the wrecks
-  school(P0, 'sweeper', { geo: P.fishGeo('deep', 0.13), map: tex('sweep', () => P.fishTex('sweeper')), n: [40, 60, 100][Qm], centre: shipW(-3, -0.6, 0), path: (t) => V(Math.sin(t * 0.15) * 2.2, Math.sin(t * 0.4) * 0.25, Math.cos(t * 0.11) * 0.8), shape: [3.5, 0.7, 1.3], speed: 0.25, avoid: 1.2, len: 0.13, size: [0.8, 1.2] });
-  school(P0, 'barracuda', { geo: P.fishGeo('barra', 1.0, Qm < 2 ? { N: 8, along: 12 } : {}), map: tex('barra', () => P.fishTex('barracuda')), n: [10, 16, 24][Qm], centre: V(G.x, F0 + 9, G.z), path: (t) => V(Math.cos(t * 0.05) * 10, Math.sin(t * 0.13) * 1.2, Math.sin(t * 0.05) * 8), shape: [3, 1, 3], speed: 0.6, avoid: 3, len: 1.0, size: [0.8, 1.15] });
+  gschool(P0, 'sweeper', { mode: 'cloud', geo: P.fishGeo('deep', 0.13, Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 4, along: 6, cheap: true }), map: tex('sweep', () => P.fishTex('sweeper')), n: [120, 300, 700][Qm], centre: shipW(-3, -0.6, 0), path: (t) => V(Math.sin(t * 0.06) * 0.8, Math.sin(t * 0.2) * 0.15, Math.cos(t * 0.05) * 0.3), shape: [3.6, 0.8, 1.4], wander: 0.25, turn: 1.2, dir: V(1, 0, 0), avoid: 1.3, len: 0.13, size: [0.8, 1.2], flash: 0.4, seed: 503 }); // a cloud of sweepers inside the hull, as on real wrecks
+  gschool(P0, 'barracuda', { mode: 'mill', form: 'tornado', R: 3.4, Rb: 2.4, H: 6, hollow: 0.5, geo: P.fishGeo('barra', 1.0, Qm < 2 ? { N: 6, along: 8 } : { N: 8, along: 12 }), map: tex('barra', () => P.fishTex('barracuda')), n: [40, 90, 180][Qm], centre: V(G.x, F0 + 9, G.z), path: (t) => V(Math.cos(t * 0.03) * 4, Math.sin(t * 0.09) * 0.8, Math.sin(t * 0.03) * 3), speed: 0.7, drift: 0.4, avoid: 3, len: 1.0, amp: 0.1, size: [0.8, 1.15], flash: 0.4, seed: 504 }); // a slow barracuda tornado over the wreck
   const grpTex = tex('grp', () => P.fishTex('grouper')); const grpGeo = P.fishGeo('round', 1.1);
   for (let i = 0; i < 2; i++) { const g = creature(grpGeo, { map: grpTex, motion: 'swim', amp: 0.08, rate: 0.7 }); P0.add(g); P0.ticks.push(wander(g, { box: [G.x - 12, G.x + 12, F0 + 1, F0 + 4, G.z - 8, G.z + 8], speed: 0.25, floor, above: 0.9, seed: 80 + i, turn: 0.5 })); P0.animal('grouper', g, 0.7); }
   { const head = onSand(2.6, 4.9, 0.3); const mo = creature(P.fishGeo('eel', 1.2), { map: tex('moray', () => P.fishTex('moray')), motion: 'swim', amp: 0.1, rate: 0.5 });
@@ -501,8 +525,8 @@ export async function city(ctx) {
   const nG = [40, 70, 110][Qm]; const grass = new THREE.InstancedMesh(gGeo, gMat, nG); for (let i = 0; i < nG; i++) { const x = (r() - 0.5) * 34, z = (r() - 0.5) * 30 - 4; Qq.setFromEuler(E.set(0, r() * TAU, 0)); const s = 0.7 + r() * 0.8; M.compose(V(x, floor(x, z), z), Qq, V(s, s, s)); grass.setMatrixAt(i, M); grass.setColorAt(i, new THREE.Color().setHSL(0.2 + r() * 0.06, 0.4, 0.4 + r() * 0.2)); }
   grass.computeBoundingSphere(); P0.add(grass);
   // fish and animals
-  school(P0, 'bluestripe', { geo: P.fishGeo('slim', 0.25), map: tex('bstripe', () => P.fishTex('bluestripe')), n: [30, 45, 70][Qm], centre: V(1, -6.2, -5), path: (t) => V(Math.sin(t * 0.08) * 3, Math.sin(t * 0.25) * 0.4, Math.cos(t * 0.06) * 2), shape: [2.5, 0.8, 1.6], speed: 0.35, avoid: 1.6, len: 0.25, size: [0.85, 1.15] });
-  school(P0, 'sardine', { geo: P.fishGeo('slim', 0.16), map: tex('sard', () => P.fishTex('sardine')), n: [60, 90, 140][Qm], centre: V(0, -3.5, -7), path: (t) => V(Math.cos(t * 0.07) * 12, Math.sin(t * 0.2) * 0.8, Math.sin(t * 0.09) * 8), shape: [3, 1.2, 2], speed: 1.2, avoid: 2.4, len: 0.16 });
+  gschool(P0, 'bluestripe', { mode: 'cloud', geo: P.fishGeo('slim', 0.25, Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 4, along: 6, cheap: true }), map: tex('bstripe', () => P.fishTex('bluestripe')), n: [80, 200, 450][Qm], centre: V(1, -6.0, -5), path: (t) => V(Math.sin(t * 0.05) * 1.5, Math.sin(t * 0.17) * 0.2, Math.cos(t * 0.04) * 1), shape: [2.8, 0.9, 1.8], wander: 0.4, turn: 0.6, dir: V(1, 0, 0.25), avoid: 1.8, len: 0.25, size: [0.85, 1.15], flash: 0.3, seed: 505 });
+  gschool(P0, 'sardine', { mode: 'stream', geo: P.fishGeo('slim', 0.16, Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 4, along: 6, cheap: true }), map: tex('sard', () => P.fishTex('sardine')), A: 14, B: 9, rise: 0.8, speed: 1.4, band: 18, W: 2, Hs: 0.9, n: [200, 500, 1200][Qm], centre: V(0, -3.5, -7), avoid: 2.4, len: 0.16, seed: 506 });
   const gr = creature(P.fishGeo('round', 1.0), { map: tex('grp', () => P.fishTex('grouper')), motion: 'swim', amp: 0.08, rate: 0.7 }); P0.add(gr); P0.ticks.push(wander(gr, { box: [-11, -4, -8.3, -7, -10, -6], speed: 0.2, floor, above: 0.6, seed: 61, turn: 0.4 })); P0.animal('grouper', gr, 0.6);
   const oc = scan('octopus', { motion: 'swim', amp: 0.04, k2: 6, rate: 0.3, face: [0.3, 1] }); oc.position.set(1.2, PL.y + 0.45, PL.z + 0.8); P0.add(oc); P0.ticks.push((dt) => oc.tick(dt)); P0.animal('octopus', oc, 0.35, 0.1);
   for (let i = 0; i < 2; i++) { const s2 = scan('starfish'); s2.position.set(-1.8 + i * 3.6, PL.y + 0.43, PL.z - 1 + i); s2.rotation.y = r() * TAU; P0.add(s2); P0.animal('starfish', s2, 0.18, 0.02); }

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { uwMat } from './water.js';
 import { scan } from './models.js';
 import * as P from './proc.js';
-import { base, school, keep, cruise, wander, creature } from './places.js';
+import { base, school, gschool, keep, cruise, wander, creature } from './places.js';
 import { merge } from './things.js';
 
 const { TAU, rng, fbm, canvasTex, loftBody, finGeo, FV0 } = P;
@@ -47,8 +47,9 @@ export function sealTex(base, spots, belly, seed) {
     for (let i = 0; i < spots.n; i++) { x.fillStyle = spots.c; x.beginPath(); x.ellipse(r() * W, Y(0.1 + r() * 0.8), 1 + r() * spots.s, 1 + r() * spots.s * 0.7, r() * 3, 0, TAU); x.fill(); }
     x.fillStyle = '#0c0c0e'; for (const v of [0.4, 0.6]) { x.beginPath(); x.arc(W * 0.93, Y(v), 2.5, 0, TAU); x.fill(); } }); // dark eyes
 }
-function krillGeo(L = 0.05) {
+function krillGeo(L = 0.05, cheap = false) {
   const st = [[0, 0.02, 0.03, 0], [0.3, 0.07, 0.09, 0], [0.7, 0.1, 0.12, 0.01], [1, 0.03, 0.04, 0.01]].map(([s, w, h, y]) => [s, w * L, h * L, y * L]);
+  if (cheap) return loftBody(st, L, 4, 4); // a swarm of thousands: the body is enough
   const parts = [loftBody(st, L, 6, 8)];
   for (let k = 0; k < 5; k++) { const l = new THREE.CylinderGeometry(0.0015 * L / 0.05, 0.001 * L / 0.05, 0.03 * L / 0.05, 3); l.translate((0.05 - k * 0.15) * L, -0.08 * L, 0); parts.push(uvAt(l, 0.5, 0.05)); }
   const an = new THREE.CylinderGeometry(0.0008, 0.0005, L * 0.8, 3); an.rotateZ(-1.2); an.translate(0.75 * L, 0.06 * L, 0); parts.push(uvAt(an, 0.9, 0.5));
@@ -133,8 +134,8 @@ export async function polar(ctx) {
     const snout = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.1, 6), ice.userData.mats[0]); snout.rotation.z = -Math.PI / 2; snout.scale.set(1, 1, 0.5); snout.position.set(0.26, -0.005, 0); ice.add(snout); // its flat "crocodile" snout
     const x = 1.5, z = -4.5; ice.position.set(x, floor(x, z) + 0.06, z); ice.rotation.y = 0.8; P0.add(ice); P0.ticks.push(ice.tick); P0.animal('icefish', ice, 0.25, 0.03); }
   // ---- krill: a swarm grazing under the ice
-  school(P0, 'krill', { geo: krillGeo(0.05), map: tex('krill', () => canvasTex(32, 16, (x, W, H) => { x.fillStyle = '#f0906a'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd0b0'; x.fillRect(0, H * 0.6, W, H * 0.4); x.fillStyle = '#202020'; x.fillRect(W * 0.85, H * 0.3, 2, 2); })),
-    n: [160, 260, 420][Qm], centre: V(-2, -3.6, -6), path: (t) => V(Math.sin(t * 0.05) * 4, Math.sin(t * 0.2) * 0.3, Math.cos(t * 0.04) * 3), shape: [4, 0.9, 3], speed: 0.25, avoid: 1.5, len: 0.05, amp: 0.3, size: [0.8, 1.3] });
+  gschool(P0, 'krill', { mode: 'cloud', geo: krillGeo(0.05, true), map: tex('krill', () => canvasTex(32, 16, (x, W, H) => { x.fillStyle = '#f0906a'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd0b0'; x.fillRect(0, H * 0.6, W, H * 0.4); x.fillStyle = '#202020'; x.fillRect(W * 0.85, H * 0.3, 2, 2); })),
+    n: [500, 1200, 3500][Qm], centre: V(-2, -3.6, -6), path: (t) => V(Math.sin(t * 0.05) * 4, Math.sin(t * 0.2) * 0.3, Math.cos(t * 0.04) * 3), shape: [4.5, 1.0, 3.4], wander: 0.3, turn: 1.4, dir: V(1, 0, 0.3), avoid: 1.2, len: 0.05, amp: 0.3, size: [0.8, 1.3], flash: 0, seed: 601 }); // a swarm of thousands grazing under the ice
   // ---- seals: a Weddell seal near its breathing hole, a crabeater, a leopard seal on the prowl
   const tintM = (c) => (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(c)); });
   const wed = scan('seal', { len: 2.9, motion: 'swim', amp: 0.07, rate: 0.35, centreY: true, onLoad: tintM(0x8a929c) }); P0.add(wed); // an artist's seal model, darkened to a Weddell seal's grey
