@@ -398,6 +398,8 @@ export async function wreck(ctx) {
   // standing; scanned by the Swedish National Maritime Museums), in place of the drawn hull, which stays only as the frame the
   // things on the sand are laid out in. Hull about 18 m, masts about 14 m, so their tips stay below the surface.
   const sec = gal.userData.section, Lg = gal.userData.L; // the drawn hull's shape, still used to put the moray in a gap in the side
+  const fanG = new THREE.PlaneGeometry(1, 1, 4, 4); fanG.translate(0, 0.5, 0); // sea fans (on the steamer further off)
+  const fanMat = uwMat({ map: tex('fan', () => P.seaFanTex('#e8e8e8')), side: THREE.DoubleSide, alphaTest: 0.35, motion: 'sway', centre: [0, 0, 0], half: 1, amp: 0.05, caus: 0.4 });
   gal.visible = false; const dal = scan('dalarowreck'); dal.rotation.y = G.yaw; dal.position.set(G.x, floor(G.x, G.z) - 0.8, G.z); P0.add(dal);
   for (let i = 0; i < (Qm ? 2 : 1); i++) { const sp = scan('sponge', { k: 0.8 + r() * 0.5 }); sp.position.copy(onSand(-6 + i * 9, 5.2 - i * 10.6, -0.05)); P0.add(sp); }
   // and two real cannons from a 17th-century Dutch warship, lying in the sand where divers scanned them (tinted to this sand)
