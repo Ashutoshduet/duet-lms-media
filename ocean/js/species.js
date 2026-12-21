@@ -9,6 +9,7 @@
 //   P\t<kingdom>\t<phylum>\t<class>\t<order>\t<family>        (a path; its number is its place among the P lines)
 //   <aphiaId>\t<name>\t<author, year>\t<path number>\t<f: also fresh water, t: also on land>\t<English names; …>
 import { LIFE } from './content.js';
+import { TAX } from './cardtax.js';
 
 let DATA = null, LOADING = null;
 
@@ -32,11 +33,18 @@ export function loadSpecies() {
       id.push(+f[0]); name.push(f[1]); auth.push(f[2] || ''); path.push(+f[3]); hab.push(f[4] || ''); eng.push(f[5] || '');
     }
     const low = name.map((n) => n.toLowerCase()), lowE = eng.map((e) => e.toLowerCase());
-    // the species that have a card in this app (matched by their scientific name)
-    const at = new Map(); low.forEach((n, i) => at.set(n, i));
-    const card = new Map(); // species index → LIFE id
-    for (const [k, d] of Object.entries(LIFE)) { const s = typeof d.sci === 'string' ? d.sci : (d.sci && d.sci.en) || ''; const b = binomial(s); if (b && at.has(b) && !card.has(at.get(b))) card.set(at.get(b), k); }
-    DATA = { P, id, name, auth, path, hab, eng, low, lowE, card, n: id.length };
+    const ID = Uint32Array.from(id), PATH = Uint32Array.from(path); id.length = path.length = 0; // numbers packed small
+    // the species that have a card in this app: by the card's WoRMS number (cardtax.js), else by its scientific name
+    const byId = new Map(); ID.forEach((v, i) => byId.set(v, i)); const at = new Map(); low.forEach((n, i) => at.set(n, i));
+    const card = new Map(), cardNames = new Map(); // species index → LIFE id; → the card's names in every language, lower case
+    for (const [k, d] of Object.entries(LIFE)) {
+      const tx = TAX[k]; let i = tx && tx[3] === 'species' ? byId.get(tx[0]) : undefined;
+      if (i === undefined) { const s = typeof d.sci === 'string' ? d.sci : (d.sci && d.sci.en) || ''; const b = binomial(s); if (b) i = at.get(b); }
+      if (i === undefined || card.has(i)) continue; card.set(i, k);
+      cardNames.set(i, [...new Set(Object.values(d.name || {}).map((v) => String(v).toLowerCase()))]);
+    }
+    byId.clear(); at.clear();
+    DATA = { P, id: ID, name, auth, path: PATH, hab, eng, low, lowE, card, cardNames, n: ID.length };
     return DATA;
   })().catch((e) => { LOADING = null; throw e; }));
 }
@@ -44,20 +52,32 @@ export function loadSpecies() {
 // "Chelonia mydas", "Amphioctopus fangsiao (scan)" → "chelonia mydas", "amphioctopus fangsiao"; a genus or a group → ''
 export function binomial(s) { const m = /^\s*([A-Z][a-z]+)\s+([a-z][a-z-]+)\b/.exec(String(s || '')); return m && m[2] !== 'sp' && m[2] !== 'spp' ? (m[1] + ' ' + m[2]).toLowerCase() : ''; }
 
-// best matches first: the whole name, then a name that starts with it, then a word that starts with it, then anywhere
+// best matches first: the whole name, then a name that starts with it, then a word that starts with it, then anywhere;
+// this app's own cards a little ahead
 export function searchSpecies(D, q, max = 60) {
   q = String(q || '').toLowerCase().replace(/\s+/g, ' ').trim(); if (q.length < 2) return { list: [], more: 0 };
-  const hits = []; let total = 0;
-  const score = (s) => { if (!s) return 9; if (s === q) return 0; if (s.startsWith(q)) return 1; const k = s.indexOf(q); if (k < 0) return 9; return /[\s;(,-]/.test(s[k - 1]) ? 2 : 3; };
+  // eight buckets of plain numbers, in this order: a card here named exactly that, any species named exactly that, a card
+  // whose name starts with it, a card with a word that starts with it, any name that starts with it, a card that has it
+  // anywhere, any word that starts with it, anywhere. (So "turtle" shows this app's sea turtles before "turtleweed".)
+  // A two-letter search over all the species makes no big arrays of pairs and sorts only what it shows.
+  const B = [[], [], [], [], [], [], [], []], ORD = [[1, 4, 6, 7], [0, 2, 3, 5]]; let total = 0;
+  const sep = (c) => c === ' ' || c === ';' || c === '(' || c === ',' || c === '-';
+  const score = (s) => { if (!s) return 9; if (s === q) return 0; if (s.startsWith(q)) return 1; let k = s.indexOf(q); if (k < 0) return 9;
+    while (k >= 0) { if (sep(s[k - 1])) return 2; k = s.indexOf(q, k + 1); } return 3; }; // a word that starts with it, anywhere
   for (let i = 0; i < D.n; i++) {
     let sc = score(D.low[i]); const e = D.lowE[i];
-    if (e && sc > 0) { for (const part of e.split('; ')) { const s2 = score(part); if (s2 < sc) sc = s2; if (sc === 0) break; } }
+    if (e && sc > 0 && e.includes(q)) { for (const part of e.split('; ')) { const s2 = score(part); if (s2 < sc) sc = s2; if (sc === 0) break; } }
+    const cn = D.cardNames && D.cardNames.get(i); if (cn && sc > 0) for (const s of cn) { const s2 = score(s); if (s2 < sc) sc = s2; } // the card's Hindi / Hinglish name
     if (sc > 3) continue; total++;
-    if (D.card.has(i)) sc -= 0.5; // the ones with a card in this app, a little ahead
-    hits.push([sc, D.low[i].length, i]);
+    B[ORD[D.card.has(i) ? 1 : 0][sc]].push(i);
   }
-  hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  return { list: hits.slice(0, max).map((h) => h[2]), more: Math.max(0, total - max) };
+  const list = [];
+  for (const b of B) { if (list.length >= max) break; if (!b.length) continue; const need = max - list.length;
+    let pick = b; if (b.length > need * 4) { // only the shortest names can make the list: find the length that fills it
+      const cnt = new Uint32Array(130); for (const i of b) cnt[Math.min(129, D.low[i].length)]++;
+      let L = 0, s = 0; while (L < 129 && s + cnt[L] < need) s += cnt[L++]; pick = b.filter((i) => Math.min(129, D.low[i].length) <= L); }
+    pick.sort((x, y) => D.low[x].length - D.low[y].length || x - y); for (const i of pick) { if (list.length >= max) break; list.push(i); } }
+  return { list, more: Math.max(0, total - list.length) };
 }
 
 // kingdom → family, without the empty levels (WoRMS gives no class for turtles, for example)
