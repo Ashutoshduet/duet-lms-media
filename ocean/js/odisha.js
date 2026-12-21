@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { uwMat } from './water.js';
 import { scan } from './models.js';
 import * as P from './proc.js';
-import { base, school, keep, cruise, creature, sandTex, photo } from './places.js';
+import { base, school, gschool, keep, cruise, creature, sandTex, photo } from './places.js';
 
 const { TAU, rng, fbm, canvasTex, finGeo, FV0 } = P;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -14,7 +14,7 @@ const olive = (h, m) => m.traverse((q) => { for (const mm of [].concat(q.materia
 
 export async function odisha(ctx) {
   const P0 = base('odisha', 'odisha'); const r = rng(331); const Qm = ctx.q;
-  P0.finds = ['oliveridley', 'arribada', 'irrawaddy', 'sardine', 'jellyfish'];
+  P0.finds = ['oliveridley', 'arribada', 'irrawaddy', 'sardine', 'hilsa', 'pomfret', 'jellyfish'];
   // the floor shelves up towards the beach ahead (-z)
   const floor = P0.floor = (x, z) => -6.5 + fbm(x * 0.06, 2.4, z * 0.06, 3) * 0.5 + Math.max(0, -z - 8) * 0.12 + Math.sin(x * 1.3 + z * 0.4) * 0.04;
   P0.add(P.seabed({ size: 140, seg: [70, 100, 130][Qm], height: floor, map: sandTex(), tint: 0xc8b890, ripple: 1.2, repeat: 30, map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 3, blend: (x, z) => Math.min(1, Math.max(0, fbm(x * 0.08, 5, z * 0.08, 2) * 1.2 - 0.2)) }).mesh);
@@ -36,7 +36,11 @@ export async function odisha(ctx) {
   for (let i = 0; i < [3, 5, 7][Qm]; i++) { const j = scan('jellyfish', { motion: 'pulse', amp: 0.16, rate: 0.5, transparent: true, opacity: 0.6, double: true, depthWrite: false, centreY: true, emissive: 0x2a3a3a, k: 0.5 + r() * 0.3 }); const c = V(-6 + r() * 12, -2.2 - r() * 2.5, -3 - r() * 8); j.position.copy(c); P0.add(j); const ph = r() * 10;
     P0.ticks.push((dt) => { j.tick(dt); const tt = performance.now() / 1000 + ph; j.position.set(c.x + Math.sin(tt * 0.07) * 1.2, c.y + Math.sin(tt * 0.4) * 0.12, c.z + Math.cos(tt * 0.05) * 1.0); }); if (i < 2) P0.animal('jellyfish', j, 0.3); }
   // ---- a shoal of sardines
-  school(P0, 'sardine', { geo: P.fishGeo('slim', 0.16), map: tex('sard', () => P.fishTex('sardine')), n: [60, 100, 150][Qm], centre: V(4, -3.6, -6), path: (t) => V(Math.cos(t * 0.08) * 8, Math.sin(t * 0.2) * 0.6, Math.sin(t * 0.09) * 5), shape: [2.6, 1, 2], speed: 1.1, avoid: 2.4, len: 0.16 });
+  const CH = Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 6, along: 8 };
+  gschool(P0, 'sardine', { mode: 'stream', geo: P.fishGeo('slim', 0.16, CH), map: tex('sard', () => P.fishTex('sardine')), A: 10, B: 7, rise: 0.4, speed: 1.3, band: 16, W: 1.8, Hs: 0.6, n: [250, 600, 1400][Qm], centre: V(4, -3.4, -6), avoid: 2.4, len: 0.16, seed: 701 });
+  // ---- hilsa (ilish) on their way to the river mouths to spawn, and silver pomfret near the floor
+  gschool(P0, 'hilsa', { mode: 'stream', geo: P.fishGeo('hilsa', 0.4, CH), map: tex('hilsa', () => P.fishTex('hilsa')), A: 12, B: 8, rise: 0.3, speed: 1.7, band: 10, W: 1.4, Hs: 0.45, n: [60, 160, 360][Qm], centre: V(-2, -2.6, -4), avoid: 2.4, len: 0.4, size: [0.85, 1.15], seed: 702 });
+  gschool(P0, 'pomfret', { mode: 'cloud', geo: P.fishGeo('pomfret', 0.3, { N: 6, along: 6 }), map: tex('pomf', () => P.fishTex('pomfret')), n: [14, 30, 60][Qm], centre: V(3, -4.7, -3), path: (t) => V(Math.sin(t * 0.04) * 3, 0, Math.cos(t * 0.03) * 2), shape: [2, 0.4, 1.5], wander: 0.6, turn: 0.9, dir: V(1, 0, 0.2), avoid: 1.8, len: 0.3, size: [0.85, 1.15], flash: 0.4, seed: 703 });
   // ---- Irrawaddy dolphins: round heads, no beak, a small rounded dorsal fin
   {
     for (let i = 0; i < 2; i++) { const d = scan('irrawaddy', { motion: 'swim', amp: 0.06, rate: 0.7, centreY: true }); // an artist's model of a pesut (Irrawaddy dolphin)

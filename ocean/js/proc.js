@@ -153,27 +153,71 @@ function finGeo(outline, zc = 0, tilt = null) {
 const ensure = (g) => { if (!g.index) return g; return g; };
 // kind: 'slim' (sardine, fusilier), 'deep' (anthias, tang, damsel), 'clown', 'tang'; L metres. Head at +x.
 export function fishGeo(kind = 'slim', L = 0.2, o = {}) {
-  const D = { slim: 0.1, deep: 0.17, clown: 0.16, tang: 0.26, round: 0.2, eel: 0.05, barra: 0.075 }[kind] ?? 0.12; // half body depth / length
-  const W = { slim: 0.055, deep: 0.06, clown: 0.07, tang: 0.05, round: 0.11, eel: 0.04, barra: 0.045 }[kind] ?? 0.06;
+  const D = { slim: 0.1, deep: 0.17, clown: 0.16, tang: 0.26, round: 0.2, eel: 0.05, barra: 0.075, jack: 0.17, tuna: 0.13, pomfret: 0.3, hilsa: 0.14, remora: 0.06 }[kind] ?? 0.12; // half body depth / length
+  const W = { slim: 0.055, deep: 0.06, clown: 0.07, tang: 0.05, round: 0.11, eel: 0.04, barra: 0.045, jack: 0.06, tuna: 0.085, pomfret: 0.05, hilsa: 0.05, remora: 0.05 }[kind] ?? 0.06;
   const H = D * L, Wd = W * L;
   const st = [[0, Wd * 0.12, H * 0.2, 0], [0.12, Wd * 0.25, H * 0.32, 0], [0.35, Wd * 0.8, H * 0.82, 0], [0.6, Wd, H, H * 0.03], [0.82, Wd * 0.85, H * 0.82, 0], [0.95, Wd * 0.45, H * 0.45, -H * 0.05], [1, Wd * 0.05, H * 0.08, -H * 0.1]];
   const parts = [loftBody(st, L, o.N ?? 10, o.along ?? 16)];
   const t0 = -0.5 * L; // tail end
-  const fork = kind === 'slim' ? 0.6 : kind === 'clown' ? 0.0 : kind === 'tang' ? 0.25 : 0.4;
-  const tl = (kind === 'tang' ? 0.2 : 0.24) * L, th = (kind === 'clown' ? 0.42 : 0.55) * H * 2;
+  const fork = { slim: 0.6, clown: 0.0, tang: 0.25, jack: 0.75, tuna: 0.8, pomfret: 0.7, hilsa: 0.65, remora: 0.3 }[kind] ?? 0.4;
+  const tl = (kind === 'tang' ? 0.2 : kind === 'tuna' ? 0.2 : kind === 'pomfret' ? 0.2 : 0.24) * L, th = (kind === 'clown' ? 0.42 : kind === 'tuna' ? 0.95 : kind === 'jack' ? 0.7 : kind === 'pomfret' ? 0.45 : 0.55) * H * 2;
   const tail = [[t0 + 0.02 * L, 0.03 * H], [t0 - tl, th * 0.55], [t0 - tl * (1 - fork * 0.55), 0], [t0 - tl, -th * 0.55], [t0 + 0.02 * L, -0.03 * H]];
   if (kind === 'clown') tail.splice(2, 1, [t0 - tl * 1.05, th * 0.2], [t0 - tl * 1.08, 0], [t0 - tl * 1.05, -th * 0.2]);
   parts.push(finGeo(tail));
   // dorsal and anal fins
   const dTop = H * 0.95; if (kind !== 'eel') {
     parts.push(finGeo([[-0.25 * L, dTop * 0.7], [-0.1 * L, dTop + H * (kind === 'tang' ? 0.25 : kind === 'deep' ? 0.5 : 0.35)], [0.18 * L, dTop + H * 0.2], [0.22 * L, dTop * 0.95]]));
-    parts.push(finGeo([[-0.3 * L, -dTop * 0.6], [-0.18 * L, -dTop - H * 0.3], [0.0, -dTop * 0.85]]));
+    if (!o.cheap) parts.push(finGeo([[-0.3 * L, -dTop * 0.6], [-0.18 * L, -dTop - H * 0.3], [0.0, -dTop * 0.85]]));
   }
   // pectoral fins, angled out from the sides
   const pect = (side) => finGeo([[0.12 * L, 0], [0.02 * L, H * 0.25], [-0.04 * L, H * 0.15], [0.0, -H * 0.15]], 0, new THREE.Matrix4().makeRotationX(side * 1.1).premultiply(new THREE.Matrix4().makeTranslation(0, -H * 0.15, side * Wd * 0.9)));
-  parts.push(pect(1), pect(-1));
+  if (!o.cheap) parts.push(pect(1), pect(-1));
+  if (o.extra) parts.push(...o.extra(L, H, Wd));
   const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
 }
+
+// a shark drawn with few triangles, for a big group seen at a distance (the close ones are scans): a long body, a tall back
+// fin, a tail with a longer top lobe, wide side fins. hammer: the wide flat head of a hammerhead.
+export function sharkGeo(L = 1.8, o = {}) {
+  const H = 0.1 * L, Wd = 0.085 * L;
+  const st = [[0, Wd * 0.1, H * 0.15, H * 0.1], [0.15, Wd * 0.3, H * 0.4, H * 0.05], [0.45, Wd * 0.85, H * 0.9, 0], [0.62, Wd, H, 0], [0.82, Wd * 0.8, H * 0.8, -H * 0.05], [0.95, Wd * 0.4, H * 0.42, -H * 0.12], [1, Wd * 0.05, H * 0.08, -H * 0.18]];
+  const parts = [loftBody(st, L, o.N ?? 8, o.along ?? 10)];
+  const t0 = -0.5 * L;
+  parts.push(finGeo([[t0 + 0.03 * L, H * 0.12], [t0 - 0.2 * L, H * 2.3], [t0 - 0.17 * L, H * 1.9], [t0 - 0.02 * L, -H * 0.05], [t0 - 0.09 * L, -H * 1.0], [t0 + 0.02 * L, -H * 0.2]])); // tail, top lobe longer
+  parts.push(finGeo([[0.12 * L, H * 0.85], [-0.02 * L, H * 2.3], [-0.06 * L, H * 2.2], [-0.04 * L, H * 0.8]])); // first back fin
+  parts.push(finGeo([[-0.28 * L, H * 0.55], [-0.33 * L, H * 0.95], [-0.36 * L, H * 0.45]])); // second back fin
+  const pect = (side) => finGeo([[0.22 * L, 0], [0.08 * L, -H * 0.2], [-0.04 * L, -H * 1.6], [0.12 * L, -H * 0.9]], 0, new THREE.Matrix4().makeRotationX(side * 1.25).premultiply(new THREE.Matrix4().makeTranslation(0, -H * 0.45, side * Wd * 0.7)));
+  parts.push(pect(1), pect(-1));
+  if (o.hammer) { const hm = new THREE.BoxGeometry(L * 0.06, H * 0.35, L * 0.3, 1, 1, 2); hm.translate(L * 0.47, H * 0.08, 0); setUV(hm, 0.97, FV0 * 0.45); parts.push(hm.toNonIndexed()); }
+  const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
+}
+// ----------------------------------------------------------------------------- new fish of the open sea (Dec 2026)
+// Indo-Pacific sailfish: a slim body, a long spear of a bill and the huge blue sail of a back fin (raised when it hunts)
+export function sailfishGeo(L = 2.4, o = {}) {
+  return fishGeo('barra', L, { ...o, extra: (L, H, Wd) => {
+    const bill = new THREE.ConeGeometry(Wd * 0.35, L * 0.22, 6, 1, true); bill.rotateZ(-Math.PI / 2); bill.translate(L * 0.5 + L * 0.1, H * 0.05, 0); setUV(bill, 0.98, 0.3);
+    const sail = finGeo([[0.3 * L, H * 0.8], [0.26 * L, H * 4.6], [0.0, H * 5.0], [-0.2 * L, H * 3.4], [-0.28 * L, H * 0.9]]);
+    return [bill.toNonIndexed(), sail]; } });
+}
+// ocean sunfish (Mola mola): a tall flat disc with a tall fin above and below and no real tail (a frilly "clavus")
+export function molaGeo(L = 1.8) {
+  const H = L * 0.48, Wd = L * 0.1;
+  const st = [[0, Wd * 0.25, H * 0.35, 0], [0.12, Wd * 0.6, H * 0.75, 0], [0.4, Wd, H, 0], [0.75, Wd * 0.85, H * 0.95, 0], [0.92, Wd * 0.55, H * 0.85, 0], [1, Wd * 0.2, H * 0.6, 0]];
+  const body = loftBody(st, L * 0.82, 10, 10); body.translate(L * 0.09, 0, 0);
+  const t0 = -0.32 * L;
+  const parts = [body, finGeo([[0.0, H * 0.85], [-0.12 * L, H * 2.0], [-0.24 * L, H * 1.85], [-0.2 * L, H * 0.75]]), finGeo([[0.0, -H * 0.85], [-0.12 * L, -H * 2.0], [-0.24 * L, -H * 1.85], [-0.2 * L, -H * 0.75]]),
+    finGeo([[t0 + 0.02 * L, H * 0.75], [t0 - 0.06 * L, H * 0.5], [t0 - 0.08 * L, 0], [t0 - 0.06 * L, -H * 0.5], [t0 + 0.02 * L, -H * 0.75]])];
+  const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
+}
+export function molaTex() { return canvasTex(256, 160, (x, W, H) => { const BH = H * FV0; const g = x.createLinearGradient(0, 0, 0, BH); g.addColorStop(0, '#d8dcdc'); g.addColorStop(0.5, '#8a9496'); g.addColorStop(1, '#d8dcdc'); x.fillStyle = g; x.fillRect(0, 0, W, BH);
+  const r = rng(77); for (let i = 0; i < 220; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '240,244,244' : '90,100,104'},${0.15 + r() * 0.25})`; x.beginPath(); x.ellipse(r() * W, r() * BH, 4 + r() * 12, 3 + r() * 8, r() * 3, 0, TAU); x.fill(); }
+  x.fillStyle = '#e8e0c8'; for (const vy of [0.3, 0.7]) { x.beginPath(); x.arc(W * 0.9, BH * vy, 6, 0, TAU); x.fill(); } x.fillStyle = '#0a0a0a'; for (const vy of [0.3, 0.7]) { x.beginPath(); x.arc(W * 0.9, BH * vy, 3.5, 0, TAU); x.fill(); }
+  x.fillStyle = '#9aa2a4'; x.fillRect(0, BH, W, H - BH); }); }
+// spinetail devil ray (Mobula mobular): a smaller cousin of the manta that swims in big groups; few triangles, as there are many
+export function mobulaTex() { return canvasTex(256, 128, (x, W, H) => { const g = x.createLinearGradient(0, 0, W * 0.5, 0); g.addColorStop(0, '#0e1420'); g.addColorStop(0.42, '#22344a'); g.addColorStop(0.5, '#1a2636'); x.fillStyle = g; x.fillRect(0, 0, W * 0.5, H);
+  x.fillStyle = '#0a0e16'; x.fillRect(0, 0, W * 0.06, H); x.fillRect(W * 0.44, 0, W * 0.06, H); // dark wing tips above
+  const b = x.createLinearGradient(W * 0.5, 0, W, 0); b.addColorStop(0, '#5a6066'); b.addColorStop(0.12, '#eef0f0'); b.addColorStop(0.88, '#eef0f0'); b.addColorStop(1, '#5a6066'); x.fillStyle = b; x.fillRect(W * 0.5, 0, W * 0.5, H); }); }
+
 // fish textures: drawn on the body's (u, v) – u tail→snout, v 0 belly, 0.45 back, 0.9 belly; fin strip above 0.9
 export function fishTex(species) {
   return canvasTex(256, 160, (x, W, H) => {
@@ -220,6 +264,33 @@ export function fishTex(species) {
       hammer: () => { grad([[0, '#e6e4dc'], [0.28, '#a8a69a'], [0.42, '#6a6a5e'], [0.5, '#5c5c50'], [0.58, '#6a6a5e'], [0.72, '#a8a69a'], [1, '#e6e4dc']]); }, // bronze-grey back, white belly
       bluestripe: () => { grad([[0, '#fff3c8'], [0.3, '#f5c83a'], [0.5, '#f0b828'], [0.7, '#f5c83a'], [1, '#fff3c8']]);
         x.fillStyle = '#3a7ad8'; for (const v of [0.2, 0.3, 0.4, 0.6, 0.7, 0.8]) x.fillRect(W * 0.05, BH * v - 2, W * 0.9, 3); },
+      // bigeye trevally: dark blue-grey back, bright silver sides, a small dark spot on the gill cover
+      trevally: () => { grad([[0, '#eef2f2'], [0.22, '#d2dade'], [0.36, '#8a9ca8'], [0.46, '#3c4e5c'], [0.54, '#3c4e5c'], [0.64, '#8a9ca8'], [0.78, '#d2dade'], [1, '#eef2f2']]);
+        x.fillStyle = 'rgba(20,26,30,0.8)'; for (const vy of [0.33, 0.67]) { x.beginPath(); x.ellipse(W * 0.8, BH * vy, 5, 4, 0, 0, TAU); x.fill(); }
+        x.fillStyle = 'rgba(200,190,120,0.25)'; x.fillRect(0, BH * 0.28, W * 0.25, BH * 0.44); },
+      // Indian mackerel (bangda, ayala): blue-green back with rows of dark spots, a golden line, silver belly
+      mackerel: () => { grad([[0, '#f2f4f2'], [0.24, '#c9d2cc'], [0.33, '#c8b45a'], [0.37, '#6f9a96'], [0.47, '#2e5a62'], [0.53, '#2e5a62'], [0.63, '#6f9a96'], [0.67, '#c8b45a'], [0.76, '#c9d2cc'], [1, '#f2f4f2']]);
+        x.fillStyle = 'rgba(14,30,34,0.7)'; for (let i = 0; i < 16; i++) for (const vy of [0.42, 0.58]) { x.beginPath(); x.arc(W * (0.2 + i * 0.045), BH * vy, 2.2, 0, TAU); x.fill(); } },
+      // yellowfin tuna: dark metallic blue back, a yellow band along the side, silver belly
+      tuna: () => { grad([[0, '#eef0f2'], [0.2, '#c6ccd4'], [0.32, '#e8c838'], [0.36, '#6a7a96'], [0.46, '#1a2848'], [0.54, '#1a2848'], [0.64, '#6a7a96'], [0.68, '#e8c838'], [0.8, '#c6ccd4'], [1, '#eef0f2']]);
+        x.fillStyle = 'rgba(255,255,255,0.22)'; for (let i = 0; i < 14; i++) { x.fillRect(W * (0.15 + i * 0.05), BH * 0.14, 2, BH * 0.14); x.fillRect(W * (0.15 + i * 0.05), BH * 0.72, 2, BH * 0.14); } },
+      // sailfish: dark blue back with about 20 pale blue bars, silver belly
+      sailfish: () => { grad([[0, '#eef0f2'], [0.24, '#b8c4d0'], [0.38, '#3a5a8a'], [0.47, '#14244a'], [0.53, '#14244a'], [0.62, '#3a5a8a'], [0.76, '#b8c4d0'], [1, '#eef0f2']]);
+        x.fillStyle = 'rgba(140,190,240,0.55)'; for (let i = 0; i < 20; i++) { const u = W * (0.12 + i * 0.038); x.fillRect(u, BH * 0.26, 3, BH * 0.18); x.fillRect(u, BH * 0.56, 3, BH * 0.18); } },
+      // hilsa (ilish): bright silver with a violet-gold sheen and a dark spot behind the gill
+      hilsa: () => { grad([[0, '#f4f2f6'], [0.25, '#dcd6e6'], [0.38, '#a8a2c4'], [0.47, '#5c6a8a'], [0.53, '#5c6a8a'], [0.62, '#a8a2c4'], [0.75, '#dcd6e6'], [1, '#f4f2f6']]);
+        x.fillStyle = 'rgba(30,34,50,0.7)'; for (const vy of [0.36, 0.64]) { x.beginPath(); x.arc(W * 0.76, BH * vy, 5, 0, TAU); x.fill(); }
+        x.fillStyle = 'rgba(230,200,140,0.18)'; x.fillRect(0, BH * 0.3, W, BH * 0.4); },
+      // silver pomfret: pale silver-grey all over, freckled with tiny dark dots
+      pomfret: () => { grad([[0, '#f2f4f6'], [0.3, '#dde2e6'], [0.5, '#b6bec6'], [0.7, '#dde2e6'], [1, '#f2f4f6']]);
+        for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(60,70,80,${0.15 + r() * 0.3})`; x.fillRect(r() * W, r() * BH, 1.5, 1.5); } },
+      // bumphead parrotfish: dark green-grey, the big forehead and beak paler
+      bumphead: () => { grad([[0, '#6a8070'], [0.5, '#38483e'], [1, '#6a8070']]); const hg = x.createLinearGradient(W * 0.78, 0, W, 0); hg.addColorStop(0, 'rgba(180,210,180,0)'); hg.addColorStop(1, 'rgba(190,220,190,0.85)'); x.fillStyle = hg; x.fillRect(W * 0.78, 0, W * 0.22, BH);
+        for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(20,30,24,${r() * 0.25})`; x.fillRect(r() * W, r() * BH, 3, 2); } },
+      // live sharksucker (remora): a dark stripe from snout to tail, edged white
+      shark: () => { grad([[0, '#f0f2f2'], [0.3, '#e6e8e8'], [0.36, '#8a9096'], [0.46, '#62686e'], [0.54, '#62686e'], [0.64, '#8a9096'], [0.7, '#e6e8e8'], [1, '#f0f2f2']]); },
+      hammerhead: () => { grad([[0, '#eeeee8'], [0.3, '#e0e0d8'], [0.36, '#9a988a'], [0.46, '#6e6c60'], [0.54, '#6e6c60'], [0.64, '#9a988a'], [0.7, '#e0e0d8'], [1, '#eeeee8']]); },
+      remora: () => { grad([[0, '#c8ccc8'], [0.32, '#9aa09a'], [0.4, '#f2f2ee'], [0.43, '#262a2a'], [0.57, '#262a2a'], [0.6, '#f2f2ee'], [0.68, '#9aa09a'], [1, '#c8ccc8']]); },
     };
     (S[species] || S.sardine)();
     // scale glints and noise
@@ -227,14 +298,14 @@ export function fishTex(species) {
     // the eye, near the snout on both sides
     for (const vy of [0.25, 0.65]) { x.fillStyle = '#e8e0c8'; x.beginPath(); x.arc(W * 0.93, BH * (vy + 0.05), 5, 0, TAU); x.fill(); x.fillStyle = '#0a0a0a'; x.beginPath(); x.arc(W * 0.93, BH * (vy + 0.05), 3.2, 0, TAU); x.fill(); }
     // fin strip
-    const fin = { clown: ['#f2741e', '#111'], tang: ['#1d56c8', '#0d1630'], garibaldi: ['#ff7a10', '#ff9a40'], anthias: ['#ff9a6c', '#ffcf9a'], fusilier: ['#f5d52f', '#e8e0f0'] }[species] || ['rgba(220,228,232,1)', 'rgba(160,175,185,1)'];
+    const fin = { clown: ['#f2741e', '#111'], tang: ['#1d56c8', '#0d1630'], garibaldi: ['#ff7a10', '#ff9a40'], anthias: ['#ff9a6c', '#ffcf9a'], fusilier: ['#f5d52f', '#e8e0f0'], tuna: ['#e8c838', '#c8a828'], sailfish: ['#1c3060', '#0a1430'], mackerel: ['#c8c070', '#9aa8a0'], bumphead: ['#4a5c50', '#2a3830'], remora: ['#3a3e3e', '#c8ccc8'], shark: ['#7a8288', '#141618'], hammerhead: ['#8a887c', '#5a5850'], trevally: ['#9aa8b0', '#4a5a66'] }[species] || ['rgba(220,228,232,1)', 'rgba(160,175,185,1)'];
     const g = x.createLinearGradient(0, H * FV0, 0, H); g.addColorStop(0, fin[0]); g.addColorStop(1, fin[1]); x.fillStyle = g; x.fillRect(0, H * FV0, W, H * (1 - FV0));
   });
 }
 
 // ----------------------------------------------------------------------------- manta ray (Mobula birostris), wingspan ~4.5 m
-export function mantaGeo(span = 4.5) {
-  const NC = 34, NS = 26, half = span / 2, chord = span * 0.55;
+export function mantaGeo(span = 4.5, NC = 34, NS = 26) {
+  const half = span / 2, chord = span * 0.55;
   const outline = (c) => { // half-span at chord position c (−1 tail … +1 front)
     const lead = c > -0.15 ? Math.pow(Math.max(0, 1 - (c + 0.15) / 1.12), 0.85) : Math.pow(Math.max(0, 1 - (-0.15 - c) / 0.62), 2.2);
     const body = c > -0.85 && c < 0.98 ? 0.22 * Math.sqrt(Math.max(0, 1 - Math.pow((c - 0.05) / 0.95, 2))) : 0;
