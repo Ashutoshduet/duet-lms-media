@@ -7,7 +7,7 @@ import { scan } from './models.js';
 import * as P from './proc.js';
 import { base, school, keep, cruise, wander, creature, sandTex, photo } from './places.js';
 import { merge } from './things.js';
-import { sealGeo, iceTex } from './polar.js';
+import { sealGeo, iceTex, iceWall } from './polar.js';
 
 const { TAU, rng, fbm, canvasTex, loftBody, finGeo, FV0 } = P;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -81,19 +81,21 @@ export async function arctic(ctx) {
   const iceUnder = (x, z) => -1.5 - fbm(x * 0.08, 6.2, z * 0.08, 4) * 0.9 - fbm(x * 0.5, 1.7, z * 0.5, 2) * 0.12;
   const S = 90, N = [70, 100, 140][Qm]; const ig = new THREE.PlaneGeometry(S, S, N, N); ig.rotateX(Math.PI / 2);
   { const p = ig.attributes.position, col = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, iceUnder(x, z)); const al = Math.max(0, fbm(x * 0.06, 4.4, z * 0.06, 3) * 1.8 - 0.3); col.set([1 - al * 0.45, 1 - al * 0.5, 1 - al * 0.72], i * 3); }
+    const cell = S / N;
+    for (let i = 0; i < p.count; i++) { let x = p.getX(i); const z = p.getZ(i); const dx = x - leadX(z); // snap vertices next to the lead onto its edges: smooth, not stepped
+      if (Math.abs(dx) < leadW(z) + cell * 0.9) { x = leadX(z) + Math.sign(dx || 1) * (leadW(z) + 0.01); p.setX(i, x); } p.setY(i, iceUnder(x, z)); const al = Math.max(0, fbm(x * 0.06, 4.4, z * 0.06, 3) * 1.8 - 0.3); col.set([1 - al * 0.45, 1 - al * 0.5, 1 - al * 0.72], i * 3); }
     ig.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const idx = ig.index.array, keepIdx = [];
     for (let t = 0; t < idx.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(idx[t + k]) / 3; cz += p.getZ(idx[t + k]) / 3; } if (Math.abs(cx - leadX(cz)) > leadW(cz)) keepIdx.push(idx[t], idx[t + 1], idx[t + 2]); }
     ig.setIndex(keepIdx); ig.computeVertexNormals(); }
   const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.15, emissive: 0x4a7a8a, side: THREE.DoubleSide });
   P0.add(new THREE.Mesh(ig, iceMat));
-  // the lead's ice walls, from the underside of the ice up through the surface
-  { const pos = [], uv = [], ind = []; const Z0 = -45, Z1 = 45, step = 0.6; let n = 0;
-    for (const sd of [-1, 1]) { const start = n; for (let z = Z0; z <= Z1; z += step) { const x = leadX(z) + sd * leadW(z) + Math.sin(z * 1.3) * 0.08; pos.push(x, 0.3, z, x, iceUnder(x, z), z); uv.push(z * 0.2, 0, z * 0.2, 0.6); n += 2; }
-      for (let k = start; k < n - 2; k += 2) ind.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wg.setIndex(ind); wg.computeVertexNormals();
-    P0.add(new THREE.Mesh(wg, uwMat({ map: tex('ice', iceTex), caus: 0.1, emissive: 0x4a7a8a, side: THREE.DoubleSide }))); }
+  // the lead's ice walls: rough, from the underside of the ice up through the surface, bluer lower down
+  P0.add(new THREE.Mesh(iceWall([(z) => leadX(z) - leadW(z), (z) => leadX(z) + leadW(z)], iceUnder, -45, 45), uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.1, emissive: 0x24505c, side: THREE.DoubleSide })));
+  // broken blocks of ice floating along the edges of the lead
+  { const n = [6, 10, 16][Qm], bg = P.rockGeo(19, 1, 0.25, 0.45); const im = new THREE.InstancedMesh(bg, uwMat({ map: tex('ice', iceTex), caus: 0.15, emissive: 0x3a6a78 }), n); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    for (let i = 0; i < n; i++) { const z = -20 + r() * 34, sd = r() < 0.5 ? -1 : 1, x = leadX(z) + sd * (leadW(z) - 0.4 - r() * 1.2), sc = 0.4 + r() * 0.8; Q.setFromEuler(E.set(r() * 0.4, r() * TAU, r() * 0.4)); M.compose(V(x, -0.15 * sc, z), Q, V(sc * 1.4, sc * 0.6, sc)); im.setMatrixAt(i, M); }
+    im.computeBoundingSphere(); P0.add(im); }
   for (const [x, z, id] of [[-4, 3, 'arcticice'], [-7, -6, 'icealgae'], [9, -2, 'icealgae']]) { const o = new THREE.Object3D(); o.position.set(x, iceUnder(x, z) - 0.3, z); P0.add(o); P0.animal(id, o, 2.5); }
   // ---- the sea floor: grey mud and gravel, empty clam shells where the walruses have fed, brittle stars, white anemones
   P0.add(P.seabed({ size: 120, seg: [60, 90, 120][Qm], height: floor, map: sandTex(), tint: 0x9c9a90, ripple: 0.2, repeat: 26, map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 3, blend: (x, z) => Math.min(1, Math.max(0, fbm(x * 0.1, 2, z * 0.1, 2) * 1.4 + 0.4)) }).mesh);

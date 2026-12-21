@@ -63,6 +63,15 @@ function seaSpider(mat, span = 0.3) { // a tiny body on eight long jointed legs
     const leg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p1, p2, p3, p4], false, 'catmullrom', 0.1), 10, 0.0035, 4); parts.push(leg); }
   g.add(new THREE.Mesh(merge(parts), mat)); return g;
 }
+// a rough wall of ice along one or more edges x = f(z), from the underside of the ice (iceUnder) up past the surface
+export function iceWall(edges, iceUnder, Z0, Z1, step = 0.5) {
+  const pos = [], uv = [], col = [], ind = []; let n = 0; const ROWS = 4;
+  for (const f of edges) { const start = n, cols = Math.floor((Z1 - Z0) / step) + 1;
+    for (let c = 0; c < cols; c++) { const z = Z0 + c * step, x0 = f(z), bot = iceUnder(x0, z);
+      for (let k = 0; k <= ROWS; k++) { const t = k / ROWS, y = 0.3 + (bot - 0.3) * t; const jag = (fbm(z * 1.7, y * 2.1, x0, 2) - 0.3) * 0.22 * Math.sin(t * Math.PI + 0.3); pos.push(x0 + jag, y, z); uv.push(z * 0.25, t * 0.7); const v = 1 - t * 0.35; col.push(v * 0.92, v, v * 1.02); n++; } }
+    for (let c = 0; c < cols - 1; c++) for (let k = 0; k < ROWS; k++) { const a = start + c * (ROWS + 1) + k, b = a + ROWS + 1; ind.push(a, a + 1, b, a + 1, b + 1, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ind); g.computeVertexNormals(); return g;
+}
 export function iceTex() {
   return canvasTex(256, 256, (x, W, H) => { const r = rng(41); x.fillStyle = '#d8eef4'; x.fillRect(0, 0, W, H);
     for (let i = 0; i < 1400; i++) { x.fillStyle = r() < 0.5 ? 'rgba(170,210,226,0.35)' : 'rgba(250,255,255,0.4)'; x.fillRect(r() * W, r() * H, 1 + r() * 6, 1 + r() * 2); }
@@ -79,17 +88,24 @@ export async function polar(ctx) {
   const iceUnder = (x, z) => -1.6 - fbm(x * 0.09, 2.2, z * 0.09, 4) * 0.9 - fbm(x * 0.5, 5.1, z * 0.5, 2) * 0.12;
   const S = 90, N = [70, 100, 140][Qm]; const ig = new THREE.PlaneGeometry(S, S, N, N); ig.rotateX(Math.PI / 2); // faces down
   { const p = ig.attributes.position, col = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, iceUnder(x, z));
+    const cell = S / N, cw = Math.max(0.35, 0.55 * cell);
+    for (let i = 0; i < p.count; i++) { let x = p.getX(i), z = p.getZ(i);
+      // pull the vertices next to the crack and the hole onto their edges, so the cut edges are smooth instead of stepped
+      const dx = x - crackX(z); if (Math.abs(dx) < cw + cell * 0.9 && z > -30 && z < 20) { x = crackX(z) + Math.sign(dx || 1) * (cw + fbm(z * 0.8, 1.1, 0, 2) * 0.05); p.setX(i, x); }
+      const hx = x - HOLE.x, hz = z - HOLE.z, hd = Math.hypot(hx, hz); if (hd < HOLE.r + cell * 0.9) { const k = (HOLE.r + 0.01) / Math.max(1e-3, hd); x = HOLE.x + hx * k; p.setX(i, x); p.setZ(i, HOLE.z + hz * k); }
+      p.setY(i, iceUnder(x, p.getZ(i)));
       const al = Math.max(0, fbm(x * 0.07, 9.3, z * 0.07, 3) * 1.8 - 0.35); // patches of brown ice algae
       col.set([1 - al * 0.45, 1 - al * 0.55, 1 - al * 0.75], i * 3); }
     ig.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const idx = ig.index.array, keepIdx = []; // cut the hole and the crack out of the ice
     for (let t = 0; t < idx.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(idx[t + k]) / 3; cz += p.getZ(idx[t + k]) / 3; }
-      const inHole = (cx - HOLE.x) ** 2 + (cz - HOLE.z) ** 2 < HOLE.r ** 2, inCrack = Math.abs(cx - crackX(cz)) < Math.max(0.35, 0.55 * S / N) && cz > -30 && cz < 20;
+      const inHole = (cx - HOLE.x) ** 2 + (cz - HOLE.z) ** 2 < HOLE.r ** 2, inCrack = Math.abs(cx - crackX(cz)) < cw && cz > -30 && cz < 20;
       if (!inHole && !inCrack) keepIdx.push(idx[t], idx[t + 1], idx[t + 2]); }
     ig.setIndex(keepIdx); ig.computeVertexNormals(); }
   const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.15, emissive: 0x4a7a8a, side: THREE.DoubleSide });
   P0.add(new THREE.Mesh(ig, iceMat));
+  // the crack's walls: the thickness of the ice, from its underside up through the surface, rough and bluer lower down
+  P0.add(new THREE.Mesh(iceWall([(z) => crackX(z) - Math.max(0.35, 0.55 * S / N), (z) => crackX(z) + Math.max(0.35, 0.55 * S / N)], iceUnder, -30, 20), uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.1, emissive: 0x24505c, side: THREE.DoubleSide })));
   { const wall = new THREE.CylinderGeometry(HOLE.r, HOLE.r * 1.1, 2.2, 20, 1, true); wall.translate(HOLE.x, -1.1, HOLE.z); P0.add(new THREE.Mesh(wall, iceMat)); } // the hole's walls
   // platelet ice: loose flat crystals clinging under the ice
   { const n = [150, 260, 400][Qm]; const pg = new THREE.PlaneGeometry(0.06, 0.04); const im = new THREE.InstancedMesh(pg, uwMat({ color: 0xe8f6fa, transparent: true, opacity: 0.7, side: THREE.DoubleSide, caus: 0, emissive: 0x204048, depthWrite: false }), n);
