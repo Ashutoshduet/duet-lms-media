@@ -272,7 +272,7 @@ class App {
   // ------------------------------------------------------------------ moving about
   input() {
     const c = this.renderer.domElement; let down = null, moved = 0;
-    c.addEventListener('pointerdown', (e) => { this.sound.unlock(); if (this.phone.on) return; if (this.look.on) { this.look.down(e); c.setPointerCapture(e.pointerId); return; } down = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointerdown', (e) => { this.sound.unlock(); if (this.phone.on) return; if (this.look.on) { this.look.down(e); try { c.setPointerCapture(e.pointerId); } catch (er) { /* the pointer has already gone */ } return; } down = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = 0; try { c.setPointerCapture(e.pointerId); } catch (er) { /* the pointer has already gone */ } });
     c.addEventListener('pointermove', (e) => {
       if (this.phone.on) return; if (this.look.on) { this.look.movePtr(e); return; }
       if (down && down.id === e.pointerId) { const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;

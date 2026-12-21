@@ -105,7 +105,7 @@ export class Look {
   zoomBy(f) { if (!this.on) return; this.spin = false; this.zoom *= f; this.applyZoom(); }
 
   // ---------------------------------------------------------------- screen: mouse and touch (called from main.js)
-  down(e) { this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); this._pinch = null; }
+  down(e) { this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); this._pinch = null; if (this.pts.size === 2) { const [a, b] = [...this.pts.values()]; this._pinch = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)); } }
   movePtr(e) {
     const p = this.pts.get(e.pointerId); if (!p) return;
     if (this.pts.size >= 2) { // two fingers: pinch to zoom
