@@ -36,7 +36,7 @@ export async function odisha(ctx) {
   for (let i = 0; i < [3, 5, 7][Qm]; i++) { const j = scan('jellyfish', { motion: 'pulse', amp: 0.16, rate: 0.5, transparent: true, opacity: 0.6, double: true, depthWrite: false, centreY: true, emissive: 0x2a3a3a, k: 0.5 + r() * 0.3 }); const c = V(-6 + r() * 12, -2.2 - r() * 2.5, -3 - r() * 8); j.position.copy(c); P0.add(j); const ph = r() * 10;
     P0.ticks.push((dt) => { j.tick(dt); const tt = performance.now() / 1000 + ph; j.position.set(c.x + Math.sin(tt * 0.07) * 1.2, c.y + Math.sin(tt * 0.4) * 0.12, c.z + Math.cos(tt * 0.05) * 1.0); }); if (i < 2) P0.animal('jellyfish', j, 0.3); }
   // ---- a shoal of sardines
-  const CH = Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 6, along: 8 };
+  const CH = Qm < 2 ? { N: 4, along: 4, cheap: true } : { N: 4, along: 6, cheap: true };
   gschool(P0, 'sardine', { mode: 'stream', geo: P.fishGeo('slim', 0.16, CH), map: tex('sard', () => P.fishTex('sardine')), A: 10, B: 7, rise: 0.4, speed: 1.3, band: 16, W: 1.8, Hs: 0.6, n: [250, 600, 1400][Qm], centre: V(4, -3.4, -6), avoid: 2.4, len: 0.16, seed: 701 });
   // ---- hilsa (ilish) on their way to the river mouths to spawn, and silver pomfret near the floor
   gschool(P0, 'hilsa', { mode: 'stream', geo: P.fishGeo('hilsa', 0.4, CH), map: tex('hilsa', () => P.fishTex('hilsa')), A: 12, B: 8, rise: 0.3, speed: 1.7, band: 10, W: 1.4, Hs: 0.45, n: [60, 160, 360][Qm], centre: V(-2, -2.6, -4), avoid: 2.4, len: 0.4, size: [0.85, 1.15], seed: 702 });
