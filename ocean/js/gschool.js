@@ -28,7 +28,7 @@ vec3 gsAvoid(vec3 q, inout vec3 f, vec4 av, float ph) {
   vec3 d = q - av.xyz; float L = length(d);
   if (L >= av.w) return q;
   vec3 n = d / max(L, 1e-3); float k = av.w - L;
-  f = normalize(mix(f, n, clamp(k / av.w * 1.6, 0.0, 0.85)));        // it turns away
+  vec3 mf = mix(f, n, clamp(k / av.w * 1.6, 0.0, 0.85)); if (dot(mf, mf) > 1e-8) f = normalize(mf); // it turns away (never a zero-length direction)
   return q + n * k * (0.72 + 0.28 * fract(ph * 7.13));                // and gets out of the way: a hole opens round the hunter
 }
 #endif`;
@@ -41,7 +41,8 @@ const GLSL_MAIN = `
   float th = aOff.z + uGP.x * t / r;
   float bob = sin(t * 0.3 + ph);
   p = vec3(cos(th) * r, aOff.y + uGP.y * bob, sin(th) * r);
-  f = normalize(vec3(-sin(th), 0.0, cos(th)) * sign(uGP.x) + vec3(0.0, uGP.y * 0.3 * cos(t * 0.3 + ph) / max(abs(uGP.x), 0.1), 0.0));
+  float dirS = uGP.x >= 0.0 ? 1.0 : -1.0;
+  f = normalize(vec3(-sin(th), 0.0, cos(th)) * dirS + vec3(0.0, uGP.y * 0.3 * cos(t * 0.3 + ph) / max(abs(uGP.x), 0.1), 0.0));
 #elif GS_MODE == 2
   float u = (aOff.z + uGP.w * t) / uGL * 6.2831853;
   vec3 E = vec3(uGP.x * cos(u), uGP.z * sin(2.0 * u), uGP.y * sin(u));
@@ -61,7 +62,7 @@ const GLSL_MAIN = `
   up = normalize(up - f * dot(up, f)); vec3 sd = cross(f, up);
   float roll = 0.38 * sin(t * 1.3 + ph * 3.1);                         // fish bank a little as they swim
 #if GS_MODE == 1
-  roll += 0.22 * sign(uGP.x);                                           // and lean into the turn
+  roll += 0.22 * dirS;                                                  // and lean into the turn
 #endif
   vec3 up2 = up * cos(roll) + sd * sin(roll); sd = cross(f, up2);
   gsFlash = smoothstep(0.22, 0.55, abs(sd.y));                          // a silver flank turned to the light flashes
@@ -99,7 +100,7 @@ export class GSchool {
   //    stream: A, B (half length and half width of the loop it follows), rise (m up and down), speed, band (m of river), W, Hs (half width and height of the river)
   //    cloud:  shape [rx, ry, rz], wander (m), turn (rad), dir (the current, Vector3)
   constructor(o) {
-    this.o = o; const n = this.n = o.n, mode = MODES[o.mode] || 3; this.mode = mode; const r = rng(o.seed || 7);
+    this.o = { ...o, geo: undefined }; const n = this.n = o.n, mode = MODES[o.mode] || 3; this.mode = mode; const r = rng(o.seed || 7);
     this.mat = uwMat({ map: o.map, motion: o.motion || 'swim', axis: [1, 0, 0], sideAx: [0, 0, 1], centre: [0, 0, 0], half: o.half ?? (o.len || 0.2) / 2, amp: o.amp ?? 0.18, k: o.k ?? 3.2, caus: 0.5, side: THREE.DoubleSide, glow: o.glow, emissive: o.emissive, emissiveMap: o.emissiveMap });
     patch(this.mat, mode); const u = this.u = this.mat.userData.u; u.uGF.value = o.flash ?? 0.6;
     const off = new Float32Array(n * 3), g = new Float32Array(n * 4); let ext = 1;
@@ -110,7 +111,7 @@ export class GSchool {
         if (form === 'tornado') { const y = (r() - 0.5) * H, k = (y / H + 0.5), Rm = (o.Rb ?? R * 0.4) + (R - (o.Rb ?? R * 0.4)) * k; a = Rm * (hol + (1 - hol) * Math.sqrt(r())); b = y; }
         else if (form === 'ring') { a = R + gauss(r) * (o.thick ?? R * 0.25); b = gauss(r) * (o.H ?? R * 0.3) * 0.5; }
         else { let x, y, z; do { x = r() * 2 - 1; y = r() * 2 - 1; z = r() * 2 - 1; } while (x * x + y * y + z * z > 1); const rr = Math.hypot(x, z); a = Math.max(hol * R * Math.sqrt(Math.max(0, 1 - y * y)), rr * R); b = y * (o.H ?? R * 2) * 0.5; }
-        c = r() * TAU; ext = Math.max(ext, Math.abs(a) + 1, Math.abs(b) + 1);
+        c = r() * TAU; ext = Math.max(ext, Math.hypot(Math.abs(a) * (1 + (o.breathe ?? 0.06)), Math.abs(b) + (o.drift ?? 0.4)) + (o.len || 0.2) * 0.5 + 0.5);
       } else if (mode === 2) {
         const W = o.W ?? 2, Hs = o.Hs ?? 1; a = gauss(r) * W; b = gauss(r) * Hs; c = r() * (o.band ?? 30);
       } else {
@@ -121,13 +122,13 @@ export class GSchool {
       const sz = o.size ? o.size[0] + r() * (o.size[1] - o.size[0]) : 0.85 + r() * 0.3;
       g.set([0.88 + r() * 0.24, sz, 0.6 + r() * 0.8, r() * 100], i * 4);
     }
-    if (mode === 2) { const A = o.A ?? 30, B = o.B ?? 20; u.uGL.value = Math.PI * (3 * (A + B) - Math.sqrt((3 * A + B) * (A + 3 * B))); ext = Math.max(A, B) + (o.W ?? 2) + 2; }
+    if (mode === 2) { const A = o.A ?? 30, B = o.B ?? 20; u.uGL.value = Math.PI * (3 * (A + B) - Math.sqrt((3 * A + B) * (A + 3 * B))); ext = Math.hypot(Math.max(A, B) + (o.W ?? 2) * 1.35, (o.rise ?? 1) + (o.Hs ?? 1) * 1.25) + 1; }
     u.uGP.value.set(...(mode === 1 ? [o.speed ?? 1.2, o.drift ?? 0.4, o.breathe ?? 0.06, 0] : mode === 2 ? [o.A ?? 30, o.B ?? 20, o.rise ?? 1, o.speed ?? 1.5] : [o.wander ?? 0.4, o.turn ?? 0.7, 0, 0]));
     if (o.dir) u.uGD.value.copy(o.dir).setY(0).normalize();
     const geo = o.geo.clone(); geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 3)); geo.setAttribute('aG', new THREE.InstancedBufferAttribute(g, 4));
     this.off = off; this.g = g;
     this.mesh = new THREE.InstancedMesh(geo, this.mat, n); this.mesh.name = o.name || 'gschool';
-    for (let i = 0; i < n; i++) this.mesh.setColorAt(i, o.tint ? o.tint(i, r) : new THREE.Color().setScalar(0.86 + r() * 0.26));
+    const col = new THREE.Color(); for (let i = 0; i < n; i++) this.mesh.setColorAt(i, o.tint ? o.tint(i, r) : col.setScalar(0.86 + r() * 0.26));
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     this.R = ext + (o.avoid ?? 2); this.mesh.boundingSphere = new THREE.Sphere(V(), this.R); this.mesh.frustumCulled = true; // only drawn when it can be seen
     this.t = r() * 50; this.centre = V(); this.heading = V(1, 0, 0); this._c = V(); this._n = V();
@@ -137,21 +138,25 @@ export class GSchool {
     const o = this.o, u = this.u; dt = Math.min(dt, 0.05); this.t += dt; u.uGT.value = this.t;
     const c = this._c.copy(o.centre); if (o.path) c.add(o.path(this.t));
     if (o.path) { this._n.copy(o.centre).add(o.path(this.t + 0.5)).sub(c); if (this._n.lengthSq() > 1e-8) this.heading.copy(this._n).normalize(); }
-    this.centre.copy(c); u.uGC.value.copy(c); this.mesh.boundingSphere.center.copy(c);
+    u.uGC.value.copy(c); this.mesh.boundingSphere.center.copy(c); this.centre.copy(c);
+    if (this.mode === 2) { const P = u.uGP.value, uu = ((o.band ?? 30) * 0.5 + P.w * this.t) / u.uGL.value * TAU; this.centre.set(c.x + P.x * Math.cos(uu), c.y + P.z * Math.sin(2 * uu), c.z + P.y * Math.sin(uu)); }
     u.uAv0.value.set(cam.x, cam.y, cam.z, o.avoid ?? 2);
     const hs = o.hunters || []; for (let k = 0; k < 2; k++) { const h = hs[k], av = k ? u.uAv2.value : u.uAv1.value; if (h && h.obj && h.obj.visible) { const p = h.obj.position; av.set(p.x, p.y + (h.dy || 0), p.z, h.r ?? 1.8); } else av.w = 0; }
     this.mat.userData.u.uPh.value += dt * (4 + Math.abs(o.speed ?? 1) * 4);
   }
   // where each fish is now (the same sums as the shader, without the little extras), for finding a fish under a pointer
   get p() {
-    const o = this.o, n = this.n, out = this._p ||= new Float32Array(n * 3), P = this.u.uGP.value, c = this.centre, T = this.t;
+    if (this._pt === this.t && this._p) return this._p; this._pt = this.t;
+    const n = this.n, out = this._p ||= new Float32Array(n * 3), P = this.u.uGP.value, c = this.u.uGC.value, T = this.t, avs = [this.u.uAv0.value, this.u.uAv1.value, this.u.uAv2.value];
     for (let i = 0; i < n; i++) {
       const a = this.off[i * 3], b = this.off[i * 3 + 1], z = this.off[i * 3 + 2], t = T * this.g[i * 4], ph = this.g[i * 4 + 3]; let x, y, w;
       if (this.mode === 1) { const r = Math.max(0.25, a * (1 + P.z * Math.sin(T * 0.37 + b * 0.6))), th = z + P.x * t / r; x = Math.cos(th) * r; y = b + P.y * Math.sin(t * 0.3 + ph); w = Math.sin(th) * r; }
       else if (this.mode === 2) { const uu = (z + P.w * t) / this.u.uGL.value * TAU, tx = -P.x * Math.sin(uu), tz = P.y * Math.cos(uu), tl = Math.hypot(tx, tz) || 1, k = 1 + 0.35 * Math.sin(uu * 3 + T * 0.21);
         x = P.x * Math.cos(uu) - tz / tl * a * k; y = P.z * Math.sin(2 * uu) + b; w = P.y * Math.sin(uu) + tx / tl * a * k; }
       else { x = a + P.x * Math.sin(t * 0.31 + ph); y = b + P.x * 0.5 * Math.sin(t * 0.43 + ph * 1.7); w = z + P.x * Math.cos(t * 0.27 + ph * 0.6); }
-      out[i * 3] = c.x + x; out[i * 3 + 1] = c.y + y; out[i * 3 + 2] = c.z + w;
+      let qx = c.x + x, qy = c.y + y, qz = c.z + w;
+      for (const av of avs) { if (av.w <= 0) continue; const dx = qx - av.x, dy = qy - av.y, dz = qz - av.z, L = Math.hypot(dx, dy, dz); if (L >= av.w) continue; const k = (av.w - L) * (0.72 + 0.28 * ((ph * 7.13) % 1)) / Math.max(L, 1e-3); qx += dx * k; qy += dy * k; qz += dz * k; }
+      out[i * 3] = qx; out[i * 3 + 1] = qy; out[i * 3 + 2] = qz;
     }
     return out;
   }
