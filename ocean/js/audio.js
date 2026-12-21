@@ -40,9 +40,9 @@ export class Sound {
   toggle() { this.on = !this.on; try { localStorage.setItem('duet.ocean.sound', this.on ? '1' : '0'); } catch (e) {} if (!this.on && this.ctx) { this.ctx.suspend(); } else if (this.on) { if (this.ctx) this.ctx.resume(); else this.unlock(); } }
   mode(p) {
     this.place = p; if (!this.ctx) return; const t = this.ctx.currentTime;
-    this.lp.frequency.setTargetAtTime(p === 'deep' ? 200 : p === 'blue' ? 420 : 560, t, 0.5); this.sea.gain.setTargetAtTime(p === 'ar' ? 0.12 : 0.35, t, 0.5);
+    this.lp.frequency.setTargetAtTime(p === 'deep' ? 200 : p === 'blue' ? 420 : p === 'surface' ? 1500 : 560, t, 0.5); this.sea.gain.setTargetAtTime(p === 'ar' ? 0.12 : 0.35, t, 0.5);
     // on the rocky shore the waves above make the sea swell faster and harder
-    this.lfo.frequency.setTargetAtTime(p === 'tidepool' ? 0.14 : 0.09, t, 1); this.lfoG.gain.setTargetAtTime(p === 'tidepool' ? 0.2 : 0.1, t, 1);
+    this.lfo.frequency.setTargetAtTime(p === 'tidepool' ? 0.14 : p === 'surface' ? 0.12 : 0.09, t, 1); this.lfoG.gain.setTargetAtTime(p === 'tidepool' ? 0.2 : 0.1, t, 1);
     this.crk.gain.setTargetAtTime(CRACKLE[p] || 0, t, 0.8);
     for (const [f] of (CALLS[p] || { list: [] }).list) this.load(f); if (p === 'deep') this.load('spermwhale');
     this.nextCall = this.t + 4 + Math.random() * 5;

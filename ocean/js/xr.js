@@ -109,11 +109,17 @@ export class XR {
   toggleMenu(v) { const m = this.menu.mesh; m.visible = v ?? !m.visible; if (m.visible) { this.drawMenu(); this.placePanels('menu'); } }
   drawMenu() {
     const m = this.menu, app = this.app; m.clear(); m.text(this.L(UI.places), 50, 36, 52, '#fff', 700);
-    if (this.mode !== 'ar') PLACES.forEach((pl, i) => { const col = i % 2, row = Math.floor(i / 2); const locked = !pl.free && !app.licensed();
-      m.button('p-' + pl.id, pl.icon + '  ' + this.L(pl.name) + (locked ? '  🔒' : ''), 50 + col * 660, 120 + row * 112, 630, 100, { active: app.placeId === pl.id, locked, size: 38, cb: () => { this.toggleMenu(false); app.goPlace(pl.id); } }); });
-    const y = 120 + Math.ceil(PLACES.length / 2) * 112 + 24; m.text(this.L(UI.lang), 50, y, 36, '#9fdcff'); // below the last row of places
-    [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 50, 270, 100, { active: app.lang === k, cb: () => { app.setLang(k); this.drawMenu(); this.drawWrist(); } }));
-    m.button('snd', (app.sound.on ? '🔊 ' : '🔇 ') + this.L(UI.sound), 940, y + 50, 410, 100, { cb: () => { app.toggleSound(); this.drawMenu(); } });
+    // the places in three columns (14 places: five rows), their names cut to fit; then language and sound; then this place's sites
+    const cut = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+    if (this.mode !== 'ar') PLACES.forEach((pl, i) => { const col = i % 3, row = Math.floor(i / 3); const locked = !pl.free && !app.licensed();
+      m.button('p-' + pl.id, pl.icon + ' ' + cut(this.L(pl.name), 20) + (locked ? ' 🔒' : ''), 50 + col * 440, 120 + row * 100, 420, 88, { active: app.placeId === pl.id, locked, size: 30, cb: () => { this.toggleMenu(false); app.goPlace(pl.id); } }); });
+    const y = 120 + Math.ceil(PLACES.length / 3) * 100 + 10; m.text(this.L(UI.lang), 50, y, 32, '#9fdcff'); // below the last row of places
+    [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 44, 270, 84, { active: app.lang === k, cb: () => { app.setLang(k); this.drawMenu(); this.drawWrist(); } }));
+    m.button('snd', (app.sound.on ? '🔊 ' : '🔇 ') + this.L(UI.sound), 940, y + 44, 410, 84, { cb: () => { app.toggleSound(); this.drawMenu(); } });
+    const here = this.mode !== 'ar' && PLACES.find((p) => p.id === app.placeId);
+    if (here && here.sites.length > 1) { const ys = y + 146, n = here.sites.length, w = Math.floor((1300 - (n - 1) * 10) / n), cur = app.site[here.id] || here.sites[0].id;
+      m.text(this.L(UI.sites) + ':', 50, ys, 28, '#9fdcff');
+      here.sites.forEach((s, i) => m.button('s-' + s.id, cut(this.L(s.name).split(',')[0], Math.max(8, Math.floor(w / 17))), 50 + i * (w + 10), ys + 38, w, 74, { active: cur === s.id, size: 26, cb: () => { app.setSite(s.id); app.drawUI(); this.drawMenu(); this.drawWrist(); } })); }
     m.button('close', '✕ ' + this.L(UI.close), 940, 36, 410, 80, { cb: () => this.toggleMenu(false) });
     m.done();
   }
