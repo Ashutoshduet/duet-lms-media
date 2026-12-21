@@ -501,18 +501,6 @@
   "changes": "Texture resized to WebP, file compressed; swims in code."
  },
  {
-  "id": "butterfly_copper",
-  "file": "butterfly_copper.glb",
-  "name": "Copperband Butterflyfish",
-  "authors": {
-   "Dsanchez13": "All"
-  },
-  "user": "Dsanchez13",
-  "license": "CC BY 4.0",
-  "url": "https://sketchfab.com/3d-models/f96d04dc6ccb4fe4861622ea24fae361",
-  "changes": "Textures resized to WebP, file compressed; swims in code."
- },
- {
   "id": "manta",
   "file": "manta.glb",
   "name": "Manta ray",
@@ -523,5 +511,53 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/494e827d52dc486db358cae3523b3a2a",
   "changes": "Texture resized to WebP, file compressed; the wings beat in code."
+ },
+ {
+  "id": "seakrait",
+  "file": "seakrait.glb",
+  "name": "Sea krait / Sea snake",
+  "authors": {
+   "saltoc in training": "All"
+  },
+  "user": "saltoc",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/3dc9ee24ad4248e9bd4c6ca2796c188b",
+  "changes": "Texture resized to WebP, file compressed; plays its own swim."
+ },
+ {
+  "id": "braincoral2",
+  "file": "braincoral2.glb",
+  "name": "Photorealistic Brain Coral",
+  "authors": {
+   "Patric Lengacher": "All"
+  },
+  "user": "patric_ocean",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/b474815522af41cdb609899d6e520fac",
+  "changes": "Underwater scan pieces merged and simplified from 274k to 33k triangles, texture resized to WebP, file compressed."
+ },
+ {
+  "id": "lettucecoral",
+  "file": "lettucecoral.glb",
+  "name": "Thin Leaf Lettuce Coral / Agaricia tenuifolia",
+  "authors": {
+   "Patric Lengacher": "All"
+  },
+  "user": "patric_ocean",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/bb8f65f9b13d4070b173f813b7dbe6bc",
+  "changes": "Underwater scan pieces merged and simplified from 961k to 38k triangles, texture resized to WebP, file compressed."
+ },
+ {
+  "id": "starcoral",
+  "file": "starcoral.glb",
+  "name": "Lobed Star Coral / Orbicella annularis",
+  "authors": {
+   "Patric Lengacher": "All"
+  },
+  "user": "patric_ocean",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/c0cd7232d2d94ffe994fdc2850625fc2",
+  "changes": "Underwater scan pieces merged and simplified from 824k to 37k triangles, texture resized to WebP, file compressed."
  }
 ]

@@ -183,8 +183,9 @@ export async function reef(ctx) {
   const brainP = add('braincoral_lo', nBrain, brainTints, 0.7, 1.6), fingerP = add('fingercoral_lo', nFinger, fingerTints, 0.9, 1.8), pinkP = add('pinkcoral_lo', nPink, pinkTints, 0.9, 1.9, { motion: 'sway', amp: 0.02 });
   await Promise.all([brainP, fingerP, pinkP]);
   // big heads of boulder star coral (an underwater scan of a living colony) and rocks crusted with small anemones (a scan)
-  P0.add(await scanInstances('bouldercoral', [1, 2, 3][Qm], () => ({ p: take(), s: 0.75 + r() * 0.5, ry: r() * TAU })));
-  for (let i = 0; i < [1, 2, 2][Qm]; i++) { const ap = scan('anemone_pink', { k: 0.85 + r() * 0.3 }); ap.position.copy(take()); ap.rotation.y = r() * TAU; P0.add(ap); P0.animal('anemone', ap, 0.4, 0.2); }
+  // and underwater scans of living reef pieces: a brain coral on its rock, lettuce coral, lobed star coral
+  for (const [nm, n] of [['bouldercoral', [1, 2, 3][Qm]], ['braincoral2', [1, 1, 2][Qm]], ['lettucecoral', [1, 1, 2][Qm]], ['starcoral', [0, 1, 2][Qm]]]) if (n) P0.add(await scanInstances(nm, n, () => ({ p: take(), s: 0.7 + r() * 0.5, ry: r() * TAU })));
+  for (let i = 0; i < [1, 2, 2][Qm]; i++) { const ap = scan('anemone_pink', { k: 0.85 + r() * 0.3 }); ap.position.copy(take()); ap.rotation.y = r() * TAU; P0.add(ap); }
   // staghorn thickets
   const stagTex = tex('stag', () => P.coralTex('#a8865a', '#efe2c4')); const stagMat = uwMat({ map: stagTex, caus: 0.9 });
   const stagGeos = [1, 2, 3].map((s) => P.staghornGeo(s, 0.9));

@@ -116,7 +116,7 @@ export function make(id) {
   const F = (kind, L, tex, o = {}) => { g = wrap(o.geo || fishGeo(kind, L), { map: fishT(tex), motion: 'swim', amp: o.amp ?? 0.14, rate: o.rate ?? 1.6, k: 3.2 }); g.userData.r = Math.max(0.12, L * 0.8); return g; };
   switch (id) {
     case 'lionfish': return F('deep', 0.3, 'lion', { geo: lionGeo(0.3), amp: 0.06, rate: 0.8 });
-    case 'butterfly': { g = scan(Math.random() < 0.6 ? 'butterfly_lined' : 'butterfly_copper', { motion: 'swim', amp: 0.08, rate: 1.8, centreY: true }); g.userData.r = 0.18; return g; } // artists' models of lined and copperband butterflyfish
+    case 'butterfly': { g = scan('butterfly_lined', { motion: 'swim', amp: 0.08, rate: 1.8, centreY: true }); g.userData.r = 0.18; return g; } // an artist's model of a lined butterflyfish
     case 'angel': return F('tang', 0.3, 'angel', { amp: 0.1 });
     case 'trigger': return F('deep', 0.3, 'trigger');
     case 'idol': { F('tang', 0.2, 'idol'); const fin = new THREE.Mesh(memo('idolfin', () => finGeo([[-0.02, 0.05], [-0.12, 0.2], [-0.03, 0.06]])), g.userData.mats[0]); g.add(fin); return g; }
@@ -137,7 +137,7 @@ export function make(id) {
     case 'featherstar': { g = wrap(featherGeo(0.18), { map: tx(16, 16, (x) => { x.fillStyle = '#e8a020'; x.fillRect(0, 0, 16, 16); }), motion: 'sway', axis: [0, 1, 0], centre: [0, 0, 0], half: 0.1, amp: 0.1, rate: 0.6 }); g.userData.r = 0.2; return g; }
     case 'treeworm': { g = wrap(treewormGeo(10), { map: tx(80, 16, (x) => { ['#e8402a', '#2a6ae8', '#f0d020', '#f08ac0', '#ffffff'].forEach((c, i) => { x.fillStyle = c; x.fillRect(i * 16, 0, 16, 16); }); }) }); g.userData.r = 0.25; return g; }
     case 'seapen': { g = wrap(seapenGeo(0.3), { map: tx(16, 16, (x) => { x.fillStyle = '#f08a3a'; x.fillRect(0, 0, 16, 16); }), motion: 'sway', axis: [0, 1, 0], centre: [0, 0, 0], half: 0.3, amp: 0.1, rate: 0.5, emissive: 0x200800 }); g.userData.r = 0.2; return g; }
-    case 'seasnake': { g = wrap(snakeGeo(1.3), { map: bandTex(['#1a1a1a', '#9ac8e8'], 24), motion: 'swim', amp: 0.5, k: 9, rate: 0.9 }); g.userData.r = 0.5; return g; }
+    case 'seasnake': { g = scan('seakrait', { play: true, centreY: true }); g.userData.r = 0.5; return g; } // an artist's banded sea krait, swimming
     case 'orca': { g = scan('orca', { play: true, centreY: true }); g.userData.speed = 0.8; g.userData.r = 3; return g; } // an artist's model with its own swim
     case 'humpback': { g = scan('humpback', { motion: 'swim', amp: 0.05, rate: 0.22, centreY: true }); g.userData.r = 5; return g; }
     case 'otter': { g = wrap(otterGeo(1.2), { map: fuzzTex('#5a3a22', 'rgba(150,110,80,0.5)', 28), motion: 'swim', amp: 0.03, rate: 0.3 }); g.userData.r = 0.5; return g; }
