@@ -394,14 +394,14 @@ export async function wreck(ctx) {
   pick('galleon', shipW(-2, 0.5, -1), 5);
   const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
   const onSand = (lx, lz, dy = 0) => { const w = shipW(lx, 0, lz); w.y = floor(w.x, w.z) + dy; return w; };
-  // sea fans along the port rail, sponges on the planking
-  const sec = gal.userData.section, Lg = gal.userData.L;
-  const fanG = new THREE.PlaneGeometry(1, 1, 4, 4); fanG.translate(0, 0.5, 0);
-  const fanMat = uwMat({ map: tex('fan', () => P.seaFanTex('#e8e8e8')), side: THREE.DoubleSide, alphaTest: 0.35, motion: 'sway', centre: [0, 0, 0], half: 1, amp: 0.05, caus: 0.4 });
-  const nF = [6, 9, 12][Qm]; const fans = new THREE.InstancedMesh(fanG, fanMat, nF);
-  for (let i = 0; i < nF; i++) { const s = 0.12 + (i / nF) * 0.75 + r() * 0.04; const [zz, yy] = sec(s, 0.98); const p = shipW((s - 0.5) * Lg, yy, -zz); Qq.setFromEuler(E.set(-0.2, G.yaw + (r() - 0.5) * 0.6, 0)); const sc = 0.7 + r() * 0.7; M.compose(p, Qq, V(sc * 1.2, sc, sc)); fans.setMatrixAt(i, M); fans.setColorAt(i, new THREE.Color([0x9a3a4a, 0xc8642a, 0x7a3a6a, 0xc8a040][i % 4])); }
-  fans.computeBoundingSphere(); P0.add(fans);
-  for (let i = 0; i < (Qm ? 2 : 1); i++) { const s = 0.3 + i * 0.35; const [zz, yy] = sec(s, 0.6); const sp = scan('sponge', { k: 0.8 + r() * 0.5 }); sp.position.copy(shipW((s - 0.5) * Lg, yy, -zz - 0.1)); P0.add(sp); }
+  // the ship you see is a real underwater scan of the Dalarö wreck (a 17th-century ship off Sweden, 30 m down, masts still
+  // standing; scanned by the Swedish National Maritime Museums), in place of the drawn hull, which stays only as the frame the
+  // things on the sand are laid out in. Hull about 18 m, masts about 14 m, so their tips stay below the surface.
+  gal.visible = false; const dal = scan('dalarowreck'); dal.rotation.y = G.yaw; dal.position.set(G.x, floor(G.x, G.z) - 0.8, G.z); P0.add(dal);
+  for (let i = 0; i < (Qm ? 2 : 1); i++) { const sp = scan('sponge', { k: 0.8 + r() * 0.5 }); sp.position.copy(onSand(-6 + i * 9, 5.2 - i * 10.6, -0.05)); P0.add(sp); }
+  // and two real cannons from a 17th-century Dutch warship, lying in the sand where divers scanned them (tinted to this sand)
+  for (const [lx, lz, ry] of [[9, 6.8, 0.4], [-11, -6.2, 2.1]].slice(0, Qm ? 2 : 1)) { const cs = scan('dutchcannon', { onLoad: (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(0xe8d8b8)); }) });
+    const w = onSand(lx, lz, -0.25); cs.position.copy(w); cs.rotation.y = G.yaw + ry; P0.add(cs); pick('cannon', w.clone().add(V(0, 0.3, 0)), 1.2); }
   // cannons spilled on the sand (most on the side that fell open)
   const cMat = uwMat({ map: tex('rustC', () => T.rustTex(false, 11)), color: 0x8a7a6a, caus: 0.8 }); const cGeo = T.cannonGeo(2.4);
   const cList = [[-8, 5.6], [-3.5, 6.4], [1.5, 6.0], [6, 5.4], [-6, -5.6], [4, -6.0], [11, 7.6]]; const cIm = new THREE.InstancedMesh(cGeo, cMat, cList.length);

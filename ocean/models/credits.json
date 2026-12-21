@@ -559,5 +559,29 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/c0cd7232d2d94ffe994fdc2850625fc2",
   "changes": "Underwater scan pieces merged and simplified from 824k to 37k triangles, texture resized to WebP, file compressed."
+ },
+ {
+  "id": "dalarowreck",
+  "file": "dalarowreck.glb",
+  "name": "The Dalarö wreck / Bodekull part 2",
+  "authors": {
+   "SWEDISH NATIONAL MUSEUMS, MTF": "All"
+  },
+  "user": "maritima",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/027900c8fdf840f589cadb9f4a60d78c",
+  "changes": "Square patch of scanned seabed removed; scan pieces merged and simplified from 860k to 47k triangles; textures resized to WebP (2048 px); file compressed."
+ },
+ {
+  "id": "dutchcannon",
+  "file": "dutchcannon.glb",
+  "name": "Cannon 17th c. Dutch warship Klein Hollandia",
+  "authors": {
+   "Stichting Maritieme Archeologie": "All"
+  },
+  "user": "stichtingmaritiemearcheologie",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/1552d62eb113493db782d2c07d6d2ddf",
+  "changes": "Scan pieces merged and simplified from 496k to 70k triangles; textures resized to WebP; file compressed; tinted in the app to match the sand."
  }
 ]

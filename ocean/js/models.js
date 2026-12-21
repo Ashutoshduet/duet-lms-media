@@ -24,7 +24,9 @@ export const SCAN = {
   // the reef (21 Dec): an artist's clownfish, butterflyfish and manta, an underwater scan of a living boulder star coral, a scanned rock with anemones
   clownfish: { len: 0.1, head: [0, 1] }, butterfly_lined: { len: 0.2, head: [-1, 0] }, manta: { len: 5, head: [0, -1] },
   bouldercoral: { len: 1.6 }, anemone_pink: { len: 0.8 }, braincoral2: { len: 1.2 }, lettucecoral: { len: 1.6 }, starcoral: { len: 1.8 },
-  seakrait: { len: 1.3, head: [0, 1], clip: 1 }, walrus: { len: 3.0, head: [-0.55, 0.85], double: true }, hammerhead: { len: 3.5, head: [0, 1], clip: 1 },
+  seakrait: { len: 1.3, head: [0, 1], clip: 1 },
+  // the wreck site: real underwater scans by maritime archaeologists (the Dalarö wreck, Sweden; a cannon of the Klein Hollandia, England)
+  dalarowreck: { len: 24 }, dutchcannon: { len: 4.5 }, walrus: { len: 3.0, head: [-0.55, 0.85], double: true }, hammerhead: { len: 3.5, head: [0, 1], clip: 1 },
 };
 let GL = null; const CACHE = {};
 // lighter copies (about a quarter of the triangles, made with gltfpack) for the Quest and phones
