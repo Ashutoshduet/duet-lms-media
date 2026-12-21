@@ -289,7 +289,7 @@ export function fishTex(species) {
       pomfret: () => { grad([[0, '#f2f4f6'], [0.3, '#dde2e6'], [0.5, '#b6bec6'], [0.7, '#dde2e6'], [1, '#f2f4f6']]);
         for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(60,70,80,${0.15 + r() * 0.3})`; x.fillRect(r() * W, r() * BH, 1.5, 1.5); } },
       // bumphead parrotfish: dark green-grey, the big forehead and beak paler
-      bumphead: () => { grad([[0, '#6a8070'], [0.5, '#38483e'], [1, '#6a8070']]); const hg = x.createLinearGradient(W * 0.78, 0, W, 0); hg.addColorStop(0, 'rgba(180,210,180,0)'); hg.addColorStop(1, 'rgba(190,220,190,0.85)'); x.fillStyle = hg; x.fillRect(W * 0.78, 0, W * 0.22, BH);
+      bumphead: () => { grad([[0, '#8aa090'], [0.5, '#4e6256'], [1, '#8aa090']]); const hg = x.createLinearGradient(W * 0.78, 0, W, 0); hg.addColorStop(0, 'rgba(180,210,180,0)'); hg.addColorStop(1, 'rgba(190,220,190,0.85)'); x.fillStyle = hg; x.fillRect(W * 0.78, 0, W * 0.22, BH);
         for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(20,30,24,${r() * 0.25})`; x.fillRect(r() * W, r() * BH, 3, 2); } },
       // live sharksucker (remora): a dark stripe from snout to tail, edged white
       // Indo-Pacific sergeant: pale yellow-green back, silver-white sides, five black bars
