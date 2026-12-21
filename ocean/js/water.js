@@ -219,15 +219,16 @@ export function uwize(root, o = {}) {
   const conv = new Map();
   root.traverse((x) => {
     if (!x.isMesh) return; x.castShadow = false; x.receiveShadow = false; x.frustumCulled = !x.isSkinnedMesh;
+    const vc = !!x.geometry.attributes.color; // museum scans coloured per vertex instead of by a texture
     const one = (old) => {
-      if (!old) return old; if (conv.has(old)) return conv.get(old);
+      if (!old) return old; const key = vc ? old.uuid + ':vc' : old; if (conv.has(key)) return conv.get(key);
       const see = old.transparent || (old.opacity ?? 1) < 1;
       const nm = uwMat({ map: old.map || null, color: old.color ? old.color.getHex() : 0xffffff, transparent: see || !!o.transparent,
         opacity: o.opacity ?? (see ? Math.min(old.opacity ?? 1, 0.85) : 1), side: see || o.double ? THREE.DoubleSide : THREE.FrontSide,
         emissive: o.emissive ?? 0, emissiveMap: o.emissiveMap || null, caus: o.caus ?? 0.5, motion: o.motion, amp: o.amp, k: o.k,
-        axis: o.axis, sideAx: o.sideAx, centre: o.centre, half: o.half, glow: o.glow, depthWrite: o.depthWrite });
+        axis: o.axis, sideAx: o.sideAx, centre: o.centre, half: o.half, glow: o.glow, depthWrite: o.depthWrite, vertexColors: vc });
       if (old.map) { old.map.anisotropy = 4; }
-      conv.set(old, nm); return nm;
+      conv.set(key, nm); return nm;
     };
     x.material = Array.isArray(x.material) ? x.material.map(one) : one(x.material);
   });

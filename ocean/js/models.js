@@ -19,7 +19,7 @@ export const SCAN = {
   beluga: { len: 4.0, head: [1, 0] }, narwhal: { len: 6.2, head: [0, 1] }, emperor: { len: 1.15, head: [-1, 0] }, orca: { len: 7, head: [0, 1], clip: 1 },
   humpback: { len: 14, head: [0, 1] }, bowhead: { len: 15, head: [0, 1] }, leopardseal: { len: 3.0, head: [0, -1] }, seal: { len: 2.5, head: [1, 0] },
   spermwhale: { len: 13, head: [0, -1], clip: 1 }, polarbear: { len: 2.2, head: [0, 1], clip: 1 }, crocodile: { len: 4.5, head: [0, 1], clip: 1, anim: 'Swim' },
-  irrawaddy: { len: 2.3, head: [0, 1], pose: true }, walrus: { len: 3.0, head: [0, 1] }, hammerhead: { len: 3.5, head: [-1, 0] },
+  irrawaddy: { len: 2.3, head: [0, 1], pose: true }, walrus: { len: 3.0, head: [-0.55, 0.85] }, hammerhead: { len: 3.5, head: [-1, 0] },
 };
 let GL = null; const CACHE = {};
 // lighter copies (about a quarter of the triangles, made with gltfpack) for the Quest and phones
