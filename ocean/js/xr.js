@@ -57,7 +57,7 @@ export class XR {
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.visible = false; app.scene.add(dot);
       const st = { c, grip, line, dot, src: null, hand: null };
       c.addEventListener('connected', (e) => { st.src = e.data; st.hand = e.data.handedness; line.visible = !e.data.hand; this.attachModels(); if (st.hand === 'left') { grip.add(this.wrist.mesh); this.wrist.mesh.position.set(0, 0.06, 0.02); this.wrist.mesh.rotation.set(-1.0, 0, 0); } });
-      c.addEventListener('disconnected', () => { st.src = null; });
+      c.addEventListener('disconnected', () => { st.src = null; this.app.look.grabEnd(st); });
       c.addEventListener('selectstart', () => this.select(st));
       c.addEventListener('squeezestart', () => this.squeeze(st, true)); c.addEventListener('squeezeend', () => this.squeeze(st, false));
       this.ctrls.push(st);

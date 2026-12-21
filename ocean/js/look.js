@@ -18,9 +18,10 @@ const UP = V(0, 1, 0);
 function bakePose(sm) {
   const g = sm.geometry, n = g.attributes.position.count, pos = new Float32Array(n * 3), v = V();
   for (let i = 0; i < n; i++) { sm.getVertexPosition(i, v); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
-  const out = new THREE.BufferGeometry(); if (g.index) out.setIndex(g.index);
+  // every buffer its own copy: freeing this shape on closing must never free the live animal's buffers on the graphics card
+  const out = new THREE.BufferGeometry(); if (g.index) out.setIndex(g.index.clone());
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  for (const k of ['uv', 'uv1', 'color']) if (g.attributes[k]) out.setAttribute(k, g.attributes[k]);
+  for (const k of ['uv', 'uv1', 'color']) if (g.attributes[k]) out.setAttribute(k, g.attributes[k].clone());
   for (const gr of g.groups) out.addGroup(gr.start, gr.count, gr.materialIndex);
   out.computeVertexNormals(); out.userData.lookOwn = true; return out;
 }
@@ -31,7 +32,7 @@ export const lookSrc = (a) => (a.obj ? a.obj.userData.look || a.obj : null);
 // the copy of one animal record (a.obj, or one fish of a school) as plain meshes, in the animal's own frame
 export function buildCopy(a) {
   const root = new THREE.Group();
-  if (a.school) { const s = a.school; const m = new THREE.Mesh(s.mesh.geometry, s.mesh.material); m.frustumCulled = false; root.add(m); return root; }
+  if (a.school) { const s = a.school; const m = new THREE.Mesh(s.mesh.geometry, s.mesh.material); m.frustumCulled = false; m.renderOrder = 41; root.add(m); return root; }
   const src = lookSrc(a); if (!src) return null;
   src.updateMatrixWorld(true); const inv = src.matrixWorld.clone().invert(), im = new THREE.Matrix4(), ip = V(); let ref = null;
   src.traverseVisible((o) => {
@@ -40,7 +41,7 @@ export function buildCopy(a) {
     if (o.isInstancedMesh) { // a field of the same thing: one of them is enough (the first one, with all its parts)
       o.getMatrixAt(0, im); ip.setFromMatrixPosition(im).applyMatrix4(o.matrixWorld); if (!ref) ref = ip.clone(); else if (ip.distanceToSquared(ref) > 1e-4) return; m.multiply(im); }
     const geo = o.isSkinnedMesh ? bakePose(o) : o.geometry;
-    const c = new THREE.Mesh(geo, o.material); c.matrixAutoUpdate = false; c.matrix.copy(m); c.frustumCulled = false; root.add(c);
+    const c = new THREE.Mesh(geo, o.material); c.matrixAutoUpdate = false; c.matrix.copy(m); c.frustumCulled = false; c.renderOrder = 41; root.add(c); // after the dimming
   });
   return root.children.length ? root : null;
 }
@@ -51,14 +52,14 @@ export class Look {
     this.stage = new THREE.Group(); this.stage.name = 'look';
     this.pivot = new THREE.Group(); this.stage.add(this.pivot); // turns (quaternion) and zooms (scale) the copy
     this.zoom = 1; this.fit = 0.5; this.spin = true; this.grab = null; this.pts = new Map(); this._ab = [false, false];
-    // the world behind the copy dims a little, so the copy stands out (a dark ball round your head, 2.2 m away)
-    this.dim = new THREE.Mesh(new THREE.SphereGeometry(2.2, 32, 16), new THREE.MeshBasicMaterial({ color: 0x03101a, transparent: true, opacity: 0.55, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
+    // the world behind the copy dims a little, so the copy stands out (a dark ball round your head, 4 m away)
+    this.dim = new THREE.Mesh(new THREE.SphereGeometry(4, 32, 16), new THREE.MeshBasicMaterial({ color: 0x03101a, transparent: true, opacity: 0.55, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
     this.dim.renderOrder = 40; this.dim.frustumCulled = false; this.dim.userData.keep = true; this.dim.geometry.userData.keep = true; this.dim.material.userData.keep = true;
     this.hint = null; // the headset's small panel under the copy (made on first use)
   }
   L(o) { return this.app.L(o); }
   // can this record be looked at closer? (something drawn, already loaded, and visible)
-  can(a) { if (!a || !LIFE[a.id]) return false; if (a.school) return !!a.school.mesh; const src = lookSrc(a); if (!src) return false; let ok = false; src.traverseVisible((o) => { if (o.isMesh) ok = true; }); return ok; }
+  can(a) { if (!a || !LIFE[a.id]) return false; if (a.school) return !!a.school.mesh; const src = lookSrc(a); if (!src || src.userData.dead) return false; let ok = false; src.traverseVisible((o) => { if (o.isMesh && !o.userData.noLook && !(o.isInstancedMesh && !o.count)) ok = true; }); return ok; }
   record(id, prefer) { const p = this.app.place; if (!p) return null; if (prefer && prefer.id === id && this.can(prefer)) return prefer; return p.animals.find((x) => x.id === id && this.can(x)) || null; }
 
   open(a) {

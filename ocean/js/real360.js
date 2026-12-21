@@ -13,7 +13,7 @@ export async function real360(ctx) {
   const P0 = base('real360', 'photo360'); P0.noRays = true; P0.photo = true;
   P0.floor = () => -100; // no sea floor to stand on: you only look round
   const geo = new THREE.SphereGeometry(30, 96, 48); geo.scale(-1, 1, 1); // seen from the inside
-  const mat = new THREE.MeshBasicMaterial({ color: 0x0b3346, toneMapped: false, depthWrite: false }); // deep blue until the photo is in
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0b3346, toneMapped: false, depthWrite: false, fog: false }); // deep blue until the photo is in
   const sph = new THREE.Mesh(geo, mat); sph.renderOrder = -10; sph.frustumCulled = false; P0.add(sph);
   const big = (ctx.q ?? 2) >= 2, loader = new THREE.TextureLoader();
   let want = null;
