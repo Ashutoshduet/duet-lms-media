@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, tempAt, zoneAt } from './content.js';
 import { BASE } from './models.js';
+import { TAX } from './cardtax.js';
 
 const FONT = '"Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif';
 const TAU = Math.PI * 2;
@@ -119,7 +120,9 @@ export class XR {
   showCard(id, move = true) {
     const c = this.card, d = LIFE[id]; if (!d) return; this.cardId = id; c.clear(); let y = 34;
     const lk = this.app.look, rec = lk.record(id, this.app.cardRec);
-    y = c.text(this.L(d.name), 44, y, 58, '#fff', 700, rec ? 600 : 1050); c.text(typeof d.sci === 'string' ? d.sci : this.L(d.sci), 44, y, 32, '#9fdcff', 400); y += 54;
+    y = c.text(this.L(d.name), 44, y, 58, '#fff', 700, rec ? 600 : 1050);
+    const tx = TAX[id]; c.text(tx ? tx[1] + (tx[2] ? ' ' + tx[2] : '') : typeof d.sci === 'string' ? d.sci : this.L(d.sci), 44, y, 32, '#9fdcff', 400, 1100); y += 44;
+    if (tx) { c.text([tx[4], tx[5], tx[6], tx[7], tx[8], tx[9]].filter(Boolean).join(' › '), 44, y, 24, '#b8c8d8', 400, 1100); y += 40; } else y += 10;
     const row = (k, v) => { if (!v) return; c.text(this.L(UI[k]) + ':', 44, y, 32, '#f0a34a', 700); y = c.text(this.L(v), 260, y, 32, '#e8f0f8', 500, 880) + 6; };
     row('size', d.size); row('eats', d.eats); row('lives', d.lives); row('at', d.at); row('when', d.when); if (d.st) row('status', STATUS[d.st]);
     y += 6; c.text(this.L(UI.fact), 44, y, 34, '#7fe0b0', 700); y += 46; c.text(this.L(d.fact), 44, y, 34, '#ffffff', 500, 1100, 1.28);
