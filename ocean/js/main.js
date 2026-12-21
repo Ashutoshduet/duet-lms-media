@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U, makeDome, makeGodRays, makeSnow, setWater, WATERS } from './water.js';
 import { BUILDERS, arRoom } from './places.js';
 import { deep } from './deep.js';
-import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, NUMBERS, GROUPS, HOME, tempAt, zoneAt } from './content.js';
+import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, NUMBERS, GROUPS, HOME, SEA_OF, tempAt, zoneAt } from './content.js';
 import { PHOTO } from './photos.js';
 import { XR } from './xr.js';
 import { PhoneVR, xrSafety } from './phone.js';
@@ -77,6 +77,7 @@ class App {
     $('#chart tbody').onclick = async (e) => { const b = e.target.closest('[data-g]'); if (!b) return; const i = +b.dataset.g; this.closeChart(); if (!(this.place && this.place.deep)) await this.goPlace('deep'); if (this.place && this.place.deep) { this.place.goStop(i); this.drawDeep(true); } };
     $('#card .go').onclick = () => { this.look.close(); this.goTo(this.cardId); };
     $('#card .look').onclick = () => this.lookAt(this.cardId, this.cardRec);
+    $('#bSea').onclick = () => this.seaUpDown();
     { const sq = $('#sq'); let t = 0; sq.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => this.renderSearch(sq.value), 160); });
       sq.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (sq.value) { sq.value = ''; this.renderSearch(''); } else this.closeAll(); } }); }
     $('#look').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.className;
@@ -113,7 +114,7 @@ class App {
     if (pl) {
       $('#pname').textContent = pl.icon + ' ' + this.L(pl.name); $('#whereT').textContent = this.L(UI.where);
       const cur = this.site[pl.id] || pl.sites[0].id; $('#site').innerHTML = pl.sites.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${this.L(s.name)}</option>`).join('');
-      this.drawFinds();
+      this.drawFinds(); this.drawSea();
       if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.stopName(s)}</button>`).join(''); this.drawDeep(true); }
     }
   }
@@ -123,7 +124,7 @@ class App {
     $('#finds').hidden = !p.finds.length; // Real 360° photos have nothing to find
   }
   found() { const p = this.place; if (!p) return '0/0'; const f = this.foundSet[p.id] || []; return p.finds.filter((id) => f.includes(id)).length + '/' + p.finds.length; }
-  setSite(id) { const pl = PLACES.find((p) => p.id === this.placeId); this.site[pl.id] = id; if ($('#site').value !== id) $('#site').value = id; const s = pl.sites.find((x) => x.id === id); if (s) this.toast(s.fact, 9000); if (this.place && this.place.onSite) this.place.onSite(id); }
+  setSite(id) { const pl = PLACES.find((p) => p.id === this.placeId); this.site[pl.id] = id; this.drawSea(); if ($('#site').value !== id) $('#site').value = id; const s = pl.sites.find((x) => x.id === id); if (s) this.toast(s.fact, 9000); if (this.place && this.place.onSite) { if (this.place.air) { this.closeCard(); if (this.look.on) this.look.close(); if (this.xr.card) this.xr.card.mesh.visible = false; } this.place.onSite(id); if (this.place.air) { this.drawFinds(); this.drawSea(); } } }
 
   // ------------------------------------------------------------------ the dive sites
   async goPlace(id, first = false) {
@@ -138,15 +139,15 @@ class App {
     const ctx = { q: Q, setBio: (v) => this.setBio(v) };
     try {
       this.place = id === 'deep' ? await deep(ctx) : id === 'ar' ? await arRoom(ctx) : await BUILDERS[id](ctx);
-      if (BUILDERS[id] && !this.place.photo) addLife2(this.place, id, ctx); // the extra shells, corals, seaweeds and animals
+      if (BUILDERS[id] && !this.place.photo && !this.place.air) addLife2(this.place, id, ctx); // the extra shells, corals, seaweeds and animals
       if (this.place.onSite && pl) { const sid = this.site[pl.id] || pl.sites[0].id; this.place.onSite(sid); const s = pl.sites.find((x) => x.id === sid); if (s) setTimeout(() => { if (this.placeId === id) this.toast(s.fact, 9000); }, 600); } // Real 360° photos: the chosen photo, and its credit
     } catch (e) { console.error(e); this.toast('Error: ' + e.message, 8000); this.loadingNow = false; document.body.classList.remove('loading'); return; }
     this.placeId = id; this.scene.add(this.place.group);
     if (id !== 'ar') { this.lastPlace = id; history.replaceState(null, '', '#' + id); }
-    setWater(WATERS[this.place.water] || WATERS.reef); U.uSurf.value = this.place.surf ?? 0; U.uLamp.value = 0; this.setBio(0);
+    setWater(this.place.waterNow || WATERS[this.place.water] || WATERS.reef); U.uSurf.value = this.place.surf ?? 0; U.uLamp.value = 0; this.setBio(0);
     const s = this.place.start; this.pos.copy(s.p); this.yaw = s.yaw; this.pitch = s.pitch; this.vel.set(0, 0, 0);
     const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow);
-    this.rays.visible = !deepNow && id !== 'ar' && !this.place.noRays; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on)) && !this.place.photo;
+    this.rays.visible = !deepNow && id !== 'ar' && !this.place.noRays; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on)) && !this.place.photo && !this.place.air;
     this.sound.mode(id);
     if (this.xr.on) this.xrPlace();
     this.drawUI();
@@ -209,6 +210,13 @@ class App {
     const lk = c.querySelector('.look'); icon(lk, '🔍', this.L(UI.look)); lk.hidden = this.phone.on || !this.look.record(id, this.cardRec);
     c.inert = false; c.classList.add('on'); if (!keep) this.onPick(id);
   }
+  // ⬆ Surface: from a dive site up to the top of its ocean; ⬇ Dive: from the surface down to a dive in that ocean
+  seaOf() { const p = this.placeId; if (!p || p === 'deep' || p === 'ar' || p === 'real360') return null; if (p === 'surface') return 'surface'; const pl = PLACES.find((x) => x.id === p); return pl ? SEA_OF[this.site[p] || pl.sites[0].id] || null : null; }
+  seaUpDown() { const s = this.seaOf(); if (!s) return;
+    if (s === 'surface') { const d = this.place && this.place.dive; if (!d) return; this.site[d[0]] = d[1]; this.goPlace(d[0]); }
+    else { this.site.surface = s; this.goPlace('surface'); } }
+  drawSea() { const b = $('#bSea'), s = this.seaOf(); b.hidden = !s || this.phone.on; if (!s) return; const up = s !== 'surface';
+    b.textContent = (up ? '⬆ ' : '⬇ ') + this.L(up ? UI.goUp : UI.goDown); b.title = this.L(up ? UI.upTip : UI.downTip); b.setAttribute('aria-label', b.title); }
   // Look closer: open it for the animal on the card (the one you picked, or the first of its kind here)
   lookAt(id, rec) { const a = this.look.record(id, rec); if (!a) return; if (!this.xr.on) this.closeCard(); this.look.open(a); }
   onLook(on) {
@@ -391,7 +399,7 @@ class App {
   onXREnd() {
     this.look.close();
     document.body.classList.remove('xr'); this.renderer.setClearColor(0, 1); this.player.position.set(0, 0, 0); this.player.rotation.set(0, 0, 0);
-    if (this.placeId === 'ar') this.goPlace(this.preAR || 'reef'); else { this.dome.visible = !(this.place && this.place.photo); this.rays.visible = !(this.place && (this.place.deep || this.place.noRays)); }
+    if (this.placeId === 'ar') this.goPlace(this.preAR || 'reef'); else { this.dome.visible = !(this.place && (this.place.photo || this.place.air)); this.rays.visible = !(this.place && (this.place.deep || this.place.noRays)); }
     this.resize();
   }
   async startPhone(mode) {

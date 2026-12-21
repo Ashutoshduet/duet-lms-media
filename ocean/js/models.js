@@ -28,6 +28,7 @@ export const SCAN = {
   // the wreck site: real underwater scans by maritime archaeologists (the Dalarö wreck, Sweden; a cannon of the Klein Hollandia, England)
   dalarowreck: { len: 24 }, dutchcannon: { len: 4.5 }, walrus: { len: 3.0, head: [-0.55, 0.85], double: true }, hammerhead: { len: 3.5, head: [0, 1], clip: 1 },
 };
+for (const n of ['emperor', 'narwhal', 'beluga', 'walrus']) SCAN[n + '_far'] = { ...SCAN[n] }; // lighter copies (meshoptimizer, about a fifth of the triangles) for animals seen far off above the waves
 let GL = null; const CACHE = {};
 // lighter copies (about a quarter of the triangles, made with gltfpack) for the Quest and phones
 const LIGHT = new Set(['parrotfish', 'puffer', 'octopus', 'sponge', 'starfish', 'crab', 'halibut', 'turban', 'squid', 'lanternfish', 'brittlestar', 'seaturtle', 'shark', 'dolphin', 'whale']);

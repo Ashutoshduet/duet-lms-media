@@ -90,6 +90,7 @@ body.deep #hud{display:block}body.deep #finds{bottom:8px;max-height:88px;overflo
 .chartBtn{width:100%;height:40px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:rgba(240,163,74,.16);font-weight:700}
 #chart,#side,#all,#stops{touch-action:pan-y;overscroll-behavior:contain}
 #dCol{display:flex;align-items:center;gap:4px}#dCol i{width:16px;height:12px;border-radius:3px;background:var(--c);transition:opacity .6s,filter .6s}#dCol i.gone{opacity:.15;filter:grayscale(1)}#dCol .lab{margin-right:2px}#dCol .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+#bSea{font-weight:700;padding:0 12px;white-space:nowrap}
 #all{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:960px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#all.on{display:block}
 #all h2{margin:4px 0 6px;font-size:19px}#all .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
 #all .big{margin:0 0 6px;color:var(--dim);font-size:13.5px}#all .big b{font-size:26px;color:#fff;margin-right:6px}
@@ -148,7 +149,7 @@ body.pxr-cam #card{top:auto;bottom:70px}
   <button id="menuBtn" aria-label="Dive sites">☰</button>
   <div id="placeBox" class="glass"><span id="pname"></span><label id="whereT" for="site"></label><select id="site"></select></div>
   <span class="sp"></span>
-  <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="allBtn" aria-label="All sea life">📚</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
+  <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="bSea" hidden></button><button id="allBtn" aria-label="All sea life">📚</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
 </div>
 <div id="scrim" onclick="document.body.classList.remove('side-on')"></div>
 <nav id="side" class="glass" aria-label="Dive sites"><h3 id="sideT"></h3><div class="list"></div><button id="sideChart" class="chartBtn"></button><button id="sideAll" class="chartBtn"></button><a id="credits" href="credits.html"></a></nav>
