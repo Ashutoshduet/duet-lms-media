@@ -198,7 +198,7 @@ export class XR {
     let im = this.galImg[s.id]; if (!im) { im = this.galImg[s.id] = new Image(); im.onload = () => { if (g.mesh.visible && SUNKEN[this.galI] === s) this.drawGal(); }; im.src = 'real-photos/' + s.id + '.webp'; }
     const bw = g.W - 80, bh = 520; if (im.complete && im.naturalWidth) { const k = Math.min(bw / im.naturalWidth, bh / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; g.x.drawImage(im, 40 + (bw - w) / 2, 30 + (bh - h) / 2, w, h); }
     let y = g.text(this.L(s.title), 40, 572, 40, '#fff', 700, g.W - 80) + 2;
-    y = g.text(this.L(s.where) + '  ·  ' + this.L(UI.photo) + ': ' + by[0] + ' · ' + by[1] + ' · Wikimedia Commons', 40, y, 24, '#9fdcff', 400, g.W - 80) + 8;
+    y = g.text(this.L(s.where) + '  ·  ' + this.L(UI.photo) + ': ' + by[0] + ' · ' + by[1] + ' · Wikimedia Commons · ' + this.L(UI.resized), 40, y, 24, '#9fdcff', 400, g.W - 80) + 8;
     g.text(this.L(s.text), 40, y, 25, '#dfe9f2', 400, g.W - 80);
     const yb = g.H - 112; g.button('g-prev', '◀', 40, yb, 200, 84, { cb: () => this.showGal(this.galI - 1) }); g.button('g-next', '▶', 260, yb, 200, 84, { cb: () => this.showGal(this.galI + 1) });
     g.text((this.galI + 1) + ' / ' + SUNKEN.length, 490, yb + 24, 32, '#9fdcff', 600); g.button('g-close', '✕ ' + this.L(UI.close), g.W - 450, yb, 410, 84, { cb: () => { g.mesh.visible = false; } }); g.done();
