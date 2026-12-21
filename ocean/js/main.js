@@ -4,6 +4,7 @@ import { U, makeDome, makeGodRays, makeSnow, setWater, WATERS } from './water.js
 import { BUILDERS, arRoom } from './places.js';
 import { deep } from './deep.js';
 import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, NUMBERS, GROUPS, HOME, SEA_OF, tempAt, zoneAt } from './content.js';
+import { SUNKEN, SUNKEN_BY } from './sunken.js';
 import { PHOTO } from './photos.js';
 import { XR } from './xr.js';
 import { PhoneVR, xrSafety } from './phone.js';
@@ -78,6 +79,7 @@ class App {
     $('#card .go').onclick = () => { this.look.close(); this.goTo(this.cardId); };
     $('#card .look').onclick = () => this.lookAt(this.cardId, this.cardRec);
     $('#bSea').onclick = () => this.seaUpDown();
+    $('#bGal').onclick = () => this.openGal(); $('#gal').onclick = (e) => { if (e.target.closest('.x')) this.closeGal(); };
     { const sq = $('#sq'); let t = 0; sq.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => this.renderSearch(sq.value), 160); });
       sq.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (sq.value) { sq.value = ''; this.renderSearch(''); } else this.closeAll(); } }); }
     $('#look').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.className;
@@ -114,7 +116,7 @@ class App {
     if (pl) {
       $('#pname').textContent = pl.icon + ' ' + this.L(pl.name); $('#whereT').textContent = this.L(UI.where);
       const cur = this.site[pl.id] || pl.sites[0].id; $('#site').innerHTML = pl.sites.map((s) => `<option value="${s.id}"${s.id === cur ? ' selected' : ''}>${this.L(s.name)}</option>`).join('');
-      this.drawFinds(); this.drawSea();
+      this.drawFinds(); this.drawSea(); this.drawGalBtn(); if ($('#gal').classList.contains('on')) this.drawGal(); if (this.xr.gal && this.xr.gal.mesh.visible) this.xr.drawGal();
       if (this.place && this.place.deep) { $('#stops').innerHTML = STOPS.map((s, i) => `<button data-s="${i}">${s.d.toLocaleString('en-IN')} m · ${this.stopName(s)}</button>`).join(''); this.drawDeep(true); }
     }
   }
@@ -130,6 +132,7 @@ class App {
   async goPlace(id, first = false) {
     const pl = PLACES.find((p) => p.id === id); if (!pl && id !== 'ar') return;
     if (pl && window.DuetGate && !DuetGate.allow(!!pl.free)) { if (!this.place && id !== 'reef') return this.goPlace('reef', first); return; }
+    if (id !== 'city') { if ($('#gal').classList.contains('on')) this.closeGal(); if (this.xr.gal) this.xr.gal.mesh.visible = false; } // the real photos belong to the Sunken City
     const ask = this._ask = (this._ask || 0) + 1; // a newer tap replaces this one while we wait
     for (let i = 0; this.loadingNow && i < 300; i++) await new Promise((r) => setTimeout(r, 100)); // one site at a time
     if (ask !== this._ask) return;
@@ -232,7 +235,7 @@ class App {
   closeCard() { const c = $('#card'); c.classList.remove('on'); c.inert = true; this.cardId = null; this.cardRec = null; }
   stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '').replace(/,\s*[\d,.]+\s*(m|मी|मीटर)$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
   // the ocean in numbers and what lives at each depth, with the pressure there
-  openChart() { if ($('#all').classList.contains('on')) this.closeAll(); this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
+  openChart() { if ($('#all').classList.contains('on')) this.closeAll(); if ($('#gal').classList.contains('on')) this.closeGal(); this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
   closeChart() { $('#chart').classList.remove('on'); const f = this._chartFrom; this._chartFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawChart() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -244,7 +247,23 @@ class App {
     $('#chart tbody').innerHTML = rows.join('');
   }
   // every kind of living thing in the app, by group, with the dive sites where each one can be met
-  openAll() { if ($('#chart').classList.contains('on')) this.closeChart(); this._allFrom = document.activeElement; this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
+  // real photos of real sunken places, from the Sunken City (sunken.js)
+  drawGalBtn() { const b = $('#bGal'); b.hidden = this.placeId !== 'city' || this.phone.on; icon(b, '📷', this.L(UI.galBtn)); b.title = this.L(UI.galT); }
+  openGal() { if ($('#all').classList.contains('on')) this.closeAll(); if ($('#chart').classList.contains('on')) this.closeChart(); this._galFrom = document.activeElement; this.drawGal(); $('#gal').classList.add('on'); $('#gal .x').focus(); }
+  closeGal() { $('#gal').classList.remove('on'); const f = this._galFrom; this._galFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
+  drawGal() {
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    $('#galT').textContent = this.L(UI.galT); $('#gal .big').textContent = this.L(UI.galSub);
+    const had = $('#gal .gl').contains(document.activeElement); // (a link inside is about to be replaced)
+    $('#gal .gl').replaceChildren(...SUNKEN.map((s) => { const f = el('figure'); f.setAttribute('role', 'listitem'); const by = SUNKEN_BY[s.id] || ['', '', ''];
+      const im = el('img'); im.src = 'real-photos/' + s.id + '.webp'; im.width = s.w; im.height = s.h; im.loading = 'lazy'; im.decoding = 'async'; im.alt = this.L(s.title) + ' — ' + this.L(s.where);
+      const fc = el('figcaption'); fc.append(el('b', null, this.L(s.title)), el('span', 'wh', this.L(s.where)), el('p', null, this.L(s.text)));
+      const sm = el('small', null, this.L(UI.photo) + ': ' + by[0] + ' · '); const lk = (t, u) => { const a = el('a', null, t); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+      sm.append(by[3] ? lk(by[1], by[3]) : by[1], ' · ', lk('Wikimedia Commons', 'https://commons.wikimedia.org/wiki/' + by[2]), ' · ' + this.L(UI.resized)); fc.append(sm);
+      f.append(im, fc); return f; }));
+    if (had) $('#gal .x').focus();
+  }
+  openAll() { if ($('#chart').classList.contains('on')) this.closeChart(); if ($('#gal').classList.contains('on')) this.closeGal(); this._allFrom = document.activeElement; this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
   closeAll() { $('#all').classList.remove('on'); const f = this._allFrom; this._allFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawAll() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -330,14 +349,14 @@ class App {
     c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.look.on) { this.look.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); return; } if (this.place && this.place.deep) return; const f = this.forward(); this.pos.addScaledVector(f, -Math.sign(e.deltaY) * 0.6); this.clamp(this.pos); }, { passive: false });
     // while "All sea life" or the depth chart is open, Tab and Shift+Tab stay inside it
     addEventListener('keydown', (e) => {
-      if (e.key !== 'Tab') return; const box = ['#all', '#chart'].map((s) => $(s)).find((b) => b && b.classList.contains('on')); if (!box) return;
+      if (e.key !== 'Tab') return; const box = ['#gal', '#all', '#chart'].map((s) => $(s)).find((b) => b && b.classList.contains('on')); if (!box) return;
       const f = [...box.querySelectorAll('input,button,a[href],[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null); if (!f.length) return;
       const i = f.indexOf(document.activeElement);
       if (e.shiftKey ? i <= 0 : (i < 0 || i === f.length - 1)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
     });
     addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.sound.unlock();
       if (this.look.on && !['Escape', 'Tab', 'Enter', 'Space', 'NumpadEnter'].includes(e.code)) { if (this.look.key(e.code)) e.preventDefault(); return; } // while looking closer the keys turn the copy
-      this.keys[e.code] = true; if (e.code === 'Escape') { if (this.look.on) this.look.close(); else if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
+      this.keys[e.code] = true; if (e.code === 'Escape') { if (this.look.on) this.look.close(); else if ($('#gal').classList.contains('on')) this.closeGal(); else if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     // the round pad on touch screens
     const pad = $('#joy'), knob = $('#joy i'); let pid = null, cx = 0, cy = 0;

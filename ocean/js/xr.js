@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, tempAt, zoneAt } from './content.js';
 import { BASE } from './models.js';
 import { TAX } from './cardtax.js';
+import { SUNKEN, SUNKEN_BY } from './sunken.js';
 
 const FONT = '"Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif';
 const TAU = Math.PI * 2;
@@ -46,9 +47,9 @@ export class XR {
     this.app = app; const R = app.renderer; this.R = R; this.mode = null; this.ctrls = []; this.turnLock = [false, false];
     this.ray = new THREE.Raycaster(); this.tmpM = new THREE.Matrix4();
     // the panels
-    this.wrist = new Panel(0.22, 0.12, 700); this.menu = new Panel(0.9, 0.62, 1400); this.card = new Panel(0.62, 0.5, 1200); this.hud = new Panel(0.7, 0.26, 1300);
-    this.menu.mesh.visible = false; this.card.mesh.visible = false; this.hud.mesh.visible = false;
-    this.panels = [this.wrist, this.menu, this.card, this.hud];
+    this.wrist = new Panel(0.22, 0.12, 700); this.menu = new Panel(0.9, 0.62, 1400); this.card = new Panel(0.62, 0.5, 1200); this.hud = new Panel(0.7, 0.26, 1300); this.gal = new Panel(1.1, 0.86, 1400); this.galI = 0; this.galImg = {};
+    this.menu.mesh.visible = false; this.card.mesh.visible = false; this.hud.mesh.visible = false; this.gal.mesh.visible = false;
+    this.panels = [this.wrist, this.menu, this.card, this.hud, this.gal];
     const GL = new GLTFLoader(); this.models = {};
     for (const h of ['left', 'right']) GL.load(BASE + 'lib/xr/touch-' + h + '.glb', (g) => { this.models[h] = g.scene; this.attachModels(); }, undefined, () => {});
     for (let i = 0; i < 2; i++) {
@@ -80,8 +81,8 @@ export class XR {
     let s; try { s = await navigator.xr.requestSession(type, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] }); } catch (e) { app.toast({ en: 'Could not start: ' + e.message, hi: 'शुरू नहीं हो सका: ' + e.message, hg: 'Shuru nahi ho saka: ' + e.message }); return false; }
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
     for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
-    for (const p of [this.menu, this.card, this.hud]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud]) { p.mesh.visible = false; app.scene.remove(p.mesh); }
+    for (const p of [this.menu, this.card, this.hud, this.gal]) app.scene.add(p.mesh);
+    s.addEventListener('end', () => { this.mode = null; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this.galImg = {}; /* the photos' pictures, freed */
       for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
@@ -96,6 +97,7 @@ export class XR {
     if (!which || which === 'menu') put(this.menu, 0.95, 0, -0.1);
     if (!which || which === 'card') put(this.card, 0.9, 0.45, -0.05);
     if (!which || which === 'hud') put(this.hud, 0.85, 0, -0.42);
+    if (!which || which === 'gal') put(this.gal, 1.05, 0, 0.02);
   }
   // ------------------------------------------------------------------ drawing
   L(o) { return o ? (o[this.app.lang] || o.en) : ''; }
@@ -121,6 +123,8 @@ export class XR {
       m.text(this.L(UI.sites) + ':', 50, ys, 28, '#9fdcff');
       here.sites.forEach((s, i) => m.button('s-' + s.id, cut(this.L(s.name).split(',')[0], Math.max(8, Math.floor(w / 17))), 50 + i * (w + 10), ys + 38, w, 74, { active: cur === s.id, size: 26, cb: () => { app.setSite(s.id); app.drawUI(); this.drawMenu(); this.drawWrist(); } })); }
     m.button('close', '✕ ' + this.L(UI.close), 940, 36, 410, 80, { cb: () => this.toggleMenu(false) });
+    const gi = PLACES.length; // the photos button takes the next free place slot (there is room while the places fill fewer than five rows)
+    if (this.mode !== 'ar' && app.placeId === 'city' && gi < 15) m.button('gal', '📷 ' + cut(this.L(UI.galBtn), 20), 50 + (gi % 3) * 440, 120 + Math.floor(gi / 3) * 100, 420, 88, { size: 30, cb: () => { this.toggleMenu(false); this.showGal(0); } }); // in the free slot after the places
     const sea = this.mode !== 'ar' && app.seaOf(); // up to the ocean's surface, or down into its dive (as on the screen)
     if (sea) { const up = sea !== 'surface'; m.button('sea', (up ? '⬆ ' : '⬇ ') + this.L(up ? UI.goUp : UI.goDown), 510, 36, 410, 80, { cb: () => { this.toggleMenu(false); app.seaUpDown(); } }); }
     m.done();
@@ -186,5 +190,17 @@ export class XR {
     }
     for (const p of this.panels) { const id = hov.has(p) ? hov.get(p) : null; if (p.hover !== id) { p.hover = id; this.redraw(p); } }
   }
-  redraw(p) { if (p === this.menu) this.drawMenu(); else if (p === this.wrist) this.drawWrist(); else if (p === this.hud) this.drawHud(this.app.place && this.app.place.deep ? this.app.place : null); else if (p === this.card && this.cardId && p.mesh.visible) this.showCard(this.cardId, false); }
+  redraw(p) { if (p === this.menu) this.drawMenu(); else if (p === this.wrist) this.drawWrist(); else if (p === this.hud) this.drawHud(this.app.place && this.app.place.deep ? this.app.place : null); else if (p === this.card && this.cardId && p.mesh.visible) this.showCard(this.cardId, false); else if (p === this.gal && p.mesh.visible) this.drawGal(); }
+  // real photos of real sunken places (sunken.js), one at a time on a big panel, from the menu in the Sunken City
+  showGal(i = 0) { this.galI = (i + SUNKEN.length) % SUNKEN.length; this.gal.mesh.visible = true; this.drawGal(); this.placePanels('gal'); }
+  drawGal() {
+    const g = this.gal, s = SUNKEN[this.galI], by = SUNKEN_BY[s.id] || ['', '', '']; g.clear();
+    let im = this.galImg[s.id]; if (!im) { im = this.galImg[s.id] = new Image(); im.onload = () => { if (g.mesh.visible && SUNKEN[this.galI] === s) this.drawGal(); }; im.src = 'real-photos/' + s.id + '.webp'; }
+    const bw = g.W - 80, bh = 520; if (im.complete && im.naturalWidth) { const k = Math.min(bw / im.naturalWidth, bh / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; g.x.drawImage(im, 40 + (bw - w) / 2, 30 + (bh - h) / 2, w, h); }
+    let y = g.text(this.L(s.title), 40, 572, 40, '#fff', 700, g.W - 80) + 2;
+    y = g.text(this.L(s.where) + '  ·  ' + this.L(UI.photo) + ': ' + by[0] + ' · ' + by[1] + ' · Wikimedia Commons · ' + this.L(UI.resized), 40, y, 24, '#9fdcff', 400, g.W - 80) + 8;
+    g.text(this.L(s.text), 40, y, 25, '#dfe9f2', 400, g.W - 80);
+    const yb = g.H - 112; g.button('g-prev', '◀', 40, yb, 200, 84, { cb: () => this.showGal(this.galI - 1) }); g.button('g-next', '▶', 260, yb, 200, 84, { cb: () => this.showGal(this.galI + 1) });
+    g.text((this.galI + 1) + ' / ' + SUNKEN.length, 490, yb + 24, 32, '#9fdcff', 600); g.button('g-close', '✕ ' + this.L(UI.close), g.W - 450, yb, 410, 84, { cb: () => { g.mesh.visible = false; } }); g.done();
+  }
 }
