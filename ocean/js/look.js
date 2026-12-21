@@ -74,7 +74,9 @@ export class Look {
     const vh = 2 * Math.tan(THREE.MathUtils.degToRad(app.camera.fov / 2)), vw = vh * app.camera.aspect;
     this.fit = (xr ? 0.42 : Math.min(0.62 * vw, 0.72 * vh)) / maxD; this.zoom = 1;
     // seen from the side first: its long side across your view
-    this.pivot.quaternion.setFromAxisAngle(UP, size.z > size.x ? Math.PI / 2 : 0); this.pivot.rotateX(0.12);
+    // flat things (a ray, a starfish, a crab, a cannon on its patch of sand) are seen a little from above
+    const hMax = Math.max(size.x, size.z), hMin = Math.min(size.x, size.z), flat = size.y < 0.22 * hMax && hMin > 0.35 * hMax;
+    this.pivot.quaternion.setFromAxisAngle(UP, size.z > size.x ? Math.PI / 2 : 0); this.pivot.rotateX(flat ? 0.62 : 0.12);
     this.spin = true; this.grab = null; this.pts.clear();
     if (xr) { // in the world, in front of you at chest height: you can lean and walk round it
       const cam = app.camera, p = V(), q = new THREE.Quaternion(); cam.getWorldPosition(p); cam.getWorldQuaternion(q);
