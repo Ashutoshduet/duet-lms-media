@@ -60,8 +60,8 @@ export class PhoneVR {
     if (mode === 'cam') {
       try {
         const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-        const v = document.getElementById('camv'); v.srcObject = st; await v.play(); this.stream = st;
-      } catch (e) { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) {} app.toast({ en: 'The camera could not be opened: ' + e.message, hi: 'कैमरा नहीं खुल सका: ' + e.message, hg: 'Camera nahi khul saka: ' + e.message }); return false; }
+        this.stream = st; const v = document.getElementById('camv'); v.srcObject = st; await v.play();
+      } catch (e) { if (this.stream) { for (const tr of this.stream.getTracks()) tr.stop(); this.stream = null; } try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) {} app.toast({ en: 'The camera could not be opened: ' + e.message, hi: 'कैमरा नहीं खुल सका: ' + e.message, hg: 'Camera nahi khul saka: ' + e.message }); return false; }
       app.renderer.setClearColor(0, 0); app.dome.visible = false; app.rays.visible = false;
     }
     addEventListener('deviceorientation', this.onOri, true); this.ori = null;

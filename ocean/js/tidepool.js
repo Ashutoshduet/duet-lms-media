@@ -30,6 +30,8 @@ function seaHareGeo(L = 0.2) {
   return merge(parts);
 }
 
+const PROBE_MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // only for ray tests against the rocks; never drawn
+
 export async function tidepool(ctx) {
   const P0 = base('tidepool', 'shore'); const r = rng(311); const Qm = ctx.q;
   P0.finds = ['barnacle', 'mussel', 'limpet', 'chiton', 'ochrestar', 'rockskipper', 'seahare', 'anemone', 'urchin', 'crab', 'octopus'];
@@ -38,7 +40,7 @@ export async function tidepool(ctx) {
   const B = [[-4, -4, 2.4], [3.5, -5, 2.8], [-6.5, 1, 2.0], [6, 0, 2.2], [0, -8.5, 3.2], [-2, -1.5, 1.2], [2.2, -1, 1.0], [-7, -6, 2.6], [7.5, -6.5, 2.5], [-3.5, 4.5, 1.6], [4.5, 4, 1.7], [0.5, -4, 1.4]];
   // four rock shapes; each boulder gets its own copy so the shore's bands can be painted on it by height
   const SH = [[41, 0.3, 0.62], [57, 0.38, 0.55], [63, 0.26, 0.7], [77, 0.34, 0.6]].map(([sd, ro, fl]) => { const g = P.rockGeo(sd, 3, ro, fl); g.computeBoundingBox(); g.computeBoundingSphere(); return g; });
-  const probe = new THREE.Mesh(SH[0], new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); probe.matrixAutoUpdate = false; const ray = new THREE.Raycaster(); const NM = new THREE.Matrix3();
+  const probe = new THREE.Mesh(SH[0], PROBE_MAT); probe.matrixAutoUpdate = false; const ray = new THREE.Raycaster(); const NM = new THREE.Matrix3();
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3();
   const boulders = B.map(([x, z, s], i) => { const b = { x, z, s, y: sand(x, z) + s * 0.22, ys: 0.8 + (i % 3) * 0.1 }; b.m = new THREE.Matrix4().compose(V(b.x, b.y, b.z), Q.setFromEuler(E.set(0, r() * TAU, 0)), V(s, s * b.ys, s)); b.c = V(b.x, b.y, b.z); b.geo = SH[i % 4].clone(); b.top = b.y + b.geo.boundingBox.max.y * s * b.ys; return b; });
   // the zones of a rocky shore, by height: bare rock at the top, a pale band of barnacles at the waterline, dark blue mussel
@@ -95,10 +97,11 @@ export async function tidepool(ctx) {
   // chitons
   { const g = chitonGeo(0.09); const m = uwMat({ map: tex('chiton', () => canvasTex(64, 32, (x, W, H) => { x.fillStyle = '#5a4a3a'; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(210,180,120,0.6)'; for (let i = 0; i < 8; i++) x.fillRect(i * W / 8 + 2, 4, 3, H - 8); })), caus: 0.8 });
     for (let i = 0; i < [3, 4, 6][Qm]; i++) { const hit = onRock(boulders[(i * 5) % boulders.length], -1.6, -0.3); if (!hit) continue; const c = new THREE.Mesh(g, m); c.position.copy(hit.p); c.quaternion.setFromUnitVectors(UP, hit.n); c.rotateY(r() * TAU); P0.add(c); P0.animal('chiton', c, 0.12, 0.02); } }
-  // pink coralline crusts and seaweeds
-  for (let i = 0; i < [4, 6, 9][Qm]; i++) { const hit = onRock(big[i % big.length], -1.8, -0.9); if (!hit) continue; const c = L2.make('coralline'); c.position.copy(hit.p); c.quaternion.setFromUnitVectors(UP, hit.n); P0.add(c); P0.ticks.push(c.tick); }
-  for (let i = 0; i < [4, 7, 10][Qm]; i++) { const hit = onRock(boulders[(i * 7) % boulders.length], -2.2, -1.2); if (!hit) continue; const g = L2.make('sargassum'); g.position.copy(hit.p); g.quaternion.setFromUnitVectors(UP, V(hit.n.x * 0.4, 1, hit.n.z * 0.4).normalize()); P0.add(g); P0.ticks.push(g.tick); }
-  for (const [id, n] of [['sealettuce', [4, 6, 9][Qm]], ['gracilaria', [3, 5, 7][Qm]]]) for (let i = 0; i < n; i++) { const at = spot(0.2); if (!at) break; const g = L2.make(id); const [x, z] = at; g.position.set(x, sand(x, z), z); g.rotation.y = r() * TAU; P0.add(g); P0.ticks.push(g.tick); }
+  // pink coralline crusts and seaweeds (the first of each kind is tappable, so its card and "Meet it" work)
+  const seen = new Set(), named = (id, o) => { if (seen.has(id)) return; seen.add(id); P0.animal(id, o, 0.45); };
+  for (let i = 0; i < [4, 6, 9][Qm]; i++) { const hit = onRock(big[i % big.length], -1.8, -0.9); if (!hit) continue; const c = L2.make('coralline'); c.position.copy(hit.p); c.quaternion.setFromUnitVectors(UP, hit.n); P0.add(c); P0.ticks.push(c.tick); named('coralline', c); }
+  for (let i = 0; i < [4, 7, 10][Qm]; i++) { const hit = onRock(boulders[(i * 7) % boulders.length], -2.2, -1.2); if (!hit) continue; const g = L2.make('sargassum'); g.position.copy(hit.p); g.quaternion.setFromUnitVectors(UP, V(hit.n.x * 0.4, 1, hit.n.z * 0.4).normalize()); P0.add(g); P0.ticks.push(g.tick); named('sargassum', g); }
+  for (const [id, n] of [['sealettuce', [4, 6, 9][Qm]], ['gracilaria', [3, 5, 7][Qm]]]) for (let i = 0; i < n; i++) { const at = spot(0.2); if (!at) break; const g = L2.make(id); const [x, z] = at; g.position.set(x, sand(x, z), z); g.rotation.y = r() * TAU; P0.add(g); P0.ticks.push(g.tick); named(id, g); }
   // ochre sea stars working through the mussel beds, purple and orange
   for (let i = 0; i < [3, 4, 6][Qm]; i++) { const base0 = musselAt[i % Math.max(1, musselAt.length)]; if (!base0) break; let near = null; for (let t = 0; t < 12 && !near; t++) { const h = hitRock(base0.b, base0.dir.clone().add(V((r() - 0.5) * 0.4, 0.15 + r() * 0.3, (r() - 0.5) * 0.4)).normalize()); if (h && h.n.y > 0.25) near = h; } near = near || base0; const col = i % 2 ? 0xc87ae0 : 0xffb070;
     const st = scan('starfish', { k: 1.35, onLoad: (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(col)); }) });

@@ -107,10 +107,6 @@ export async function arctic(ctx) {
   for (let i = 0; i < [3, 4, 6][Qm]; i++) { const an = creature(P.anemoneGeo(0.14, 70, 11 + i), { map: tex('anemA', () => P.anemoneTex()), motion: 'sway', axis: [0, 1, 0], half: 0.25, amp: 0.1, rate: 0.4, side: THREE.FrontSide, color: 0xfff0e8 });
     an.children[0].material.userData.u.uCtr.value.set(0, 0.05, 0); const x = -8 + r() * 16, z = -3 - r() * 9; an.position.set(x, floor(x, z), z); an.scale.set(1.2, 1.6, 1.2); P0.add(an); P0.ticks.push(an.tick); }
   // ---- walruses rooting for clams, nose down, a puff of mud now and then
-  const wmap = tex('walrus', () => bodyTex(256, 128, (x, W, H, Y) => { const rr = rng(65); x.fillStyle = '#a77560'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 160; i++) { x.strokeStyle = 'rgba(90,55,40,0.35)'; x.lineWidth = 1; x.beginPath(); const px = rr() * W, py = rr() * H; x.moveTo(px, py); x.lineTo(px + (rr() - 0.5) * 6, py + 8 + rr() * 10); x.stroke(); } // wrinkles
-    x.fillStyle = '#c9a48c'; for (const v of [0.35, 0.65]) { x.beginPath(); x.ellipse(W * 0.95, Y(v), W * 0.04, H * 0.08, 0, 0, TAU); x.fill(); } })); // the pale whisker pad
-  const tuskM = uwMat({ map: tex('tusk', tuskTex), caus: 0.4 });
   const puffMap = tex('mud', () => canvasTex(64, 64, (x, W, H) => { const g = x.createRadialGradient(W / 2, H / 2, 2, W / 2, H / 2, W / 2); g.addColorStop(0, 'rgba(120,110,90,0.8)'); g.addColorStop(1, 'rgba(120,110,90,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }));
   for (let i = 0; i < [1, 2, 2][Qm]; i++) { const L = 3.0 - i * 0.4; // a museum scan of a walrus (sitting up): tipped forward, face down in the mud
     const w = scan('walrus', { len: L, motion: 'swim', amp: 0.02, rate: 0.3, centreY: true }); w.rotation.z = -0.95; w.position.y = 0.2;

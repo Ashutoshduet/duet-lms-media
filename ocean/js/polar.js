@@ -136,7 +136,6 @@ export async function polar(ctx) {
   school(P0, 'krill', { geo: krillGeo(0.05), map: tex('krill', () => canvasTex(32, 16, (x, W, H) => { x.fillStyle = '#f0906a'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd0b0'; x.fillRect(0, H * 0.6, W, H * 0.4); x.fillStyle = '#202020'; x.fillRect(W * 0.85, H * 0.3, 2, 2); })),
     n: [160, 260, 420][Qm], centre: V(-2, -3.6, -6), path: (t) => V(Math.sin(t * 0.05) * 4, Math.sin(t * 0.2) * 0.3, Math.cos(t * 0.04) * 3), shape: [4, 0.9, 3], speed: 0.25, avoid: 1.5, len: 0.05, amp: 0.3, size: [0.8, 1.3] });
   // ---- seals: a Weddell seal near its breathing hole, a crabeater, a leopard seal on the prowl
-  const wedMap = tex('wed', () => sealTex('#3c4048', { n: 260, s: 5, c: 'rgba(200,205,210,0.45)' }, 'rgba(120,124,130,0.6)', 51));
   const tintM = (c) => (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(c)); });
   const wed = scan('seal', { len: 2.9, motion: 'swim', amp: 0.07, rate: 0.35, centreY: true, onLoad: tintM(0x8a929c) }); P0.add(wed); // an artist's seal model, darkened to a Weddell seal's grey
   P0.ticks.push(cruise(wed, { c: V(HOLE.x, -4.6, HOLE.z + 1), rx: 5, rz: 3.5, speed: 0.9, bob: 0.9, a0: 0.4 })); P0.animal('weddell', wed, 1.2);
@@ -147,10 +146,8 @@ export async function polar(ctx) {
   const leo = scan('leopardseal', { len: 3.3, motion: 'swim', amp: 0.08, rate: 0.4, centreY: true }); P0.add(leo); // an artist's leopard seal model
   P0.ticks.push(cruise(leo, { c: V(1, -9, -9), rx: 11, rz: 6, speed: 1.6, bob: 1.5, a0: 4.0 })); P0.animal('leopardseal', leo, 1.4);
   // ---- emperor penguins: fast loops from the crack down to hunt and back, beating their flippers like wings
-  const pg = penguinGeo(1.1), pmap = tex('peng', penguinTex), fg = flipperGeo(1.1), fm = uwMat({ color: 0x18191d, side: THREE.DoubleSide, caus: 0.4 });
-  for (let i = 0; i < [3, 5, 7][Qm]; i++) { const p = scan('emperor', { motion: 'swim', amp: 0.04, rate: 1.4, centreY: true }); const fl = []; // a museum specimen scan, laid flat to swim
-    P0.add(p); const ph = r() * 10; P0.ticks.push(cruise(p, { c: V(-5 + (i % 3) * 3, -6 - (i % 2) * 2, -3 - i), rx: 6 + i, rz: 4 + (i % 3), speed: 2.2 + r() * 0.8, bob: 2.4, bobK: 1, bobP: i, a0: i * 1.3, roll: 0.15 }));
-    P0.ticks.push(() => { const t = performance.now() / 1000 + ph; for (const [f, sd] of fl) f.rotation.x = sd * (1.25 + Math.sin(t * 9) * 0.45); }); P0.animal('emperor', p, 0.6); }
+  for (let i = 0; i < [3, 5, 7][Qm]; i++) { const p = scan('emperor', { motion: 'swim', amp: 0.04, rate: 1.4, centreY: true }); // a museum specimen scan, laid flat to swim
+    P0.add(p); const ph = r() * 10; P0.ticks.push(cruise(p, { c: V(-5 + (i % 3) * 3, -6 - (i % 2) * 2, -3 - i), rx: 6 + i, rz: 4 + (i % 3), speed: 2.2 + r() * 0.8, bob: 2.4, bobK: 1, bobP: i, a0: i * 1.3, roll: 0.15 })); P0.animal('emperor', p, 0.6); }
   P0.start = { p: V(0, -6, 9), yaw: 0, pitch: 0.05 }; P0.bounds = { r: 34, top: -3.2, bottom: -19 };
   return P0;
 }

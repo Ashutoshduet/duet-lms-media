@@ -57,7 +57,7 @@ export class Sound {
     const len = Math.min(b.duration, 10 + Math.random() * 12), off = Math.max(0, Math.random() * (b.duration - len));
     const s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner ? c.createStereoPanner() : null;
     s.buffer = b; lp.type = 'lowpass'; lp.frequency.value = far ? 1800 + Math.random() * 1500 : 9000;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 1.2); g.gain.setValueAtTime(vol, t + len - 1.5); g.gain.linearRampToValueAtTime(0, t + len);
+    const fd = Math.min(1.2, len * 0.4); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + fd); g.gain.setValueAtTime(vol, t + len - fd); g.gain.linearRampToValueAtTime(0, t + len);
     let node = s.connect(lp).connect(g); if (pan) { pan.pan.value = Math.random() * 1.4 - 0.7; node = node.connect(pan); } node.connect(this.master);
     s.start(t, off, len); return true;
   }

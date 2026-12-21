@@ -15,7 +15,7 @@ const ua = navigator.userAgent;
 const QUEST = /OculusBrowser|Quest/i.test(ua);
 const PHONE = !QUEST && (!!window.DuetNative || /Android|iPhone|iPad|iPod|Mobi/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
 const qArg = /[?&]q=(\d)/.exec(location.search);
-const Q = qArg ? +qArg[1] : PHONE ? 0 : QUEST ? (/Quest 3/i.test(ua) ? 2 : 1) : 2;
+const Q = qArg ? Math.min(2, Math.max(0, +qArg[1] || 0)) : PHONE ? 0 : QUEST ? (/Quest 3/i.test(ua) ? 2 : 1) : 2;
 const TEST = /[?&](test|shot)\b/.test(location.search);
 setQuality(Q);
 const $ = (s) => document.querySelector(s);
@@ -56,10 +56,11 @@ class App {
 
   // ------------------------------------------------------------------ the screen
   ui() {
-    const langBtns = $('#lang'); langBtns.innerHTML = [['en', 'EN'], ['hi', 'हिं'], ['hg', 'Hg']].map(([k, t]) => `<button data-l="${k}" aria-label="${k}">${t}</button>`).join('');
+    const langBtns = $('#lang'); langBtns.innerHTML = [['en', 'EN', 'English'], ['hi', 'हिं', 'हिन्दी'], ['hg', 'Hg', 'Hinglish']].map(([k, t, n]) => `<button data-l="${k}" aria-label="${n}" lang="${k === 'hi' ? 'hi' : 'en'}">${t}</button>`).join('');
     langBtns.onclick = (e) => { const b = e.target.closest('button'); if (b) this.setLang(b.dataset.l); };
     $('#snd').onclick = () => this.toggleSound();
     $('#menuBtn').onclick = () => document.body.classList.toggle('side-on');
+    { const side = $('#side'), sync = () => { side.inert = !document.body.classList.contains('side-on'); }; sync(); new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } // closed menu: out of the Tab order
     $('#side').onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) { document.body.classList.remove('side-on'); this.goPlace(b.dataset.p); } };
     $('#card .x').onclick = () => this.closeCard();
     $('#dChart').onclick = () => this.openChart(); $('#sideChart').onclick = () => { document.body.classList.remove('side-on'); this.openChart(); };
@@ -91,7 +92,7 @@ class App {
   }
   setLang(l) { this.lang = l; try { localStorage.setItem('duet.ocean.lang', l); } catch (e) {} document.documentElement.lang = l === 'hi' ? 'hi' : 'en'; this.drawUI(); if (this.cardId) this.showCard(this.cardId, true); if (this.xr.on) { this.xr.drawWrist(); this.xr.drawHud(this.place && this.place.deep ? this.place : null); } }
   drawUI() {
-    for (const b of document.querySelectorAll('#lang button')) b.classList.toggle('on', b.dataset.l === this.lang);
+    for (const b of document.querySelectorAll('#lang button')) { b.classList.toggle('on', b.dataset.l === this.lang); b.setAttribute('aria-pressed', b.dataset.l === this.lang ? 'true' : 'false'); }
     $('#title').textContent = this.L(UI.title); $('#tag').textContent = this.L(UI.tag);
     $('#sideT').textContent = this.L(UI.places); $('#menuBtn').setAttribute('aria-label', this.L(UI.places)); $('#snd').setAttribute('aria-label', this.L(UI.sound)); $('#help').setAttribute('aria-label', this.L(UI.help)); for (const x of document.querySelectorAll('.x')) x.setAttribute('aria-label', this.L(UI.close));
     $('#side .list').innerHTML = PLACES.map((p) => `<button data-p="${p.id}" class="pl${p.id === this.placeId ? ' on' : ''}"><span class="ic">${p.icon}</span><span class="tx"><b>${this.L(p.name)}</b><small>${this.L(p.blurb)}</small></span><span class="lk">${p.free ? this.L(UI.free) : this.licensed() ? '' : '🔒'}</span></button>`).join('');
@@ -187,10 +188,10 @@ class App {
     const rows = [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['at', d.at], ['when', d.when], ['status', d.st ? STATUS[d.st] : null]].filter((r) => r[1]);
     c.querySelector('dl').innerHTML = rows.map(([k, v]) => `<dt>${this.L(UI[k])}</dt><dd>${this.L(v)}</dd>`).join('');
     c.querySelector('.fact b').textContent = this.L(UI.fact); c.querySelector('.fact p').textContent = this.L(d.fact);
-    c.querySelector('.go').textContent = this.L(UI.go); c.querySelector('.go').hidden = !!(this.place && this.place.deep) || this.phone.on || !this.place.animals.some((a) => a.id === id);
-    c.classList.add('on'); if (!keep) this.onPick(id);
+    c.querySelector('.go').textContent = this.L(UI.go); c.querySelector('.go').hidden = !!(this.place && this.place.deep) || this.phone.on || !this.place || !this.place.animals.some((a) => a.id === id);
+    c.inert = false; c.classList.add('on'); if (!keep) this.onPick(id);
   }
-  closeCard() { $('#card').classList.remove('on'); this.cardId = null; }
+  closeCard() { const c = $('#card'); c.classList.remove('on'); c.inert = true; this.cardId = null; }
   stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '').replace(/,\s*[\d,.]+\s*(m|मी|मीटर)$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
   // the ocean in numbers and what lives at each depth, with the pressure there
   openChart() { if ($('#all').classList.contains('on')) this.closeAll(); this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
@@ -321,7 +322,7 @@ class App {
   }
   onXREnd() {
     document.body.classList.remove('xr'); this.renderer.setClearColor(0, 1); this.player.position.set(0, 0, 0); this.player.rotation.set(0, 0, 0);
-    if (this.placeId === 'ar') this.goPlace(this.preAR || 'reef'); else { this.dome.visible = true; this.rays.visible = !(this.place && this.place.deep); }
+    if (this.placeId === 'ar') this.goPlace(this.preAR || 'reef'); else { this.dome.visible = true; this.rays.visible = !(this.place && (this.place.deep || this.place.noRays)); }
     this.resize();
   }
   async startPhone(mode) {
