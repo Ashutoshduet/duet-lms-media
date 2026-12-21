@@ -393,8 +393,8 @@ export async function wreck(ctx) {
   rocks(P0, rl, 'coral', 7, Qm > 0 ? 3 : 2, [0xffffff, 0xe8d8c8, 0xd8e8d0]);
   // the wooden ship, listing to starboard, its keel deep in the sand
   const gal = T.galleonWreck(26, 4); gal.rotation.set(0.26, G.yaw, 0, 'YXZ'); gal.position.set(G.x, floor(G.x, G.z) + 1.7, G.z); P0.add(gal); gal.updateMatrixWorld(true); P0.foot2 = [-8, 0, 8].map((o) => [G.x + Math.cos(G.yaw) * o, G.z - Math.sin(G.yaw) * o, 4.8]); // the hull's footprint, kept clear of small life
-  const shipW = (lx, ly, lz) => gal.localToWorld(V(lx, ly, lz)); const pick = (id, p, rr) => { const o = new THREE.Object3D(); o.position.copy(p); P0.add(o); P0.animal(id, o, rr); };
-  pick('galleon', shipW(-2, 0.5, -1), 5);
+  const shipW = (lx, ly, lz) => gal.localToWorld(V(lx, ly, lz)); const pick = (id, p, rr, look) => { const o = new THREE.Object3D(); o.position.copy(p); if (look) o.userData.look = look; P0.add(o); P0.animal(id, o, rr); return o; };
+  const galSpots = [-9, -2, 5].map((lx) => pick('galleon', shipW(lx, 0.5, -1), 4.5)); // the whole length of the ship
   const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler();
   const onSand = (lx, lz, dy = 0) => { const w = shipW(lx, 0, lz); w.y = floor(w.x, w.z) + dy; return w; };
   // the ship you see is a real underwater scan of the Dalarö wreck (a 17th-century ship off Sweden, 30 m down, masts still
@@ -403,18 +403,19 @@ export async function wreck(ctx) {
   const fanG = new THREE.PlaneGeometry(1, 1, 4, 4); fanG.translate(0, 0.5, 0); // sea fans (on the steamer further off)
   const fanMat = uwMat({ map: tex('fan', () => P.seaFanTex('#e8e8e8')), side: THREE.DoubleSide, alphaTest: 0.35, motion: 'sway', centre: [0, 0, 0], half: 1, amp: 0.05, caus: 0.4 });
   gal.visible = false; const dal = scan('dalarowreck'); dal.rotation.y = G.yaw; dal.position.set(G.x, floor(G.x, G.z) - 1.6, G.z); P0.add(dal); // keel and lower hull in the sand
-  for (let i = 0; i < (Qm ? 2 : 1); i++) { const sp = scan('sponge', { k: 0.8 + r() * 0.5 }); sp.position.copy(onSand(-6 + i * 9, 5.2 - i * 10.6, -0.05)); P0.add(sp); }
+  for (const o of galSpots) o.userData.look = dal; // Look closer shows the real ship
+  for (let i = 0; i < (Qm ? 2 : 1); i++) { const sp = scan('sponge', { k: 0.8 + r() * 0.5 }); sp.position.copy(onSand(-6 + i * 9, 5.2 - i * 10.6, -0.05)); P0.add(sp); P0.animal('sponge', sp, 0.6, 0.3); }
   // cannons spilled on the sand (most on the side that fell open)
   // each is a real scanned cannon of a 17th-century Dutch warship (Klein Hollandia), with the patch of seabed it lay in,
   // levelled and turned sand-coloured so the patch melts into this sand and only the cannon shows
   const cList = [[-8, 5.6], [-3.5, 6.4], [1.5, 6.0], [6, 5.4], [-6, -5.6], [4, -6.0], [11, 7.6]].slice(0, [4, 6, 7][Qm]);
-  P0.add(await scanInstances('dutchcannon', cList.length, (i) => ({ p: onSand(cList[i][0], cList[i][1], -0.22), s: 0.85 + r() * 0.3, ry: r() * TAU })));
-  for (const [lx, lz] of cList) pick('cannon', onSand(lx, lz, 0.3), 0.9);
+  const guns = P0.add(await scanInstances('dutchcannon', cList.length, (i) => ({ p: onSand(cList[i][0], cList[i][1], -0.22), s: 0.85 + r() * 0.3, ry: r() * TAU })));
+  for (const [lx, lz] of cList) pick('cannon', onSand(lx, lz, 0.3), 0.9, guns);
   // the anchor by the bow, lying on its side with the stock pointing up
   const anc = new THREE.Mesh(T.anchorGeo(3), uwMat({ map: tex('rustA', () => T.rustTex(false, 13)), color: 0x7a6a5a, caus: 0.8 })); const aw = onSand(16.5, 3, 0.12);
-  anc.position.copy(aw); anc.rotation.set(-Math.PI / 2 + 0.1, G.yaw + 0.7, 0, 'YXZ'); P0.add(anc); pick('anchor', aw.clone().add(V(0, 0.4, 0)), 1.8);
+  anc.position.copy(aw); anc.rotation.set(-Math.PI / 2 + 0.1, G.yaw + 0.7, 0, 'YXZ'); P0.add(anc); pick('anchor', aw.clone().add(V(0, 0.4, 0)), 1.8, anc);
   // the treasure chest by the stern, gold coins and blue-and-white plates round it
-  const cw = onSand(-15.5, -1.4, -0.1); const chest = T.chestGroup(0.95, 6); chest.position.copy(cw); chest.rotation.set(0.08, G.yaw + 0.6, -0.05); P0.add(chest); pick('treasure', cw.clone().add(V(0, 0.45, 0)), 0.9);
+  const cw = onSand(-15.5, -1.4, -0.1); const chest = T.chestGroup(0.95, 6); chest.position.copy(cw); chest.rotation.set(0.08, G.yaw + 0.6, -0.05); P0.add(chest); pick('treasure', cw.clone().add(V(0, 0.45, 0)), 0.9, chest);
   const coins = T.coinsAround([60, 90, 140][Qm], 2.4, (x, z) => floor(cw.x + x, cw.z + z), 7); coins.position.set(cw.x, 0, cw.z); P0.add(coins);
   const nP = [8, 12, 16][Qm]; const plates = new THREE.InstancedMesh(T.plateGeo(), uwMat({ map: tex('porc', () => T.porcelainTex()), caus: 1 }), nP);
   for (let i = 0; i < nP; i++) { const w = onSand(-13 + r() * 5, (r() - 0.5) * 6, 0.012); Qq.setFromEuler(E.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3)); M.compose(w, Qq, V(1, 1, 1)); plates.setMatrixAt(i, M); }
@@ -424,14 +425,14 @@ export async function wreck(ctx) {
   const amList = []; for (let i = 0; i < 9; i++) { const up = i % 3 === 0; amList.push([-2 + r() * 6, 3.6 + r() * 3.2, up]); }
   const am = new THREE.InstancedMesh(T.amphoraGeo(0.8), uwMat({ map: clay, caus: 0.9 }), amList.length);
   amList.forEach(([lx, lz, up], i) => { const w = onSand(lx, lz, up ? -0.25 : 0.15); Qq.setFromEuler(up ? E.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3) : E.set(Math.PI / 2, 0, r() * TAU, 'YXZ')); M.compose(w, Qq, V(1, 1, 1)); am.setMatrixAt(i, M); });
-  am.computeBoundingSphere(); P0.add(am); pick('amphora', onSand(1, 5, 0.4), 1.8);
+  am.computeBoundingSphere(); P0.add(am); pick('amphora', onSand(1, 5, 0.4), 1.8, am);
   const ba = new THREE.InstancedMesh(T.barrelGeo(0.9), uwMat({ map: tex('woodB', () => T.woodTex(0, 23)), caus: 0.8 }), 4);
   for (let i = 0; i < 4; i++) { const w = onSand(-11.5 - i * 0.6, (i % 2 ? 1 : -1) * (2.6 + r()), 0.3); Qq.setFromEuler(E.set(0, r() * TAU, Math.PI / 2, 'YXZ')); M.compose(w, Qq, V(1, 1, 1)); ba.setMatrixAt(i, M); }
   ba.computeBoundingSphere(); P0.add(ba);
   // the steel steamer's bow and its propeller, further off
   const S0 = { x: -27, z: -26, yaw: 2.3 }; const st = T.steelBow(24, 10, 7, { caus: 0.7, rusticles: false, seed: 12 }); st.rotation.set(0, S0.yaw, 0.12, 'YXZ'); st.position.set(S0.x, floor(S0.x, S0.z) - 0.7, S0.z); P0.add(st); st.updateMatrixWorld(true); P0.foot2.push(...[4, 12, 20].map((o) => [S0.x + Math.cos(S0.yaw) * o, S0.z - Math.sin(S0.yaw) * o, 4.2]));
-  pick('steamer', st.localToWorld(V(12, 4, 0)), 6);
-  const pw = st.localToWorld(V(-5, 0, 3.5)); pw.y = floor(pw.x, pw.z) + 2.1; const prop = new THREE.Mesh(T.propellerGeo(2.8), uwMat({ map: tex('rustP', () => T.rustTex(false, 17)), color: 0xa08050, caus: 0.8 })); prop.position.copy(pw); prop.rotation.set(0, S0.yaw + 0.9, 0.35, 'YXZ'); P0.add(prop); pick('propeller', pw, 2.4);
+  pick('steamer', st.localToWorld(V(12, 4, 0)), 6, st);
+  const pw = st.localToWorld(V(-5, 0, 3.5)); pw.y = floor(pw.x, pw.z) + 2.1; const prop = new THREE.Mesh(T.propellerGeo(2.8), uwMat({ map: tex('rustP', () => T.rustTex(false, 17)), color: 0xa08050, caus: 0.8 })); prop.position.copy(pw); prop.rotation.set(0, S0.yaw + 0.9, 0.35, 'YXZ'); P0.add(prop); pick('propeller', pw, 2.4, prop);
   { const top = st.userData.top, hb = st.userData.hb; const nF2 = [4, 6, 8][Qm]; const f2 = new THREE.InstancedMesh(fanG, fanMat, nF2); for (let i = 0; i < nF2; i++) { const s = 0.15 + i / nF2 * 0.7, sd = i % 2 ? 1 : -1; const p = st.localToWorld(V(s * 24, top(s) + 0.05, sd * hb(s) * 0.9)); Qq.setFromEuler(E.set(0, r() * TAU, 0)); const sc = 0.8 + r() * 0.6; M.compose(p, Qq, V(sc * 1.2, sc, sc)); f2.setMatrixAt(i, M); f2.setColorAt(i, new THREE.Color([0xc8642a, 0x9a3a4a, 0xc8a040][i % 3])); } f2.computeBoundingSphere(); P0.add(f2); }
   // life round the wrecks
   school(P0, 'sweeper', { geo: P.fishGeo('deep', 0.13), map: tex('sweep', () => P.fishTex('sweeper')), n: [40, 60, 100][Qm], centre: shipW(-3, -0.6, 0), path: (t) => V(Math.sin(t * 0.15) * 2.2, Math.sin(t * 0.4) * 0.25, Math.cos(t * 0.11) * 0.8), shape: [3.5, 0.7, 1.3], speed: 0.25, avoid: 1.2, len: 0.13, size: [0.8, 1.2] });

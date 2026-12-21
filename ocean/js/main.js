@@ -10,6 +10,7 @@ import { PhoneVR, xrSafety } from './phone.js';
 import { Sound } from './audio.js';
 import { setQuality } from './models.js';
 import { addLife2 } from './extras.js';
+import { Look } from './look.js';
 
 const ua = navigator.userAgent;
 const QUEST = /OculusBrowser|Quest/i.test(ua);
@@ -40,7 +41,7 @@ class App {
     this.scene.add(this.dome, this.snow, this.rays);
     this.pos = V(0, -5, 8); this.yaw = 0; this.pitch = -0.15; this.vel = V(); this.keys = {}; this.joy = { x: 0, y: 0, up: 0 };
     this.place = null; this.placeId = null; this.site = {}; this.clock = new THREE.Clock(); this.ray = new THREE.Raycaster();
-    this.sound = new Sound(); this.xr = new XR(this); this.phone = new PhoneVR(this);
+    this.sound = new Sound(); this.xr = new XR(this); this.phone = new PhoneVR(this); this.look = new Look(this);
     this.foundSet = (() => { try { return JSON.parse(localStorage.getItem('duet.ocean.found') || '{}'); } catch (e) { return {}; } })();
     this.ui(); this.input();
     addEventListener('resize', () => this.resize());
@@ -73,6 +74,10 @@ class App {
     $('#all').onclick = (e) => { if (e.target.closest('.x')) return this.closeAll(); const c = e.target.closest('[data-c]'); if (c) { this.closeAll(); this.showCard(c.dataset.c); return; } const b = e.target.closest('[data-s]'); if (b) { this.closeAll(); this.meet(b.dataset.i, b.dataset.s); } };
     $('#chart tbody').onclick = async (e) => { const b = e.target.closest('[data-g]'); if (!b) return; const i = +b.dataset.g; this.closeChart(); if (!(this.place && this.place.deep)) await this.goPlace('deep'); if (this.place && this.place.deep) { this.place.goStop(i); this.drawDeep(true); } };
     $('#card .go').onclick = () => this.goTo(this.cardId);
+    $('#card .look').onclick = () => this.lookAt(this.cardId, this.cardRec);
+    $('#look').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.className;
+      if (k === 'x') this.look.close(); else if (k === 'l') this.look.turn(-0.35, 0); else if (k === 'r') this.look.turn(0.35, 0); else if (k === 'in') this.look.zoomBy(1.2); else if (k === 'out') this.look.zoomBy(1 / 1.2);
+      else if (k === 'info' && this.look.id) this.showCard(this.look.id, true, this.look.rec); };
     $('#site').onchange = (e) => this.setSite(e.target.value);
     $('#bVR').onclick = () => this.startXR('vr'); $('#bAR').onclick = () => this.startXR('ar');
     $('#bBox').onclick = () => this.startPhone('box'); $('#bCam').onclick = () => this.startPhone('cam');
@@ -125,7 +130,7 @@ class App {
     if (ask !== this._ask) return;
     this.loadingNow = true; document.body.classList.add('loading');
     this.closeCard();
-    if (this.place) { this.scene.remove(this.place.group); disposeTree(this.place.group); this.place = null; }
+    this.look.close(); if (this.place) { this.scene.remove(this.place.group); disposeTree(this.place.group); this.place = null; }
     const ctx = { q: Q, setBio: (v) => this.setBio(v) };
     try {
       this.place = id === 'deep' ? await deep(ctx) : id === 'ar' ? await arRoom(ctx) : await BUILDERS[id](ctx);
@@ -161,10 +166,10 @@ class App {
       if (a.school) { // a school is hit where its fish are, so it never hides what swims behind it
         const P = a.school.p, q = V(); let hit = -1;
         for (let i = 0; i < P.length; i += 3) { q.set(P[i], P[i + 1], P[i + 2]); if (a.hold) a.hold.localToWorld(q); const t = q.clone().sub(ray.origin).dot(ray.direction); if (t < 0 || t > 60) continue; if (ray.distanceSqToPoint(q) < 0.36 && (hit < 0 || t < hit)) hit = t; }
-        if (hit >= 0 && (!best || hit < best.t)) best = { id: a.id, t: hit }; continue;
+        if (hit >= 0 && (!best || hit < best.t)) best = { id: a.id, t: hit, a }; continue;
       }
       this.centre(a, c); const t = c.clone().sub(ray.origin).dot(ray.direction); if (t < 0 || t > 60) continue;
-      const d2 = ray.distanceSqToPoint(c), rr = a.r * 1.15; if (d2 < rr * rr && (!best || t < best.t)) best = { id: a.id, t };
+      const d2 = ray.distanceSqToPoint(c), rr = a.r * 1.15; if (d2 < rr * rr && (!best || t < best.t)) best = { id: a.id, t, a };
     }
     if (!best && p.kelpPos) { for (const k of p.kelpPos) { const dx = ray.direction.x, dz = ray.direction.z; const L2 = dx * dx + dz * dz; if (L2 < 1e-6) continue; const t = ((k.x - ray.origin.x) * dx + (k.z - ray.origin.z) * dz) / L2; if (t < 0 || t > 25) continue;
       const px = ray.origin.x + dx * t - k.x, pz = ray.origin.z + dz * t - k.z, py = ray.origin.y + ray.direction.y * t; if (px * px + pz * pz < 0.25 && py > k.y && py < -0.3 && (!best || t < best.t)) best = { id: 'kelp', t }; } }
@@ -176,8 +181,8 @@ class App {
     if (p.finds.includes(id)) { const f = this.foundSet[p.id] ||= []; if (!f.includes(id)) { f.push(id); try { localStorage.setItem('duet.ocean.found', JSON.stringify(this.foundSet)); } catch (e) {} this.drawFinds(); if (this.xr.on) this.xr.drawWrist();
       if (p.finds.every((x) => f.includes(x))) setTimeout(() => this.toast(UI.allFound, 6000), 800); } }
   }
-  showCard(id, keep) {
-    const d = LIFE[id]; if (!d) return; this.cardId = id; const c = $('#card');
+  showCard(id, keep, rec) {
+    const d = LIFE[id]; if (!d) return; if (id !== this.cardId || rec) this.cardRec = rec || null; this.cardId = id; const c = $('#card');
     c.querySelector('h2').textContent = this.L(d.name); c.querySelector('.sci').textContent = typeof d.sci === 'string' ? d.sci : this.L(d.sci);
     // a real photo from Wikimedia Commons, with its author and licence under it (the licences ask for that credit)
     const ph = PHOTO[id], fig = c.querySelector('.ph'), img = fig.querySelector('img'), cap = fig.querySelector('figcaption');
@@ -191,7 +196,19 @@ class App {
     c.querySelector('dl').innerHTML = rows.map(([k, v]) => `<dt>${this.L(UI[k])}</dt><dd>${this.L(v)}</dd>`).join('');
     c.querySelector('.fact b').textContent = this.L(UI.fact); c.querySelector('.fact p').textContent = this.L(d.fact);
     c.querySelector('.go').textContent = this.L(UI.go); c.querySelector('.go').hidden = !!(this.place && this.place.deep) || this.phone.on || !this.place || !this.place.animals.some((a) => a.id === id);
+    const lk = c.querySelector('.look'); lk.textContent = '🔍 ' + this.L(UI.look); lk.hidden = this.phone.on || !this.look.record(id, this.cardRec);
     c.inert = false; c.classList.add('on'); if (!keep) this.onPick(id);
+  }
+  // Look closer: open it for the animal on the card (the one you picked, or the first of its kind here)
+  lookAt(id, rec) { const a = this.look.record(id, rec); if (!a) return; if (!this.xr.on) this.closeCard(); this.look.open(a); }
+  onLook(on) {
+    document.body.classList.toggle('looking', on); const b = $('#look'); b.hidden = !on; b.inert = !on;
+    if (on) { const d = LIFE[this.look.id]; b.querySelector('.nm').textContent = d ? this.L(d.name) : ''; b.querySelector('.sz').textContent = d && d.size ? this.L(UI.size) + ': ' + this.L(d.size) : '';
+      b.querySelector('.hint').textContent = this.L(UI.lookHint); b.querySelector('.info').textContent = 'ℹ ' + this.L(UI.about); b.setAttribute('aria-label', '🔍 ' + this.L(UI.look) + (d ? ': ' + this.L(d.name) : ''));
+      for (const [k, s] of [['l', 'turnL'], ['r', 'turnR'], ['in', 'zoomIn'], ['out', 'zoomOut'], ['x', 'close']]) { const e = b.querySelector('.' + k); e.setAttribute('aria-label', this.L(UI[s])); e.title = this.L(UI[s]); }
+      this.vel.set(0, 0, 0); this.glide = null; if (!this.xr.on) b.querySelector('.x').focus({ preventScroll: true }); }
+    else if (this._lookFrom && document.body.contains(this._lookFrom)) { this._lookFrom = null; }
+    this.renderer.domElement.style.cursor = on ? 'grab' : '';
   }
   closeCard() { const c = $('#card'); c.classList.remove('on'); c.inert = true; this.cardId = null; }
   stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '').replace(/,\s*[\d,.]+\s*(m|मी|मीटर)$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
@@ -255,15 +272,16 @@ class App {
   // ------------------------------------------------------------------ moving about
   input() {
     const c = this.renderer.domElement; let down = null, moved = 0;
-    c.addEventListener('pointerdown', (e) => { this.sound.unlock(); if (this.phone.on) return; down = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = 0; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointerdown', (e) => { this.sound.unlock(); if (this.phone.on) return; if (this.look.on) { this.look.down(e); c.setPointerCapture(e.pointerId); return; } down = { x: e.clientX, y: e.clientY, id: e.pointerId }; moved = 0; c.setPointerCapture(e.pointerId); });
     c.addEventListener('pointermove', (e) => {
-      if (this.phone.on) return;
+      if (this.phone.on) return; if (this.look.on) { this.look.movePtr(e); return; }
       if (down && down.id === e.pointerId) { const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); down.x = e.clientX; down.y = e.clientY;
         this.yaw -= dx * 0.0042; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * 0.0042)); this.glide = null; }
       else if (!PHONE && e.pointerType === 'mouse') { const now = performance.now(); if (now - (this._hv || 0) > 80) { this._hv = now; const h = this.pickAt(e.clientX, e.clientY); c.style.cursor = h ? 'pointer' : 'grab'; } }
     });
-    c.addEventListener('pointerup', (e) => { if (!down || down.id !== e.pointerId) return; if (moved < 8) { const h = this.pickAt(e.clientX, e.clientY); if (h) this.showCard(h.id); } down = null; });
-    c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.place && this.place.deep) return; const f = this.forward(); this.pos.addScaledVector(f, -Math.sign(e.deltaY) * 0.6); this.clamp(this.pos); }, { passive: false });
+    c.addEventListener('pointerup', (e) => { this.look.up(e); if (!down || down.id !== e.pointerId) return; if (this.look.on) { down = null; return; } if (moved < 8) { const h = this.pickAt(e.clientX, e.clientY); if (h) this.showCard(h.id); } down = null; });
+    c.addEventListener('pointercancel', (e) => { this.look.up(e); if (down && down.id === e.pointerId) down = null; });
+    c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.look.on) { this.look.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1); return; } if (this.place && this.place.deep) return; const f = this.forward(); this.pos.addScaledVector(f, -Math.sign(e.deltaY) * 0.6); this.clamp(this.pos); }, { passive: false });
     // while "All sea life" or the depth chart is open, Tab and Shift+Tab stay inside it
     addEventListener('keydown', (e) => {
       if (e.key !== 'Tab') return; const box = ['#all', '#chart'].map((s) => $(s)).find((b) => b && b.classList.contains('on')); if (!box) return;
@@ -271,7 +289,9 @@ class App {
       const i = f.indexOf(document.activeElement);
       if (e.shiftKey ? i <= 0 : (i < 0 || i === f.length - 1)) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
     });
-    addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.keys[e.code] = true; this.sound.unlock(); if (e.code === 'Escape') { if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
+    addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.sound.unlock();
+      if (this.look.on && !['Escape', 'Tab', 'Enter', 'Space', 'NumpadEnter'].includes(e.code)) { if (this.look.key(e.code)) e.preventDefault(); return; } // while looking closer the keys turn the copy
+      this.keys[e.code] = true; if (e.code === 'Escape') { if (this.look.on) this.look.close(); else if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     // the round pad on touch screens
     const pad = $('#joy'), knob = $('#joy i'); let pid = null, cx = 0, cy = 0;
@@ -287,7 +307,7 @@ class App {
     if (P0.keepIn) P0.keepIn(p); p.y = Math.min(b.top, Math.max(b.bottom, p.y)); const f = (P0.solid || P0.floor)(p.x, p.z) + 0.6; if (p.y < f) p.y = f; return p;
   }
   move(dt) {
-    if (!this.place || this.place.deep) { this.vel.set(0, 0, 0); return; }
+    if (!this.place || this.place.deep || this.look.on) { this.vel.set(0, 0, 0); return; }
     const k = this.keys; const f = this.forward(), rgt = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     let fw = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + this.joy.y, st = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.joy.x, up = (k.KeyE || k.Space ? 1 : 0) - (k.KeyQ || k.ShiftLeft ? 1 : 0) + this.joy.up;
     const sp = 1.8 * (k.ShiftRight ? 2 : 1); const want = V().addScaledVector(f, fw * sp).addScaledVector(rgt, st * sp); want.y += up * sp * 0.8;
@@ -316,6 +336,7 @@ class App {
     const ok = await this.xr.start(mode); if (ok && mode === 'ar') await this.goPlace('ar');
   }
   onXRStart(mode) {
+    this.look.close();
     document.body.classList.add('xr');
     if (mode === 'ar') { this.dome.visible = false; this.rays.visible = false; this.renderer.setClearColor(0, 0); this.scene.background = null; }
     this.xrPlace();
@@ -330,6 +351,7 @@ class App {
     this.drawDeep(true); this.xr.drawWrist(); if (this.xr.on) this.xr.placePanels();
   }
   onXREnd() {
+    this.look.close();
     document.body.classList.remove('xr'); this.renderer.setClearColor(0, 1); this.player.position.set(0, 0, 0); this.player.rotation.set(0, 0, 0);
     if (this.placeId === 'ar') this.goPlace(this.preAR || 'reef'); else { this.dome.visible = true; this.rays.visible = !(this.place && (this.place.deep || this.place.noRays)); }
     this.resize();
@@ -337,7 +359,7 @@ class App {
   async startPhone(mode) {
     if (mode === 'box' && this.place && this.place.deep) return;
     if (!(await xrSafety(this.lang, mode))) return;
-    this.sound.unlock(); if (mode === 'cam') this.preAR = this.placeId;
+    this.look.close(); this.sound.unlock(); if (mode === 'cam') this.preAR = this.placeId;
     const ok = await this.phone.start(mode); if (ok && mode === 'cam') { await this.goPlace('ar'); this.pos.set(0, 1.4, 0.2); if (this.phone.on) this.phone.recentre(); }
   }
   onPhoneEnd(mode) { if (mode === 'cam') { this.renderer.setClearColor(0, 1); this.dome.visible = true; this.goPlace(this.preAR || 'reef'); } this.resize(); }
@@ -348,7 +370,7 @@ class App {
     const dt = Math.min(0.05, this.clock.getDelta()); U.uTime.value += dt;
     if (!this.xr.on && !this.phone.on) { this.move(dt); this.camera.position.copy(this.pos); this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); }
     if (this.phone.on) this.phone.update(dt);
-    this.xr.update(dt);
+    this.xr.update(dt); this.look.update(dt);
     const cam = V(); this.camera.getWorldPosition(cam); const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); U.uCamFwd.value.set(0, 0, -1).applyQuaternion(q);
     if (this.place) { this.place.update(dt, cam); if (this.place.deep) this.drawDeep(false); }
     if (this.rays.visible) this.rays.update(cam, dt);
