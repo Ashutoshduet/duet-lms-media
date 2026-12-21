@@ -111,9 +111,10 @@ class App {
   drawFinds() {
     const p = this.place; if (!p) return; const f = this.foundSet[p.id] || []; const n = p.finds.filter((id) => f.includes(id)).length;
     $('#finds').innerHTML = `<div class="h">${this.L(UI.find)} <b>${n}/${p.finds.length}</b></div>` + p.finds.map((id) => `<button data-f="${id}" class="${f.includes(id) ? 'got' : ''}">${f.includes(id) ? '✓ ' : ''}${this.L(LIFE[id].name)}</button>`).join('');
+    $('#finds').hidden = !p.finds.length; // Real 360° photos have nothing to find
   }
   found() { const p = this.place; if (!p) return '0/0'; const f = this.foundSet[p.id] || []; return p.finds.filter((id) => f.includes(id)).length + '/' + p.finds.length; }
-  setSite(id) { const pl = PLACES.find((p) => p.id === this.placeId); this.site[pl.id] = id; const s = pl.sites.find((x) => x.id === id); if (s) this.toast(s.fact, 9000); }
+  setSite(id) { const pl = PLACES.find((p) => p.id === this.placeId); this.site[pl.id] = id; const s = pl.sites.find((x) => x.id === id); if (s) this.toast(s.fact, 9000); if (this.place && this.place.onSite) this.place.onSite(id); }
 
   // ------------------------------------------------------------------ the dive sites
   async goPlace(id, first = false) {
@@ -128,14 +129,15 @@ class App {
     const ctx = { q: Q, setBio: (v) => this.setBio(v) };
     try {
       this.place = id === 'deep' ? await deep(ctx) : id === 'ar' ? await arRoom(ctx) : await BUILDERS[id](ctx);
-      if (BUILDERS[id]) addLife2(this.place, id, ctx); // the extra shells, corals, seaweeds and animals
+      if (BUILDERS[id] && !this.place.photo) addLife2(this.place, id, ctx); // the extra shells, corals, seaweeds and animals
+      if (this.place.onSite && pl) this.place.onSite(this.site[pl.id] || pl.sites[0].id); // Real 360° photos: show the chosen photo
     } catch (e) { console.error(e); this.toast('Error: ' + e.message, 8000); this.loadingNow = false; document.body.classList.remove('loading'); return; }
     this.placeId = id; this.scene.add(this.place.group);
     if (id !== 'ar') { this.lastPlace = id; history.replaceState(null, '', '#' + id); }
     setWater(WATERS[this.place.water] || WATERS.reef); U.uSurf.value = this.place.surf ?? 0; U.uLamp.value = 0; this.setBio(0);
     const s = this.place.start; this.pos.copy(s.p); this.yaw = s.yaw; this.pitch = s.pitch; this.vel.set(0, 0, 0);
     const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow);
-    this.rays.visible = !deepNow && id !== 'ar' && !this.place.noRays; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on));
+    this.rays.visible = !deepNow && id !== 'ar' && !this.place.noRays; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on)) && !this.place.photo;
     this.sound.mode(id);
     if (this.xr.on) this.xrPlace();
     this.drawUI();
