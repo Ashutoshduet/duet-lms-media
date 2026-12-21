@@ -582,6 +582,6 @@
   "user": "stichtingmaritiemearcheologie",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/1552d62eb113493db782d2c07d6d2ddf",
-  "changes": "Scan pieces merged and simplified from 496k to 70k triangles; textures resized to WebP; file compressed; tinted in the app to match the sand."
+  "changes": "Scan pieces merged and simplified from 496k to 70k triangles; the patch of seabed levelled (turned 14 degrees) and its colours washed toward the sand of the app; textures resized to WebP; file compressed."
  }
 ]
