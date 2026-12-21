@@ -202,13 +202,13 @@ export function blueWhaleGeo(L = 24) {
   const fl = finGeo([[t0 + 0.03 * L, 0], [t0 - 0.02 * L, 0.06 * L], [t0 - 0.09 * L, 0.125 * L], [t0 - 0.075 * L, 0.07 * L], [t0 - 0.06 * L, 0], [t0 - 0.075 * L, -0.07 * L], [t0 - 0.09 * L, -0.125 * L], [t0 - 0.02 * L, -0.06 * L]]);
   fl.applyMatrix4(new THREE.Matrix4().makeRotationX(Math.PI / 2)); parts.push(fl); // flukes lie flat: whales beat them up and down
   parts.push(finGeo([[-0.21 * L, H * 0.92], [-0.25 * L, H * 1.22], [-0.28 * L, H * 1.2], [-0.26 * L, H * 0.88]])); // the small back fin, three quarters of the way back
-  for (const sd of [-1, 1]) parts.push(finGeo([[0.3 * L, 0], [0.24 * L, -0.012 * L], [0.17 * L, -0.008 * L], [0.27 * L, 0.012 * L]], 0, new THREE.Matrix4().makeRotationX(sd * (Math.PI / 2 - 0.45)).premultiply(new THREE.Matrix4().makeTranslation(0, -0.35 * k, sd * 0.55 * k))));
+  for (const sd of [-1, 1]) parts.push(finGeo([[0.3 * L, 0], [0.24 * L, 0.12 * L], [0.17 * L, 0.08 * L], [0.27 * L, 0.01 * L]], 0, new THREE.Matrix4().makeRotationX(sd * (Math.PI / 2 + 0.35)).premultiply(new THREE.Matrix4().makeTranslation(0, -0.35 * k, sd * 0.55 * k)))); // flippers about 3 m long, angled out and down
   const g = mergeGeometries(parts.map((x) => x.index ? x.toNonIndexed() : x)); g.computeBoundingBox(); return g;
 }
 export function blueWhaleTex() { return canvasTex(1024, 256, (x, W, H) => { const BH = H * FV0; const g = x.createLinearGradient(0, 0, 0, BH);
-  g.addColorStop(0, '#b8c4cc'); g.addColorStop(0.2, '#8a9aa8'); g.addColorStop(0.38, '#5a6e82'); g.addColorStop(0.45, '#4e6276'); g.addColorStop(0.52, '#5a6e82'); g.addColorStop(0.7, '#8a9aa8'); g.addColorStop(1, '#b8c4cc'); x.fillStyle = g; x.fillRect(0, 0, W, BH);
+  g.addColorStop(0, '#b8c4cc'); g.addColorStop(0.2, '#8a9aa8'); g.addColorStop(0.4, '#5a6e82'); g.addColorStop(0.5, '#4e6276'); g.addColorStop(0.6, '#5a6e82'); g.addColorStop(0.8, '#8a9aa8'); g.addColorStop(1, '#b8c4cc'); x.fillStyle = g; x.fillRect(0, 0, W, BH);
   const r = rng(91); for (let i = 0; i < 2600; i++) { const v = r(); x.fillStyle = `rgba(${r() < 0.5 ? '200,212,220' : '40,54,66'},${0.12 + r() * 0.22})`; x.beginPath(); x.ellipse(r() * W, BH * v, 2 + r() * 7, 1.5 + r() * 4, 0, 0, TAU); x.fill(); } // the mottled "blue" skin
-  x.strokeStyle = 'rgba(70,82,92,0.5)'; x.lineWidth = 1.2; for (let i = 0; i < 14; i++) for (const [a, b] of [[0, 0.14], [0.76, 0.9]]) { const v = a + (b - a) * (i / 13); x.beginPath(); x.moveTo(W * 0.6, BH * v); x.lineTo(W * 0.99, BH * v); x.stroke(); } // the throat grooves that stretch when it gulps
+  x.strokeStyle = 'rgba(70,82,92,0.5)'; x.lineWidth = 1.2; for (let i = 0; i < 14; i++) for (const [a, b] of [[0, 0.14], [0.86, 1]]) { const v = a + (b - a) * (i / 13); x.beginPath(); x.moveTo(W * 0.6, BH * v); x.lineTo(W * 0.99, BH * v); x.stroke(); } // the throat grooves that stretch when it gulps
   x.fillStyle = '#5a6e82'; x.fillRect(0, BH, W, H - BH); }); }
 // giant oarfish: a long silver ribbon with a red fin all along its back and a red crest on its head
 export function oarfishGeo(L = 7) {
