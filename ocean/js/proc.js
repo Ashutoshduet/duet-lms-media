@@ -318,7 +318,7 @@ export function mantaGeo(span = 4.5, NC = 34, NS = 26) {
       const s = (b / NS) * 2 - 1; const z = s * hs * half, x = c * chord * 0.5;
       const bodyT = Math.max(0, 1 - Math.abs(z) / (0.24 * half)); const thick = 0.12 * span * 0.12 * Math.pow(bodyT, 1.4) * Math.max(0, 1 - Math.pow(c, 4));
       const droop = -Math.pow(Math.abs(s * hs), 2) * 0.04 * span; // wing tips curve down a little at rest
-      top.push(x, thick * 0.9 + droop, z); bot.push(x, -thick * 0.6 + droop, z);
+      const e = 0.004 * span; top.push(x, thick * 0.9 + droop + e, z); bot.push(x, -thick * 0.6 + droop - e, z); // a little thickness, so the dark back and the white belly never fight on the thin wings
       uvT.push(0.5 + z / span * 0.98, 0.5 + x / chord * 0.98); uvB.push(0.5 + z / span * 0.98, 0.5 + x / chord * 0.98);
     }
   }
