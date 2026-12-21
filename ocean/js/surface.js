@@ -196,6 +196,7 @@ function whaleLife(P0, sp, o) {
       if (was > -L * 0.1 && y <= -L * 0.1 && vy < 0) { sp.splash(V(x, 0, z).addScaledVector(fwd(), L * 0.2), true); }
       if (y < -L * 0.5) { st = 'cruise'; t = 0; next = 10 + r() * 12; w.rotation.x = 0; roll = 0; }
     }
+    const db = Math.hypot(x, z); if (db < 22) { x *= 22 / db; z *= 22 / db; hd += 0.6 * dt; } // never through the boat
     w.rotation.y = hd; w.position.set(x, y, z);
   });
   (P0.whales ||= []).push({ w, leap: () => { if (o.leap !== 0) { st = 'deep'; t = 3; } }, blow: () => { blowT = 0; } }); // (tests: make it leap now)
@@ -232,44 +233,44 @@ function onIce(P0, model, id, n, o) {
 function southern(P0, sp, r, iceM) {
   P0.add(farRange(3, 420, 26, -2.2, -0.6, '#eef4f8')); // the white cliffs of the ice shelf, far off
   for (let i = 0; i < 7; i++) { const tab = i % 3 !== 2, s = tab ? 18 + r() * 22 : 9 + r() * 8, a = -1.9 + i * 0.55 + r() * 0.2, d = 120 + r() * 220; const b = new THREE.Mesh(icebergGeo(20 + i, tab, s), iceM); b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = r() * TAU; P0.add(b); }
-  const floe = new THREE.Mesh(floeGeo(5, 16, 10), iceM); floe.position.set(-14, 0.05, -26); P0.add(floe); // the penguins' floe
-  onIce(P0, 'emperor', 'emperor', 22, { x: -14, y: 0.5, z: -26, w: 18, d: 9, seed: 7, walk: 4, walkR: 2.5, r: 0.6, yc: 0.6 });
-  const floe2 = new THREE.Mesh(floeGeo(6, 9, 6), iceM); floe2.position.set(22, 0.05, -40); P0.add(floe2);
-  onIce(P0, 'seal', 'weddell', 2, { x: 22, y: 0.45, z: -40, w: 8, d: 4, seed: 9, r: 1.2, yc: 0.3 });
-  onIce(P0, 'leopardseal', 'leopardseal', 1, { x: 25, y: 0.45, z: -38, w: 2, d: 2, seed: 10, r: 1.2, yc: 0.3 });
-  for (let i = 0; i < 4; i++) whaleLife(P0, sp, { model: 'humpback', id: 'humpback', len: 14, x: 40 + i * 22 - 30, z: -90 - (i % 2) * 30, hd: 0.3 + i * 0.4, speed: 1.6, roam: 50, seed: 30 + i, leap: 0.45, blowH: 0.8 });
-  surfacers(P0, sp, { model: 'orca', id: 'orca', n: 3, len: 7, x: -60, z: -60, hd: 2.6, speed: 2.2, path: 160, spread: 10, seed: 40, blow: 0.5 });
+  const floe = new THREE.Mesh(floeGeo(5, 16, 10), iceM); floe.position.set(-9, 0.05, -17); P0.add(floe); // the penguins' floe
+  onIce(P0, 'emperor', 'emperor', 26, { x: -9, y: 0.5, z: -17, w: 18, d: 9, seed: 7, walk: 4, walkR: 2.5, r: 0.6, yc: 0.6 });
+  const floe2 = new THREE.Mesh(floeGeo(6, 9, 6), iceM); floe2.position.set(15, 0.05, -26); P0.add(floe2);
+  onIce(P0, 'seal', 'weddell', 2, { x: 15, y: 0.45, z: -26, w: 8, d: 4, seed: 9, r: 1.2, yc: 0.3 });
+  onIce(P0, 'leopardseal', 'leopardseal', 1, { x: 18, y: 0.45, z: -24, w: 2, d: 2, seed: 10, r: 1.2, yc: 0.3 });
+  for (let i = 0; i < 4; i++) whaleLife(P0, sp, { model: 'humpback', id: 'humpback', len: 14, x: -36 + i * 24, z: -52 - (i % 2) * 26, hd: 0.3 + i * 0.4, speed: 1.6, roam: 34, seed: 30 + i, leap: 0.65, blowH: 0.8 });
+  surfacers(P0, sp, { model: 'orca', id: 'orca', n: 3, len: 7, x: -40, z: -38, hd: 2.6, speed: 2.2, path: 140, spread: 10, seed: 40, blow: 0.5 });
   P0.finds = ['emperor', 'humpback', 'orca', 'weddell', 'leopardseal'];
 }
 function arctic(P0, sp, r, iceM) {
   P0.add(farRange(4, 430, 34, 2.4, 3.9, '#e6ebee')); // snowy Svalbard mountains far off
   for (let i = 0; i < 46; i++) { const a = r() * TAU, d = 18 + r() * 200; if (Math.abs(Math.atan2(Math.sin(a + 1.57), Math.cos(a + 1.57))) < 0.35 && d < 90) continue; // a lead of open water ahead of you
     const f = new THREE.Mesh(floeGeo(50 + i, 3 + r() * 12, 2 + r() * 8), iceM); f.position.set(Math.cos(a) * d, 0.05, Math.sin(a) * d); f.rotation.y = r() * TAU; P0.add(f); }
-  const big = new THREE.Mesh(floeGeo(90, 18, 12), iceM); big.position.set(-26, 0.05, -34); P0.add(big);
-  onIce(P0, 'polarbear', 'polarbear', 1, { x: -26, y: 0.5, z: -34, w: 4, d: 3, seed: 3, walk: 1, walkR: 6, r: 1.4, yc: 0.7 });
-  const wf = new THREE.Mesh(floeGeo(91, 10, 7), iceM); wf.position.set(30, 0.05, -46); P0.add(wf);
-  onIce(P0, 'walrus', 'walrus', 4, { x: 30, y: 0.45, z: -46, w: 9, d: 5, seed: 4, r: 1.6, yc: 0.5 });
-  surfacers(P0, sp, { model: 'narwhal', id: 'narwhal', n: 4, len: 6, x: 0, z: -70, hd: 1.57, speed: 1.4, path: 120, spread: 8, seed: 5 });
-  surfacers(P0, sp, { model: 'beluga', id: 'beluga', n: 4, len: 4, x: 10, z: -50, hd: -1.2, speed: 1.2, path: 100, spread: 9, seed: 6, blow: 0.35 });
-  whaleLife(P0, sp, { model: 'bowhead', id: 'bowhead', len: 15, x: 60, z: -140, hd: 2.4, speed: 1.0, roam: 40, seed: 7, leap: 0, blowH: 1, vBlow: true });
+  const big = new THREE.Mesh(floeGeo(90, 18, 12), iceM); big.position.set(-15, 0.05, -22); P0.add(big);
+  onIce(P0, 'polarbear', 'polarbear', 1, { x: -15, y: 0.5, z: -22, w: 4, d: 3, seed: 3, walk: 1, walkR: 6, r: 1.4, yc: 0.7 });
+  const wf = new THREE.Mesh(floeGeo(91, 10, 7), iceM); wf.position.set(18, 0.05, -28); P0.add(wf);
+  onIce(P0, 'walrus', 'walrus', 4, { x: 18, y: 0.45, z: -28, w: 9, d: 5, seed: 4, r: 1.6, yc: 0.5 });
+  surfacers(P0, sp, { model: 'narwhal', id: 'narwhal', n: 4, len: 6, x: 0, z: -48, hd: 1.57, speed: 1.4, path: 120, spread: 8, seed: 5 });
+  surfacers(P0, sp, { model: 'beluga', id: 'beluga', n: 4, len: 4, x: 6, z: -32, hd: -1.2, speed: 1.2, path: 100, spread: 9, seed: 6, blow: 0.35 });
+  whaleLife(P0, sp, { model: 'bowhead', id: 'bowhead', len: 15, x: 40, z: -80, hd: 2.4, speed: 1.0, roam: 30, seed: 7, leap: 0, blowH: 1, vBlow: true });
   P0.finds = ['polarbear', 'walrus', 'narwhal', 'beluga', 'bowhead'];
 }
 function warm(P0, sp, r, which) {
   const land = which === 'indian' ? ['#7f9a6e', 6, 0.35, 0.65] : which === 'pacific' ? ['#4f6a5a', 40, -2.6, -2.2] : null; // a low atoll / a volcanic island far off
   if (land) P0.add(farRange(which === 'indian' ? 8 : 9, 440, land[1], land[2], land[3], land[0]));
   if (which === 'indian') {
-    for (let i = 0; i < 3; i++) whaleLife(P0, sp, { model: 'humpback', id: 'humpback', len: 14, x: -40 + i * 30, z: -100 - i * 15, hd: 0.8 + i * 0.3, speed: 1.4, roam: 45, seed: 60 + i, leap: 0.4 });
-    whaleLife(P0, sp, { model: 'spermwhale', id: 'spermwhale', len: 15, x: 70, z: -150, hd: 2.8, speed: 1.0, roam: 40, seed: 66, leap: 0, blowH: 0.7 });
-    dolphinPod(P0, sp, { id: 'dolphin', n: 12, x: 0, z: -45, r: 25, turn: 0.08, spread: 14, jump: 1.6, seed: 61 });
+    for (let i = 0; i < 3; i++) whaleLife(P0, sp, { model: 'humpback', id: 'humpback', len: 14, x: -40 + i * 30, z: -55 - i * 14, hd: 0.8 + i * 0.3, speed: 1.4, roam: 32, seed: 60 + i, leap: 0.6 });
+    whaleLife(P0, sp, { model: 'spermwhale', id: 'spermwhale', len: 15, x: 50, z: -95, hd: 2.8, speed: 1.0, roam: 30, seed: 66, leap: 0, blowH: 0.7 });
+    dolphinPod(P0, sp, { id: 'dolphin', n: 12, x: 0, z: -30, r: 18, turn: 0.08, spread: 14, jump: 1.6, seed: 61 });
     P0.finds = ['humpback', 'spermwhale', 'dolphin'];
   } else if (which === 'pacific') {
-    for (let i = 0; i < 6; i++) whaleLife(P0, sp, { model: 'humpback', id: 'humpback', len: 14, x: -70 + i * 26, z: -95 - (i % 3) * 22, hd: 0.2 + i * 0.5, speed: 1.6, roam: 55, seed: 70 + i, leap: 0.55 });
-    surfacers(P0, sp, { model: 'orca', id: 'orca', n: 4, len: 7, x: 40, z: -55, hd: 2.9, speed: 2.4, path: 170, spread: 12, seed: 75, blow: 0.5 });
-    dolphinPod(P0, sp, { id: 'dolphin', n: 10, x: -20, z: -40, r: 30, turn: -0.07, spread: 12, jump: 1.5, seed: 76 });
+    for (let i = 0; i < 6; i++) whaleLife(P0, sp, { model: 'humpback', id: 'humpback', len: 14, x: -65 + i * 26, z: -50 - (i % 3) * 20, hd: 0.2 + i * 0.5, speed: 1.6, roam: 34, seed: 70 + i, leap: 0.65 });
+    surfacers(P0, sp, { model: 'orca', id: 'orca', n: 4, len: 7, x: 30, z: -36, hd: 2.9, speed: 2.4, path: 170, spread: 12, seed: 75, blow: 0.5 });
+    dolphinPod(P0, sp, { id: 'dolphin', n: 10, x: -14, z: -28, r: 20, turn: -0.07, spread: 12, jump: 1.5, seed: 76 });
     P0.finds = ['humpback', 'orca', 'dolphin'];
   } else {
-    for (let i = 0; i < 3; i++) whaleLife(P0, sp, { model: 'whale', id: 'whale', len: 15, x: -30 + i * 35, z: -95 - i * 18, hd: 0.6 + i * 0.5, speed: 1.1, roam: 40, seed: 80 + i, leap: 0.25, vBlow: true });
-    dolphinPod(P0, sp, { id: 'dolphin', n: 14, x: 10, z: -42, r: 28, turn: 0.09, spread: 16, jump: 1.7, seed: 81 });
+    for (let i = 0; i < 3; i++) whaleLife(P0, sp, { model: 'whale', id: 'whale', len: 15, x: -30 + i * 35, z: -55 - i * 16, hd: 0.6 + i * 0.5, speed: 1.1, roam: 30, seed: 80 + i, leap: 0.4, vBlow: true });
+    dolphinPod(P0, sp, { id: 'dolphin', n: 14, x: 8, z: -30, r: 20, turn: 0.09, spread: 16, jump: 1.7, seed: 81 });
     P0.finds = ['whale', 'dolphin'];
   }
 }
@@ -301,7 +302,7 @@ export async function surface(ctx) {
     seaU.uDeep.value.set(o.sea[0]); seaU.uShallow.value.set(o.sea[1]); seaU.uSkyTop.value.set(o.sky[0]); seaU.uSkyHor.value.set(o.sky[1]); seaU.uHaze.value.set(o.haze);
     skyU.uTop.value.set(o.sky[0]); skyU.uHor.value.set(o.sky[1]); skyU.uHaze.value.set(o.haze); skyU.uCloud.value = o.cloud;
     const sd = V(...o.sun).normalize(); seaU.uSunDir.value.copy(sd); skyU.uSunDir.value.copy(sd); P0.sunDir = sd; P0.haze = o.haze;
-    P0.waterNow = { K: [0.02, 0.01, 0.008], C: [0.0036, 0.0034, 0.0031], water: o.haze, up: o.sky[1], down: o.sea[0], refD: 0, sun: 1, caus: 0, snow: 0 }; setWater(P0.waterNow); // only the haze of distance on the animals and ice
+    P0.waterNow = { K: [0.02, 0.01, 0.008], C: [0.0011, 0.001, 0.0009], water: o.haze, up: o.sky[1], down: o.sea[0], refD: 0, sun: 1, caus: 0, snow: 0 }; setWater(P0.waterNow); // only the haze of distance on the animals and ice
     const r = rng(id.length * 17 + 3);
     if (id === 'southern') southern(P0, sp, r, iceM); else if (id === 'arctic') arctic(P0, sp, r, iceM); else warm(P0, sp, r, id);
     P0.add = add0; P0.dive = o.dive; P0.oceanId = id; void before;
