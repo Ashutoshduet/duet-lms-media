@@ -121,6 +121,8 @@ export class XR {
       m.text(this.L(UI.sites) + ':', 50, ys, 28, '#9fdcff');
       here.sites.forEach((s, i) => m.button('s-' + s.id, cut(this.L(s.name).split(',')[0], Math.max(8, Math.floor(w / 17))), 50 + i * (w + 10), ys + 38, w, 74, { active: cur === s.id, size: 26, cb: () => { app.setSite(s.id); app.drawUI(); this.drawMenu(); this.drawWrist(); } })); }
     m.button('close', '✕ ' + this.L(UI.close), 940, 36, 410, 80, { cb: () => this.toggleMenu(false) });
+    const sea = this.mode !== 'ar' && app.seaOf(); // up to the ocean's surface, or down into its dive (as on the screen)
+    if (sea) { const up = sea !== 'surface'; m.button('sea', (up ? '⬆ ' : '⬇ ') + this.L(up ? UI.goUp : UI.goDown), 510, 36, 410, 80, { cb: () => { this.toggleMenu(false); app.seaUpDown(); } }); }
     m.done();
   }
   showCard(id, move = true) {
