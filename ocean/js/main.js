@@ -24,6 +24,7 @@ const PHONE = !QUEST && (!!window.DuetNative || /Android|iPhone|iPad|iPod|Mobi/i
 const qArg = /[?&]q=(\d)/.exec(location.search);
 const Q = qArg ? Math.min(2, Math.max(0, +qArg[1] || 0)) : PHONE ? 0 : QUEST ? (/Quest 3/i.test(ua) ? 2 : 1) : 2;
 const TEST = /[?&](test|shot)\b/.test(location.search);
+const QUEST_APP = /[?&]app=vr\b/.test(location.search); // opened as the DUET Ocean Lab 360 app on a Meta Quest: the dive starts in VR
 setQuality(Q);
 const $ = (s) => document.querySelector(s);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -53,8 +54,9 @@ class App {
     addEventListener('resize', () => this.resize());
     R.setAnimationLoop(() => this.frame());
     const first = (location.hash.slice(1) || '').split('/')[0];
-    this.goPlace(PLACES.some((p) => p.id === first) ? first : 'reef', true);
-    if (!first && !/[?&]nohome\b/.test(location.search)) this.openHome(); // a fresh visit starts at Home, with the reef moving behind it
+    const firstTrip = this.goPlace(PLACES.some((p) => p.id === first) ? first : 'reef', true);
+    if (QUEST_APP) firstTrip.then(() => this.autoXR()); // the Quest app: the safety note, then straight into VR
+    else if (!first && !/[?&]nohome\b/.test(location.search)) this.openHome(); // a fresh visit starts at Home, with the reef moving behind it
   }
   L(o) { return o ? (o[this.lang] || o.en) : ''; }
   licensed() { return !window.DuetGate || DuetGate.state === 'ok'; }
@@ -492,6 +494,11 @@ class App {
   // ------------------------------------------------------------------ VR / AR, VR box, Camera AR
   // the session (and the phone's fullscreen) starts straight from the "OK, start" press, while the browser still counts it
   // as the user's own action; the room for AR is built after that
+  // the Quest app (?app=vr): once the school-code screen is out of the way, offer VR at once (the safety note's OK starts it);
+  // "Go back" leaves the app on its flat screen with Home and the 🥽 button
+  async autoXR() { for (let i = 0; i < 2400 && window.DuetGate && DuetGate.active; i++) await new Promise((r) => setTimeout(r, 500));
+    const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(() => false); if (!ok || this.xr.on) { if (!this.xr.on) this.openHome(); return; }
+    await this.startXR('vr'); if (!this.xr.on) this.openHome(); }
   async startXR(mode) {
     if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return; this.closeHome();
     this.sound.unlock(); if (mode === 'ar') this.preAR = this.placeId;
