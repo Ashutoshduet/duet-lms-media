@@ -39,7 +39,7 @@ export function cruise(obj, o) {
   const h = V(-Math.sin(a) * o.rx * dir, 0, Math.cos(a) * o.rz * dir).normalize(); const tgt = V(), d = V();
   let k = null, tT = 0, sp = o.speed, spT = o.speed, yaw = Math.atan2(-h.z, h.x), roll = 0, t = r() * 100;
   const pick = () => { const an = r() * TAU, q = Math.sqrt(0.1 + 0.9 * r()); tgt.set(o.c.x + Math.cos(an) * o.rx * k * q, o.c.y + (r() * 2 - 1) * bob * 1.5, o.c.z + Math.sin(an) * o.rz * k * q); tT = (R * 0.8 + 4) / Math.max(0.2, o.speed) * (0.5 + r()); };
-  obj.position.copy(pos); obj.rotation.set(0, yaw, 0, 'YXZ'); // where it starts, before its first step
+  obj.position.copy(pos); obj.rotation.set(0, yaw, 0, 'YXZ'); obj.userData.cruise = o; // where it starts, before its first step (the test reads o)
   let lead = null, off = null; if (o.pod) { const L0 = PODS[o.pod]; if (!L0) PODS[o.pod] = { obj, h, sp: () => sp }; else { lead = L0; const lp = L0.obj.position, lh = L0.h; const dx = pos.x - lp.x, dz = pos.z - lp.z; off = V(dx * lh.x + dz * lh.z, pos.y - lp.y, -dx * lh.z + dz * lh.x); const m = off.length(), mx = 2 + R * 0.35; if (m > mx) off.multiplyScalar(mx / m); } }
   const tick = (dt) => {
     if (k === null) { k = o.k ?? (inSite(P, obj) ? P.roam ?? 1 : 1); pick(); }
