@@ -165,7 +165,7 @@ export class XR {
   // ------------------------------------------------------------------ pointing and pressing
   panelHit(raycaster) { const vis = this.panels.filter((p) => p.mesh.visible && p.mesh.parent).map((p) => p.mesh); const hits = raycaster.intersectObjects(vis, false); return hits[0] || null; }
   select(st) {
-    if (!this.on) return; this.setRay(st); const h = this.panelHit(this.ray);
+    if (!this.on || (window.DuetGate && DuetGate.active)) return; this.setRay(st); const h = this.panelHit(this.ray);
     if (h) { const b = h.object.userData.panel.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } return; }
     const hit = this.app.pickRay(this.ray.ray); if (hit) { this.app.cardRec = hit.a || null; this.app.onPick(hit.id); this.showCard(hit.id); }
   }

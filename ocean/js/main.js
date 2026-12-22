@@ -49,6 +49,7 @@ class App {
     this.pos = V(0, -5, 8); this.yaw = 0; this.pitch = -0.15; this.vel = V(); this.keys = {}; this.joy = { x: 0, y: 0, up: 0 };
     this.place = null; this.placeId = null; this.site = {}; this.clock = new THREE.Clock(); this.ray = new THREE.Raycaster();
     this.sound = new Sound(); this.xr = new XR(this); this.phone = new PhoneVR(this); this.look = new Look(this);
+    if (window.DuetGate) DuetGate.attachVR({ THREE, renderer: this.renderer, scene: this.scene, camera: this.camera }); // in the headset the school-code screen is a panel there
     this.foundSet = (() => { try { return JSON.parse(localStorage.getItem('duet.ocean.found') || '{}'); } catch (e) { return {}; } })();
     this.ui(); this.input();
     addEventListener('resize', () => this.resize());
@@ -499,7 +500,9 @@ class App {
   // If VR cannot start, the flat screen with Home and the 🥽 button is left.
   async autoXR() {
     const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(() => false); if (!ok || this.xr.on) { if (!this.xr.on) this.openHome(); return; }
-    this.closeHome(); this.sound.unlock(); const on = await this.xr.start('vr'); if (on) this.xr.showSafety(); else this.openHome(); }
+    this.closeHome(); this.sound.unlock(); if (!(await this.xr.start('vr'))) { this.openHome(); return; }
+    for (let i = 0; i < 2400 && window.DuetGate && DuetGate.active && this.xr.on; i++) await new Promise((r) => setTimeout(r, 500)); // the code screen first, if it is up
+    if (this.xr.on) this.xr.showSafety(); }
   async startXR(mode) {
     if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return; this.closeHome();
     this.sound.unlock(); if (mode === 'ar') this.preAR = this.placeId;
