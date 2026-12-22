@@ -57,7 +57,7 @@ export class XR {
       const c = R.xr.getController(i), grip = R.xr.getControllerGrip(i);
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.7 }));
       line.scale.z = 4; c.add(line);
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.visible = false; app.scene.add(dot);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); dot.renderOrder = 1001; dot.visible = false; app.scene.add(dot); // drawn over the panels, so you see where you point
       const st = { c, grip, line, dot, src: null, hand: null };
       c.addEventListener('connected', (e) => { st.src = e.data; st.hand = e.data.handedness; line.visible = true; line.scale.z = 4; this.attachModels(); if (st.hand === 'left') { grip.add(this.wrist.mesh); this.wrist.mesh.position.set(0, 0.06, 0.02); this.wrist.mesh.rotation.set(-1.0, 0, 0); } });
       c.addEventListener('disconnected', () => { st.src = null; this.app.look.grabEnd(st); });
