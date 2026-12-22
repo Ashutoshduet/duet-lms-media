@@ -88,7 +88,7 @@ body.deep #hud{display:block}body.deep #finds{bottom:8px;max-height:88px;overflo
 #gauge i{position:absolute;left:-5px;width:22px;height:4px;background:var(--acc);border-radius:2px;box-shadow:0 0 8px var(--acc);transition:top .2s}
 #stops{position:absolute;left:22px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto;scrollbar-width:none}
 .chartBtn{width:100%;min-height:40px;height:auto;padding:8px 10px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:rgba(240,163,74,.16);font-weight:700}
-#chart,#side,#all,#stops{touch-action:pan-y;overscroll-behavior:contain}
+#chart,#side,#all,#les,#stops{touch-action:pan-y;overscroll-behavior:contain}
 #dCol{display:flex;align-items:center;gap:4px}#dCol i{width:16px;height:12px;border-radius:3px;background:var(--c);transition:opacity .6s,filter .6s}#dCol i.gone{opacity:.15;filter:grayscale(1)}#dCol .lab{margin-right:2px}#dCol .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 #bSea,#bGal,#bJump{font-weight:700;padding:0 12px;white-space:nowrap}
 #mask{position:fixed;inset:0;z-index:5;pointer-events:none;display:none;background:radial-gradient(ellipse 56% 50% at 50% 47%,transparent 0,transparent 78%,rgba(2,8,12,.28) 88%,rgba(2,6,9,.78) 97%,#020507 100%),radial-gradient(ellipse 7% 9% at 50% 103%,rgba(2,6,9,.85) 0,rgba(2,6,9,.85) 70%,transparent 74%)}
@@ -109,6 +109,17 @@ body.touch.dive #joy{display:block}body.touch.dive #jud{display:flex}body.dive #
 #all .it{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:4px 6px}
 #all .it .n{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font-size:13.5px;padding:6px 2px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #all .it .s{flex:none;width:30px;height:30px;border-radius:8px;border:0;background:rgba(255,255,255,.12);font-size:15px;cursor:pointer;padding:0}
+#les{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:960px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#les.on{display:block}
+#les h2{margin:4px 0 6px;font-size:19px}#les .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
+#les .sub{margin:0 0 10px;color:var(--dim);font-size:13.5px}#les .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+#les .lc{display:flex;gap:10px;align-items:flex-start;text-align:left;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:12px;color:inherit;cursor:pointer;font:inherit}
+#les .lc .ic{font-size:28px;line-height:1}#les .lc b{display:block;font-size:15px;margin-bottom:3px}#les .lc small{color:var(--dim);font-size:12px}
+#les .back{border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;border-radius:10px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;margin-bottom:6px}
+#les .bk{font-size:12.5px;color:var(--acc);margin:0 0 8px}#les .intro{font-size:14.5px;margin:6px 0 10px}#les .dia{background:#06213a;border:1px solid var(--line);border-radius:12px;padding:6px;margin:8px 0 12px;overflow:hidden}
+#les ul.pts{margin:0 0 12px;padding-left:20px}#les ul.pts li{margin:0 0 7px;font-size:14px;line-height:1.45}#les .see{min-height:40px;border-radius:10px;border:1px solid var(--line);background:rgba(240,163,74,.2);color:inherit;font:inherit;font-weight:700;padding:8px 14px;cursor:pointer}
+#les .qz{margin-top:16px}#les .qq{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px}#les .qq p{margin:0 0 8px;font-weight:600;font-size:14px}
+#les .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}#les .opt{text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.07);color:inherit;border-radius:9px;padding:8px 10px;font:inherit;font-size:13.5px;cursor:pointer}
+#les .opt.ok{background:rgba(60,190,110,.35);border-color:#3cbe6e}#les .opt.no{background:rgba(230,80,70,.32);border-color:#e65046}#les .opt:disabled{cursor:default}#les .why{margin:8px 0 0;font-size:13px;color:var(--dim)}#les .why b{color:#fff}#les .sc{font-weight:700;color:var(--acc);margin:4px 0 0}
 #chart{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:900px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#chart.on{display:block}
 #chart h2{margin:4px 0 10px;font-size:19px}#chart .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
 #chart .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:16px}#chart .nums div{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--dim)}#chart .nums b{display:block;font-size:17px;color:var(--acc);margin:2px 0}
@@ -130,7 +141,7 @@ body.loading #loading{opacity:1;pointer-events:auto}#loading .w{width:64px;heigh
 #pxr{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;display:none;gap:10px}body.pxr-on #pxr{display:flex}
 #pxr button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(12,15,22,.72);color:#fff;font:600 20px system-ui}
 body.pxr-box #pxr{top:auto;bottom:6px}body.pxr-box #pxr button{width:36px;height:36px;font-size:16px;opacity:.6}
-body.pxr-on #chart,body.xr #chart,body.pxr-on #all,body.xr #all,body.pxr-on #top,body.pxr-on #finds,body.pxr-on #joy,body.pxr-on #jud,body.pxr-on #hud,body.pxr-on #gaugeBox,body.pxr-on #sub,body.pxr-box #card,body.xr #card{display:none!important}
+body.pxr-on #chart,body.xr #chart,body.pxr-on #all,body.xr #all,body.pxr-on #les,body.xr #les,body.pxr-on #top,body.pxr-on #finds,body.pxr-on #joy,body.pxr-on #jud,body.pxr-on #hud,body.pxr-on #gaugeBox,body.pxr-on #sub,body.pxr-box #card,body.xr #card{display:none!important}
 body.pxr-cam #card{top:auto;bottom:70px}
 #pxr-safe{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(6,9,14,.78)}
 #pxr-safe .c{max-width:460px;width:100%;max-height:100%;overflow:auto;background:#fff;color:#1b1f27;border-radius:16px;padding:20px 20px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45);font:16px/1.45 var(--font)}
@@ -153,13 +164,14 @@ body.pxr-cam #card{top:auto;bottom:70px}
   <button id="menuBtn" aria-label="Dive sites">☰</button>
   <div id="placeBox" class="glass"><span id="pname"></span><label id="whereT" for="site"></label><select id="site"></select></div>
   <span class="sp"></span>
-  <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="bSea" hidden></button><button id="bGal" hidden></button><button id="bJump" hidden></button><button id="allBtn" aria-label="All sea life">📚</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
+  <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="bSea" hidden></button><button id="bGal" hidden></button><button id="bJump" hidden></button><button id="lesBtn" aria-label="Ocean lessons">📖</button><button id="allBtn" aria-label="All sea life">📚</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
 </div>
 <div id="scrim" onclick="document.body.classList.remove('side-on')"></div>
-<nav id="side" class="glass" aria-label="Dive sites"><h3 id="sideT"></h3><div class="list"></div><button id="sideChart" class="chartBtn"></button><button id="sideAll" class="chartBtn"></button><a id="credits" href="credits.html"></a></nav>
+<nav id="side" class="glass" aria-label="Dive sites"><h3 id="sideT"></h3><div class="list"></div><button id="sideLes" class="chartBtn"></button><button id="sideChart" class="chartBtn"></button><button id="sideAll" class="chartBtn"></button><a id="credits" href="credits.html"></a></nav>
 <div id="gal" class="glass" role="dialog" aria-modal="true" aria-labelledby="galT"><button class="x" aria-label="Close">✕</button><h2 id="galT"></h2><p class="big"></p><div class="gl" role="list"></div></div>
 <div id="all" class="glass" role="dialog" aria-modal="true" aria-labelledby="allT"><button class="x" aria-label="Close">✕</button><h2 id="allT"></h2><p class="big"></p><div class="srch"><input id="sq" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"><p class="sinfo" id="sinfo" role="status"></p><div id="sres" role="list"></div></div><div class="body"></div></div>
 <div id="chart" class="glass" role="dialog" aria-modal="true" aria-labelledby="chartT"><button class="x" aria-label="Close">✕</button><h2 id="numT"></h2><div class="nums"></div><h2 id="chartT"></h2><table><thead><tr><th id="cD"></th><th id="cP"></th><th id="cL"></th><th></th></tr></thead><tbody></tbody></table></div>
+<div id="les" class="glass" role="dialog" aria-modal="true" aria-labelledby="lesT"><button class="x" aria-label="Close">✕</button><h2 id="lesT"></h2><div class="body"></div></div>
 <div id="finds" class="glass"></div>
 <aside id="card" class="glass" aria-live="polite" inert><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><div class="tax"></div><figure class="ph" hidden><img alt="" decoding="async"><figcaption></figcaption></figure><dl></dl><div class="fact"><b></b><p></p></div><div class="acts"><button class="look" hidden></button><button class="go"></button></div></aside>
 <div id="look" class="glass" role="region" hidden inert><div class="t"><b class="nm"></b><small class="sz"></small><small class="hint"></small></div><div class="b"><button class="l">⟲</button><button class="r">⟳</button><button class="out">－</button><button class="in">＋</button><button class="info"></button><button class="x">✕</button></div></div>

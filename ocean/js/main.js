@@ -12,6 +12,7 @@ import { Sound } from './audio.js';
 import { setQuality } from './models.js';
 import { addLife2 } from './extras.js';
 import { SEA_FOR } from './birds.js';
+import { LESSONS, LUI } from './lessons.js';
 import { bookLine } from './books.js';
 import { Look } from './look.js';
 import { loadSpecies, searchSpecies, ranks } from './species.js';
@@ -76,6 +77,7 @@ class App {
       const box = $('#stops'), b = box && box.querySelector('button.on'); if (b && box.scrollHeight > box.clientHeight) box.scrollTop = Math.max(0, b.offsetTop - (box.clientHeight - b.offsetHeight) / 2); };
     try { const ro = new ResizeObserver(fitGauge); ro.observe($('#hud')); ro.observe($('#top')); } catch (e) { /* older browsers: the CSS default stays */ } addEventListener('resize', fitGauge);
     $('#allBtn').onclick = () => this.openAll(); $('#sideAll').onclick = () => { document.body.classList.remove('side-on'); this.openAll(); };
+    $('#lesBtn').onclick = () => this.openLessons(); $('#sideLes').onclick = () => { document.body.classList.remove('side-on'); this.openLessons(); }; $('#les').onclick = (e) => this.lessonClick(e);
     $('#all').onclick = (e) => { if (e.target.closest('.x')) return this.closeAll(); const c = e.target.closest('[data-c]'); if (c) { this.closeAll(); this.showCard(c.dataset.c); return; } const b = e.target.closest('[data-s]'); if (b) { this.closeAll(); this.meet(b.dataset.i, b.dataset.s); } };
     $('#chart tbody').onclick = async (e) => { const b = e.target.closest('[data-g]'); if (!b) return; const i = +b.dataset.g; this.closeChart(); if (!(this.place && this.place.deep)) await this.goPlace('deep'); if (this.place && this.place.deep) { this.place.goStop(i); this.drawDeep(true); } };
     $('#card .go').onclick = () => { this.look.close(); this.goTo(this.cardId); };
@@ -113,7 +115,7 @@ class App {
     $('#side .list').innerHTML = PLACES.map((p) => `<button data-p="${p.id}" class="pl${p.id === this.placeId ? ' on' : ''}"><span class="ic">${p.icon}</span><span class="tx"><b>${this.L(p.name)}</b><small>${this.L(p.blurb)}</small></span><span class="lk">${p.free ? this.L(UI.free) : this.licensed() ? '' : '🔒'}</span></button>`).join('');
     $('#bVR').textContent = '🥽 ' + this.L(UI.vr); $('#bAR').textContent = '🏠 ' + this.L(UI.ar); $('#bBox').textContent = '📦 ' + this.L(UI.box); $('#bCam').textContent = '📷 ' + this.L(UI.cam);
     $('#snd').textContent = this.sound.on ? '🔊' : '🔇'; $('#snd').title = this.L(UI.sound); $('#help').title = this.L(UI.help);
-    $('#credits').textContent = this.L(UI.credits); $('#dDown').textContent = '▼ ' + this.L(UI.down); $('#dUp').textContent = '▲ ' + this.L(UI.up); $('#dLamp').textContent = '💡 ' + this.L(UI.lamp); $('#dChart').textContent = '📏 ' + this.L(UI.chart); $('#sideChart').textContent = '📏 ' + this.L(UI.chart) + ' · ' + this.L(UI.numbers); $('#sideAll').textContent = '📚 ' + this.L(UI.allLife); $('#allBtn').title = this.L(UI.allLife); $('#allBtn').setAttribute('aria-label', this.L(UI.allLife)); if ($('#all').classList.contains('on')) this.drawAll(); if ($('#chart').classList.contains('on')) this.drawChart();
+    $('#credits').textContent = this.L(UI.credits); $('#dDown').textContent = '▼ ' + this.L(UI.down); $('#dUp').textContent = '▲ ' + this.L(UI.up); $('#dLamp').textContent = '💡 ' + this.L(UI.lamp); $('#dChart').textContent = '📏 ' + this.L(UI.chart); $('#sideChart').textContent = '📏 ' + this.L(UI.chart) + ' · ' + this.L(UI.numbers); $('#sideAll').textContent = '📚 ' + this.L(UI.allLife); $('#sideLes').textContent = '📖 ' + this.L(LUI.title); $('#lesBtn').title = this.L(LUI.title); $('#lesBtn').setAttribute('aria-label', this.L(LUI.title)); if ($('#les').classList.contains('on')) this.drawLessons(this._les); $('#allBtn').title = this.L(UI.allLife); $('#allBtn').setAttribute('aria-label', this.L(UI.allLife)); if ($('#all').classList.contains('on')) this.drawAll(); if ($('#chart').classList.contains('on')) this.drawChart();
     $('#loading .t').textContent = this.L(UI.loading);
     const pl = PLACES.find((p) => p.id === this.placeId);
     if (pl) {
@@ -238,7 +240,7 @@ class App {
   closeCard() { const c = $('#card'); c.classList.remove('on'); c.inert = true; this.cardId = null; this.cardRec = null; }
   stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '').replace(/,\s*[\d,.]+\s*(m|मी|मीटर)$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
   // the ocean in numbers and what lives at each depth, with the pressure there
-  openChart() { if ($('#all').classList.contains('on')) this.closeAll(); if ($('#gal').classList.contains('on')) this.closeGal(); this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
+  openChart() { if ($('#les').classList.contains('on')) this.closeLessons(); if ($('#all').classList.contains('on')) this.closeAll(); if ($('#gal').classList.contains('on')) this.closeGal(); this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
   closeChart() { $('#chart').classList.remove('on'); const f = this._chartFrom; this._chartFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawChart() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -269,7 +271,7 @@ class App {
       f.append(im, fc); return f; }));
     if (had) $('#gal .x').focus();
   }
-  openAll() { if ($('#chart').classList.contains('on')) this.closeChart(); if ($('#gal').classList.contains('on')) this.closeGal(); this._allFrom = document.activeElement; this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
+  openAll() { if ($('#les').classList.contains('on')) this.closeLessons(); if ($('#chart').classList.contains('on')) this.closeChart(); if ($('#gal').classList.contains('on')) this.closeGal(); this._allFrom = document.activeElement; this.drawAll(); $('#all').classList.add('on'); $('#all .x').focus(); }
   closeAll() { $('#all').classList.remove('on'); const f = this._allFrom; this._allFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawAll() {
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -307,6 +309,37 @@ class App {
     it.append(ac); return it;
   }
   // go to a dive site and swim up to one kind of animal there
+  // ---- Ocean lessons (js/lessons.js): the list, one lesson with its diagram and quiz, and "See it in 3D"
+  openLessons(id = null) { if ($('#all').classList.contains('on')) this.closeAll(); if ($('#chart').classList.contains('on')) this.closeChart(); if ($('#gal').classList.contains('on')) this.closeGal();
+    this._lesFrom = this._lesFrom || document.activeElement; this.drawLessons(id); $('#les').classList.add('on'); $('#les .x').focus(); }
+  closeLessons() { $('#les').classList.remove('on'); const f = this._lesFrom; this._lesFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
+  drawLessons(id = null) {
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); const L = (o) => this.L(o);
+    const les = LESSONS.find((x) => x.id === id) || null; this._les = les ? les.id : null; this._quiz = les ? (this._quiz && this._quiz.id === les.id ? this._quiz : { id: les.id, got: {} }) : null;
+    $('#lesT').textContent = '📖 ' + (les ? L(les.title) : L(LUI.title)); const body = $('#les .body');
+    if (!les) { body.innerHTML = `<p class="sub">${esc(L(LUI.sub))}</p><div class="cards">` + LESSONS.map((x) => `<button class="lc" data-l="${x.id}"><span class="ic" aria-hidden="true">${x.icon}</span><span><b>${esc(L(x.title))}</b><small>${esc(L(x.book))}</small></span></button>`).join('') + '</div>'; return; }
+    const got = this._quiz.got, score = Object.values(got).filter((v) => v.ok).length;
+    body.innerHTML = `<button class="back" data-back="1">← ${esc(L(LUI.back))}</button><p class="bk">📘 ${esc(L(LUI.book))}: ${esc(L(les.book))}</p><p class="intro">${esc(L(les.intro))}</p>`
+      + `<div class="dia">${les.draw(L)}</div><ul class="pts">${les.points.map((p) => `<li>${esc(L(p))}</li>`).join('')}</ul><button class="see" data-see="1">🤿 ${esc(L(LUI.see))}</button>`
+      + `<div class="qz"><h3>✏️ ${esc(L(LUI.quiz))}</h3>` + les.quiz.map((qq, i) => { const g = got[i];
+        return `<div class="qq"><p>${i + 1}. ${esc(L(qq.q))}</p><div class="opts">` + qq.a.map((a, j) => `<button class="opt${g ? (j === qq.ok ? ' ok' : j === g.pick ? ' no' : '') : ''}" data-q="${i}" data-a="${j}"${g ? ' disabled' : ''}>${esc(L(a))}</button>`).join('') + '</div>'
+          + (g ? `<p class="why"><b>${esc(L(g.ok ? LUI.right : LUI.wrong))}</b> ${esc(L(qq.why))}</p>` : '') + '</div>'; }).join('')
+      + (Object.keys(got).length ? `<p class="sc" role="status">${esc(L(LUI.score))}: ${score} / ${les.quiz.length}</p>` : '') + '</div>';
+  }
+  lessonClick(e) {
+    if (e.target.closest('.x')) return this.closeLessons();
+    const c = e.target.closest('[data-l]'); if (c) { this._quiz = null; this.drawLessons(c.dataset.l); $('#les').scrollTop = 0; return; }
+    if (e.target.closest('[data-back]')) { this.drawLessons(null); $('#les').scrollTop = 0; return; }
+    const les = LESSONS.find((x) => x.id === this._les); if (!les) return;
+    if (e.target.closest('[data-see]')) { this.lessonSee(les.see); return; }
+    const o = e.target.closest('[data-q]'); if (o && !o.disabled) { const i = +o.dataset.q, j = +o.dataset.a; this._quiz.got[i] = { pick: j, ok: j === les.quiz[i].ok }; const top = $('#les').scrollTop; this.drawLessons(les.id); $('#les').scrollTop = top; const b = $('#les').querySelector(`[data-q="${i}"][data-a="${j}"]`); if (b) b.focus(); }
+  }
+  async lessonSee(see) {
+    this.closeLessons();
+    if (see.place === 'surface' && see.site) { if (this.placeId === 'surface') { if (this.place && this.place.oceanId !== see.site) this.setSite(see.site); } else this.site.surface = see.site; }
+    if (this.placeId !== see.place) await this.goPlace(see.place); if (this.placeId !== see.place || !this.place) return;
+    if (see.stop != null && this.place.deep) { let bi = 0; STOPS.forEach((s, i) => { if (Math.abs(s.d - see.stop) < Math.abs(STOPS[bi].d - see.stop)) bi = i; }); this.place.goStop(bi); this.drawDeep(true); }
+  }
   async meet(id, site) {
     if (site === 'surface' && SEA_FOR[id]) { if (this.placeId === 'surface') { if (this.place && this.place.oceanId !== SEA_FOR[id]) this.setSite(SEA_FOR[id]); } else this.site.surface = SEA_FOR[id]; } // a sea bird: the ocean it flies over
     if (this.placeId !== site) await this.goPlace(site); if (this.placeId !== site || !this.place) return;
@@ -376,7 +409,7 @@ class App {
     });
     addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.sound.unlock();
       if (this.look.on && !['Escape', 'Tab', 'Enter', 'Space', 'NumpadEnter'].includes(e.code)) { if (this.look.key(e.code)) e.preventDefault(); return; } // while looking closer the keys turn the copy
-      this.keys[e.code] = true; if (e.code === 'Escape') { if (this.look.on) this.look.close(); else if ($('#gal').classList.contains('on')) this.closeGal(); else if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
+      this.keys[e.code] = true; if (e.code === 'Escape') { if (this.look.on) this.look.close(); else if ($('#gal').classList.contains('on')) this.closeGal(); else if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#les').classList.contains('on')) this.closeLessons(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     // the round pad on touch screens
     const pad = $('#joy'), knob = $('#joy i'); let pid = null, cx = 0, cy = 0;
