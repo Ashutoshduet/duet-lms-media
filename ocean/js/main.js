@@ -475,7 +475,7 @@ class App {
     const on = Math.abs(x) >= 0.15 || Math.abs(y) >= 0.15, want = V();
     this._push = on && Math.hypot(x, y) > 0.9 ? (this._push || 0) + dt : 0; const boost = 1 + Math.min(2, Math.max(0, this._push - 0.6) * 1.2); // up to 3 times
     if (on) { const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); const f = V(0, 0, -1).applyQuaternion(q), r = V(1, 0, 0).applyQuaternion(q); r.y = 0; want.addScaledVector(f, y).addScaledVector(r, x).multiplyScalar(2.2 * boost); }
-    v.lerp(want, 1 - Math.exp(-dt * (on ? 5 : 3.5))); if (!on && v.lengthSq() < 0.0025) { v.set(0, 0, 0); return; }
+    v.lerp(want, 1 - Math.exp(-dt * (on ? 5 : 6))); if (!on && v.lengthSq() < 0.0025) { v.set(0, 0, 0); return; }
     const d = v.clone().multiplyScalar(dt);
     if (diving) { this.diveBy(d.y, true); d.y = 0; } this.shiftPlayer(d);
   }
