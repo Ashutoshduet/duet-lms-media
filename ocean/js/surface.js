@@ -156,15 +156,16 @@ function icebergGeo(seed, tabular, size) {
 function iceTexture() { // wind-packed snow: soft drifts, fine grain and the odd glint; seamless (the noise wraps round)
   return P.canvasTex(256, 256, (x, W, H) => { const r = rng(11), im = x.createImageData(W, H), d = im.data, T = (u, v, f) => fbm(Math.cos(u * TAU) * f, Math.sin(u * TAU) * f + Math.cos(v * TAU) * f, Math.sin(v * TAU) * f, 4);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = i / W, v = j / H, drift = T(u, v, 0.9), grain = T(u + 0.3, v + 0.7, 6), k = (j * W + i) * 4;
-      const b = 0.86 + (drift - 0.5) * 0.14 + (grain - 0.5) * 0.08 + (r() - 0.5) * 0.04, blue = Math.max(0, 0.5 - drift) * 0.18;
+      const b = 0.86 + (drift - 0.5) * 0.22 + (grain - 0.5) * 0.12 + (r() - 0.5) * 0.04, blue = Math.max(0, 0.5 - drift) * 0.18;
       d[k] = 255 * Math.min(1, b - blue * 0.9); d[k + 1] = 255 * Math.min(1, b - blue * 0.35); d[k + 2] = 255 * Math.min(1, b + 0.04); d[k + 3] = 255; if (r() < 0.004) d[k] = d[k + 1] = d[k + 2] = 255; }
     x.putImageData(im, 0, 0); });
 }
+const iceTex4 = () => { const t = iceTexture(); t.repeat.set(0.25, 0.25); return t; }; // one tile every 4 m: drifts big enough to see
 function floeGeo(seed, w, d) { // a flat floe of sea ice
   const r = rng(seed), sh = new THREE.Shape(), N = 14; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, rr = 0.75 + r() * 0.35; const x = Math.cos(a) * w * rr, z = Math.sin(a) * d * rr; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
   let g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); g = toCreasedNormals(g, 0.7); // its top about 0.7 m out of the water (lower and the wave crests wash over it)
   { const p = g.attributes.position, nn = g.attributes.normal, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const up = nn.getY(i), n = fbm(p.getX(i) * 0.3 + seed, 0.5, p.getZ(i) * 0.3, 3), side = clamp01(1 - up * 1.4), wet = clamp01(0.4 - p.getY(i)) * 1.5;
-    col.set([1 - side * 0.3 - wet * 0.15, 1 - side * 0.1 - wet * 0.05, 1 - wet * 0.02].map((c) => c * (0.88 + n * 0.2)), i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); } // snow on top, blue-green ice in the sides, darker where the sea washes it
+    const k = up > 0.8 ? 1 : 0.88 + n * 0.2; col.set([1 - side * 0.3 - wet * 0.15, 1 - side * 0.1 - wet * 0.05, 1 - wet * 0.02].map((c) => c * k), i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); } // snow on top (one colour: the top is a few long triangles, so its detail comes from the texture), blue-green ice in the sides, darker where the sea washes it
   return g;
 }
 // a long line of white ice cliffs or snowy mountains far off, closing part of the horizon
@@ -327,8 +328,8 @@ export async function surface(ctx) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false }));
   sky.renderOrder = -20; sky.frustumCulled = false; sky.userData.noLook = true; P0.add(sky);
   // the ice materials are made once and shared by every visit (kept when the place is left, so none pile up)
-  const iceM = ICE.m ||= keepM(uwMat({ map: keep(iceTexture()), color: 0xf4f9fc, caus: 0, emissive: 0x24323c, vertexColors: true }));
-  ICE.floe ||= keepM(uwMat({ map: iceM.map, color: 0xffffff, caus: 0, emissive: 0x3c4a54, vertexColors: true })); iceM.userData.floeM = ICE.floe; // sea ice: snow on top, whiter than the bergs' old blue ice
+  const iceM = ICE.m ||= keepM(uwMat({ map: keep(iceTex4()), color: 0xf4f9fc, caus: 0, emissive: 0x222a30, vertexColors: true }));
+  ICE.floe ||= keepM(uwMat({ map: iceM.map, color: 0xffffff, caus: 0, emissive: 0x262e34, vertexColors: true })); iceM.userData.floeM = ICE.floe; // sea ice: snow on top, whiter than the bergs' old blue ice
   const me = boat(); me.position.set(0, 0, 1.2); P0.add(me);
   const oceanGroup = new THREE.Group(); P0.add(oceanGroup);
   let W = wavesOf(1), wind = V(1.2, 0, 0.4), cur = null, made = [];
