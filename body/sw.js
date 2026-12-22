@@ -126,11 +126,9 @@ async function codeList(e, r) {
 self.addEventListener('fetch', (e) => {
   const r = e.request; if (r.method !== 'GET') return;
   let p;
-  try { // a malformed %-escape in the address: leave that request to the browser
-    if (r.url.startsWith(SCOPE)) p = decodeURI(new URL(r.url).pathname.slice(new URL(SCOPE).pathname.length));
-    else if (r.url.startsWith(ROOT)) p = '../' + decodeURI(new URL(r.url).pathname.slice(new URL(ROOT).pathname.length));
-    else return;
-  } catch (er) { return; }
+  if (r.url.startsWith(SCOPE)) p = decodeURI(new URL(r.url).pathname.slice(new URL(SCOPE).pathname.length));
+  else if (r.url.startsWith(ROOT)) p = '../' + decodeURI(new URL(r.url).pathname.slice(new URL(ROOT).pathname.length));
+  else return;
   if (p === '../licences.json') { e.respondWith(codeList(e, r)); return; }
   if (p === '' || p.endsWith('/')) p += 'index.html';
   if (!(p in FILES)) return; // not part of the app: the browser handles it as usual
