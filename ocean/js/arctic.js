@@ -72,7 +72,7 @@ function jellyGeo(R = 0.45, T = 4, n = 90, seed = 5) { // a wide, lobed bell and
 }
 
 export async function arctic(ctx) {
-  const P0 = base('arctic', 'arctic'); const r = rng(271); const Qm = ctx.q;
+  const P0 = base('arctic', 'arctic'); P0.roam = 1.4; const r = rng(271); const Qm = ctx.q;
   P0.finds = ['narwhal', 'beluga', 'polarbear', 'walrus', 'greenlandshark', 'polarcod', 'bowhead', 'lionsmane', 'brittlestar', 'icealgae', 'arcticice'];
   P0.noRays = true;
   const floor = P0.floor = (x, z) => -15 + fbm(x * 0.05, 3.1, z * 0.05, 3) * 1.2 + Math.max(0, -z - 14) * 0.15;
@@ -83,12 +83,12 @@ export async function arctic(ctx) {
   { const p = ig.attributes.position, col = new Float32Array(p.count * 3);
     const cell = S / N;
     for (let i = 0; i < p.count; i++) { let x = p.getX(i); const z = p.getZ(i); const dx = x - leadX(z); // snap vertices next to the lead onto its edges: smooth, not stepped
-      if (Math.abs(dx) < leadW(z) + cell * 0.9) { x = leadX(z) + Math.sign(dx || 1) * (leadW(z) + 0.01); p.setX(i, x); } p.setY(i, iceUnder(x, z)); const al = Math.max(0, fbm(x * 0.06, 4.4, z * 0.06, 3) * 1.8 - 0.3); col.set([1 - al * 0.45, 1 - al * 0.5, 1 - al * 0.72], i * 3); }
+      if (Math.abs(dx) < leadW(z) + cell * 0.9) { x = leadX(z) + Math.sign(dx || 1) * (leadW(z) + 0.01); p.setX(i, x); } p.setY(i, iceUnder(x, z)); const al = Math.max(0, fbm(x * 0.06, 4.4, z * 0.06, 3) * 1.8 - 0.3); const th = Math.min(1, Math.max(0, (-1.5 - p.getY(i)) / 1.0)), sn = fbm(x * 0.035, 7.7, z * 0.035, 2), L = (1.32 - th * 0.62) * (0.72 + sn * 0.56); col.set([(1 - al * 0.45) * L, (1 - al * 0.5) * L, (1 - al * 0.72) * L], i * 3); }
     ig.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const idx = ig.index.array, keepIdx = [];
     for (let t = 0; t < idx.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(idx[t + k]) / 3; cz += p.getZ(idx[t + k]) / 3; } if (Math.abs(cx - leadX(cz)) > leadW(cz)) keepIdx.push(idx[t], idx[t + 1], idx[t + 2]); }
     ig.setIndex(keepIdx); ig.computeVertexNormals(); }
-  const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.15, emissive: 0x4a7a8a, side: THREE.DoubleSide });
+  const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, emissiveVC: true, caus: 0.15, emissive: 0x5a909e, side: THREE.DoubleSide });
   P0.add(new THREE.Mesh(ig, iceMat));
   // the lead's ice walls: rough, from the underside of the ice up through the surface, bluer lower down
   P0.add(new THREE.Mesh(iceWall([(z) => leadX(z) - leadW(z), (z) => leadX(z) + leadW(z)], iceUnder, -45, 45), uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.1, emissive: 0x24505c, side: THREE.DoubleSide })));
@@ -122,17 +122,17 @@ export async function arctic(ctx) {
     P0.add(sh); P0.ticks.push(cruise(sh, { c: V(-2, -12.6, -6), rx: 9, rz: 6, speed: 0.33, bob: 0.25, a0: 1.0 })); P0.animal('greenlandshark', sh, 1.6); }
   // ---- narwhals travelling up and down the lead, the males with tusks; belugas a little deeper
   { for (let i = 0; i < [3, 4, 5][Qm]; i++) { const nw = scan('narwhal', { motion: 'swim', amp: 0.05, rate: 0.5, centreY: true, k: 0.9 + r() * 0.2 }); P0.add(nw); // an artist's model with tusks
-      P0.ticks.push(cruise(nw, { c: V(leadX(-6), -3.6 - (i % 2) * 0.8, -6 + i * 1.5), rx: 1.4, rz: 13, speed: 1.6, bob: 0.4, bobK: 3, bobP: i, a0: i * 0.5, roll: 0.1 })); P0.animal('narwhal', nw, 1.8); } }
+      P0.ticks.push(cruise(nw, { c: V(leadX(-6), -3.6 - (i % 2) * 0.8, -6 + i * 1.5), rx: 1.4, rz: 13, speed: 1.6, bob: 0.4, bobK: 3, bobP: i, a0: i * 0.5, roll: 0.1, k: 1, pod: 'narwhal' })); P0.animal('narwhal', nw, 1.8); } }
   { const grey = (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.setRGB(0.55, 0.58, 0.62); });
     for (let i = 0; i < [3, 4, 5][Qm]; i++) { const young = i === 1; const bl = scan('beluga', { motion: 'swim', amp: 0.05, rate: 0.45, centreY: true, k: young ? 0.62 : 1, onLoad: young ? grey : undefined }); P0.add(bl); // a museum scan; the calf is still grey
-      P0.ticks.push(cruise(bl, { c: V(-1, -6.5 - (i % 3) * 0.6, -7), rx: 8, rz: 9, speed: 1.3, bob: 0.6, a0: 3 + i * 0.35, dir: -1 })); P0.animal('beluga', bl, young ? 1.1 : 1.6); } }
+      P0.ticks.push(cruise(bl, { c: V(-1, -6.5 - (i % 3) * 0.6, -7), rx: 8, rz: 9, speed: 1.3, bob: 0.6, a0: 3 + i * 0.35, dir: -1, pod: 'beluga' })); P0.animal('beluga', bl, young ? 1.1 : 1.6); } }
   // ---- a bowhead whale passing far off
   { const bw = scan('bowhead', { motion: 'swim', amp: 0.04, rate: 0.15, centreY: true }); P0.add(bw); // a right whale model with its callosities painted out: its closest relative
     P0.ticks.push(cruise(bw, { c: V(0, -8.5, -14), rx: 24, rz: 14, speed: 1.4, bob: 0.4, a0: 2.2 })); P0.animal('bowhead', bw, 5); }
   // ---- a polar bear paddling across the lead at the surface, big front paws pulling, back legs trailing
   { const bear = scan('polarbear', { play: true, centreY: true }); bear.userData.speed = 0.7; bear.rotation.z = 0.08; // an artist's model; its walk reads as paddling
     const pivot = new THREE.Group(); pivot.add(bear); pivot.tick = (dt) => bear.tick(dt); P0.add(pivot);
-    P0.ticks.push(cruise(pivot, { c: V(leadX(-4), -0.45, -4), rx: 0.8, rz: 7, speed: 0.6, bob: 0.04, a0: 0.3 }));
+    P0.ticks.push(cruise(pivot, { c: V(leadX(-4), -0.45, -4), rx: 0.8, rz: 7, speed: 0.6, bob: 0.04, a0: 0.3, k: 1 }));
     P0.animal('polarbear', pivot, 1.1); }
   // ---- polar cod: a school sheltering under the ice
   school(P0, 'polarcod', { geo: P.fishGeo('slim', 0.2), map: tex('pcod', () => canvasTex(128, 64, (x, W, H) => { const Y = (v) => H * (1 - v * FV0); x.fillStyle = '#c8ccc8'; x.fillRect(0, 0, W, H); x.fillStyle = '#6a6458'; x.fillRect(0, Y(0.62), W, Y(0.38) - Y(0.62)); x.fillStyle = 'rgba(50,46,40,0.6)'; for (let i = 0; i < 60; i++) x.fillRect(Math.random() * W, Y(0.4 + Math.random() * 0.2), 1.5, 1.5); x.fillStyle = '#9a9a92'; x.fillRect(0, 0, W, H * (1 - FV0) + 1); })),

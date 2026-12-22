@@ -26,32 +26,84 @@ export const keep = (t) => { if (t) t.userData.keep = true; return t; }; // shar
 export function photo(name, normal = false) { return tex('ph-' + name + (normal ? '-n' : ''), () => { const t = new THREE.TextureLoader().load(BASE + 'tex/' + name + (normal ? '_n' : '') + '.webp'); t.colorSpace = normal ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }); }
 
 // ----------------------------------------------------------------------------- movement helpers
-// swim round an oval (centre c, radii rx/rz, metres per second); the animal faces where it goes, banks into the turn
+// The site being built: the free movers below read its size, floor and walls while they run (bounds are set when the
+// build ends). P0.roam says how far past its home oval a big animal may roam (open water 1.6, under ice or in a creek 1).
+let CUR = null; let PODS = {}; // pods: the first animal of a pod leads, the rest keep their places beside it
+const inSite = (P, obj) => P && obj.parent === P.group; // a mover held by something else (the deep dive's depth holds) keeps its own frame
+// swim freely: a big animal wanders the water around its home oval (centre c, radii rx/rz, metres per second), never the
+// same way twice. It heads for one spot after another, at its own changing pace and depth, faces where it goes and banks
+// into its turns; it keeps out of the floor, the walls and the site's edge.
 export function cruise(obj, o) {
-  let a = o.a0 ?? Math.random() * TAU; const dir = o.dir ?? 1, R = (o.rx + o.rz) / 2;
+  const P = CUR, r = rng(o.seed ?? Math.floor(Math.random() * 1e6)); const dir = o.dir ?? 1, R = (o.rx + o.rz) / 2, bob = o.bob ?? 0.3;
+  let a = o.a0 ?? Math.random() * TAU; const pos = V(o.c.x + Math.cos(a) * o.rx, o.c.y, o.c.z + Math.sin(a) * o.rz);
+  const h = V(-Math.sin(a) * o.rx * dir, 0, Math.cos(a) * o.rz * dir).normalize(); const tgt = V(), d = V();
+  let k = null, tT = 0, sp = o.speed, spT = o.speed, yaw = Math.atan2(-h.z, h.x), roll = 0, t = r() * 100;
+  const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && (o.c.y < P.bounds.top || o.pod) ? P.bounds.top - (o.clearTop ?? 0.45) : 1e9); /* (pod members set a little above their leader count too; a bear or a crocodile at the surface does not) */ // a back or a tusk must not reach the ice
+  const lid = () => { const c = ceil(); return c < 1e9 || !inSite(P, obj) || P.air ? c : o.c.y + bob * 1.5 + Math.min(0.2, bob * 3 + 0.05); }; // the highest it may go: under the ice or surface, or, for a swimmer at the surface (bear, crocodile), its own level
+  const open = (x, z) => { if (!inSite(P, obj)) return true; const g = P.solid || P.floor; return !g || g(x, z) + clr() < lid() - 0.3; }; // enough water there to swim in (no reef top or rock breaking the surface)
+  const pick = () => { for (let n = 0; n < 8; n++) { const an = r() * TAU, q = Math.sqrt(0.1 + 0.9 * r()); tgt.set(o.c.x + Math.cos(an) * o.rx * k * q, o.c.y + (r() * 2 - 1) * bob * 1.5, o.c.z + Math.sin(an) * o.rz * k * q); if (open(tgt.x, tgt.z)) break; } tT = (R * 0.8 + 4) / Math.max(0.2, o.speed) * (0.5 + r()); };
+  obj.position.copy(pos); obj.rotation.set(0, yaw, 0, 'YXZ'); obj.userData.cruise = o; // where it starts, before its first step (the test reads o)
+  let lead = null, off = null; if (o.pod) { const L0 = PODS[o.pod]; if (!L0) PODS[o.pod] = { obj, h, sp: () => sp }; else { lead = L0; const lp = L0.obj.position, lh = L0.h; const dx = pos.x - lp.x, dz = pos.z - lp.z; off = V(dx * lh.x + dz * lh.z, pos.y - lp.y, -dx * lh.z + dz * lh.x); const m = off.length(), mx = 2 + R * 0.35; if (m > mx) off.multiplyScalar(mx / m); } }
   const tick = (dt) => {
-    a += dir * (o.speed / R) * dt;
-    const x = o.c.x + Math.cos(a) * o.rx, z = o.c.z + Math.sin(a) * o.rz, y = o.c.y + Math.sin(a * (o.bobK ?? 2) + (o.bobP ?? 0)) * (o.bob ?? 0.3);
-    const hx = -Math.sin(a) * o.rx * dir, hz = Math.cos(a) * o.rz * dir, hy = Math.cos(a * (o.bobK ?? 2)) * (o.bob ?? 0.3) * (o.bobK ?? 2) * dir / R * o.rx * 0.2;
-    obj.position.set(x, y, z);
-    obj.rotation.set(o.roll ? -dir * o.roll : 0, Math.atan2(-hz, hx), Math.atan2(hy, Math.hypot(hx, hz)) * 0.6, 'YXZ');
+    if (k === null) { k = o.k ?? (inSite(P, obj) ? P.roam ?? 1 : 1); pick(); }
+    t += dt; tT -= dt;
+    if (lead) { const lp = lead.obj.position, lh = lead.h; tgt.set(lp.x + lh.x * off.x - lh.z * off.z, lp.y + off.y, lp.z + lh.z * off.x + lh.x * off.z).addScaledVector(lh, 1.5); // its place in the pod, a little ahead
+      spT = Math.max(o.speed * 0.5, Math.min(o.speed * 2.2, lead.sp() + (d.copy(tgt).sub(pos).dot(h)) * 0.8)); sp += (spT - sp) * Math.min(1, dt * 2); }
+    else { if (tT <= 0 || d.copy(tgt).sub(pos).lengthSq() < (0.3 + R * 0.2) ** 2) pick();
+      if (r() < dt * 0.12) spT = o.speed * (0.6 + r() * 0.75); sp += (spT - sp) * Math.min(1, dt * 0.4); } // its pace drifts: cruising, idling, hurrying
+    d.copy(tgt).sub(pos); if (d.lengthSq() > 1e-6) d.normalize(); else d.copy(h); const turn = Math.min(1, dt * (lead ? 2 : 1) * (o.turn ?? Math.max(0.25, Math.min(1.6, sp / Math.max(0.6, R * 0.3))))); // big, slow animals turn wide; pod members turn tighter to keep their places
+    h.lerp(d, turn); h.y = Math.max(-0.35, Math.min(0.35, h.y)); h.normalize(); const px = pos.x, pz = pos.z; pos.addScaledVector(h, sp * dt);
+    if (!open(pos.x, pos.z) && !open(px, pz)) { tgt.set(o.c.x, o.c.y, o.c.z); tT = 3; } // already in a shallow spot (pushed or started there): swim on towards home water, no wheeling
+    else if (!open(pos.x, pos.z)) { pos.x = px; pos.z = pz; const c = Math.cos(dt * 2.2), sn = Math.sin(dt * 2.2), hx = h.x; h.x = hx * c + h.z * sn; h.z = h.z * c - hx * sn; // a rock or reef top in the way: wheel round, on the spot, until there is water ahead
+      if (!lead) { tgt.copy(pos).addScaledVector(h, 3 + R); tT = 2; } }
+    if (inSite(P, obj)) { const b = P.bounds, rr = Math.hypot(pos.x, pos.z), lim = Math.max(4, b.r - 3); if (rr > lim) { pos.x *= lim / rr; pos.z *= lim / rr; tT = 0; }
+      if (P.keepIn && !P.air) { const x0 = pos.x, z0 = pos.z; P.keepIn(pos); if (x0 !== pos.x || z0 !== pos.z) tT = 0; }
+      const g = P.solid || P.floor; if (g) { const f = g(pos.x, pos.z) + clr(); if (pos.y < f) { pos.y = f; if (tgt.y < f + 0.5) tgt.y = f + 0.5 + r(); } }
+      pos.y = Math.min(pos.y, lid()); }
+    pos.y = Math.max(pos.y, o.c.y - bob * 1.5 - Math.min(0.3, bob * 3 + 0.05)); // no deeper than its own depth band (a turn must not take a surface swimmer under)
+    const y2 = Math.atan2(-h.z, h.x); let dy = y2 - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw = y2;
+    roll += (Math.max(-0.5, Math.min(0.5, (dy / Math.max(dt, 1e-3)) * (o.roll ? 2.2 : 0.8))) - roll) * Math.min(1, dt * 2);
+    obj.position.set(pos.x, Math.min(pos.y + Math.sin(t * 0.5 * (o.bobK ?? 2) + (o.bobP ?? 0)) * bob * 0.3, ceil()), pos.z);
+    obj.rotation.set(roll, yaw, Math.asin(h.y) * 0.6, 'YXZ');
     if (obj.tick) obj.tick(dt);
   };
-  tick(0); return tick;
+  return tick;
 }
-// wander between random points in a box, turning smoothly (reef fish, garibaldi, puffers)
+// wander between spots, turning smoothly (reef fish, garibaldi, puffers): mostly round its home patch (the box), now and then
+// off on a longer trip and back, at a pace that changes; swimmers stop to hover now and then
 export function wander(obj, o) {
-  const r = rng(o.seed || Math.floor(Math.random() * 1e6)); const box = o.box; const pick = () => V(box[0] + r() * (box[1] - box[0]), box[2] + r() * (box[3] - box[2]), box[4] + r() * (box[5] - box[4]));
-  let tgt = pick(); const h = V(1, 0, 0); obj.position.copy(pick());
+  const P = CUR, r = rng(o.seed || Math.floor(Math.random() * 1e6)); const box = o.box; const pick = () => V(box[0] + r() * (box[1] - box[0]), box[2] + r() * (box[3] - box[2]), box[4] + r() * (box[5] - box[4]));
+  const swims = (o.above ?? 0.3) > 0.06 && box[3] - box[2] > 0.05; let tgt = pick(); const h = V(1, 0, 0); obj.position.copy(pick()); obj.userData.wander = o; let sp = o.speed ?? 0.3, rest = 0; // (the test reads o)
+  let tl = 0; const next = () => { tgt = pick(); sp = (o.speed ?? 0.3) * (0.6 + r() * 0.8); tl = 15 + r() * 10; // a spot it cannot reach (round a rock, or circling it) is given up after a while
+    if (inSite(P, obj) && (P.roam ?? 1) > 1 && r() < (swims ? 0.3 : 0.15)) { // a trip: up to three times its patch away
+      const hx = (box[1] - box[0]) / 2, hz = (box[5] - box[4]) / 2, m = swims ? 3 : 1.6; tgt.x += (r() * 2 - 1) * hx * m; tgt.z += (r() * 2 - 1) * hz * m;
+      const lim = Math.max(4, P.bounds.r - 4), rr = Math.hypot(tgt.x, tgt.z); if (rr > lim) { tgt.x *= lim / rr; tgt.z *= lim / rr; } if (P.keepIn && !P.air) P.keepIn(tgt); }
+    if (o.floor) tgt.y = Math.max(tgt.y, o.floor(tgt.x, tgt.z) + (o.above ?? 0.3) + 0.1); // never a spot under the sand (it would never be reached)
+    if (swims && r() < 0.2) rest = 0.8 + r() * 2.2; };
   const tick = (dt) => {
-    const d = tgt.clone().sub(obj.position); const L = d.length(); if (L < 0.4) tgt = pick();
+    if (tl === 0) next(); tl -= dt; /* the first spot goes through next() too: above the floor, in the walls */ const d = tgt.clone().sub(obj.position); const L = d.length(); if (L < 0.4 || tl < 0) next();
+    if (rest > 0) { rest -= dt; if (obj.tick) obj.tick(dt * 0.4); return; } // hovering: fins only
     d.normalize(); h.lerp(d, Math.min(1, dt * (o.turn ?? 0.8))).normalize();
-    obj.position.addScaledVector(h, (o.speed ?? 0.3) * dt);
+    obj.position.addScaledVector(h, sp * dt);
+    if (inSite(P, obj) && P.keepIn && !P.air) P.keepIn(obj.position);
     if (o.floor) { const f = o.floor(obj.position.x, obj.position.z) + (o.above ?? 0.3); if (obj.position.y < f) obj.position.y = f; }
     obj.rotation.set(0, Math.atan2(-h.z, h.x), Math.asin(Math.max(-0.5, Math.min(0.5, h.y))) * 0.8, 'YXZ');
     if (obj.tick) obj.tick(dt);
   };
   return tick;
+}
+// a school's slow drift round the site, on top of its own path: smooth, and never the same way twice
+function roamPath(o) {
+  const P = CUR; if (!P || o.stay || !o.path || o.mode === 'stream') return; const p0 = o.path;
+  let ext = 0; for (let t = 0; t < 240; t += 6) { const q = p0(t); ext = Math.max(ext, Math.abs(q.x), Math.abs(q.z)); }
+  if (ext < 1.2) return; // fish that keep to one coral head or anemone stay there
+  const A = Math.min(7, ext * 1.4) * (P.roam ?? 1) / 1.6, r = rng(Math.round(o.centre.x * 13 + o.centre.z * 7 + 99)), ph = [0, 0, 0, 0, 0].map(() => r() * TAU); const sy = (o.shape || [2, 1, 2])[1];
+  o.path = (t) => { const q = p0(t); q.x += A * (0.62 * Math.sin(t * 0.021 + ph[0]) + 0.38 * Math.sin(t * 0.037 + ph[1])); q.z += A * (0.62 * Math.sin(t * 0.017 + ph[2]) + 0.38 * Math.sin(t * 0.043 + ph[3])); q.y += A * 0.08 * Math.sin(t * 0.029 + ph[4]);
+    const b = P.bounds, g = P.solid || P.floor, top = b && b.top < 0 ? b.top - sy * 0.5 : 1e9, q0 = p0(t); let x = 0, z = 0, f = -1e9;
+    for (const k of [1, 0.7, 0.4, 0]) { // where the drift would take it into shallows, the site's edge or a wall, drift less
+      x = o.centre.x + q0.x + (q.x - q0.x) * k; z = o.centre.z + q0.z + (q.z - q0.z) * k; const v = new THREE.Vector3(x, 0, z), rr = Math.hypot(x, z); if (P.keepIn && !P.air) P.keepIn(v);
+      f = g ? g(x, z) + sy + 0.4 : -1e9; if ((k === 0) || (rr < b.r - 3 && v.x === x && v.z === z && f < top)) break; }
+    q.x = x - o.centre.x; q.z = z - o.centre.z; if (o.centre.y + q.y < f) q.y = f - o.centre.y; if (f < top && o.centre.y + q.y > top) q.y = top - o.centre.y; return q; };
 }
 
 // a procedural creature on the water material
@@ -70,15 +122,15 @@ const bumps = (list) => (x, z) => { let h = 0; for (const [bx, bz, r, hh] of lis
 
 export function base(id, water) {
   const group = new THREE.Group(); group.name = 'place-' + id;
-  const P0 = { id, group, animals: [], ticks: [], schools: [], water, start: { p: V(0, -5, 8), yaw: 0, pitch: -0.15 }, bounds: { r: 45, top: -1.2, bottom: -40 }, finds: [] };
+  const P0 = { id, group, animals: [], ticks: [], schools: [], water, start: { p: V(0, -5, 8), yaw: 0, pitch: -0.15 }, bounds: { r: 45, top: -1.2, bottom: -40 }, finds: [], roam: 1.6 }; CUR = P0; PODS = {};
   P0.add = (o) => { group.add(o); return o; };
   P0.animal = (id, obj, r, yc = 0) => { P0.animals.push({ id, obj, r, yc }); return obj; };
   P0.update = (dt, cam) => { for (const t of P0.ticks) t(dt); for (const s of P0.schools) s.update(dt, cam); };
   return P0;
 }
 // a big school moved by the graphics chip (gschool.js): thousands of fish for the cost of one
-export function gschool(P0, id, o) { const s = new GSchool(o); P0.schools.push(s); P0.add(s.mesh); P0.animals.push({ id, school: s, r: Math.min(6, s.R) }); return s; }
-export function school(P0, id, o) { const s = new School(o); if (o.scan) upgradeSchool(s, o.scan, o.len || 0.2); // o.scan: draw the fish with a scanned model once it loads
+export function gschool(P0, id, o) { roamPath(o); const s = new GSchool(o); P0.schools.push(s); P0.add(s.mesh); P0.animals.push({ id, school: s, r: Math.min(6, s.R) }); return s; }
+export function school(P0, id, o) { roamPath(o); const s = new School(o); if (o.scan) upgradeSchool(s, o.scan, o.len || 0.2); // o.scan: draw the fish with a scanned model once it loads
   P0.schools.push(s); P0.add(s.mesh); const r = Math.max(...(o.shape || [3, 2, 3])) + 0.5; P0.animals.push({ id, school: s, r }); return s; }
 
 // rocks scattered as instanced boulders (3 shapes); list [[x, y, z, scale, ry]]
@@ -182,7 +234,7 @@ export async function reef(ctx) {
   const C = (h) => new THREE.Color(h);
   // scanned corals (brain, pencil, branching), many copies each
   const nBrain = [6, 10, 30][Qm], nFinger = [6, 10, 30][Qm], nPink = [6, 10, 30][Qm];
-  const brainTints = [0xc8a878, 0xa8b070, 0xd8b890, 0x9a9c68, 0xb89880], fingerTints = [0xe8d090, 0xd8b868, 0xc8b8a0, 0xb8c088], pinkTints = [0xd89078, 0xb88aa0, 0xe0a070, 0xc87860, 0xd8c0a8];
+  const brainTints = [0xd0a878, 0xc4a472, 0xd8b890, 0xb89c6c, 0xc89a80] /* tan, honey and brown, like living brain corals */, fingerTints = [0xe8d090, 0xd8b868, 0xc8b8a0, 0xb8c088], pinkTints = [0xd89078, 0xb88aa0, 0xe0a070, 0xc87860, 0xd8c0a8];
   const add = async (name, n, tints, sMin, sMax, o = {}) => { const g = await scanInstances(name, n, () => ({ p: take(), s: sMin + r() * (sMax - sMin), ry: r() * TAU, tint: C(tints[Math.floor(r() * tints.length)]).multiplyScalar(1.3) }), o); P0.add(g); return g; };
   // the scanned corals take the places nearest to you first (they are the most real)
   const brainP = add('braincoral_lo', nBrain, brainTints, 0.7, 1.6), fingerP = add('fingercoral_lo', nFinger, fingerTints, 0.9, 1.8), pinkP = add('pinkcoral_lo', nPink, pinkTints, 0.9, 1.9, { motion: 'sway', amp: 0.02 });
@@ -282,7 +334,7 @@ export async function kelp(ctx) {
     blend: (x, z) => Math.min(1, Math.max(0, bump(x, z) * 0.6 - 0.2 + fbm(x * 0.2, 4, z * 0.2, 2))), map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 2.6, tri: 2.4 }).mesh);
   rocks(P0, rl, 'grey', 5, Qm > 0 ? 3 : 2, [0xffffff, 0xd8e0c8, 0xe8d8c8]);
   // the forest: tall kelp from holdfasts on the rocks up to the surface
-  const kelpMat = uwMat({ map: tex('kelp', () => P.kelpTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 14, amp: 0.045, caus: 0.3, emissive: 0x1a1404 });
+  const kelpMat = uwMat({ map: tex('kelp', () => P.kelpTex()), emissiveMap: tex('kelp', () => P.kelpTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 14, amp: 0.045, caus: 0.3, emissive: 0x6a5222 }); // sunlight comes through the thin blades: golden, not black
   const kGeos = [1, 2, 3].map((s) => P.kelpGeo(13.5 + s * 0.4, s));
   const nK = [40, 60, 120][Qm]; const kelpPos = [];
   kGeos.forEach((g, k) => { const n = Math.ceil(nK / 3); const im = new THREE.InstancedMesh(g, kelpMat, n); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();

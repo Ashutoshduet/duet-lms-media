@@ -45,7 +45,7 @@ export async function odisha(ctx) {
   {
     for (let i = 0; i < 2; i++) { const d = scan('irrawaddy', { motion: 'swim', amp: 0.06, rate: 0.7, centreY: true }); // an artist's model of a pesut (Irrawaddy dolphin)
       if (i) d.scale.setScalar(0.85); P0.add(d);
-      P0.ticks.push(cruise(d, { c: V(-3, -3.4 + i * 0.5, -5), rx: 7, rz: 6, speed: 1.6, bob: 0.6, bobK: 3, a0: 0.5 + i * 0.4, roll: 0.08 })); P0.animal('irrawaddy', d, 0.9); } }
+      P0.ticks.push(cruise(d, { c: V(-3, -3.4 + i * 0.5, -5), rx: 7, rz: 6, speed: 1.6, bob: 0.6, bobK: 3, a0: 0.5 + i * 0.4, roll: 0.08, pod: 'irrawaddy' })); P0.animal('irrawaddy', d, 0.9); } }
   P0.start = { p: V(0, -3.5, 7), yaw: 0, pitch: -0.05 }; P0.bounds = { r: 22, top: -0.5, bottom: -5.8 };
   return P0;
 }

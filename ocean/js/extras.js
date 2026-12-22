@@ -50,11 +50,11 @@ export function addLife2(P0, site, ctx) {
       P0.add(tur); P0.ticks.push(cruise(tur, { c: V(st.x + o.c[0], st.y + o.c[1], st.z + o.c[2]), rx: o.rx, rz: o.rz, speed: 0.45, bob: 0.4, a0: r() * TAU })); P0.animal(id, tur, 0.7); continue;
     }
     if (mode === 'lens') { // plankton, magnified in a glass bubble floating in front of the start; each one inside can be tapped
-      const g = make(id); if (!g) continue; g.position.set(st.x + f.x * 2.4, st.y + 0.1, st.z + f.z * 2.4); P0.add(g); P0.ticks.push(g.tick); for (const [kid, o2, rr] of g.userData.kids) P0.animal(kid, o2, rr); continue; }
+      const g = make(id); if (!g) continue; g.position.set(st.x + f.x * 2.8 + rt.x * 1.5, st.y - 0.45, st.z + f.z * 2.8 + rt.z * 1.5); P0.add(g); /* a little to the right and below the view, so the reef itself is what you see first */ P0.ticks.push(g.tick); for (const [kid, o2, rr] of g.userData.kids) P0.animal(kid, o2, rr); continue; }
     if (mode === 'raft') { // a seaweed farm raft floating at the surface, a little ahead
       const g = make(id); if (!g) continue; const [x, z] = near(4, 9, 3, 1.6); g.position.set(x, -0.05, z); g.rotation.y = r() * TAU; P0.add(g); P0.ticks.push(g.tick); add(id, g); continue; }
     if (mode === 'cruise') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const c = V(st.x + o.c[0] + (o.pod ? 0 : (r() - 0.5) * 6), st.y + o.c[1] + (o.pod ? i * 1.2 - 1 : (r() - 0.5) * 3), st.z + o.c[2]);
-      P0.ticks.push(cruise(g, { c, rx: o.rx + (o.pod ? i * 1.5 : 0), rz: o.rz + (o.pod ? i : 0), speed: o.speed, bob: 0.6, a0: o.pod ? i * 0.35 : r() * TAU, roll: 0.1 })); add(id, g); } continue; }
+      P0.ticks.push(cruise(g, { c, rx: o.rx + (o.pod ? i * 1.5 : 0), rz: o.rz + (o.pod ? i : 0), speed: o.speed, bob: 0.6, a0: o.pod ? i * 0.35 : r() * TAU, roll: 0.1, pod: o.pod ? site + id : undefined })); add(id, g); } continue; }
     if (mode === 'surface') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [x, z] = near(3, 18, 10); g.position.set(x, -0.3 - r() * 0.2, z); g.rotation.y = r() * TAU; const ph = r() * 10, x0 = x, z0 = z;
       P0.ticks.push((dt) => { g.tick(dt); const t = performance.now() / 1000 + ph; g.position.x = x0 + Math.sin(t * 0.05) * 1.5; g.position.z = z0 + Math.cos(t * 0.04) * 1.5; g.position.y = -0.3 + Math.sin(t * 0.8) * 0.06; }); add(id, g); } continue; }
     if (mode === 'swim') { const [cx, cz] = near(3, 10, 5); const gy = ground(cx, cz); for (let i = 0; i < n; i++) { const g = make(id); if (!g) break;

@@ -18,7 +18,7 @@ const CRACKLE = { real360: 0.12, reef: 0.16, wreck: 0.1, city: 0.08, grass: 0.06
 export class Sound {
   constructor() { this.on = (() => { try { return localStorage.getItem('duet.ocean.sound') !== '0'; } catch (e) { return true; } })(); this.ctx = null; this.place = 'reef'; this.t = 0; this.nextBub = 1; this.nextCall = 6; this.nextPing = 4; this.nextSperm = 3; this.buf = {}; this.loading = {}; }
   unlock() {
-    if (this.ctx || !this.on) { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx || !this.on) { if (this.on && this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); return; } // sound off stays off: a click never wakes it
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC();
     this.master = c.createGain(); this.master.gain.value = 0.9; this.master.connect(c.destination);
     // the sea: brown noise through a low-pass filter, gently swelling

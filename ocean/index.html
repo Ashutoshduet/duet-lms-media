@@ -77,6 +77,9 @@ body.looking #joy,body.looking #jud,body.looking #finds,body.looking #gaugeBox{d
 #sub{position:fixed;inset:0;z-index:5;pointer-events:none;display:none;background:radial-gradient(circle at 50% 47%,transparent 0,transparent 41vmin,rgba(10,14,18,.6) 42vmin,#0b1014 43.5vmin,#1a2128 46vmin,#0a0e12 50vmin,#050709 70vmin)}
 #sub::after{content:"";position:absolute;left:50%;top:47%;width:87vmin;height:87vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 0 1.2vmin #2a333c,inset 0 0 0 1.6vmin #0d1216,inset 0 0 6vmin rgba(160,220,255,.08)}
 body.deep #sub{display:block}
+/* a camera's look under water: the corners fall darker and a fine grain lies over the picture (flat screens only) */
+#lens{position:fixed;inset:0;z-index:1;pointer-events:none;display:none;background:radial-gradient(ellipse 75% 70% at 50% 46%,transparent 52%,rgba(0,12,22,.22) 78%,rgba(0,8,16,.5) 100%)}#lens::after{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");opacity:.07;mix-blend-mode:overlay}
+body.uw #lens{display:block}body.xr #lens,body.pxr-on #lens,body.deep #lens{display:none!important}
 #hud{position:fixed;right:12px;top:76px;z-index:16;width:min(330px,calc(100vw - 24px));padding:14px 16px;display:none}
 body.deep #hud{display:block}body.deep #finds{bottom:8px;max-height:88px;overflow-y:auto}#finds{max-height:34vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}body.deep #card{top:auto;bottom:90px}
 #dDepth{font-size:40px;font-weight:700;line-height:1.05}#dZone{color:#9fdcff;font-weight:600;margin-bottom:8px}
@@ -109,6 +112,17 @@ body.touch.dive #joy{display:block}body.touch.dive #jud{display:flex}body.dive #
 #all .it{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:4px 6px}
 #all .it .n{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font-size:13.5px;padding:6px 2px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #all .it .s{flex:none;width:30px;height:30px;border-radius:8px;border:0;background:rgba(255,255,255,.12);font-size:15px;cursor:pointer;padding:0}
+#homeBtn{height:44px;width:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:19px}#homeBtn:hover{border-color:rgba(240,163,74,.7)}
+#home{position:fixed;inset:0;z-index:45;display:none;overflow:auto;padding:14px;background:radial-gradient(ellipse at 50% 30%,rgba(4,30,52,.55),rgba(1,10,20,.86));overscroll-behavior:contain;touch-action:pan-y}#home.on{display:block}
+#home .hw{max-width:1020px;margin:10px auto 24px;padding:18px 20px 20px;position:relative}#home .x{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
+#home .hh{display:flex;gap:14px;align-items:center;margin:0 44px 6px 0}#home .hh img{height:44px}#home h1{margin:0;font-size:26px}#home .sub{margin:4px 0 0;color:var(--dim);font-size:14px}
+#home h2{font-size:16px;margin:16px 2px 8px;color:var(--acc);letter-spacing:.02em}#home .sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:10px}
+#home .st{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;font:inherit;cursor:pointer;position:relative;min-height:84px}
+#home .st:hover,#home .st:focus-visible{border-color:var(--acc);background:rgba(240,163,74,.12)}#home .st.on{border-color:var(--acc)}#home .st .ic{font-size:32px;line-height:1}#home .st b{display:block;font-size:15px;margin:0 34px 3px 0}#home .st small{color:var(--dim);font-size:12px;line-height:1.35}
+#home .st .lk{position:absolute;top:9px;right:10px;font-size:11.5px;color:var(--dim)}#home .acts{display:flex;flex-wrap:wrap;gap:10px}#home .acts button{padding:11px 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;font:inherit;font-size:14.5px;cursor:pointer}#home .acts button:hover{border-color:var(--acc)}
+#home .acts button:focus-visible,#home .back:focus-visible,#home .x:focus-visible,#home .st:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#home .tip{color:var(--dim);font-size:13px;margin:14px 2px 10px}#home .back{padding:12px 20px;border-radius:12px;border:0;background:var(--acc);color:#1a1208;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+body.xr #home,body.pxr-on #home{display:none!important}
 #les{position:fixed;left:12px;right:12px;top:64px;bottom:12px;max-width:960px;margin:0 auto;z-index:40;display:none;overflow:auto;padding:16px 18px}#les.on{display:block}
 #les h2{margin:4px 0 6px;font-size:19px}#les .x{position:sticky;float:right;top:0;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);font-size:18px}
 #les .sub{margin:0 0 10px;color:var(--dim);font-size:13.5px}#les .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
@@ -158,10 +172,10 @@ body.pxr-cam #card{top:auto;bottom:70px}
 <body class="loading">
 <video id="camv" playsinline muted></video>
 <canvas id="c" tabindex="0" aria-label="3D ocean"></canvas>
-<div id="sub" aria-hidden="true"></div><div id="mask" aria-hidden="true"></div>
+<div id="sub" aria-hidden="true"></div><div id="mask" aria-hidden="true"></div><div id="lens" aria-hidden="true"></div>
 <div id="top">
   <div id="brand" class="glass"><img src="brand/duet-stem-logo-light.png" alt="DUET STEM"><span><b id="title">Ocean Lab 360</b><small id="tag"></small></span></div>
-  <button id="menuBtn" aria-label="Dive sites">☰</button>
+  <button id="homeBtn" aria-label="Home" title="Home">🏠</button><button id="menuBtn" aria-label="Dive sites">☰</button>
   <div id="placeBox" class="glass"><span id="pname"></span><label id="whereT" for="site"></label><select id="site"></select></div>
   <span class="sp"></span>
   <div id="tools"><div id="lang" class="glass"></div><button id="snd" aria-label="Sound">🔊</button><button id="bSea" hidden></button><button id="bGal" hidden></button><button id="bJump" hidden></button><button id="lesBtn" aria-label="Ocean lessons">📖</button><button id="allBtn" aria-label="All sea life">📚</button><button id="help" aria-label="Help">?</button><button id="bVR" hidden></button><button id="bAR" hidden></button><button id="bBox" hidden></button><button id="bCam" hidden></button></div>
@@ -172,6 +186,7 @@ body.pxr-cam #card{top:auto;bottom:70px}
 <div id="all" class="glass" role="dialog" aria-modal="true" aria-labelledby="allT"><button class="x" aria-label="Close">✕</button><h2 id="allT"></h2><p class="big"></p><div class="srch"><input id="sq" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"><p class="sinfo" id="sinfo" role="status"></p><div id="sres" role="list"></div></div><div class="body"></div></div>
 <div id="chart" class="glass" role="dialog" aria-modal="true" aria-labelledby="chartT"><button class="x" aria-label="Close">✕</button><h2 id="numT"></h2><div class="nums"></div><h2 id="chartT"></h2><table><thead><tr><th id="cD"></th><th id="cP"></th><th id="cL"></th><th></th></tr></thead><tbody></tbody></table></div>
 <div id="les" class="glass" role="dialog" aria-modal="true" aria-labelledby="lesT"><button class="x" aria-label="Close">✕</button><h2 id="lesT"></h2><div class="body"></div></div>
+<div id="home" role="dialog" aria-modal="true" aria-labelledby="homeT"><div class="hw glass"><button class="x" aria-label="Close">✕</button><div class="hh"><img src="brand/duet-stem-logo-light.png" alt="DUET STEM"><div><h1 id="homeT"></h1><p class="sub"></p></div></div><h2 class="hs"></h2><div class="sites"></div><h2 class="hl"></h2><div class="acts"></div><p class="tip"></p><button class="back"></button></div></div>
 <div id="finds" class="glass"></div>
 <aside id="card" class="glass" aria-live="polite" inert><button class="x" aria-label="Close">✕</button><h2></h2><div class="sci"></div><div class="tax"></div><figure class="ph" hidden><img alt="" decoding="async"><figcaption></figcaption></figure><dl></dl><div class="fact"><b></b><p></p></div><div class="acts"><button class="look" hidden></button><button class="go"></button></div></aside>
 <div id="look" class="glass" role="region" hidden inert><div class="t"><b class="nm"></b><small class="sz"></small><small class="hint"></small></div><div class="b"><button class="l">⟲</button><button class="r">⟳</button><button class="out">－</button><button class="in">＋</button><button class="info"></button><button class="x">✕</button></div></div>

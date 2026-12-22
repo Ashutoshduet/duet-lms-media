@@ -57,6 +57,13 @@ export const UI = {
   credits: T3('3D scans and their licences', '3D स्कैन और उनके लाइसेंस', '3D scans aur unke licence'),
   locked: T3('Needs a school code', 'स्कूल कोड चाहिए', 'School code chahiye'),
   free: T3('Free', 'मुफ़्त', 'Free'),
+  goAbove: T3('Go to:', 'यहाँ जाइए:', 'Yahan jaiye:'), boat: T3('Boat', 'नाव', 'Naav'),
+  surfTip: T3('Tap a name below to go there: you can stand on the ice next to it. Or move freely: W A S D, E up, Q down.', 'नीचे किसी नाम पर टैप करके वहाँ जाइए: आप उसके पास बर्फ़ पर खड़े हो सकते हैं। या खुद घूमिए: W A S D, E ऊपर, Q नीचे।', 'Neeche kisi naam par tap karke wahan jaiye: aap uske paas barf par khade ho sakte hain. Ya khud ghoomiye: W A S D, E upar, Q neeche.'),
+  surfTipT: T3('Tap a name below to go there: you can stand on the ice next to it. Or move freely with the round pad and ▲ ▼.', 'नीचे किसी नाम पर टैप करके वहाँ जाइए: आप उसके पास बर्फ़ पर खड़े हो सकते हैं। या गोल पैड और ▲ ▼ से खुद घूमिए।', 'Neeche kisi naam par tap karke wahan jaiye: aap uske paas barf par khade ho sakte hain. Ya gol pad aur ▲ ▼ se khud ghoomiye.'),
+  home: T3('Home', 'होम', 'Home'), homeSub: T3('Choose where to dive. Every place is built at real size, with real animals and plants.', 'चुनिए कहाँ गोता लगाना है। हर जगह असली आकार में बनी है, असली जीवों और पौधों के साथ।', 'Chuniye kahan gota lagana hai. Har jagah asli size mein bani hai, asli jeevon aur paudhon ke saath.'),
+  homeSites: T3('Dive sites', 'गोताखोरी की जगहें', 'Dive sites'), homeLearn: T3('Learn', 'सीखिए', 'Seekhiye'), homeBack: T3('Back to my dive', 'वापस मेरे गोते पर', 'Wapas mere gote par'),
+  homeTip: T3('Move with W A S D or the arrow keys, E to rise, Q to sink. Tap any animal to learn about it.', 'W A S D या तीर वाली कुंजियों से चलिए, E से ऊपर, Q से नीचे। किसी भी जीव पर टैप करके उसके बारे में जानिए।', 'W A S D ya arrow keys se chaliye, E se upar, Q se neeche. Kisi bhi jeev par tap karke uske baare mein jaaniye.'),
+  homeTipT: T3('Move with the round pad, ▲ ▼ to rise or sink. Tap any animal to learn about it.', 'गोल पैड से चलिए, ▲ ▼ से ऊपर या नीचे। किसी भी जीव पर टैप करके उसके बारे में जानिए।', 'Gol pad se chaliye, ▲ ▼ se upar ya neeche. Kisi bhi jeev par tap karke uske baare mein jaaniye.'),
   exitVR: T3('Exit', 'बाहर निकलें', 'Bahar niklein'), menu: T3('Menu', 'मेन्यू', 'Menu'),
   lang: T3('Language', 'भाषा', 'Bhasha'),
 };

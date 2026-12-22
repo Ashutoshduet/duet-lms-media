@@ -91,6 +91,7 @@ export function uwMat(o = {}) {
   if (o.blending) m.blending = o.blending;
   if (o.map2) m.defines = { ...(m.defines || {}), UW_MAP2: '' };
   if (o.tri) m.defines = { ...(m.defines || {}), UW_TRI: '' };
+  if (o.emissiveVC) m.defines = { ...(m.defines || {}), UW_EVC: '' }; // the glow follows the vertex colours too (light through thin ice)
   const own = m.userData.u = {
     uMatCaus: { value: o.caus ?? 0.6 }, uAmp: { value: o.amp ?? 0 }, uK2: { value: o.k ?? 3 }, uPh: { value: Math.random() * 10 },
     uAx: { value: new THREE.Vector3(...(o.axis || [1, 0, 0])) }, uSide: { value: new THREE.Vector3(...(o.sideAx || [0, 0, 1])) },
@@ -183,6 +184,7 @@ vec4 triTex(sampler2D t, vec3 p, vec3 n, float s) { vec3 b = pow(abs(n), vec3(4.
 #endif
 ${CAUSTIC_GLSL}
 ${FOG_GLSL}`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined(UW_EVC) && defined(USE_COLOR)\n totalEmissiveRadiance *= vColor.rgb;\n#endif')
       .replace('#include <map_fragment>', o.tri ? (o.map2
         ? `vec4 sampledDiffuseColor = mix(texture2D(map, vMapUv), triTex(uMap2, vUwW, vWN, uTri), smoothstep(0.0, 1.0, vBlend)); diffuseColor *= sampledDiffuseColor;`
         : `vec4 sampledDiffuseColor = triTex(map, vUwW, vWN, uTri); diffuseColor *= sampledDiffuseColor;
@@ -409,18 +411,18 @@ void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.
 export const WATERS = {
   // K: light lost per metre going down; C: per metre of sight (absorption + 0.045 haze); colours: level / up / down, at refD
   reef:  { K: [0.18, 0.055, 0.025], C: [0.17, 0.078, 0.056], water: '#0b7f9e', up: '#46b6d6', down: '#022f4c', refD: 6, sun: 1.0, caus: 1.0, snow: 1.0 },
-  kelp:  { K: [0.22, 0.065, 0.06], C: [0.25, 0.09, 0.095], water: '#1a6e6a', up: '#5aa8a0', down: '#05302e', refD: 7, sun: 0.95, caus: 0.8, snow: 1.3 },
+  kelp:  { K: [0.22, 0.065, 0.06], C: [0.22, 0.075, 0.08], water: '#1b6b74', up: '#5aa8aa', down: '#052f34', refD: 7, sun: 0.95, caus: 0.8, snow: 1.3 },
   grass: { K: [0.18, 0.06, 0.045], C: [0.17, 0.068, 0.06], water: '#1f8a96', up: '#62c0c8', down: '#0a4248', refD: 3, sun: 1.0, caus: 1.0, snow: 1.2 },
   blue:  { K: [0.20, 0.045, 0.018], C: [0.24, 0.085, 0.058], water: '#0a5b8e', up: '#3c9fd0', down: '#021c38', refD: 10, sun: 1.0, caus: 0.5, snow: 0.8 },
   deep:  { K: [0.20, 0.04, 0.012], C: [0.11, 0.085, 0.075], water: '#0a5b8e', up: '#3c9fd0', down: '#021c38', refD: 0, sun: 1.0, caus: 0.0, snow: 1.2 },
   wreck: { K: [0.17, 0.045, 0.022], C: [0.16, 0.07, 0.052], water: '#127aa0', up: '#4ab0d8', down: '#053552', refD: 10, sun: 1.0, caus: 0.9, snow: 1.2 },
   coast: { K: [0.22, 0.075, 0.09], C: [0.24, 0.1, 0.13], water: '#2c6656', up: '#6a9e88', down: '#0e2c24', refD: 4, sun: 0.9, caus: 0.7, snow: 2.0 },
   mangrove: { K: [0.24, 0.13, 0.3], C: [0.2, 0.14, 0.24], water: '#58583a', up: '#8e8e62', down: '#24220f', refD: 1.5, sun: 0.85, caus: 0.45, snow: 2.6 },
-  polar: { K: [0.16, 0.05, 0.035], C: [0.12, 0.065, 0.055], water: '#0e506c', up: '#6aaec8', down: '#03202e', refD: 4, sun: 0.85, caus: 0.25, snow: 0.5 },
+  polar: { K: [0.16, 0.05, 0.035], C: [0.1, 0.042, 0.034], water: '#11587a', up: '#74b8d2', down: '#042436', refD: 4, sun: 0.85, caus: 0.25, snow: 0.5 },
   air: { K: [0.02, 0.01, 0.008], C: [0.0011, 0.001, 0.0009], water: '#d8e4ec', up: '#dfeaf2', down: '#1e5a74', refD: 0, sun: 1.0, caus: 0.0, snow: 0.0 }, // above the waves: only the haze of distance
   photo360: { K: [0.18, 0.055, 0.025], C: [0.17, 0.078, 0.056], water: '#0b7f9e', up: '#46b6d6', down: '#022f4c', refD: 6, sun: 1.0, caus: 0.0, snow: 0.0 }, // Real 360° photos
   shore: { K: [0.15, 0.045, 0.04], C: [0.12, 0.05, 0.045], water: '#2a9eb0', up: '#8ad8e6', down: '#0e5462', refD: 2, sun: 1.1, caus: 1.4, snow: 0.7 },
-  arctic: { K: [0.17, 0.06, 0.05], C: [0.13, 0.08, 0.06], water: '#165a66', up: '#6aa8b4', down: '#04222a', refD: 4, sun: 0.9, caus: 0.3, snow: 0.8 },
+  arctic: { K: [0.17, 0.06, 0.05], C: [0.11, 0.055, 0.045], water: '#175f6e', up: '#70b0bc', down: '#05262e', refD: 4, sun: 0.9, caus: 0.3, snow: 0.8 },
   odisha: { K: [0.2, 0.08, 0.1], C: [0.18, 0.1, 0.1], water: '#3c6e64', up: '#86b8a8', down: '#14322c', refD: 2.5, sun: 1.0, caus: 0.7, snow: 1.8 },
   room:  { K: [0.04, 0.012, 0.008], C: [0.03, 0.012, 0.01], water: '#06404f', up: '#1a6f80', down: '#022028', refD: 0, sun: 1.0, caus: 0.9, snow: 0.3 },
 };

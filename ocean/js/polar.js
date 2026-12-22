@@ -80,7 +80,7 @@ export function iceTex() {
 }
 
 export async function polar(ctx) {
-  const P0 = base('polar', 'polar'); const r = rng(211); const Qm = ctx.q;
+  const P0 = base('polar', 'polar'); P0.roam = 1.4; const r = rng(211); const Qm = ctx.q;
   P0.finds = ['emperor', 'weddell', 'leopardseal', 'crabeater', 'krill', 'icefish', 'seaspider', 'redstar', 'icealgae', 'brinicle', 'seaice'];
   P0.noRays = true; // light comes through the ice, not in shafts from an open surface
   const floor = P0.floor = (x, z) => -20 + fbm(x * 0.05, 7.7, z * 0.05, 3) * 1.6 + Math.max(0, -z - 10) * 0.18; // the floor rises towards the shore ahead
@@ -96,14 +96,15 @@ export async function polar(ctx) {
       const hx = x - HOLE.x, hz = z - HOLE.z, hd = Math.hypot(hx, hz); if (hd < HOLE.r + cell * 0.9) { const k = (HOLE.r + 0.01) / Math.max(1e-3, hd); x = HOLE.x + hx * k; p.setX(i, x); p.setZ(i, HOLE.z + hz * k); }
       p.setY(i, iceUnder(x, p.getZ(i)));
       const al = Math.max(0, fbm(x * 0.07, 9.3, z * 0.07, 3) * 1.8 - 0.35); // patches of brown ice algae
-      col.set([1 - al * 0.45, 1 - al * 0.55, 1 - al * 0.75], i * 3); }
+      const th = Math.min(1, Math.max(0, (-1.6 - p.getY(i)) / 1.0)), sn = fbm(x * 0.035, 3.3, z * 0.035, 2), L = (1.32 - th * 0.62) * (0.72 + sn * 0.56); // thin ice and bare patches glow, thick ice under snow is dim
+      col.set([(1 - al * 0.45) * L, (1 - al * 0.55) * L, (1 - al * 0.75) * L], i * 3); }
     ig.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const idx = ig.index.array, keepIdx = []; // cut the hole and the crack out of the ice
     for (let t = 0; t < idx.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(idx[t + k]) / 3; cz += p.getZ(idx[t + k]) / 3; }
       const inHole = (cx - HOLE.x) ** 2 + (cz - HOLE.z) ** 2 < HOLE.r ** 2, inCrack = Math.abs(cx - crackX(cz)) < cw && cz > -30 && cz < 20;
       if (!inHole && !inCrack) keepIdx.push(idx[t], idx[t + 1], idx[t + 2]); }
     ig.setIndex(keepIdx); ig.computeVertexNormals(); }
-  const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.15, emissive: 0x4a7a8a, side: THREE.DoubleSide });
+  const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, emissiveVC: true, caus: 0.15, emissive: 0x5a909e, side: THREE.DoubleSide });
   P0.add(new THREE.Mesh(ig, iceMat));
   // the crack's walls: the thickness of the ice, from its underside up through the surface, rough and bluer lower down
   P0.add(new THREE.Mesh(iceWall([(z) => crackX(z) - Math.max(0.35, 0.55 * S / N), (z) => crackX(z) + Math.max(0.35, 0.55 * S / N)], iceUnder, -30, 20), uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.1, emissive: 0x24505c, side: THREE.DoubleSide })));
