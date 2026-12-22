@@ -194,5 +194,14 @@ export const TAX = {"amphipod":[428677,"Hirondellea gigas","(Birstein & M. Vinog
   "scoliodon":[217364,"Scoliodon laticaudus","Müller & Henle, 1838","species","Animalia","Chordata","Elasmobranchii","Carcharhiniformes","Carcharhinidae","Scoliodon"],
   "greatwhite":[105838,"Carcharodon carcharias","(Linnaeus, 1758)","species","Animalia","Chordata","Elasmobranchii","Lamniformes","Lamnidae","Carcharodon"],
   "electricray":[217380,"Torpedo sinuspersici","Olfers, 1831","species","Animalia","Chordata","Elasmobranchii","Torpediniformes","Torpedinidae","Torpedo"],
-  "glasssponge":[171897,"Euplectella aspergillum","Owen, 1841","species","Animalia","Porifera","Hexactinellida","Lyssacinosida","Euplectellidae","Euplectella"]
+  "glasssponge":[171897,"Euplectella aspergillum","Owen, 1841","species","Animalia","Porifera","Hexactinellida","Lyssacinosida","Euplectellidae","Euplectella"],
+  "albatross":[212583,"Diomedea exulans","Linnaeus, 1758","species","Animalia","Chordata","Aves","Procellariiformes","Diomedeidae","Diomedea"],
+  "frigatebird":[212654,"Fregata minor","(Gmelin, 1789)","species","Animalia","Chordata","Aves","Pelecaniformes","Fregatidae","Fregata"],
+  "booby":[212599,"Sula dactylatra","Lesson, 1831","species","Animalia","Chordata","Aves","Pelecaniformes","Sulidae","Sula"],
+  "gannet":[148776,"Morus bassanus","(Linnaeus, 1758)","species","Animalia","Chordata","Aves","Pelecaniformes","Sulidae","Morus"],
+  "arctictern":[137165,"Sterna paradisaea","Pontoppidan, 1763","species","Animalia","Chordata","Aves","Charadriiformes","Laridae","Sterna"],
+  "gull":[1830961,"Chroicocephalus brunnicephalus","(Jerdon, 1840)","species","Animalia","Chordata","Aves","Charadriiformes","Laridae","Chroicocephalus"],
+  "puffin":[137131,"Fratercula arctica","(Linnaeus, 1758)","species","Animalia","Chordata","Aves","Charadriiformes","Alcidae","Fratercula"],
+  "flamingo":[212709,"Phoenicopterus roseus","Pallas, 1811","species","Animalia","Chordata","Aves","Phoenicopteriformes","Phoenicopteridae","Phoenicopterus"],
+  "pelican":[137176,"Pelecanus onocrotalus","Linnaeus, 1758","species","Animalia","Chordata","Aves","Pelecaniformes","Pelecanidae","Pelecanus"]
 };

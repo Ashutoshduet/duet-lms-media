@@ -11,6 +11,7 @@ import { PhoneVR, xrSafety } from './phone.js';
 import { Sound } from './audio.js';
 import { setQuality } from './models.js';
 import { addLife2 } from './extras.js';
+import { SEA_FOR } from './birds.js';
 import { bookLine } from './books.js';
 import { Look } from './look.js';
 import { loadSpecies, searchSpecies, ranks } from './species.js';
@@ -307,6 +308,7 @@ class App {
   }
   // go to a dive site and swim up to one kind of animal there
   async meet(id, site) {
+    if (site === 'surface' && SEA_FOR[id]) { if (this.placeId === 'surface') { if (this.place && this.place.oceanId !== SEA_FOR[id]) this.setSite(SEA_FOR[id]); } else this.site.surface = SEA_FOR[id]; } // a sea bird: the ocean it flies over
     if (this.placeId !== site) await this.goPlace(site); if (this.placeId !== site || !this.place) return;
     const a = this.place.animals.find((x) => x.id === id);
     if (this.place.deep) { let o = a && (a.obj || a.hold || null), d = null; while (o && d == null) { d = o.userData.d ?? null; o = o.parent; }
