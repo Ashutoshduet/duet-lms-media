@@ -38,22 +38,25 @@ export function cruise(obj, o) {
   let a = o.a0 ?? Math.random() * TAU; const pos = V(o.c.x + Math.cos(a) * o.rx, o.c.y, o.c.z + Math.sin(a) * o.rz);
   const h = V(-Math.sin(a) * o.rx * dir, 0, Math.cos(a) * o.rz * dir).normalize(); const tgt = V(), d = V();
   let k = null, tT = 0, sp = o.speed, spT = o.speed, yaw = Math.atan2(-h.z, h.x), roll = 0, t = r() * 100;
-  const pick = () => { const an = r() * TAU, q = Math.sqrt(0.1 + 0.9 * r()); tgt.set(o.c.x + Math.cos(an) * o.rx * k * q, o.c.y + (r() * 2 - 1) * bob * 1.5, o.c.z + Math.sin(an) * o.rz * k * q); tT = (R * 0.8 + 4) / Math.max(0.2, o.speed) * (0.5 + r()); };
+  const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && o.c.y < P.bounds.top ? P.bounds.top - 0.1 : 1e9);
+  const open = (x, z) => { if (!inSite(P, obj)) return true; const g = P.solid || P.floor; return !g || g(x, z) + clr() < ceil() - 0.3; }; // enough water there to swim in (no reef top or rock breaking the surface)
+  const pick = () => { for (let n = 0; n < 8; n++) { const an = r() * TAU, q = Math.sqrt(0.1 + 0.9 * r()); tgt.set(o.c.x + Math.cos(an) * o.rx * k * q, o.c.y + (r() * 2 - 1) * bob * 1.5, o.c.z + Math.sin(an) * o.rz * k * q); if (open(tgt.x, tgt.z)) break; } tT = (R * 0.8 + 4) / Math.max(0.2, o.speed) * (0.5 + r()); };
   obj.position.copy(pos); obj.rotation.set(0, yaw, 0, 'YXZ'); obj.userData.cruise = o; // where it starts, before its first step (the test reads o)
   let lead = null, off = null; if (o.pod) { const L0 = PODS[o.pod]; if (!L0) PODS[o.pod] = { obj, h, sp: () => sp }; else { lead = L0; const lp = L0.obj.position, lh = L0.h; const dx = pos.x - lp.x, dz = pos.z - lp.z; off = V(dx * lh.x + dz * lh.z, pos.y - lp.y, -dx * lh.z + dz * lh.x); const m = off.length(), mx = 2 + R * 0.35; if (m > mx) off.multiplyScalar(mx / m); } }
   const tick = (dt) => {
     if (k === null) { k = o.k ?? (inSite(P, obj) ? P.roam ?? 1 : 1); pick(); }
     t += dt; tT -= dt;
     if (lead) { const lp = lead.obj.position, lh = lead.h; tgt.set(lp.x + lh.x * off.x - lh.z * off.z, lp.y + off.y, lp.z + lh.z * off.x + lh.x * off.z).addScaledVector(lh, 1.5); // its place in the pod, a little ahead
-      spT = Math.max(o.speed * 0.5, Math.min(o.speed * 1.7, lead.sp() + (d.copy(tgt).sub(pos).dot(h)) * 0.5)); sp += (spT - sp) * Math.min(1, dt * 1.5); }
+      spT = Math.max(o.speed * 0.5, Math.min(o.speed * 2.2, lead.sp() + (d.copy(tgt).sub(pos).dot(h)) * 0.8)); sp += (spT - sp) * Math.min(1, dt * 2); }
     else { if (tT <= 0 || d.copy(tgt).sub(pos).lengthSq() < (0.3 + R * 0.2) ** 2) pick();
       if (r() < dt * 0.12) spT = o.speed * (0.6 + r() * 0.75); sp += (spT - sp) * Math.min(1, dt * 0.4); } // its pace drifts: cruising, idling, hurrying
-    d.copy(tgt).sub(pos).normalize(); const turn = Math.min(1, dt * (o.turn ?? Math.max(0.25, Math.min(1.6, sp / Math.max(0.6, R * 0.3))))); // big, slow animals turn wide
-    h.lerp(d, turn); h.y = Math.max(-0.35, Math.min(0.35, h.y)); h.normalize(); pos.addScaledVector(h, sp * dt);
+    d.copy(tgt).sub(pos).normalize(); const turn = Math.min(1, dt * (lead ? 2 : 1) * (o.turn ?? Math.max(0.25, Math.min(1.6, sp / Math.max(0.6, R * 0.3))))); // big, slow animals turn wide; pod members turn tighter to keep their places
+    h.lerp(d, turn); h.y = Math.max(-0.35, Math.min(0.35, h.y)); h.normalize(); const px = pos.x, pz = pos.z; pos.addScaledVector(h, sp * dt);
+    if (!open(pos.x, pos.z)) { pos.x = px; pos.z = pz; if (!lead) tT = 0; } // a rock or reef top in the way: stop and turn for open water
     if (inSite(P, obj)) { const b = P.bounds, rr = Math.hypot(pos.x, pos.z), lim = Math.max(4, b.r - 3); if (rr > lim) { pos.x *= lim / rr; pos.z *= lim / rr; tT = 0; }
       if (P.keepIn && !P.air) { const x0 = pos.x, z0 = pos.z; P.keepIn(pos); if (x0 !== pos.x || z0 !== pos.z) tT = 0; }
-      const g = P.solid || P.floor; if (g) { const f = g(pos.x, pos.z) + (o.clear ?? Math.max(0.4, R * 0.08)); if (pos.y < f) { pos.y = f; if (tgt.y < f + 0.5) tgt.y = f + 0.5 + r(); } }
-      if (!P.air && b.top < 0 && o.c.y < b.top) pos.y = Math.min(pos.y, b.top - 0.1); }
+      const g = P.solid || P.floor; if (g) { const f = g(pos.x, pos.z) + clr(); if (pos.y < f) { pos.y = f; if (tgt.y < f + 0.5) tgt.y = f + 0.5 + r(); } }
+      pos.y = Math.min(pos.y, ceil()); }
     const y2 = Math.atan2(-h.z, h.x); let dy = y2 - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw = y2;
     roll += (Math.max(-0.5, Math.min(0.5, (dy / Math.max(dt, 1e-3)) * (o.roll ? 2.2 : 0.8))) - roll) * Math.min(1, dt * 2);
     obj.position.set(pos.x, pos.y + Math.sin(t * 0.5 * (o.bobK ?? 2) + (o.bobP ?? 0)) * bob * 0.3, pos.z);
