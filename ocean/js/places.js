@@ -60,7 +60,7 @@ export function cruise(obj, o) {
       pos.y = Math.min(pos.y, ceil()); }
     const y2 = Math.atan2(-h.z, h.x); let dy = y2 - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw = y2;
     roll += (Math.max(-0.5, Math.min(0.5, (dy / Math.max(dt, 1e-3)) * (o.roll ? 2.2 : 0.8))) - roll) * Math.min(1, dt * 2);
-    obj.position.set(pos.x, pos.y + Math.sin(t * 0.5 * (o.bobK ?? 2) + (o.bobP ?? 0)) * bob * 0.3, pos.z);
+    obj.position.set(pos.x, Math.min(pos.y + Math.sin(t * 0.5 * (o.bobK ?? 2) + (o.bobP ?? 0)) * bob * 0.3, ceil()), pos.z);
     obj.rotation.set(roll, yaw, Math.asin(h.y) * 0.6, 'YXZ');
     if (obj.tick) obj.tick(dt);
   };
