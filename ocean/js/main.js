@@ -459,7 +459,7 @@ class App {
     if (diving) { this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.diveBy(this.vel.y * dt, Math.abs(this.vel.y) > 0.05); this.clamp(this.pos); return; } // up and down are the depth
     this.pos.addScaledVector(this.vel, dt);
     if (this.glide) { const g = this.glide; g.t = Math.min(1, g.t + dt / (g.dur || 2.2)); const e = g.t * g.t * (3 - 2 * g.t); this.pos.lerpVectors(g.from, g.to, e); const c = this.centre(g.look, V()).sub(this.pos);
-      const ty = Math.atan2(-c.x, -c.z), tp = Math.atan2(c.y, Math.hypot(c.x, c.z)); let dy = ty - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 3); this.pitch += (tp - this.pitch) * Math.min(1, dt * 3); if (g.t >= 1 && Math.abs(dy) < 0.01) this.glide = null; }
+      const ty = Math.atan2(-c.x, -c.z), tp = Math.atan2(c.y, Math.hypot(c.x, c.z)); let dy = ty - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 3); this.pitch += (tp - this.pitch) * Math.min(1, dt * 3); if (g.t >= 1) g.hold = (g.hold || 0) + dt; if (g.t >= 1 && (Math.abs(dy) < 0.01 || g.hold > 1.5)) this.glide = null; /* an animal on the move: stop turning after a moment */ }
     this.clamp(this.pos);
   }
   // headset: left stick swims where you look; right stick turns / rises
