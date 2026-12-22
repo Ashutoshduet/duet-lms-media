@@ -51,6 +51,7 @@ export class XR {
     this.wrist = new Panel(0.22, 0.12, 700); this.menu = new Panel(0.9, 0.62, 1400); this.card = new Panel(0.62, 0.5, 1200); this.hud = new Panel(0.7, 0.26, 1300); this.gal = new Panel(1.1, 0.86, 1400); this.galI = 0; this.galImg = {};
     this.menu.mesh.visible = false; this.card.mesh.visible = false; this.hud.mesh.visible = false; this.gal.mesh.visible = false;
     this.panels = [this.wrist, this.menu, this.card, this.hud, this.gal];
+    this.tag = new Panel(0.34, 0.075, 640); this.tag.mesh.visible = false; this.tag.mesh.material.depthTest = false; this.tag.mesh.renderOrder = 900; this._tagN = 0; // the name of what you point at
     const GL = new GLTFLoader(); this.models = {};
     for (const h of ['left', 'right']) GL.load(BASE + 'lib/xr/touch-' + h + '.glb', (g) => { this.models[h] = g.scene; this.attachModels(); }, undefined, () => {});
     for (let i = 0; i < 2; i++) {
@@ -82,8 +83,8 @@ export class XR {
     let s; try { s = await navigator.xr.requestSession(type, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] }); } catch (e) { app.toast({ en: 'Could not start: ' + e.message, hi: 'शुरू नहीं हो सका: ' + e.message, hg: 'Shuru nahi ho saka: ' + e.message }); return false; }
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
     for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
-    for (const p of [this.menu, this.card, this.hud, this.gal]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; this.perf = null; this.safeOn = false; this.card.mesh.material.depthTest = true; this.card.mesh.renderOrder = 50; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this.galImg = {}; /* the photos' pictures, freed */
+    for (const p of [this.menu, this.card, this.hud, this.gal, this.tag]) app.scene.add(p.mesh);
+    s.addEventListener('end', () => { this.mode = null; this.perf = null; this.safeOn = false; this.card.mesh.material.depthTest = true; this.card.mesh.renderOrder = 50; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal, this.tag]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this._tagId = null; this.galImg = {}; /* the photos' pictures, freed */
       for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
@@ -136,7 +137,7 @@ export class XR {
     if (this.mode !== 'ar') PLACES.forEach((pl, i) => { const col = i % 3, row = Math.floor(i / 3); const locked = !pl.free && !app.licensed();
       m.button('p-' + pl.id, pl.icon + ' ' + cut(this.L(pl.name), 20) + (locked ? ' 🔒' : ''), 50 + col * 440, 120 + row * 100, 420, 88, { active: app.placeId === pl.id, locked, size: 30, cb: () => { this.toggleMenu(false); app.goPlace(pl.id); } }); });
     const y = 120 + Math.ceil(PLACES.length / 3) * 100 + 10; m.text(this.L(UI.lang), 50, y, 32, '#9fdcff'); // below the last row of places
-    [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 44, 270, 84, { active: app.lang === k, cb: () => { app.setLang(k); this.drawMenu(); this.drawWrist(); } }));
+    [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 44, 270, 84, { active: app.lang === k, cb: () => { app.setLang(k); this._tagId = null; this.drawMenu(); this.drawWrist(); } }));
     m.button('snd', (app.sound.on ? '🔊 ' : '🔇 ') + this.L(UI.sound), 940, y + 44, 410, 84, { cb: () => { app.toggleSound(); this.drawMenu(); } });
     const here = this.mode !== 'ar' && PLACES.find((p) => p.id === app.placeId);
     if (here && here.sites.length > 1) { const ys = y + 146, n = here.sites.length, w = Math.floor((1300 - (n - 1) * 10) / n), cur = app.site[here.id] || here.sites[0].id;
@@ -218,6 +219,18 @@ export class XR {
       }
     }
     for (const p of this.panels) { const id = hov.has(p) ? hov.get(p) : null; if (p.hover !== id) { p.hover = id; this.redraw(p); } }
+    this.tagUpdate();
+  }
+  // pointing at an animal shows its name over it, so you know the trigger will open its card (looked up a few times a second)
+  tagUpdate() {
+    const t = this.tag, st = this.ctrls.find((c) => c.src && c.hand === 'right') || this.ctrls.find((c) => c.src), eye = this._eye ||= new THREE.Vector3();
+    if (!st || this.busy || this.app.look.on || st.dot.visible) { t.mesh.visible = false; this._tagId = null; return; }
+    this.app.camera.getWorldPosition(eye); this._tagN = (this._tagN + 1) % 6; if (this._tagN) { if (t.mesh.visible) t.mesh.lookAt(eye); return; }
+    this.setRay(st); const hit = this.app.pickRay(this.ray.ray), d = hit && LIFE[hit.id];
+    if (!d) { t.mesh.visible = false; this._tagId = null; return; }
+    if (this._tagId !== hit.id) { this._tagId = hit.id; t.clear(); t.text(this.L(d.name), 26, 16, 40, '#ffffff', 700, 590, 1.1); t.done(); }
+    const dist = Math.max(0.6, hit.t - 0.3); this.ray.ray.at(dist, t.mesh.position); t.mesh.position.y += 0.08 * Math.max(1, dist / 1.6);
+    t.mesh.scale.setScalar(Math.min(12, Math.max(1, dist / 1.6))); t.mesh.lookAt(eye); t.mesh.visible = true;
   }
   diverMask(on) {
     if (on && !this.mask) { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); const g = x.createRadialGradient(256, 250, 150, 256, 250, 300);
