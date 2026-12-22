@@ -178,5 +178,21 @@ export const TAX = {"amphipod":[428677,"Hirondellea gigas","(Birstein & M. Vinog
   "propagule":[235095,"Rhizophora mucronata","Poir.","species","Plantae","Tracheophyta","Magnoliopsida","Malpighiales","Rhizophoraceae","Rhizophora"],
   "diatom":[148899,"Bacillariophyceae","Haeckel, 1878","class","Chromista","Heterokontophyta","Bacillariophyceae","","",""],
   "noctiluca":[109921,"Noctiluca scintillans","(Macartney) Kofoid & Swezy, 1921","species","Chromista","Myzozoa","Dinophyceae","Noctilucales","Noctilucaceae","Noctiluca"],
-  "trichodesmium":[660919,"Trichodesmium erythraeum","Ehrenberg ex Gomont, 1892","species","Bacteria","Cyanobacteria","Cyanophyceae","Oscillatoriales","Microcoleaceae","Trichodesmium"]
+  "trichodesmium":[660919,"Trichodesmium erythraeum","Ehrenberg ex Gomont, 1892","species","Bacteria","Cyanobacteria","Cyanophyceae","Oscillatoriales","Microcoleaceae","Trichodesmium"],
+  "physalia":[135479,"Physalia physalis","(Linnaeus, 1758)","species","Animalia","Cnidaria","Hydrozoa","Siphonophorae","Physaliidae","Physalia"],
+  "obelia":[117388,"Obelia geniculata","(Linnaeus, 1758)","species","Animalia","Cnidaria","Hydrozoa","Leptothecata","Campanulariidae","Obelia"],
+  "adamsia":[1658483,"Calliactis palliata","(Müller, 1776)","species","Animalia","Cnidaria","Hexacorallia","Actiniaria","Hormathiidae","Calliactis"],
+  "sycon":[132251,"Sycon ciliatum","(Fabricius, 1780)","species","Animalia","Porifera","Calcarea","Leucosolenida","Syconidae","Sycon"],
+  "nereis":[129379,"Nereis","Linnaeus, 1758","genus","Animalia","Annelida","Polychaeta","Phyllodocida","Nereididae",""],
+  "dentalium":[137886,"Dentalium","Linnaeus, 1758","genus","Animalia","Mollusca","Scaphopoda","Dentaliida","Dentaliidae",""],
+  "balanoglossus":[137592,"Balanoglossus","Delle Chiaje, 1829","genus","Animalia","Hemichordata","Enteropneusta","Enteropneusta incertae sedis","Ptychoderidae",""],
+  "ascidia":[103483,"Ascidia","Linnaeus, 1767","genus","Animalia","Chordata","Ascidiacea","Phlebobranchia","Ascidiidae",""],
+  "salpa":[137273,"Salpa maxima","Forskål, 1775","species","Animalia","Chordata","Thaliacea","Salpida","Salpidae","Salpa"],
+  "branchiostoma":[104902,"Branchiostoma","Costa, 1834","genus","Animalia","Chordata","Leptocardii","Amphioxiformes","Branchiostomatidae",""],
+  "lamprey":[101174,"Petromyzon marinus","Linnaeus, 1758","species","Animalia","Chordata","Petromyzonti","Petromyzontiformes","Petromyzontidae","Petromyzon"],
+  "hagfish":[101170,"Myxine glutinosa","Linnaeus, 1758","species","Animalia","Chordata","Myxini","Myxiniformes","Myxinidae","Myxine"],
+  "scoliodon":[217364,"Scoliodon laticaudus","Müller & Henle, 1838","species","Animalia","Chordata","Elasmobranchii","Carcharhiniformes","Carcharhinidae","Scoliodon"],
+  "greatwhite":[105838,"Carcharodon carcharias","(Linnaeus, 1758)","species","Animalia","Chordata","Elasmobranchii","Lamniformes","Lamnidae","Carcharodon"],
+  "electricray":[217380,"Torpedo sinuspersici","Olfers, 1831","species","Animalia","Chordata","Elasmobranchii","Torpediniformes","Torpedinidae","Torpedo"],
+  "glasssponge":[171897,"Euplectella aspergillum","Owen, 1841","species","Animalia","Porifera","Hexactinellida","Lyssacinosida","Euplectellidae","Euplectella"]
 };

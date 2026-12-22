@@ -18,6 +18,8 @@ const NAMED = new Set(('Sycon Scypha Euspongia Physalia Adamsia Pennatula Gorgon
 const PHYLUM = { Rhodophyta: 'pk', Chlorophyta: 'pk', Ochrophyta: 'pk', Heterokontophyta: 'bc', Bacillariophyta: 'bc', Myzozoa: 'bc', Cyanobacteria: 'bc', Tracheophyta: 'mf' };
 // cards with no tree-of-life row of their own, or whose idea (not genus) is the one in the book
 const EXTRA = { breathingroots: 'mf' };
+// cards whose animal the book names under an older genus name than today's (WoRMS): Chelone for the green turtle, Adamsia for the cloak anemone
+const AS = { turtle: 'Chelone', adamsia: 'Adamsia' };
 
 export function bookOf(id) {
   const t = TAX[id];
@@ -25,7 +27,7 @@ export function bookOf(id) {
   if (!k && t) k = t[4] === 'Animalia' ? 'ak' : PHYLUM[t[5]] || null;
   if (!k) return null;
   const genus = t ? (t[9] || (t[3] === 'genus' ? t[1] : '')) : '';
-  return { book: B[k], named: NAMED.has(genus) ? genus : null };
+  return { book: B[k], named: AS[id] || (NAMED.has(genus) ? genus : null) };
 }
 // the same as one line in each language, ready for a card's row: "Class 11 Biology · Animal Kingdom (named there: Pristis)"
 const NM = T3('named there', 'वहाँ नाम दिया है', 'wahan naam diya hai');
