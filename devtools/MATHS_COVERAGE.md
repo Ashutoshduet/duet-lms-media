@@ -54,7 +54,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 6 | 1 Patterns in Mathematics | w6_odd_squares, m6_triangular_numbers | |
 | 6 | 2 Lines and Angles | w6_angle_turn, m6_paper_protractor | |
 | 6 | 3 Number Play | w6_kaprekar, m6_taller_neighbours | |
-| 6 | 4 Data Handling and Presentation | w6_fruit_bars | |
+| 6 | 4 Data Handling and Presentation | w6_fruit_bars, m6_pictograph_key | |
 | 6 | 5 Prime Time | w6_prime_chairs | |
 | 6 | 6 Perimeter and Area | w6_fence_rope, w6_triangle_inside | |
 | 6 | 7 Fractions | w6_roti_share, m6_fraction_wall | |
@@ -116,5 +116,5 @@ own hands and, where it makes sense, stands inside the shape.
 | 10 | 10 Circles | w10_tangents, m10_tangent_wire | |
 | 10 | 11 Areas Related to Circles | w10_roti_area, w10_circle_rings | |
 | 10 | 12 Surface Areas and Volumes | m10_sphere_volume, w10_grain_cone, w10_cylinder_net | |
-| 10 | 13 Statistics | w10_mean_balance | |
+| 10 | 13 Statistics | w10_mean_balance, m10_grouped_mode | |
 | 10 | 14 Probability | w10_dice, m10_ball_bag | |
