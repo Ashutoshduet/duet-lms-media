@@ -5,7 +5,7 @@
 // the grip and turn your hand to turn it; right stick turns and zooms it, left stick tips it, A or X puts it back). The panels are drawn on canvases in the scene (no HTML in a headset).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, tempAt, zoneAt } from './content.js';
+import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, SAFE, tempAt, zoneAt } from './content.js';
 import { BASE } from './models.js';
 import { TAX } from './cardtax.js';
 import { bookLine } from './books.js';
@@ -83,11 +83,22 @@ export class XR {
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
     for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
     for (const p of [this.menu, this.card, this.hud, this.gal]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this.galImg = {}; /* the photos' pictures, freed */
+    s.addEventListener('end', () => { this.mode = null; this.safeOn = false; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this.galImg = {}; /* the photos' pictures, freed */
       for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
   end() { const s = this.R.xr.getSession(); if (s) s.end(); }
+  // the safety note inside VR (the Quest app starts straight in VR, where a page dialog cannot be seen)
+  // while it is up nothing else answers (no picking, moving or other panels): "OK, start" goes on, "Go back" leaves VR for Home
+  get busy() { return !!this.safeOn || !!(window.DuetGate && DuetGate.active); }
+  hidePanels() { const was = [this.menu, this.hud, this.gal].filter((p) => p.mesh.visible); for (const p of [this.menu, this.card, this.hud, this.gal]) p.mesh.visible = false; return was; }
+  showSafety(hid) { const c = this.card, was = (hid || []).concat(this.hidePanels()); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
+    y = c.text('⚠️ ' + this.L(SAFE.t), 44, y, 60, '#ffd27a', 700, 1100) + 16;
+    for (const l of SAFE.l) y = c.text('• ' + this.L(l), 44, y, 36, '#eef6ff', 500, 1100, 1.25) + 12;
+    const shut = () => { this.safeOn = false; c.mesh.visible = false; };
+    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); } });
+    c.button('no', this.L(SAFE.no), 720, c.H - 140, c.W - 764, 104, { size: 40, cb: () => { shut(); const s = this.R.xr.getSession(); if (!s) return; s.addEventListener('end', () => setTimeout(() => this.app.openHome(), 0), { once: true }); this.end(); } });
+    c.done(); c.mesh.visible = true; this.placePanels('card'); }
   // panels: the menu and the card in front of you (where you look when they open), the dive HUD under the window
   // placed now, and again on the next frames: the headset pose and a teleport only reach the camera after a frame
   placePanels(which) { this.app.player.updateMatrixWorld(true); this._placeNow(which); (this._again ||= new Map()).set(which || '*', 3); }
@@ -158,7 +169,8 @@ export class XR {
   // ------------------------------------------------------------------ pointing and pressing
   panelHit(raycaster) { const vis = this.panels.filter((p) => p.mesh.visible && p.mesh.parent).map((p) => p.mesh); const hits = raycaster.intersectObjects(vis, false); return hits[0] || null; }
   select(st) {
-    if (!this.on) return; this.setRay(st); const h = this.panelHit(this.ray);
+    if (!this.on || (window.DuetGate && DuetGate.active)) return; this.setRay(st); const h = this.panelHit(this.ray);
+    if (this.safeOn) { if (h && h.object === this.card.mesh) { const b = this.card.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } } return; } // the safety note answers alone
     if (h) { const b = h.object.userData.panel.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } return; }
     const hit = this.app.pickRay(this.ray.ray); if (hit) { this.app.cardRec = hit.a || null; this.app.onPick(hit.id); this.showCard(hit.id); }
   }
@@ -166,6 +178,7 @@ export class XR {
   squeeze(st, on) {
     if (!this.on) return; const lk = this.app.look;
     if (!on) { lk.grabEnd(st); return; }
+    if (this.busy) return;
     if (lk.on) { lk.grabStart(st); return; }
     this.setRay(st); if (this.panelHit(this.ray)) return;
     const hit = this.app.pickRay(this.ray.ray); if (!hit) return; const a = lk.record(hit.id, hit.a); if (!a) return;
@@ -182,6 +195,7 @@ export class XR {
       this.setRay(st); const h = this.panelHit(this.ray);
       if (h) { st.dot.visible = true; st.dot.position.copy(h.point); st.line.scale.z = h.distance; const p = h.object.userData.panel, b = p.at(h.uv); if (!hov.has(p) || b) hov.set(p, b ? b.id : null); }
       else { st.dot.visible = false; st.line.scale.z = 4; }
+      if (this.busy) continue; // no moving while the safety note or the code screen is up
       const gp = st.src.gamepad; if (!gp || !gp.axes) continue; const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0], gp.axes[1]];
       const ab = !!(gp.buttons[4] && gp.buttons[4].pressed); if (ab && !st.abDown && app.look.on) app.look.close(); st.abDown = ab; // A / X: put the copy back
       if (app.look.on) { app.look.stick(ax[0], -ax[1], st.hand, dt); if (st.hand === 'left') { if (gp.buttons[5] && gp.buttons[5].pressed && !st.yDown) this.toggleMenu(); st.yDown = gp.buttons[5] && gp.buttons[5].pressed; } continue; }

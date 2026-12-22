@@ -49,6 +49,7 @@ class App {
     this.pos = V(0, -5, 8); this.yaw = 0; this.pitch = -0.15; this.vel = V(); this.keys = {}; this.joy = { x: 0, y: 0, up: 0 };
     this.place = null; this.placeId = null; this.site = {}; this.clock = new THREE.Clock(); this.ray = new THREE.Raycaster();
     this.sound = new Sound(); this.xr = new XR(this); this.phone = new PhoneVR(this); this.look = new Look(this);
+    if (window.DuetGate) DuetGate.attachVR({ THREE, renderer: this.renderer, scene: this.scene, parent: this.player, camera: this.camera }); // in the headset the school-code screen is a panel there
     this.foundSet = (() => { try { return JSON.parse(localStorage.getItem('duet.ocean.found') || '{}'); } catch (e) { return {}; } })();
     this.ui(); this.input();
     addEventListener('resize', () => this.resize());
@@ -494,11 +495,17 @@ class App {
   // ------------------------------------------------------------------ VR / AR, VR box, Camera AR
   // the session (and the phone's fullscreen) starts straight from the "OK, start" press, while the browser still counts it
   // as the user's own action; the room for AR is built after that
-  // the Quest app (?app=vr): once the school-code screen is out of the way, offer VR at once (the safety note's OK starts it);
-  // "Go back" leaves the app on its flat screen with Home and the 🥽 button
-  async autoXR() { for (let i = 0; i < 2400 && window.DuetGate && DuetGate.active; i++) await new Promise((r) => setTimeout(r, 500));
+  // the Quest app (?app=vr) opens in the Quest's VR window, where a page dialog cannot be seen: start VR at once (that window
+  // allows it without a tap) and show the safety note inside VR; the school-code screen, if needed, also shows inside VR.
+  // If VR cannot start, the flat screen with Home and the 🥽 button is left.
+  async autoXR() {
     const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(() => false); if (!ok || this.xr.on) { if (!this.xr.on) this.openHome(); return; }
-    await this.startXR('vr'); if (!this.xr.on) this.openHome(); }
+    const gate = () => !!(window.DuetGate && DuetGate.active), nap = () => new Promise((r) => setTimeout(r, 500));
+    this.closeHome(); this.sound.unlock();
+    if (!(await this.xr.start('vr'))) { while (gate()) await nap(); this.openHome(); return; } // Home after the code screen
+    const s = this.renderer.xr.getSession(), hid = gate() ? this.xr.hidePanels() : [];
+    while (gate() && this.renderer.xr.getSession() === s) await nap(); // the code screen first, if it is up
+    if (s && this.renderer.xr.getSession() === s) this.xr.showSafety(hid); }
   async startXR(mode) {
     if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return; this.closeHome();
     this.sound.unlock(); if (mode === 'ar') this.preAR = this.placeId;

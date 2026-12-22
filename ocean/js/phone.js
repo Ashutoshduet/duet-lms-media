@@ -5,21 +5,9 @@
 // The safety reminder (Google Play Families policy) comes first, every time; nothing starts without "OK, start".
 import * as THREE from 'three';
 import { Panel } from './xr.js';
-import { LIFE, UI, STATUS } from './content.js';
+import { LIFE, UI, STATUS, SAFE } from './content.js';
 import { bookLine } from './books.js';
 
-const SAFE = {
-  t: { en: 'Safety first', hi: 'पहले सुरक्षा', hg: 'Pehle safety' },
-  l: [
-    { en: 'Use AR and VR only with a parent or teacher watching.', hi: 'AR और VR का इस्तेमाल सिर्फ़ माता-पिता या टीचर की निगरानी में करें।', hg: 'AR aur VR sirf parent ya teacher ki nigrani mein use karein.' },
-    { en: 'Be aware of your surroundings: stay in a clear, safe space, away from stairs, roads, water, sharp things and other people.', hi: 'अपने आसपास का ध्यान रखें: खुली, सुरक्षित जगह पर रहें — सीढ़ियों, सड़क, पानी, नुकीली चीज़ों और दूसरे लोगों से दूर।', hg: 'Apne aas-paas ka dhyan rakhein: khuli, safe jagah par rahein — seedhiyon, sadak, paani, nukeeli cheezon aur doosre logon se door.' },
-    { en: 'Do not walk around while you look at the screen.', hi: 'स्क्रीन देखते हुए इधर-उधर न चलें।', hg: 'Screen dekhte hue idhar-udhar na chalein.' },
-    { en: 'Take a break every 10–15 minutes, and stop at once if you feel dizzy or unwell.', hi: 'हर 10–15 मिनट में ब्रेक लें, और चक्कर आए या तबीयत ठीक न लगे तो तुरंत रुक जाएँ।', hg: 'Har 10–15 minute mein break lein, aur chakkar aaye ya tabiyat theek na lage to turant ruk jaayein.' },
-  ],
-  box: { en: 'Sit down while you use the VR box.', hi: 'VR बॉक्स बैठकर इस्तेमाल करें।', hg: 'VR box baith kar use karein.' },
-  ok: { en: 'OK, start', hi: 'ठीक है, शुरू करें', hg: 'Theek hai, shuru karein' },
-  no: { en: 'Go back', hi: 'वापस जाएँ', hg: 'Wapas jaayein' },
-};
 export function xrSafety(lang, mode) {
   return new Promise((resolve) => {
     const L = (o) => o[lang] || o.en;
