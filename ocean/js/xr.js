@@ -59,7 +59,7 @@ export class XR {
       line.scale.z = 4; c.add(line);
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.visible = false; app.scene.add(dot);
       const st = { c, grip, line, dot, src: null, hand: null };
-      c.addEventListener('connected', (e) => { st.src = e.data; st.hand = e.data.handedness; line.visible = !e.data.hand; this.attachModels(); if (st.hand === 'left') { grip.add(this.wrist.mesh); this.wrist.mesh.position.set(0, 0.06, 0.02); this.wrist.mesh.rotation.set(-1.0, 0, 0); } });
+      c.addEventListener('connected', (e) => { st.src = e.data; st.hand = e.data.handedness; line.visible = true; line.scale.z = 4; this.attachModels(); if (st.hand === 'left') { grip.add(this.wrist.mesh); this.wrist.mesh.position.set(0, 0.06, 0.02); this.wrist.mesh.rotation.set(-1.0, 0, 0); } });
       c.addEventListener('disconnected', () => { st.src = null; this.app.look.grabEnd(st); });
       c.addEventListener('selectstart', () => this.select(st));
       c.addEventListener('squeezestart', () => this.squeeze(st, true)); c.addEventListener('squeezeend', () => this.squeeze(st, false));
@@ -95,6 +95,8 @@ export class XR {
   showSafety(hid) { const c = this.card, was = (hid || []).concat(this.hidePanels()); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
     y = c.text('⚠️ ' + this.L(SAFE.t), 44, y, 60, '#ffd27a', 700, 1100) + 16;
     for (const l of SAFE.l) y = c.text('• ' + this.L(l), 44, y, 36, '#eef6ff', 500, 1100, 1.25) + 12;
+    c.text(this.L(SAFE.vrHint), 44, Math.max(y + 6, c.H - 250), 30, '#9fdcff', 500, 1100, 1.2);
+    for (const st of this.ctrls) st.okDown = true; // A / X counts only after it is let go
     const shut = () => { this.safeOn = false; c.mesh.visible = false; };
     c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); } });
     c.button('no', this.L(SAFE.no), 720, c.H - 140, c.W - 764, 104, { size: 40, cb: () => { shut(); const s = this.R.xr.getSession(); if (!s) return; s.addEventListener('end', () => setTimeout(() => this.app.openHome(), 0), { once: true }); this.end(); } });
@@ -170,7 +172,7 @@ export class XR {
   panelHit(raycaster) { const vis = this.panels.filter((p) => p.mesh.visible && p.mesh.parent).map((p) => p.mesh); const hits = raycaster.intersectObjects(vis, false); return hits[0] || null; }
   select(st) {
     if (!this.on || (window.DuetGate && DuetGate.active)) return; this.setRay(st); const h = this.panelHit(this.ray);
-    if (this.safeOn) { if (h && h.object === this.card.mesh) { const b = this.card.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } } return; } // the safety note answers alone
+    if (this.safeOn) { if (h && h.object === this.card.mesh) { const b = this.card.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } } else this.placePanels('card'); return; } // the safety note answers alone (a press elsewhere brings it in front)
     if (h) { const b = h.object.userData.panel.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } return; }
     const hit = this.app.pickRay(this.ray.ray); if (hit) { this.app.cardRec = hit.a || null; this.app.onPick(hit.id); this.showCard(hit.id); }
   }
@@ -195,6 +197,7 @@ export class XR {
       this.setRay(st); const h = this.panelHit(this.ray);
       if (h) { st.dot.visible = true; st.dot.position.copy(h.point); st.line.scale.z = h.distance; const p = h.object.userData.panel, b = p.at(h.uv); if (!hov.has(p) || b) hov.set(p, b ? b.id : null); }
       else { st.dot.visible = false; st.line.scale.z = 4; }
+      if (this.safeOn) { const g = st.src.gamepad, ab = !!(g && g.buttons[4] && g.buttons[4].pressed); if (ab && !st.okDown) { const b = this.card.btns.find((x) => x.id === 'ok'); if (b) { b.cb(); this.app.sound.click(); } } st.okDown = ab; continue; } // A / X: OK, start
       if (this.busy) continue; // no moving while the safety note or the code screen is up
       const gp = st.src.gamepad; if (!gp || !gp.axes) continue; const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0], gp.axes[1]];
       const ab = !!(gp.buttons[4] && gp.buttons[4].pressed); if (ab && !st.abDown && app.look.on) app.look.close(); st.abDown = ab; // A / X: put the copy back

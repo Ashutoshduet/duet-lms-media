@@ -844,4 +844,5 @@ export const SAFE = {
   box: { en: 'Sit down while you use the VR box.', hi: 'VR बॉक्स बैठकर इस्तेमाल करें।', hg: 'VR box baith kar use karein.' },
   ok: { en: 'OK, start', hi: 'ठीक है, शुरू करें', hg: 'Theek hai, shuru karein' },
   no: { en: 'Go back', hi: 'वापस जाएँ', hg: 'Wapas jaayein' },
+  vrHint: { en: 'Point at a button and pull the trigger, or press A. With your hands: point and pinch.', hi: 'किसी बटन की ओर इशारा करके ट्रिगर दबाएँ, या A दबाएँ। हाथों से: इशारा करें और चुटकी लें।', hg: 'Button ki taraf point karke trigger dabayein, ya A dabayein. Haathon se: point karein aur chutki lein.' },
 };
