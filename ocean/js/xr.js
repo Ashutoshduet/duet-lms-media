@@ -92,11 +92,11 @@ export class XR {
   // while it is up nothing else answers (no picking, moving or other panels): "OK, start" goes on, "Go back" leaves VR for Home
   get busy() { return !!this.safeOn || !!(window.DuetGate && DuetGate.active); }
   hidePanels() { const was = [this.menu, this.hud, this.gal].filter((p) => p.mesh.visible); for (const p of [this.menu, this.card, this.hud, this.gal]) p.mesh.visible = false; return was; }
-  showSafety() { const c = this.card, was = this.hidePanels(); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
+  showSafety(hid) { const c = this.card, was = (hid || []).concat(this.hidePanels()); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
     y = c.text('⚠️ ' + this.L(SAFE.t), 44, y, 60, '#ffd27a', 700, 1100) + 16;
     for (const l of SAFE.l) y = c.text('• ' + this.L(l), 44, y, 36, '#eef6ff', 500, 1100, 1.25) + 12;
     const shut = () => { this.safeOn = false; c.mesh.visible = false; };
-    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, cb: () => { shut(); for (const p of was) p.mesh.visible = true; } });
+    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); } });
     c.button('no', this.L(SAFE.no), 720, c.H - 140, c.W - 764, 104, { size: 40, cb: () => { shut(); const s = this.R.xr.getSession(); if (!s) return; s.addEventListener('end', () => setTimeout(() => this.app.openHome(), 0), { once: true }); this.end(); } });
     c.done(); c.mesh.visible = true; this.placePanels('card'); }
   // panels: the menu and the card in front of you (where you look when they open), the dive HUD under the window

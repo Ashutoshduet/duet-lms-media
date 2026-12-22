@@ -503,9 +503,9 @@ class App {
     const gate = () => !!(window.DuetGate && DuetGate.active), nap = () => new Promise((r) => setTimeout(r, 500));
     this.closeHome(); this.sound.unlock();
     if (!(await this.xr.start('vr'))) { while (gate()) await nap(); this.openHome(); return; } // Home after the code screen
-    const s = this.renderer.xr.getSession(); if (gate()) this.xr.hidePanels();
+    const s = this.renderer.xr.getSession(), hid = gate() ? this.xr.hidePanels() : [];
     while (gate() && this.renderer.xr.getSession() === s) await nap(); // the code screen first, if it is up
-    if (s && this.renderer.xr.getSession() === s) this.xr.showSafety(); }
+    if (s && this.renderer.xr.getSession() === s) this.xr.showSafety(hid); }
   async startXR(mode) {
     if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return; this.closeHome();
     this.sound.unlock(); if (mode === 'ar') this.preAR = this.placeId;
