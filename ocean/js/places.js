@@ -52,7 +52,8 @@ export function cruise(obj, o) {
       if (r() < dt * 0.12) spT = o.speed * (0.6 + r() * 0.75); sp += (spT - sp) * Math.min(1, dt * 0.4); } // its pace drifts: cruising, idling, hurrying
     d.copy(tgt).sub(pos).normalize(); const turn = Math.min(1, dt * (lead ? 2 : 1) * (o.turn ?? Math.max(0.25, Math.min(1.6, sp / Math.max(0.6, R * 0.3))))); // big, slow animals turn wide; pod members turn tighter to keep their places
     h.lerp(d, turn); h.y = Math.max(-0.35, Math.min(0.35, h.y)); h.normalize(); const px = pos.x, pz = pos.z; pos.addScaledVector(h, sp * dt);
-    if (!open(pos.x, pos.z)) { pos.x = px; pos.z = pz; if (!lead) tT = 0; } // a rock or reef top in the way: stop and turn for open water
+    if (!open(pos.x, pos.z)) { pos.x = px; pos.z = pz; const c = Math.cos(dt * 2.2), sn = Math.sin(dt * 2.2), hx = h.x; h.x = hx * c + h.z * sn; h.z = h.z * c - hx * sn; // a rock or reef top in the way: wheel round, on the spot, until there is water ahead
+      if (!lead) { tgt.copy(pos).addScaledVector(h, 3 + R); tT = 2; } }
     if (inSite(P, obj)) { const b = P.bounds, rr = Math.hypot(pos.x, pos.z), lim = Math.max(4, b.r - 3); if (rr > lim) { pos.x *= lim / rr; pos.z *= lim / rr; tT = 0; }
       if (P.keepIn && !P.air) { const x0 = pos.x, z0 = pos.z; P.keepIn(pos); if (x0 !== pos.x || z0 !== pos.z) tT = 0; }
       const g = P.solid || P.floor; if (g) { const f = g(pos.x, pos.z) + clr(); if (pos.y < f) { pos.y = f; if (tgt.y < f + 0.5) tgt.y = f + 0.5 + r(); } }
