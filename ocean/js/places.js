@@ -129,7 +129,7 @@ export function base(id, water) {
   return P0;
 }
 // a big school moved by the graphics chip (gschool.js): thousands of fish for the cost of one
-export function gschool(P0, id, o) { roamPath(o); const s = new GSchool(o); P0.schools.push(s); P0.add(s.mesh); P0.animals.push({ id, school: s, r: Math.min(6, s.R) }); return s; }
+export function gschool(P0, id, o) { roamPath(o); const s = new GSchool(o); if (!P0.air && o.floorOK !== true) s.clearFloor(P0.solid || P0.floor); P0.schools.push(s); P0.add(s.mesh); P0.animals.push({ id, school: s, r: Math.min(6, s.R) }); return s; }
 export function school(P0, id, o) { roamPath(o); const s = new School(o); if (o.scan) upgradeSchool(s, o.scan, o.len || 0.2); // o.scan: draw the fish with a scanned model once it loads
   P0.schools.push(s); P0.add(s.mesh); const r = Math.max(...(o.shape || [3, 2, 3])) + 0.5; P0.animals.push({ id, school: s, r }); return s; }
 

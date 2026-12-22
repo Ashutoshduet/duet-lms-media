@@ -160,5 +160,16 @@ export class GSchool {
     }
     return out;
   }
+  // keep every fish out of the rock and sand (g(x, z): the top of what is there): each fish is followed along its way for
+  // a while and, if it would go into the reef anywhere, its own height is raised once by that much (at most 3 m)
+  clearFloor(g, margin = 0.3) {
+    if (!g) return 0; const n = this.n, o = this.o, u = this.u, t0 = this.t, c0 = u.uGC.value.clone(), lift = new Float32Array(n);
+    const lap = this.mode === 2 ? u.uGL.value / Math.max(0.2, Math.abs(u.uGP.value.w)) : this.mode === 1 ? TAU * Math.max(1, o.R ?? 3) / Math.max(0.2, Math.abs(o.speed ?? 1.2)) : 60;
+    const S = 40; for (let k = 0; k < S; k++) { this.t = t0 + (k / S) * Math.min(400, lap * 1.8); u.uGC.value.copy(o.centre); if (o.path) u.uGC.value.add(o.path(this.t)); this._pt = null;
+      const p = this.p; for (let i = 0; i < n; i++) { const d = g(p[i * 3], p[i * 3 + 2]) + margin - p[i * 3 + 1]; if (d > lift[i]) lift[i] = d; } }
+    this.t = t0; u.uGC.value.copy(c0); this._pt = null; let m = 0;
+    for (let i = 0; i < n; i++) if (lift[i] > 0) { const L = Math.min(3, lift[i]); this.off[i * 3 + 1] += L; m++; }
+    if (m) this.mesh.geometry.getAttribute('aOff').needsUpdate = true; return m;
+  }
   dispose() { this.mesh.geometry.dispose(); this.mesh.dispose(); this.mat.dispose(); }
 }
