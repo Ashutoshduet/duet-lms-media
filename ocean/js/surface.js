@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { uwMat, setWater } from './water.js';
 import { scan } from './models.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as P from './proc.js';
 import { base, keep } from './places.js';
 import { addBirds } from './birds.js';
@@ -144,16 +145,27 @@ function icebergGeo(seed, tabular, size) {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = fbm(v.x * 0.07 + seed, v.y * 0.09, v.z * 0.07, 4) - 0.5;
     if (tabular) { if (v.y > size * 0.3) v.y += n * size * 0.05; else { v.x += n * size * 0.25; v.z += n * size * 0.25; } } else v.multiplyScalar(1 + n * 0.55);
     if (v.y < -1) v.y = -1 - (v.y + 1) * 0.15; p.setXYZ(i, v.x, v.y, v.z); }
-  g.computeVertexNormals(); return g;
+  g = toCreasedNormals(g, 0.85); // rounded ice reads smooth, cliff edges stay sharp (no flat facets)
+  { const p2 = g.attributes.position, nn = g.attributes.normal, col = new Float32Array(p2.count * 3), top = tabular ? size * 0.42 : size * 1.2;
+    for (let i = 0; i < p2.count; i++) { const y = p2.getY(i), up = nn.getY(i), h = clamp01(y / top), n = fbm(p2.getX(i) * 0.12 + seed, y * 0.2, p2.getZ(i) * 0.12, 3);
+      const snow = clamp01((up - 0.55) * 3) * (0.85 + h * 0.15), blue = (1 - snow) * (0.35 + (1 - h) * 0.4 + n * 0.25); // snow on what faces up; old glacier ice shows blue in the cliffs, bluer low down
+      col.set([1 - blue * 0.42, 1 - blue * 0.16, 1 - blue * 0.02].map((c) => c * (0.9 + n * 0.16)), i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+  return g;
 }
-function iceTexture() { // white snow, blue-white ice, pale blue streaks where older ice shows
-  return P.canvasTex(256, 256, (x, W, H) => { const r = rng(11); x.fillStyle = '#eef6fb'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${120 + r() * 60},${180 + r() * 40},${220 + r() * 30},${0.15 + r() * 0.3})`; x.fillRect(0, r() * H, W, 1 + r() * 4); }
-    for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(255,255,255,${r() * 0.5})`; x.fillRect(r() * W, r() * H, 2 + r() * 8, 1 + r() * 3); } });
+function iceTexture() { // wind-packed snow: soft drifts, fine grain and the odd glint; seamless (the noise wraps round)
+  return P.canvasTex(256, 256, (x, W, H) => { const r = rng(11), im = x.createImageData(W, H), d = im.data, T = (u, v, f) => fbm(Math.cos(u * TAU) * f, Math.sin(u * TAU) * f + Math.cos(v * TAU) * f, Math.sin(v * TAU) * f, 4);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = i / W, v = j / H, drift = T(u, v, 0.9), grain = T(u + 0.3, v + 0.7, 6), k = (j * W + i) * 4;
+      const b = 0.86 + (drift - 0.5) * 0.14 + (grain - 0.5) * 0.08 + (r() - 0.5) * 0.04, blue = Math.max(0, 0.5 - drift) * 0.18;
+      d[k] = 255 * Math.min(1, b - blue * 0.9); d[k + 1] = 255 * Math.min(1, b - blue * 0.35); d[k + 2] = 255 * Math.min(1, b + 0.04); d[k + 3] = 255; if (r() < 0.004) d[k] = d[k + 1] = d[k + 2] = 255; }
+    x.putImageData(im, 0, 0); });
 }
 function floeGeo(seed, w, d) { // a flat floe of sea ice
   const r = rng(seed), sh = new THREE.Shape(), N = 14; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, rr = 0.75 + r() * 0.35; const x = Math.cos(a) * w * rr, z = Math.sin(a) * d * rr; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 1, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); g.computeVertexNormals(); return g; // its top about 0.7 m out of the water (lower and the wave crests wash over it)
+  let g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); g = toCreasedNormals(g, 0.7); // its top about 0.7 m out of the water (lower and the wave crests wash over it)
+  { const p = g.attributes.position, nn = g.attributes.normal, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const up = nn.getY(i), n = fbm(p.getX(i) * 0.3 + seed, 0.5, p.getZ(i) * 0.3, 3), side = clamp01(1 - up * 1.4), wet = clamp01(0.4 - p.getY(i)) * 1.5;
+    col.set([1 - side * 0.3 - wet * 0.15, 1 - side * 0.1 - wet * 0.05, 1 - wet * 0.02].map((c) => c * (0.88 + n * 0.2)), i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); } // snow on top, blue-green ice in the sides, darker where the sea washes it
+  return g;
 }
 // a long line of white ice cliffs or snowy mountains far off, closing part of the horizon
 function farRange(seed, R, h, arc0, arc1, col) {
@@ -300,6 +312,7 @@ export async function surface(ctx) {
   P0.bounds = { r: 160, top: 40, bottom: 1.6 };
   // what you stand on (your eyes 1.6 m above it): the boat's deck, any floe or flat berg, or else you hover low over the
   // open sea (eyes 2.4 m up, like on a low deck); the camera sits 0.6 m above the "floor", so each is 1.0 m under the eyes' rest
+  P0.onIce = (x, z) => (P0.ice || []).some((s) => { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz > s.R2) return false; const lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c; return (lx / s.w) ** 2 + (lz / s.d) ** 2 < 1; });
   P0.floor = (x, z) => { let f = 1.8; if (Math.abs(x) < 2.1 && z > 1.2 - 3.6 && z < 1.2 + 2.9) f = 2.2;
     for (const s of P0.ice || []) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz > s.R2) continue; const lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c;
       if ((lx / s.w) ** 2 + (lz / s.d) ** 2 < 1) f = Math.max(f, s.top + (s.swell && P0.waveAt ? P0.waveAt(x, z) : 0) + 1.0); }
@@ -314,8 +327,8 @@ export async function surface(ctx) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false }));
   sky.renderOrder = -20; sky.frustumCulled = false; sky.userData.noLook = true; P0.add(sky);
   // the ice materials are made once and shared by every visit (kept when the place is left, so none pile up)
-  const iceM = ICE.m ||= keepM(uwMat({ map: keep(iceTexture()), color: 0xf4f9fc, caus: 0, emissive: 0x24323c }));
-  ICE.floe ||= keepM(uwMat({ map: iceM.map, color: 0xffffff, caus: 0, emissive: 0x46525c })); iceM.userData.floeM = ICE.floe; // sea ice: snow on top, whiter than the bergs' old blue ice
+  const iceM = ICE.m ||= keepM(uwMat({ map: keep(iceTexture()), color: 0xf4f9fc, caus: 0, emissive: 0x24323c, vertexColors: true }));
+  ICE.floe ||= keepM(uwMat({ map: iceM.map, color: 0xffffff, caus: 0, emissive: 0x3c4a54, vertexColors: true })); iceM.userData.floeM = ICE.floe; // sea ice: snow on top, whiter than the bergs' old blue ice
   const me = boat(); me.position.set(0, 0, 1.2); P0.add(me);
   const oceanGroup = new THREE.Group(); P0.add(oceanGroup);
   let W = wavesOf(1), wind = V(1.2, 0, 0.4), cur = null, made = [];

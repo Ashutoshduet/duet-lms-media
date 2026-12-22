@@ -38,7 +38,7 @@ export function cruise(obj, o) {
   let a = o.a0 ?? Math.random() * TAU; const pos = V(o.c.x + Math.cos(a) * o.rx, o.c.y, o.c.z + Math.sin(a) * o.rz);
   const h = V(-Math.sin(a) * o.rx * dir, 0, Math.cos(a) * o.rz * dir).normalize(); const tgt = V(), d = V();
   let k = null, tT = 0, sp = o.speed, spT = o.speed, yaw = Math.atan2(-h.z, h.x), roll = 0, t = r() * 100;
-  const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && o.c.y < P.bounds.top ? P.bounds.top - 0.1 : 1e9);
+  const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && o.c.y < P.bounds.top ? P.bounds.top - (o.clearTop ?? 0.45) : 1e9); // a back or a tusk must not reach the ice
   const open = (x, z) => { if (!inSite(P, obj)) return true; const g = P.solid || P.floor; return !g || g(x, z) + clr() < ceil() - 0.3; }; // enough water there to swim in (no reef top or rock breaking the surface)
   const pick = () => { for (let n = 0; n < 8; n++) { const an = r() * TAU, q = Math.sqrt(0.1 + 0.9 * r()); tgt.set(o.c.x + Math.cos(an) * o.rx * k * q, o.c.y + (r() * 2 - 1) * bob * 1.5, o.c.z + Math.sin(an) * o.rz * k * q); if (open(tgt.x, tgt.z)) break; } tT = (R * 0.8 + 4) / Math.max(0.2, o.speed) * (0.5 + r()); };
   obj.position.copy(pos); obj.rotation.set(0, yaw, 0, 'YXZ'); obj.userData.cruise = o; // where it starts, before its first step (the test reads o)
@@ -227,7 +227,7 @@ export async function reef(ctx) {
   const C = (h) => new THREE.Color(h);
   // scanned corals (brain, pencil, branching), many copies each
   const nBrain = [6, 10, 30][Qm], nFinger = [6, 10, 30][Qm], nPink = [6, 10, 30][Qm];
-  const brainTints = [0xc8a878, 0xa8b070, 0xd8b890, 0x9a9c68, 0xb89880], fingerTints = [0xe8d090, 0xd8b868, 0xc8b8a0, 0xb8c088], pinkTints = [0xd89078, 0xb88aa0, 0xe0a070, 0xc87860, 0xd8c0a8];
+  const brainTints = [0xd0a878, 0xc4a472, 0xd8b890, 0xb89c6c, 0xc89a80] /* tan, honey and brown, like living brain corals */, fingerTints = [0xe8d090, 0xd8b868, 0xc8b8a0, 0xb8c088], pinkTints = [0xd89078, 0xb88aa0, 0xe0a070, 0xc87860, 0xd8c0a8];
   const add = async (name, n, tints, sMin, sMax, o = {}) => { const g = await scanInstances(name, n, () => ({ p: take(), s: sMin + r() * (sMax - sMin), ry: r() * TAU, tint: C(tints[Math.floor(r() * tints.length)]).multiplyScalar(1.3) }), o); P0.add(g); return g; };
   // the scanned corals take the places nearest to you first (they are the most real)
   const brainP = add('braincoral_lo', nBrain, brainTints, 0.7, 1.6), fingerP = add('fingercoral_lo', nFinger, fingerTints, 0.9, 1.8), pinkP = add('pinkcoral_lo', nPink, pinkTints, 0.9, 1.9, { motion: 'sway', amp: 0.02 });
@@ -327,7 +327,7 @@ export async function kelp(ctx) {
     blend: (x, z) => Math.min(1, Math.max(0, bump(x, z) * 0.6 - 0.2 + fbm(x * 0.2, 4, z * 0.2, 2))), map2: photo('rubble'), normal2: photo('rubble', true), map2Rep: 2.6, tri: 2.4 }).mesh);
   rocks(P0, rl, 'grey', 5, Qm > 0 ? 3 : 2, [0xffffff, 0xd8e0c8, 0xe8d8c8]);
   // the forest: tall kelp from holdfasts on the rocks up to the surface
-  const kelpMat = uwMat({ map: tex('kelp', () => P.kelpTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 14, amp: 0.045, caus: 0.3, emissive: 0x1a1404 });
+  const kelpMat = uwMat({ map: tex('kelp', () => P.kelpTex()), emissiveMap: tex('kelp', () => P.kelpTex()), side: THREE.DoubleSide, motion: 'sway', centre: [0, 0, 0], half: 14, amp: 0.045, caus: 0.3, emissive: 0x6a5222 }); // sunlight comes through the thin blades: golden, not black
   const kGeos = [1, 2, 3].map((s) => P.kelpGeo(13.5 + s * 0.4, s));
   const nK = [40, 60, 120][Qm]; const kelpPos = [];
   kGeos.forEach((g, k) => { const n = Math.ceil(nK / 3); const im = new THREE.InstancedMesh(g, kelpMat, n); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();

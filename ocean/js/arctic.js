@@ -83,12 +83,12 @@ export async function arctic(ctx) {
   { const p = ig.attributes.position, col = new Float32Array(p.count * 3);
     const cell = S / N;
     for (let i = 0; i < p.count; i++) { let x = p.getX(i); const z = p.getZ(i); const dx = x - leadX(z); // snap vertices next to the lead onto its edges: smooth, not stepped
-      if (Math.abs(dx) < leadW(z) + cell * 0.9) { x = leadX(z) + Math.sign(dx || 1) * (leadW(z) + 0.01); p.setX(i, x); } p.setY(i, iceUnder(x, z)); const al = Math.max(0, fbm(x * 0.06, 4.4, z * 0.06, 3) * 1.8 - 0.3); col.set([1 - al * 0.45, 1 - al * 0.5, 1 - al * 0.72], i * 3); }
+      if (Math.abs(dx) < leadW(z) + cell * 0.9) { x = leadX(z) + Math.sign(dx || 1) * (leadW(z) + 0.01); p.setX(i, x); } p.setY(i, iceUnder(x, z)); const al = Math.max(0, fbm(x * 0.06, 4.4, z * 0.06, 3) * 1.8 - 0.3); const th = Math.min(1, Math.max(0, (-1.5 - p.getY(i)) / 1.0)), sn = fbm(x * 0.035, 7.7, z * 0.035, 2), L = (1.32 - th * 0.62) * (0.72 + sn * 0.56); col.set([(1 - al * 0.45) * L, (1 - al * 0.5) * L, (1 - al * 0.72) * L], i * 3); }
     ig.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const idx = ig.index.array, keepIdx = [];
     for (let t = 0; t < idx.length; t += 3) { let cx = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += p.getX(idx[t + k]) / 3; cz += p.getZ(idx[t + k]) / 3; } if (Math.abs(cx - leadX(cz)) > leadW(cz)) keepIdx.push(idx[t], idx[t + 1], idx[t + 2]); }
     ig.setIndex(keepIdx); ig.computeVertexNormals(); }
-  const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.15, emissive: 0x4a7a8a, side: THREE.DoubleSide });
+  const iceMat = uwMat({ map: tex('ice', iceTex), vertexColors: true, emissiveVC: true, caus: 0.15, emissive: 0x5a909e, side: THREE.DoubleSide });
   P0.add(new THREE.Mesh(ig, iceMat));
   // the lead's ice walls: rough, from the underside of the ice up through the surface, bluer lower down
   P0.add(new THREE.Mesh(iceWall([(z) => leadX(z) - leadW(z), (z) => leadX(z) + leadW(z)], iceUnder, -45, 45), uwMat({ map: tex('ice', iceTex), vertexColors: true, caus: 0.1, emissive: 0x24505c, side: THREE.DoubleSide })));

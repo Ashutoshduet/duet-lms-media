@@ -77,6 +77,9 @@ body.looking #joy,body.looking #jud,body.looking #finds,body.looking #gaugeBox{d
 #sub{position:fixed;inset:0;z-index:5;pointer-events:none;display:none;background:radial-gradient(circle at 50% 47%,transparent 0,transparent 41vmin,rgba(10,14,18,.6) 42vmin,#0b1014 43.5vmin,#1a2128 46vmin,#0a0e12 50vmin,#050709 70vmin)}
 #sub::after{content:"";position:absolute;left:50%;top:47%;width:87vmin;height:87vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 0 1.2vmin #2a333c,inset 0 0 0 1.6vmin #0d1216,inset 0 0 6vmin rgba(160,220,255,.08)}
 body.deep #sub{display:block}
+/* a camera's look under water: the corners fall darker and a fine grain lies over the picture (flat screens only) */
+#lens{position:fixed;inset:0;z-index:1;pointer-events:none;display:none;background:radial-gradient(ellipse 75% 70% at 50% 46%,transparent 52%,rgba(0,12,22,.22) 78%,rgba(0,8,16,.5) 100%)}#lens::after{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");opacity:.07;mix-blend-mode:overlay}
+body.uw #lens{display:block}body.xr #lens,body.pxr-on #lens,body.deep #lens{display:none!important}
 #hud{position:fixed;right:12px;top:76px;z-index:16;width:min(330px,calc(100vw - 24px));padding:14px 16px;display:none}
 body.deep #hud{display:block}body.deep #finds{bottom:8px;max-height:88px;overflow-y:auto}#finds{max-height:34vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}body.deep #card{top:auto;bottom:90px}
 #dDepth{font-size:40px;font-weight:700;line-height:1.05}#dZone{color:#9fdcff;font-weight:600;margin-bottom:8px}
@@ -168,7 +171,7 @@ body.pxr-cam #card{top:auto;bottom:70px}
 <body class="loading">
 <video id="camv" playsinline muted></video>
 <canvas id="c" tabindex="0" aria-label="3D ocean"></canvas>
-<div id="sub" aria-hidden="true"></div><div id="mask" aria-hidden="true"></div>
+<div id="sub" aria-hidden="true"></div><div id="mask" aria-hidden="true"></div><div id="lens" aria-hidden="true"></div>
 <div id="top">
   <div id="brand" class="glass"><img src="brand/duet-stem-logo-light.png" alt="DUET STEM"><span><b id="title">Ocean Lab 360</b><small id="tag"></small></span></div>
   <button id="homeBtn" aria-label="Home" title="Home">🏠</button><button id="menuBtn" aria-label="Dive sites">☰</button>

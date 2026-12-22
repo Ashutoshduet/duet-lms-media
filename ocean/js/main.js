@@ -158,7 +158,7 @@ class App {
     if (id !== 'ar') { this.lastPlace = id; history.replaceState(null, '', '#' + id); }
     setWater(this.place.waterNow || WATERS[this.place.water] || WATERS.reef); U.uSurf.value = this.place.surf ?? 0; U.uLamp.value = 0; this.setBio(0);
     const s = this.place.start; this.pos.copy(s.p); this.yaw = s.yaw; this.pitch = s.pitch; this.vel.set(0, 0, 0);
-    const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow); document.body.classList.toggle('dive', !!(deepNow && this.place.mode === 'dive'));
+    const deepNow = !!this.place.deep; document.body.classList.toggle('deep', deepNow); document.body.classList.toggle('uw', !this.place.air && !this.place.photo && id !== 'ar'); document.body.classList.toggle('dive', !!(deepNow && this.place.mode === 'dive'));
     this.rays.visible = !deepNow && id !== 'ar' && !this.place.noRays; this.dome.visible = !(id === 'ar' && (this.xr.on || this.phone.on)) && !this.place.photo && !this.place.air;
     this.sound.mode(id);
     if (this.xr.on) this.xrPlace();
@@ -372,6 +372,10 @@ class App {
     this.glide = { from: this.pos.clone(), to: s.p.clone(), look: { obj: aim, yc: 0, r: 1 }, t: 0, dur: Math.max(2.2, Math.min(7, s.p.distanceTo(this.pos) / 10)) }; }
   goTo(id) {
     const a = this.place && this.place.animals.find((x) => x.id === id); if (!a) return; const c = this.centre(a, V());
+    if (this.place.air) { // above the waves: stand back a few metres at eye height; an animal on the ice is met on its ice
+      const P0 = this.place, dir = this.pos.clone().sub(c).setY(0); if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1); dir.normalize(); let dist = Math.max(3, Math.min(16, a.r * 3.2)); const t = V();
+      const ice = P0.onIce && P0.onIce(c.x, c.z); for (let n = 0; n < 12; n++) { t.copy(c).addScaledVector(dir, dist); if (!ice || P0.onIce(t.x, t.z) || dist <= 1.6) break; dist -= 0.6; }
+      t.y = Math.max(c.y + 1.2, P0.floor(t.x, t.z) + 0.6); this.glide = { from: this.pos.clone(), to: t, look: a, t: 0, dur: Math.max(2.2, Math.min(7, t.distanceTo(this.pos) / 10)) }; return; }
     const dir = this.pos.clone().sub(c); dir.y = Math.max(0.15, Math.min(0.6, dir.y / Math.max(1e-3, dir.length()))) * dir.length(); dir.normalize(); const dist = Math.max(a.r < 0.2 ? 0.6 : a.r < 0.35 ? 0.9 : 1.4, a.r * 3.4); // small shells and slugs need a closer look
     const to = c.clone().addScaledVector(dir, dist); this.glide = { from: this.pos.clone(), to, look: a, t: 0, dur: Math.max(2.2, Math.min(7, to.distanceTo(this.pos) / 10)) }; // far trips (above the waves) take longer
   }
