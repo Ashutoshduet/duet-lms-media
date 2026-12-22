@@ -24,6 +24,8 @@ const DOM = T3('Beyond the textbook · India’s Deep Ocean Mission (Samudrayaan
 // ---------------------------------------------------------------------------- diagrams (SVG; L picks the language)
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const svg = (w, h, body, label) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:inherit">${body}</svg>`;
+// a label in two lines when it is long (split at the space nearest the middle)
+const txt2 = (x, y, s, o = {}) => { s = String(s); if (s.length <= 20) return txt(x, y, s, o); let k = -1; for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (k < 0 || Math.abs(i - s.length / 2) < Math.abs(k - s.length / 2))) k = i; return k < 0 ? txt(x, y, s, o) : txt(x, y, s.slice(0, k), o) + txt(x, y + (o.fs || 13) + 3, s.slice(k + 1), o); };
 const txt = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 13}" fill="${o.c || '#eaf4fb'}" text-anchor="${o.a || 'middle'}" font-weight="${o.b ? 700 : 400}">${esc(s)}</text>`;
 function floorDiagram(L) {
   const W = 900, H = 330, sea = 40;
@@ -38,8 +40,7 @@ function floorDiagram(L) {
     ${lab(105, 100, 64, L(T3('Continental shelf', 'महाद्वीपीय मग्नतट', 'Continental shelf')))}${lab(218, 185, 120, L(T3('Slope', 'ढाल', 'Slope')))}
     ${lab(345, 205, 150, L(T3('Seamount', 'समुद्री टीला', 'Seamount')))}${lab(455, 214, 182, L(T3('Guyot', 'गुयॉट', 'Guyot')))}
     ${lab(622, 158, 110, L(T3('Mid-ocean ridge', 'मध्य-महासागरीय कटक', 'Mid-ocean ridge')))}${txt(300, 290, L(T3('Deep sea plain', 'गहरा समुद्री मैदान', 'Deep sea plain')), { fs: 12.5, c: '#ffd58a', b: 1 })}
-    ${txt(790, 300, L(T3('Trench', 'गर्त', 'Trench')), { fs: 12.5, c: '#ffd58a', b: 1 })}${lab(876, 40, 22, L(T3('Atoll', 'एटॉल (प्रवाल वलय)', 'Atoll')))}
-    ${txt(12, 330 - 8, '0 m', { a: 'start', fs: 11, c: '#9fc4dc' })}`, L(T3('Cross-section of the ocean floor', 'समुद्र तल का अनुप्रस्थ काट', 'Samudra tal ka cross-section')));
+    ${txt(790, 300, L(T3('Trench', 'गर्त', 'Trench')), { fs: 12.5, c: '#ffd58a', b: 1 })}${lab(876, 40, 22, L(T3('Atoll', 'एटॉल (प्रवाल वलय)', 'Atoll')))}`, L(T3('Cross-section of the ocean floor', 'समुद्र तल का अनुप्रस्थ काट', 'Samudra tal ka cross-section')));
 }
 function waveDiagram(L) {
   const W = 900, H = 300; let dots = '';
@@ -54,7 +55,7 @@ function waveDiagram(L) {
     ${tide(520, L(T3('Neap tide: Moon at a right angle (about a week later)', 'लघु ज्वार: चंद्रमा समकोण पर (लगभग एक हफ़्ते बाद)', 'Neap tide: chaand samkon par (lagbhag ek hafte baad)')), true)}`, L(T3('How waves and tides work', 'लहरें और ज्वार कैसे काम करते हैं', 'Waves aur tides kaise kaam karte hain')));
 }
 function layersDiagram(L) {
-  const W = 900, H = 340, x0 = 210, y0 = 40, y1 = 310, D = 4000, T0 = 0, T1 = 30;
+  const W = 900, H = 352, x0 = 210, y0 = 40, y1 = 310, D = 4000, T0 = 0, T1 = 30;
   const Y = (d) => y0 + (d / D) * (y1 - y0), X = (t) => x0 + ((t - T0) / (T1 - T0)) * 560;
   const prof = [[0, 26], [300, 25], [500, 22], [700, 12], [1000, 6], [1500, 4], [2500, 2.5], [4000, 1.5]];
   const path = 'M' + prof.map(([d, t]) => `${X(t).toFixed(1)},${Y(d).toFixed(1)}`).join(' L');
@@ -65,7 +66,7 @@ function layersDiagram(L) {
     <path d="${path}" fill="none" stroke="#ff8a5a" stroke-width="3"/>
     <line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y1}" stroke="#9fc4dc"/><line x1="${x0}" y1="${y0}" x2="${x0 + 560}" y2="${y0}" stroke="#9fc4dc"/>
     ${[0, 10, 20, 30].map((t) => txt(X(t), y0 - 8, t + ' °C', { fs: 11, c: '#9fc4dc' })).join('')}${[0, 500, 1000, 2000, 3000, 4000].map((d) => txt(x0 - 6, Y(d) + 4, d + ' m', { fs: 11, c: '#9fc4dc', a: 'end' })).join('')}
-    ${txt(x0 + 280, 336, L(T3('Temperature in a warm sea, from the surface down', 'गर्म समुद्र में सतह से नीचे तक तापमान', 'Garam samudra mein satah se neeche tak taapmaan')), { fs: 12.5, b: 1 })}`, L(T3('Ocean layers by depth', 'गहराई के साथ समुद्र की परतें', 'Gehraai ke saath samudra ki partein')));
+    ${txt(x0 + 280, 340, L(T3('Temperature in a warm sea, from the surface down', 'गर्म समुद्र में सतह से नीचे तक तापमान', 'Garam samudra mein satah se neeche tak taapmaan')), { fs: 12.5, b: 1 })}`, L(T3('Ocean layers by depth', 'गहराई के साथ समुद्र की परतें', 'Gehraai ke saath samudra ki partein')));
 }
 function webDiagram(L) {
   const W = 900, H = 330, N = { sun: [80, 60], phy: [80, 170], zoo: [250, 170], krill: [250, 270], sar: [430, 140], tuna: [610, 110], shark: [790, 70], dol: [790, 180], whale: [520, 280], dec: [790, 290] };
@@ -79,14 +80,14 @@ function webDiagram(L) {
 }
 function plasticDiagram(L) {
   const W = 900, H = 230, st = [[90, T3('Plastic bag', 'प्लास्टिक की थैली', 'Plastic ki thaili'), '#e8e8e8'], [270, T3('Sun and waves break it up', 'धूप और लहरें तोड़ देती हैं', 'Dhoop aur lehrein tod deti hain'), '#ffd25a'], [450, T3('Microplastics', 'माइक्रोप्लास्टिक', 'Microplastics'), '#f08a8a'], [630, T3('Plankton and fish eat them', 'प्लवक और मछलियाँ खा लेती हैं', 'Plankton aur machhliyan kha leti hain'), '#8ad0a0'], [810, T3('Up the food chain', 'खाद्य श्रृंखला में ऊपर तक', 'Food chain mein upar tak'), '#8ab8f0']];
-  let s = ''; st.forEach(([x, t, c], i) => { s += `<circle cx="${x}" cy="90" r="40" fill="${c}" opacity=".85"/>` + txt(x, 155, L(t), { fs: 12.5, b: 1 }); if (i < st.length - 1) s += `<line x1="${x + 46}" y1="90" x2="${x + 132}" y2="90" stroke="#ffd58a" stroke-width="3" marker-end="url(#ah2)"/>`; });
+  let s = ''; st.forEach(([x, t, c], i) => { s += `<circle cx="${x}" cy="90" r="40" fill="${c}" opacity=".85"/>` + txt2(x, 152, L(t), { fs: 12.5, b: 1 }); if (i < st.length - 1) s += `<line x1="${x + 46}" y1="90" x2="${x + 132}" y2="90" stroke="#ffd58a" stroke-width="3" marker-end="url(#ah2)"/>`; });
   for (let i = 0; i < 14; i++) s += `<circle cx="${430 + (i * 37) % 40}" cy="${72 + (i * 23) % 36}" r="2.4" fill="#7a1a1a"/>`;
   return svg(W, H, `<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ffd58a"/></marker></defs>${s}
     ${txt(450, 205, L(T3('Plastic never truly goes away: it just gets smaller', 'प्लास्टिक सच में कभी ख़त्म नहीं होता: बस छोटा होता जाता है', 'Plastic sach mein kabhi khatam nahi hota: bas chhota hota jaata hai')), { fs: 13.5, b: 1, c: '#ffd58a' })}`, L(T3('How plastic gets into ocean food', 'प्लास्टिक समुद्री भोजन में कैसे पहुँचता है', 'Plastic samudri khaane mein kaise pahunchta hai')));
 }
 function depthDiagram(L) {
   const W = 900, H = 360, y0 = 30, y1 = 330, D = 11000, Y = (d) => y0 + (d / D) * (y1 - y0);
-  const marks = [[40, T3('Scuba limit, 40 m', 'स्कूबा सीमा, 40 मीटर', 'Scuba limit, 40 m')], [503, T3('Matsya-6000 trial, 503 m (2026)', 'मत्स्य-6000 परीक्षण, 503 मीटर (2026)', 'Matsya-6000 trial, 503 m (2026)')], [3800, T3('Titanic wreck, 3,800 m', 'टाइटैनिक का मलबा, 3,800 मीटर', 'Titanic ka malba, 3,800 m')], [6000, T3('Matsya-6000 goal, 6,000 m', 'मत्स्य-6000 लक्ष्य, 6,000 मीटर', 'Matsya-6000 lakshya, 6,000 m')], [2086, T3('Everest standing in the Challenger Deep: its top still 2 km under water', 'चैलेंजर डीप में खड़ा एवरेस्ट: चोटी फिर भी 2 किलोमीटर पानी के नीचे', 'Challenger Deep mein khada Everest: choti phir bhi 2 km paani ke neeche')], [10935, T3('Challenger Deep, 10,935 m (Trieste, 1960)', 'चैलेंजर डीप, 10,935 मीटर (ट्रिएस्ट, 1960)', 'Challenger Deep, 10,935 m (Trieste, 1960)')]];
+  const marks = [[40, T3('Scuba limit, 40 m', 'स्कूबा सीमा, 40 मीटर', 'Scuba limit, 40 m')], [503, T3('Matsya-6000 trial, 503 m (2026)', 'मत्स्य-6000 परीक्षण, 503 मीटर (2026)', 'Matsya-6000 trial, 503 m (2026)')], [3800, T3('Titanic wreck, 3,800 m', 'टाइटैनिक का मलबा, 3,800 मीटर', 'Titanic ka malba, 3,800 m')], [6000, T3('Matsya-6000 goal, 6,000 m', 'मत्स्य-6000 लक्ष्य, 6,000 मीटर', 'Matsya-6000 lakshya, 6,000 m')], [2086, T3('Everest standing in the Challenger Deep: its top still 2 km under water', 'चैलेंजर डीप में खड़ा एवरेस्ट: चोटी फिर भी 2 किलोमीटर पानी के नीचे', 'Challenger Deep mein khada Everest: choti phir bhi 2 km paani ke neeche')], [10935, T3('Challenger Deep, about 10,935 m (first reached by Trieste, 1960)', 'चैलेंजर डीप, लगभग 10,935 मीटर (पहली बार ट्रिएस्ट, 1960)', 'Challenger Deep, lagbhag 10,935 m (pehli baar Trieste, 1960)')]];
   const gr = `<defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a8bc0"/><stop offset=".12" stop-color="#0d3a5e"/><stop offset="1" stop-color="#02060c"/></linearGradient></defs>`;
   // Mount Everest (8,849 m) stood on the floor of the Challenger Deep (10,935 m)
   const ev = `<path d="M110,${Y(10935)} L160,${Y(10935 - 8849)} L210,${Y(10935)} Z" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.35)"/>`;
@@ -138,7 +139,7 @@ export const LESSONS = [
     title: T3('Warm, salty and dark: the ocean’s layers', 'गर्म, खारा और अँधेरा: समुद्र की परतें', 'Garam, khaara aur andhera: samudra ki partein'),
     intro: T3('Dive down and the ocean changes: it gets colder, darker and under more pressure, and its saltiness differs from sea to sea.', 'नीचे गोता लगाइए तो समुद्र बदलता जाता है: ठंडा, अँधेरा और ज़्यादा दबाव वाला, और खारापन हर समुद्र में अलग होता है।', 'Neeche gota lagaaiye to samudra badalta jaata hai: thanda, andhera aur zyada dabaav wala, aur khaarapan har samudra mein alag hota hai.'),
     points: [
-      T3('The average temperature of the ocean’s surface water is about 27 °C, and it falls from the equator towards the poles.', 'समुद्र की सतह के पानी का औसत तापमान लगभग 27 °C है, और यह भूमध्य रेखा से ध्रुवों की ओर घटता जाता है।', 'Samudra ki satah ke paani ka ausat taapmaan lagbhag 27 °C hai, aur ye bhoomadhya rekha se dhruvon ki or ghat-ta jaata hai.'),
+      T3('Your book gives the average temperature of the ocean’s surface water as about 27 °C, which is typical of warm tropical seas; the surface gets colder from the equator towards the poles.', 'आपकी किताब के अनुसार समुद्र की सतह के पानी का औसत तापमान लगभग 27 °C है, जो गर्म उष्णकटिबंधीय समुद्रों के लिए सामान्य है; भूमध्य रेखा से ध्रुवों की ओर सतह ठंडी होती जाती है।', 'Aapki kitaab ke anusaar samudra ki satah ke paani ka ausat taapmaan lagbhag 27 °C hai, jo garam ushnakatibandheeya samudron ke liye saamaanya hai; bhoomadhya rekha se dhruvon ki or satah thandi hoti jaati hai.'),
       T3('In warm seas the water has three layers: a warm top layer about 500 m thick (about 20–25 °C), the thermocline (about 500–1,000 m) where the temperature drops quickly, and a very cold layer that reaches down to the sea floor.', 'गर्म समुद्रों में पानी की तीन परतें होती हैं: लगभग 500 मीटर मोटी गर्म ऊपरी परत (लगभग 20–25 °C), ताप-प्रवणता परत या थर्मोक्लाइन (लगभग 500–1,000 मीटर) जहाँ तापमान तेज़ी से गिरता है, और समुद्र तल तक जाती बहुत ठंडी परत।', 'Garam samudron mein paani ki teen partein hoti hain: lagbhag 500 m moti garam upari parat (lagbhag 20–25 °C), thermocline (lagbhag 500–1,000 m) jahan taapmaan tezi se girta hai, aur samudra tal tak jaati bahut thandi parat.'),
       T3('Sunlight fades fast: below about 200 m there is too little light for plants (the twilight zone), and below about 1,000 m it is completely dark (the midnight zone). The pressure grows by about one atmosphere for every 10 m.', 'धूप जल्दी ख़त्म हो जाती है: लगभग 200 मीटर के नीचे पौधों के लिए बहुत कम रोशनी बचती है (धुंधलका क्षेत्र), और लगभग 1,000 मीटर के नीचे पूरा अँधेरा होता है (अँधेरा क्षेत्र)। हर 10 मीटर पर दबाव लगभग एक वायुमंडल बढ़ जाता है।', 'Dhoop jaldi khatam ho jaati hai: lagbhag 200 m ke neeche paudhon ke liye bahut kam roshni bachti hai (twilight zone), aur lagbhag 1,000 m ke neeche poora andhera hota hai (midnight zone). Har 10 m par dabaav lagbhag ek atmosphere badh jaata hai.'),
       T3('Salinity is the amount of salt dissolved in the water. On average 1,000 g of sea water holds about 35 g of salt, written as 35 ‰ (parts per thousand).', 'लवणता पानी में घुले नमक की मात्रा है। औसतन 1,000 ग्राम समुद्री पानी में लगभग 35 ग्राम नमक होता है, जिसे 35 ‰ (प्रति हज़ार भाग) लिखते हैं।', 'Lavanta (salinity) paani mein ghule namak ki maatra hai. Ausatan 1,000 gram samudri paani mein lagbhag 35 gram namak hota hai, jise 35 ‰ (prati hazaar bhaag) likhte hain.'),

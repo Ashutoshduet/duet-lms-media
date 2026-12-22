@@ -323,7 +323,7 @@ class App {
       + `<div class="dia">${les.draw(L)}</div><ul class="pts">${les.points.map((p) => `<li>${esc(L(p))}</li>`).join('')}</ul><button class="see" data-see="1">🤿 ${esc(L(LUI.see))}</button>`
       + `<div class="qz"><h3>✏️ ${esc(L(LUI.quiz))}</h3>` + les.quiz.map((qq, i) => { const g = got[i];
         return `<div class="qq"><p>${i + 1}. ${esc(L(qq.q))}</p><div class="opts">` + qq.a.map((a, j) => `<button class="opt${g ? (j === qq.ok ? ' ok' : j === g.pick ? ' no' : '') : ''}" data-q="${i}" data-a="${j}"${g ? ' disabled' : ''}>${esc(L(a))}</button>`).join('') + '</div>'
-          + (g ? `<p class="why"><b>${esc(L(g.ok ? LUI.right : LUI.wrong))}</b> ${esc(L(qq.why))}</p>` : '') + '</div>'; }).join('')
+          + (g ? `<p class="why" tabindex="-1" data-why="${i}"><b>${esc(L(g.ok ? LUI.right : LUI.wrong))}</b> ${esc(L(qq.why))}</p>` : '') + '</div>'; }).join('')
       + (Object.keys(got).length ? `<p class="sc" role="status">${esc(L(LUI.score))}: ${score} / ${les.quiz.length}</p>` : '') + '</div>';
   }
   lessonClick(e) {
@@ -332,7 +332,7 @@ class App {
     if (e.target.closest('[data-back]')) { this.drawLessons(null); $('#les').scrollTop = 0; return; }
     const les = LESSONS.find((x) => x.id === this._les); if (!les) return;
     if (e.target.closest('[data-see]')) { this.lessonSee(les.see); return; }
-    const o = e.target.closest('[data-q]'); if (o && !o.disabled) { const i = +o.dataset.q, j = +o.dataset.a; this._quiz.got[i] = { pick: j, ok: j === les.quiz[i].ok }; const top = $('#les').scrollTop; this.drawLessons(les.id); $('#les').scrollTop = top; const b = $('#les').querySelector(`[data-q="${i}"][data-a="${j}"]`); if (b) b.focus(); }
+    const o = e.target.closest('[data-q]'); if (o && !o.disabled) { const i = +o.dataset.q, j = +o.dataset.a; this._quiz.got[i] = { pick: j, ok: j === les.quiz[i].ok }; const top = $('#les').scrollTop; this.drawLessons(les.id); $('#les').scrollTop = top; const w = $('#les').querySelector(`[data-why="${i}"]`); if (w) w.focus({ preventScroll: true }); }
   }
   async lessonSee(see) {
     this.closeLessons();
