@@ -154,8 +154,8 @@ function icebergGeo(seed, tabular, size) {
   return g;
 }
 function iceTexture() { // wind-packed snow: soft drifts, fine grain and the odd glint; seamless (the noise wraps round)
-  return P.canvasTex(256, 256, (x, W, H) => { const r = rng(11), im = x.createImageData(W, H), d = im.data, T = (u, v, f) => fbm(Math.cos(u * TAU) * f, Math.sin(u * TAU) * f + Math.cos(v * TAU) * f, Math.sin(v * TAU) * f, 4);
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = i / W, v = j / H, drift = T(u, v, 0.9), grain = T(u + 0.3, v + 0.7, 6), k = (j * W + i) * 4;
+  return P.canvasTex(256, 256, (x, W, H) => { const r = rng(11), im = x.createImageData(W, H), d = im.data, N = (u, v, f) => fbm(u * f, 3.7 + f, v * f, 4), T = (u, v, f) => N(u, v, f) * (1 - u) * (1 - v) + N(u - 1, v, f) * u * (1 - v) + N(u, v - 1, f) * (1 - u) * v + N(u - 1, v - 1, f) * u * v; // seamless by blending four shifted copies (no mirror patterns)
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = i / W, v = j / H, drift = T(u, v, 3), grain = T(u, v, 14) * 0.8, k = (j * W + i) * 4;
       const b = 0.93 + drift * 0.24 + grain * 0.14 + (r() - 0.5) * 0.04, blue = Math.max(0, -drift) * 0.3; // fbm is centred on 0: hollows between drifts lie in blue shade
       d[k] = 255 * Math.min(1, b - blue * 0.9); d[k + 1] = 255 * Math.min(1, b - blue * 0.35); d[k + 2] = 255 * Math.min(1, b + 0.04); d[k + 3] = 255; if (r() < 0.004) d[k] = d[k + 1] = d[k + 2] = 255; }
     x.putImageData(im, 0, 0); });
