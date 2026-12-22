@@ -160,7 +160,7 @@ function iceTexture() { // wind-packed snow: soft drifts, fine grain and the odd
       d[k] = 255 * Math.min(1, b - blue * 0.9); d[k + 1] = 255 * Math.min(1, b - blue * 0.35); d[k + 2] = 255 * Math.min(1, b + 0.04); d[k + 3] = 255; if (r() < 0.004) d[k] = d[k + 1] = d[k + 2] = 255; }
     x.putImageData(im, 0, 0); });
 }
-const iceTex4 = () => { const t = iceTexture(); t.repeat.set(0.25, 0.25); return t; }; // one tile every 4 m: drifts big enough to see
+const iceTex4 = () => { const t = iceTexture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.25); t.needsUpdate = true; return t; }; // tiled (not clamped: a clamped edge smears into streaks), one tile every 4 m
 function floeGeo(seed, w, d) { // a flat floe of sea ice
   const r = rng(seed), sh = new THREE.Shape(), N = 14; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, rr = 0.75 + r() * 0.35; const x = Math.cos(a) * w * rr, z = Math.sin(a) * d * rr; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
   let g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); g = toCreasedNormals(g, 0.3); { const p = g.attributes.position, nn = g.attributes.normal; let top = -1e9; for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i)); for (let i = 0; i < p.count; i++) if (p.getY(i) > top - 0.005) nn.setXYZ(i, 0, 1, 0); } // the flat top lit as one flat face (its few long triangles would show any bend as streaks); its top about 0.65 m out of the water
