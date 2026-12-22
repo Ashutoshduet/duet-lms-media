@@ -78,7 +78,7 @@ function fiddler(matBody, matClaw, big) {
 }
 
 export async function mangrove(ctx) {
-  const P0 = base('mangrove', 'mangrove'); const r = rng(131); const Qm = ctx.q;
+  const P0 = base('mangrove', 'mangrove'); P0.roam = 1; const r = rng(131); const Qm = ctx.q;
   P0.finds = ['mangrove', 'breathingroots', 'mudskipper', 'archerfish', 'mullet', 'fiddler', 'horseshoe', 'mudcrab', 'crocodile', 'sundari', 'nypa'];
   // a channel 2.3 m deep between mud banks: the bank ahead comes up out of the water at z ≈ −10.5, the side banks near x = ±12
   const floor = P0.floor = (x, z) => -2.3 + fbm(x * 0.12, 4.1, z * 0.12, 3) * 0.22 + 2.6 * sstep(7, 11.5, -z) + 2.4 * sstep(9, 15, Math.abs(x));

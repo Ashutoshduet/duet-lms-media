@@ -54,6 +54,7 @@ class App {
     R.setAnimationLoop(() => this.frame());
     const first = (location.hash.slice(1) || '').split('/')[0];
     this.goPlace(PLACES.some((p) => p.id === first) ? first : 'reef', true);
+    if (!first && !/[?&]nohome\b/.test(location.search)) this.openHome(); // a fresh visit starts at Home, with the reef moving behind it
   }
   L(o) { return o ? (o[this.lang] || o.en) : ''; }
   licensed() { return !window.DuetGate || DuetGate.state === 'ok'; }
@@ -67,6 +68,7 @@ class App {
     langBtns.onclick = (e) => { const b = e.target.closest('button'); if (b) this.setLang(b.dataset.l); };
     $('#snd').onclick = () => this.toggleSound();
     $('#menuBtn').onclick = () => document.body.classList.toggle('side-on');
+    $('#homeBtn').onclick = () => this.openHome(); $('#home').onclick = (e) => this.homeClick(e);
     { const side = $('#side'), sync = () => { side.inert = !document.body.classList.contains('side-on'); }; sync(); new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } // closed menu: out of the Tab order
     $('#side').onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) { document.body.classList.remove('side-on'); this.goPlace(b.dataset.p); } };
     $('#card .x').onclick = () => this.closeCard();
@@ -96,7 +98,7 @@ class App {
     $('#help').onclick = () => this.toast(PHONE ? UI.moveTouch : UI.move, 7000);
     $('#dDown').onclick = () => this.deepGo(1); $('#dUp').onclick = () => this.deepGo(-1); $('#dLamp').onclick = () => this.toggleLamp();
     $('#stops').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b && this.place && this.place.deep) { this.place.goStop(+b.dataset.s); this.drawDeep(true); } };
-    $('#finds').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) this.showCard(b.dataset.f); };
+    $('#finds').onclick = (e) => { const bt = e.target.closest('[data-b]'); if (bt) return this.backToBoat(); const b = e.target.closest('[data-f]'); if (!b) return; if (this.place && this.place.air) this.goTo(b.dataset.f); this.showCard(b.dataset.f); }; // above the waves a name takes you there: onto its ice, or beside it in the sea
     // XR buttons only where they can work
     if (navigator.xr) { navigator.xr.isSessionSupported('immersive-vr').then((ok) => { $('#bVR').hidden = !ok; }).catch(() => {}); navigator.xr.isSessionSupported('immersive-ar').then((ok) => { $('#bAR').hidden = !ok; }).catch(() => {}); }
     const touch = matchMedia('(pointer: coarse)').matches || PHONE; $('#bBox').hidden = $('#bCam').hidden = !touch; document.body.classList.toggle('touch', touch);
@@ -114,6 +116,7 @@ class App {
     $('#sideT').textContent = this.L(UI.places); $('#side').setAttribute('aria-label', this.L(UI.places)); $('#menuBtn').setAttribute('aria-label', this.L(UI.places)); $('#snd').setAttribute('aria-label', this.L(UI.sound)); $('#help').setAttribute('aria-label', this.L(UI.help)); for (const x of document.querySelectorAll('.x')) x.setAttribute('aria-label', this.L(UI.close));
     $('#side .list').innerHTML = PLACES.map((p) => `<button data-p="${p.id}" class="pl${p.id === this.placeId ? ' on' : ''}"><span class="ic">${p.icon}</span><span class="tx"><b>${this.L(p.name)}</b><small>${this.L(p.blurb)}</small></span><span class="lk">${p.free ? this.L(UI.free) : this.licensed() ? '' : '🔒'}</span></button>`).join('');
     $('#bVR').textContent = '🥽 ' + this.L(UI.vr); $('#bAR').textContent = '🏠 ' + this.L(UI.ar); $('#bBox').textContent = '📦 ' + this.L(UI.box); $('#bCam').textContent = '📷 ' + this.L(UI.cam);
+    $('#homeBtn').setAttribute('aria-label', this.L(UI.home)); $('#homeBtn').title = this.L(UI.home); if ($('#home').classList.contains('on')) this.drawHome();
     $('#snd').textContent = this.sound.on ? '🔊' : '🔇'; $('#snd').title = this.L(UI.sound); $('#help').title = this.L(UI.help);
     $('#credits').textContent = this.L(UI.credits); $('#dDown').textContent = '▼ ' + this.L(UI.down); $('#dUp').textContent = '▲ ' + this.L(UI.up); $('#dLamp').textContent = '💡 ' + this.L(UI.lamp); $('#dChart').textContent = '📏 ' + this.L(UI.chart); $('#sideChart').textContent = '📏 ' + this.L(UI.chart) + ' · ' + this.L(UI.numbers); $('#sideAll').textContent = '📚 ' + this.L(UI.allLife); $('#sideLes').textContent = '📖 ' + this.L(LUI.title); $('#lesBtn').title = this.L(LUI.title); $('#lesBtn').setAttribute('aria-label', this.L(LUI.title)); if ($('#les').classList.contains('on')) this.drawLessons(this._les); $('#allBtn').title = this.L(UI.allLife); $('#allBtn').setAttribute('aria-label', this.L(UI.allLife)); if ($('#all').classList.contains('on')) this.drawAll(); if ($('#chart').classList.contains('on')) this.drawChart();
     $('#loading .t').textContent = this.L(UI.loading);
@@ -127,7 +130,7 @@ class App {
   }
   drawFinds() {
     const p = this.place; if (!p) return; const f = this.foundSet[p.id] || []; const n = p.finds.filter((id) => f.includes(id)).length;
-    $('#finds').innerHTML = `<div class="h">${this.L(UI.find)} <b>${n}/${p.finds.length}</b></div>` + p.finds.map((id) => `<button data-f="${id}" class="${f.includes(id) ? 'got' : ''}">${f.includes(id) ? '✓ ' : ''}${this.L(LIFE[id].name)}</button>`).join('');
+    $('#finds').innerHTML = `<div class="h">${this.L(p.air ? UI.goAbove : UI.find)} <b>${n}/${p.finds.length}</b></div>` + (p.air ? `<button data-b="1">🚤 ${this.L(UI.boat)}</button>` : '') + p.finds.map((id) => `<button data-f="${id}" class="${f.includes(id) ? 'got' : ''}">${f.includes(id) ? '✓ ' : ''}${this.L(LIFE[id].name)}</button>`).join('');
     $('#finds').hidden = !p.finds.length; // Real 360° photos have nothing to find
   }
   found() { const p = this.place; if (!p) return '0/0'; const f = this.foundSet[p.id] || []; return p.finds.filter((id) => f.includes(id)).length + '/' + p.finds.length; }
@@ -163,6 +166,7 @@ class App {
     await new Promise((r) => setTimeout(r, first ? 900 : 300));
     document.body.classList.remove('loading'); this.loadingNow = false;
     if (pl && !first) this.toast(this.L(pl.blurb), 4500);
+    if (this.place && this.place.air) { const tok = this._surfTok = {}; setTimeout(() => { if (this.placeId === id && this._surfTok === tok && !this.xr.on) this.toast(document.body.classList.contains('touch') ? UI.surfTipT : UI.surfTip, 10000); }, 9800); } // how to get onto the ice
     if (first && !TEST) this.toast(PHONE ? UI.moveTouch : UI.move, 7000);
   }
 
@@ -240,6 +244,19 @@ class App {
   closeCard() { const c = $('#card'); c.classList.remove('on'); c.inert = true; this.cardId = null; this.cardRec = null; }
   stopName(s) { const t = this.L(s.name).replace(/^[\d,.]+\s*(m|मी|मीटर)\s*:\s*/, '').replace(/,\s*[\d,.]+\s*(m|मी|मीटर)$/, ''); return t.charAt(0).toUpperCase() + t.slice(1); } // the depth is shown beside it already
   // the ocean in numbers and what lives at each depth, with the pressure there
+  // ------------------------------------------------------------------ Home: every dive site and the lessons on one page
+  openHome() { if (this.xr.on || this.phone.on) return; for (const [d, f] of [['#les', 'closeLessons'], ['#all', 'closeAll'], ['#chart', 'closeChart'], ['#gal', 'closeGal']]) if ($(d).classList.contains('on')) this[f]();
+    document.body.classList.remove('side-on'); if (this.cardId) this.closeCard(); this.look.close(); this.drawHome(); $('#home').classList.add('on'); const on = $('#home .st.on') || $('#home .st'); if (on) on.focus(); }
+  _homeOn() { return document.getElementById('home').classList.contains('on'); }
+  closeHome() { $('#home').classList.remove('on'); const c = $('#c'); if (c) c.focus(); }
+  drawHome() { const L = (o) => this.L(o), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    $('#homeT').textContent = L(UI.title); $('#home .sub').textContent = L(UI.homeSub); $('#home .hs').textContent = L(UI.homeSites); $('#home .hl').textContent = L(UI.homeLearn);
+    $('#home .x').setAttribute('aria-label', L(UI.close || UI.homeBack)); $('#home .back').textContent = '🤿 ' + L(UI.homeBack); $('#home .tip').textContent = L(document.body.classList.contains('touch') ? UI.homeTipT : UI.homeTip);
+    $('#home .sites').innerHTML = PLACES.map((p) => `<button class="st${p.id === this.placeId ? ' on' : ''}" data-p="${p.id}"><span class="ic" aria-hidden="true">${p.icon}</span><span><b>${esc(L(p.name))}</b><small>${esc(L(p.blurb))}</small></span><span class="lk">${p.free ? esc(L(UI.free)) : this.licensed() ? '' : '🔒'}</span></button>`).join('');
+    $('#home .acts').innerHTML = [['les', '📖', LUI.title], ['all', '📚', UI.allLife], ['chart', '📏', UI.chart]].map(([k, i, t]) => `<button data-a="${k}">${i} ${esc(L(t))}</button>`).join(''); }
+  homeClick(e) { if (e.target === $('#home')) return this.closeHome(); if (e.target.closest('.x') || e.target.closest('.back')) return this.closeHome();
+    const p = e.target.closest('[data-p]'); if (p) { this.closeHome(); if (p.dataset.p !== this.placeId) this.goPlace(p.dataset.p); return; }
+    const a = e.target.closest('[data-a]'); if (a) { this.closeHome(); if (a.dataset.a === 'les') this.openLessons(); else if (a.dataset.a === 'all') this.openAll(); else this.openChart(); } }
   openChart() { if ($('#les').classList.contains('on')) this.closeLessons(); if ($('#all').classList.contains('on')) this.closeAll(); if ($('#gal').classList.contains('on')) this.closeGal(); this._chartFrom = document.activeElement; this.drawChart(); $('#chart').classList.add('on'); $('#chart .x').focus(); }
   closeChart() { $('#chart').classList.remove('on'); const f = this._chartFrom; this._chartFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); }
   drawChart() {
@@ -350,10 +367,12 @@ class App {
     this.showCard(id);
   }
   // glide to a spot in front of an animal and look at it
+  backToBoat() { const P0 = this.place; if (!P0 || !P0.air) return; this.closeCard(); const s = P0.start, aim = new THREE.Object3D(); aim.position.set(s.p.x - Math.sin(s.yaw) * 30, s.p.y - 2, s.p.z - Math.cos(s.yaw) * 30);
+    this.glide = { from: this.pos.clone(), to: s.p.clone(), look: { obj: aim, yc: 0, r: 1 }, t: 0, dur: Math.max(2.2, Math.min(7, s.p.distanceTo(this.pos) / 10)) }; }
   goTo(id) {
     const a = this.place && this.place.animals.find((x) => x.id === id); if (!a) return; const c = this.centre(a, V());
     const dir = this.pos.clone().sub(c); dir.y = Math.max(0.15, Math.min(0.6, dir.y / Math.max(1e-3, dir.length()))) * dir.length(); dir.normalize(); const dist = Math.max(a.r < 0.2 ? 0.6 : a.r < 0.35 ? 0.9 : 1.4, a.r * 3.4); // small shells and slugs need a closer look
-    this.glide = { from: this.pos.clone(), to: c.clone().addScaledVector(dir, dist), look: a, t: 0 };
+    const to = c.clone().addScaledVector(dir, dist); this.glide = { from: this.pos.clone(), to, look: a, t: 0, dur: Math.max(2.2, Math.min(7, to.distanceTo(this.pos) / 10)) }; // far trips (above the waves) take longer
   }
 
   // ------------------------------------------------------------------ the deep dive
@@ -409,7 +428,7 @@ class App {
     });
     addEventListener('keydown', (e) => { if (e.target.closest && e.target.closest('input,select,textarea')) return; this.sound.unlock();
       if (this.look.on && !['Escape', 'Tab', 'Enter', 'Space', 'NumpadEnter'].includes(e.code)) { if (this.look.key(e.code)) e.preventDefault(); return; } // while looking closer the keys turn the copy
-      this.keys[e.code] = true; if (e.code === 'Escape') { if (this.look.on) this.look.close(); else if ($('#gal').classList.contains('on')) this.closeGal(); else if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#les').classList.contains('on')) this.closeLessons(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
+      this.keys[e.code] = true; if (e.code === 'Escape') { if ($('#home').classList.contains('on')) this.closeHome(); else if (this.look.on) this.look.close(); else if ($('#gal').classList.contains('on')) this.closeGal(); else if ($('#all').classList.contains('on')) this.closeAll(); else if ($('#les').classList.contains('on')) this.closeLessons(); else if ($('#chart').classList.contains('on')) this.closeChart(); else if (document.body.classList.contains('side-on')) document.body.classList.remove('side-on'); else this.closeCard(); } });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     // the round pad on touch screens
     const pad = $('#joy'), knob = $('#joy i'); let pid = null, cx = 0, cy = 0;
@@ -426,7 +445,7 @@ class App {
   }
   move(dt) {
     const diving = this.place && this.place.mode === 'dive';
-    if (!this.place || (this.place.deep && !diving) || this.look.on) { this.vel.set(0, 0, 0); return; }
+    if (!this.place || (this.place.deep && !diving) || this.look.on || this._homeOn()) { this.vel.set(0, 0, 0); return; }
     const k = this.keys; const f = this.forward(), rgt = V(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     let fw = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + this.joy.y, st = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + this.joy.x, up = (k.KeyE || k.Space ? 1 : 0) - (k.KeyQ || k.ShiftLeft ? 1 : 0) + this.joy.up;
     const sp = 1.8 * (k.ShiftRight ? 2 : 1); const want = V().addScaledVector(f, fw * sp).addScaledVector(rgt, st * sp); want.y += up * sp * 0.8;
@@ -434,7 +453,7 @@ class App {
     this.vel.lerp(want, Math.min(1, dt * 2.5));
     if (diving) { this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.diveBy(this.vel.y * dt, Math.abs(this.vel.y) > 0.05); this.clamp(this.pos); return; } // up and down are the depth
     this.pos.addScaledVector(this.vel, dt);
-    if (this.glide) { const g = this.glide; g.t = Math.min(1, g.t + dt / 2.2); const e = g.t * g.t * (3 - 2 * g.t); this.pos.lerpVectors(g.from, g.to, e); const c = this.centre(g.look, V()).sub(this.pos);
+    if (this.glide) { const g = this.glide; g.t = Math.min(1, g.t + dt / (g.dur || 2.2)); const e = g.t * g.t * (3 - 2 * g.t); this.pos.lerpVectors(g.from, g.to, e); const c = this.centre(g.look, V()).sub(this.pos);
       const ty = Math.atan2(-c.x, -c.z), tp = Math.atan2(c.y, Math.hypot(c.x, c.z)); let dy = ty - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 3); this.pitch += (tp - this.pitch) * Math.min(1, dt * 3); if (g.t >= 1 && Math.abs(dy) < 0.01) this.glide = null; }
     this.clamp(this.pos);
   }

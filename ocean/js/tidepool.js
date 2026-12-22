@@ -33,7 +33,7 @@ function seaHareGeo(L = 0.2) {
 const PROBE_MAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); // only for ray tests against the rocks; never drawn
 
 export async function tidepool(ctx) {
-  const P0 = base('tidepool', 'shore'); const r = rng(311); const Qm = ctx.q;
+  const P0 = base('tidepool', 'shore'); P0.roam = 1; const r = rng(311); const Qm = ctx.q;
   P0.finds = ['barnacle', 'mussel', 'limpet', 'chiton', 'ochrestar', 'rockskipper', 'seahare', 'anemone', 'urchin', 'crab', 'octopus'];
   const sand = (x, z) => -2.3 + fbm(x * 0.2, 1.3, z * 0.2, 3) * 0.35;
   // boulders around the pool: [x, z, size]; their tops come up to or out of the surface

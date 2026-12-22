@@ -80,7 +80,7 @@ export function iceTex() {
 }
 
 export async function polar(ctx) {
-  const P0 = base('polar', 'polar'); const r = rng(211); const Qm = ctx.q;
+  const P0 = base('polar', 'polar'); P0.roam = 1.4; const r = rng(211); const Qm = ctx.q;
   P0.finds = ['emperor', 'weddell', 'leopardseal', 'crabeater', 'krill', 'icefish', 'seaspider', 'redstar', 'icealgae', 'brinicle', 'seaice'];
   P0.noRays = true; // light comes through the ice, not in shafts from an open surface
   const floor = P0.floor = (x, z) => -20 + fbm(x * 0.05, 7.7, z * 0.05, 3) * 1.6 + Math.max(0, -z - 10) * 0.18; // the floor rises towards the shore ahead

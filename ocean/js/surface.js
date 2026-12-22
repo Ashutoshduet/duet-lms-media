@@ -230,21 +230,30 @@ function surfacers(P0, sp, o) {
 }
 // a raft: a floe and whatever rests on it rise and fall with the swell at its middle
 function raft(P0, x, z) { const g = new THREE.Group(); P0.add(g); P0.ticks.push(() => { g.position.y = P0.waveAt ? P0.waveAt(x, z) : 0; }); return g; }
+// ice you can stand on: a floe (riding the swell) or a flat-topped berg; its outline is a slightly shrunk ellipse
+function walkable(P0, x, z, w, d, rot, top, swell = true) { (P0.ice ||= []).push({ x, z, w: w * 0.72, d: d * 0.72, c: Math.cos(rot), s: Math.sin(rot), top, swell, R2: Math.max(w, d) ** 2 }); }
 // animals resting on a floe or berg
 function onIce(P0, model, id, n, o) {
   const r = rng(o.seed); for (let i = 0; i < n; i++) { let a = scan(model, { play: o.play !== false, k: o.k ?? 1 });
     if (o.stand) { const g = new THREE.Group(); a.rotation.z = Math.PI / 2; a.position.set(o.stand[1] || 0, o.stand[0] / 2, 0); g.add(a); a = g; } // the scan is laid flat to swim (head +x, feet at its middle): stood on its feet, belly forward; o.stand = [length, body depth / 2] (the scan arrives later, so no box yet)
     a.position.set(o.x + (r() - 0.5) * o.w, o.y, o.z + (r() - 0.5) * o.d); a.rotation.y = r() * TAU; (o.raft || P0).add(a); if (i < 3) P0.animal(id, a, o.r || 0.8, o.yc || 0.4);
-    if (o.walk && i < o.walk) { const x0 = a.position.x, z0 = a.position.z, ph = r() * TAU; P0.ticks.push(() => { const t = (P0._t || 0) * 0.12 + ph; a.position.x = x0 + Math.cos(t) * o.walkR; a.position.z = z0 + Math.sin(t) * o.walkR * 0.6; a.rotation.y = Math.atan2(-0.6 * Math.cos(t), -Math.sin(t)); a.rotation.z = Math.sin(t * 40) * 0.05; }); } }
+    if (o.walk && i < o.walk) { // it wanders its floe: walks to a spot, stops to look round or sniff, turns and walks on
+      const w = a, tg = V(), sp0 = (o.walkSp ?? 0.5) * (0.8 + r() * 0.4); let rest = r() * 3, yaw = w.rotation.y, step = 0;
+      const pick = () => { const an = r() * TAU, q = Math.sqrt(r()); tg.set(o.x + Math.cos(an) * o.walkR * q, 0, o.z + Math.sin(an) * o.walkR * 0.6 * q); };
+      pick(); P0.ticks.push((dt) => { dt = Math.min(dt, 0.1); const dx = tg.x - w.position.x, dz = tg.z - w.position.z, L = Math.hypot(dx, dz);
+        if (rest > 0) { rest -= dt; w.rotation.z = 0; if (rest <= 0) pick(); return; }
+        if (L < 0.3) { rest = 1.5 + r() * 5; return; }
+        let dy = Math.atan2(-dz, dx) - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += Math.max(-dt * 1.2, Math.min(dt * 1.2, dy)); w.rotation.y = yaw; // turn first, then walk
+        if (Math.abs(dy) < 0.6) { const v = sp0 * dt; w.position.x += Math.cos(yaw) * v; w.position.z -= Math.sin(yaw) * v; step += v * 6; w.rotation.z = Math.sin(step) * 0.04; } }); } }
 }
 
 // ---------------------------------------------------------------------------- each ocean
 function southern(P0, sp, r, iceM) {
   P0.add(farRange(3, 420, 26, -2.2, -0.6, '#eef4f8')); // the white cliffs of the ice shelf, far off
-  for (let i = 0; i < 7; i++) { const tab = i % 3 !== 2, s = tab ? 18 + r() * 22 : 9 + r() * 8, a = -1.9 + i * 0.55 + r() * 0.2, d = 120 + r() * 220; const b = new THREE.Mesh(icebergGeo(20 + i, tab, s), iceM); b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = r() * TAU; P0.add(b); }
-  const R1 = raft(P0, -10, -19), floe = new THREE.Mesh(floeGeo(5, 12, 7), iceM.userData.floeM); floe.position.set(-10, 0.05, -19); R1.add(floe); // the penguins' floe
-  onIce(P0, 'emperor_far', 'emperor', 26, { x: -10, y: 0.68, z: -19, w: 14, d: 6, seed: 7, walk: 4, walkR: 2, r: 0.6, yc: 0.6, stand: [1.15, 0.2], play: false, raft: R1 });
-  const R2 = raft(P0, 15, -26), floe2 = new THREE.Mesh(floeGeo(6, 9, 6), iceM.userData.floeM); floe2.position.set(15, 0.05, -26); R2.add(floe2);
+  for (let i = 0; i < 7; i++) { const tab = i % 3 !== 2, s = tab ? 18 + r() * 22 : 9 + r() * 8, a = -1.9 + i * 0.55 + r() * 0.2, d = 120 + r() * 220; const b = new THREE.Mesh(icebergGeo(20 + i, tab, s), iceM); b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = r() * TAU; P0.add(b); walkable(P0, b.position.x, b.position.z, s * 0.75 * 1.5, s * 0.75, b.rotation.y, tab ? s * 0.45 : s * 1.2, false); }
+  const R1 = raft(P0, -10, -19), floe = new THREE.Mesh(floeGeo(5, 12, 7), iceM.userData.floeM); floe.position.set(-10, 0.05, -19); R1.add(floe); walkable(P0, -10, -19, 12, 7, 0, 0.7); // the penguins' floe
+  onIce(P0, 'emperor_far', 'emperor', 26, { x: -10, y: 0.68, z: -19, w: 14, d: 6, seed: 7, walk: 6, walkR: 4.5, walkSp: 0.3, r: 0.6, yc: 0.6, stand: [1.15, 0.2], play: false, raft: R1 });
+  const R2 = raft(P0, 15, -26), floe2 = new THREE.Mesh(floeGeo(6, 9, 6), iceM.userData.floeM); floe2.position.set(15, 0.05, -26); R2.add(floe2); walkable(P0, 15, -26, 9, 6, 0, 0.7);
   onIce(P0, 'seal', 'weddell', 2, { x: 15, y: 0.62, z: -26, w: 8, d: 4, seed: 9, r: 1.2, yc: 0.3, raft: R2 });
   onIce(P0, 'leopardseal', 'leopardseal', 1, { x: 18, y: 0.62, z: -24, w: 2, d: 2, seed: 10, r: 1.2, yc: 0.3, raft: R2 });
   for (let i = 0; i < 4; i++) whaleLife(P0, sp, { model: 'humpback', id: 'humpback', len: 14, x: -36 + i * 24, z: -52 - (i % 2) * 26, hd: 0.3 + i * 0.4, speed: 1.6, roam: 34, seed: 30 + i, leap: 0.65, blowH: 0.8 });
@@ -255,10 +264,10 @@ function arctic(P0, sp, r, iceM) {
   P0.add(farRange(4, 430, 34, 2.4, 3.9, '#e6ebee')); // snowy Svalbard mountains far off
   for (let i = 0; i < 46; i++) { const a = r() * TAU, d = 18 + r() * 200, fw = 3 + r() * 12, fd = 2 + r() * 8; if (Math.abs(Math.atan2(Math.sin(a + 1.57), Math.cos(a + 1.57))) < 0.35 && d < 90) continue; // a lead of open water ahead of you
     if (d - Math.max(fw, fd) * 1.1 < 9) continue; // none touching the boat
-    const f = new THREE.Mesh(floeGeo(50 + i, fw, fd), iceM.userData.floeM); f.position.set(Math.cos(a) * d, 0.05, Math.sin(a) * d); f.rotation.y = r() * TAU; raft(P0, f.position.x, f.position.z).add(f); }
-  const R1 = raft(P0, -13, -21), big = new THREE.Mesh(floeGeo(90, 12, 8), iceM.userData.floeM); big.position.set(-13, 0.05, -21); R1.add(big);
-  onIce(P0, 'polarbear', 'polarbear', 1, { x: -13, y: 0.68, z: -21, w: 4, d: 3, seed: 3, walk: 1, walkR: 6, r: 1.4, yc: 0.7, raft: R1 });
-  const R2 = raft(P0, 18, -28), wf = new THREE.Mesh(floeGeo(91, 10, 7), iceM.userData.floeM); wf.position.set(18, 0.05, -28); R2.add(wf);
+    const f = new THREE.Mesh(floeGeo(50 + i, fw, fd), iceM.userData.floeM); f.position.set(Math.cos(a) * d, 0.05, Math.sin(a) * d); f.rotation.y = r() * TAU; raft(P0, f.position.x, f.position.z).add(f); walkable(P0, f.position.x, f.position.z, fw, fd, f.rotation.y, 0.7); }
+  const R1 = raft(P0, -13, -21), big = new THREE.Mesh(floeGeo(90, 12, 8), iceM.userData.floeM); big.position.set(-13, 0.05, -21); R1.add(big); walkable(P0, -13, -21, 12, 8, 0, 0.7);
+  onIce(P0, 'polarbear', 'polarbear', 1, { x: -13, y: 0.68, z: -21, w: 4, d: 3, seed: 3, walk: 1, walkR: 7, walkSp: 0.7, r: 1.4, yc: 0.7, raft: R1 });
+  const R2 = raft(P0, 18, -28), wf = new THREE.Mesh(floeGeo(91, 10, 7), iceM.userData.floeM); wf.position.set(18, 0.05, -28); R2.add(wf); walkable(P0, 18, -28, 10, 7, 0, 0.7);
   onIce(P0, 'walrus_far', 'walrus', 4, { x: 18, y: 0.62, z: -28, w: 9, d: 5, seed: 4, r: 1.6, yc: 0.5, raft: R2 });
   surfacers(P0, sp, { model: 'narwhal_far', id: 'narwhal', n: 4, len: 6, x: 0, z: -48, hd: 1.57, speed: 1.4, path: 120, spread: 8, seed: 5 });
   surfacers(P0, sp, { model: 'beluga_far', id: 'beluga', n: 4, len: 4, x: 6, z: -32, hd: -1.2, speed: 1.2, path: 100, spread: 9, seed: 6, blow: 0.35 });
@@ -287,8 +296,14 @@ function warm(P0, sp, r, which) {
 
 export async function surface(ctx) {
   const P0 = base('surface', 'air'); P0.air = true; P0.noRays = true;
-  P0.floor = () => 1.0; P0.start = { p: V(0, 1.2 + 1.6, 1.2), yaw: 0, pitch: -0.06 }; // your eyes on the boat's deck
-  P0.bounds = { r: 160, top: 40, bottom: 2.4 };
+  P0.start = { p: V(0, 1.2 + 1.6, 1.2), yaw: 0, pitch: -0.06 }; // your eyes on the boat's deck
+  P0.bounds = { r: 160, top: 40, bottom: 1.6 };
+  // what you stand on (your eyes 1.6 m above it): the boat's deck, any floe or flat berg, or else you hover low over the
+  // open sea (eyes 2.4 m up, like on a low deck); the camera sits 0.6 m above the "floor", so each is 1.0 m under the eyes' rest
+  P0.floor = (x, z) => { let f = 1.8; if (Math.abs(x) < 2.1 && z > 1.2 - 3.6 && z < 1.2 + 2.9) f = 2.2;
+    for (const s of P0.ice || []) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz > s.R2) continue; const lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c;
+      if ((lx / s.w) ** 2 + (lz / s.d) ** 2 < 1) f = Math.max(f, s.top + (s.swell && P0.waveAt ? P0.waveAt(x, z) : 0) + 1.0); }
+    return f; };
   const sp = new Spray(ctx.q >= 2 ? 1800 : 1100); P0.add(sp.points);
   const seaU = { uT: { value: 0 }, uW: { value: [] }, uCam: { value: V() }, uDeep: { value: lin('#0b3550') }, uShallow: { value: lin('#1e6a86') }, uSkyTop: { value: lin('#5f9cd4') }, uSkyHor: { value: lin('#dfeaf2') }, uSunDir: { value: V(0, 1, 0) }, uHaze: { value: lin('#d8e4ec') } };
   const seg = ctx.q >= 2 ? 220 : ctx.q >= 1 ? 160 : 110; const seaG = new THREE.PlaneGeometry(900, 900, seg, seg); seaG.rotateX(-Math.PI / 2);
@@ -308,7 +323,7 @@ export async function surface(ctx) {
     const o = OCEANS[id] || OCEANS.southern; if (cur === id) return; cur = id;
     // take away the last ocean's things (the shapes made here are freed with it; the models' shapes are shared and kept)
     for (const m of made) { oceanGroup.remove(m); m.traverse((x) => { x.userData.dead = true; if (x.isSkinnedMesh && x.skeleton) x.skeleton.dispose(); /* its bone texture */ if (!x.isMesh) return; if (x.geometry && !x.geometry.userData.keep) x.geometry.dispose(); for (const mt of [].concat(x.material || [])) if (mt && mt !== iceM && !mt.userData.keep) mt.dispose(); }); }
-    made = []; P0.ticks.length = 0; P0.animals.length = 0; P0.whales = [];
+    made = []; P0.ticks.length = 0; P0.animals.length = 0; P0.whales = []; P0.ice = [];
     const before = new Set(P0.group.children); const add0 = P0.add; P0.add = (x) => { oceanGroup.add(x); made.push(x); return x; };
     W = wavesOf(o.waves); seaU.uW.value = W.map((w) => new THREE.Vector4(...w));
     seaU.uDeep.value.set(o.sea[0]); seaU.uShallow.value.set(o.sea[1]); seaU.uSkyTop.value.set(o.sky[0]); seaU.uSkyHor.value.set(o.sky[1]); seaU.uHaze.value.set(o.haze);

@@ -54,7 +54,7 @@ export function addLife2(P0, site, ctx) {
     if (mode === 'raft') { // a seaweed farm raft floating at the surface, a little ahead
       const g = make(id); if (!g) continue; const [x, z] = near(4, 9, 3, 1.6); g.position.set(x, -0.05, z); g.rotation.y = r() * TAU; P0.add(g); P0.ticks.push(g.tick); add(id, g); continue; }
     if (mode === 'cruise') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const c = V(st.x + o.c[0] + (o.pod ? 0 : (r() - 0.5) * 6), st.y + o.c[1] + (o.pod ? i * 1.2 - 1 : (r() - 0.5) * 3), st.z + o.c[2]);
-      P0.ticks.push(cruise(g, { c, rx: o.rx + (o.pod ? i * 1.5 : 0), rz: o.rz + (o.pod ? i : 0), speed: o.speed, bob: 0.6, a0: o.pod ? i * 0.35 : r() * TAU, roll: 0.1 })); add(id, g); } continue; }
+      P0.ticks.push(cruise(g, { c, rx: o.rx + (o.pod ? i * 1.5 : 0), rz: o.rz + (o.pod ? i : 0), speed: o.speed, bob: 0.6, a0: o.pod ? i * 0.35 : r() * TAU, roll: 0.1, pod: o.pod ? site + id : undefined })); add(id, g); } continue; }
     if (mode === 'surface') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [x, z] = near(3, 18, 10); g.position.set(x, -0.3 - r() * 0.2, z); g.rotation.y = r() * TAU; const ph = r() * 10, x0 = x, z0 = z;
       P0.ticks.push((dt) => { g.tick(dt); const t = performance.now() / 1000 + ph; g.position.x = x0 + Math.sin(t * 0.05) * 1.5; g.position.z = z0 + Math.cos(t * 0.04) * 1.5; g.position.y = -0.3 + Math.sin(t * 0.8) * 0.06; }); add(id, g); } continue; }
     if (mode === 'swim') { const [cx, cz] = near(3, 10, 5); const gy = ground(cx, cz); for (let i = 0; i < n; i++) { const g = make(id); if (!g) break;
