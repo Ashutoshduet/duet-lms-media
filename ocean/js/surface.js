@@ -43,10 +43,10 @@ function wavesOf(s) { // [dirX, dirZ, steepness, wavelength]
 function waveHeight(W, x, z, t) { let y = 0; for (const [dx, dz, st, L] of W) { const k = TAU / L, c = Math.sqrt(9.8 / k), a = st / k; y += a * Math.sin(k * (dx * x + dz * z - c * t)); } return y; }
 
 const SEA_VS = `
-uniform float uT; uniform vec4 uW[4]; uniform vec3 uCam; varying vec3 vW; varying vec3 vN; varying float vH; varying float vFoam;
+uniform float uT; uniform vec4 uW[4]; uniform vec3 uCam; uniform sampler2D uIce; varying vec3 vW; varying vec3 vN; varying float vH; varying float vFoam;
 void main() {
   vec3 p = position; p.xz += floor(uCam.xz / 4.0) * 4.0;
-  float dist = length(p.xz - uCam.xz); float fade = 1.0 - smoothstep(120.0, 420.0, dist);
+  float dist = length(p.xz - uCam.xz); float fade = (1.0 - smoothstep(120.0, 420.0, dist)) * (1.0 - 0.9 * texture2D(uIce, p.xz / 320.0 + 0.5).r); // pack ice calms the sea round it
   vec3 q = p; vec3 tx = vec3(1.0, 0.0, 0.0), tz = vec3(0.0, 0.0, 1.0); float h = 0.0, crest = 0.0;
   for (int i = 0; i < 4; i++) {
     vec4 w = uW[i]; float k = 6.2831853 / w.w, c = sqrt(9.8 / k), a = w.z / k * fade; vec2 d = w.xy;
@@ -319,7 +319,16 @@ export async function surface(ctx) {
       if ((lx / s.w) ** 2 + (lz / s.d) ** 2 < 1) f = Math.max(f, s.top + (s.swell && P0.waveAt ? P0.waveAt(x, z) : 0) + 1.0); }
     return f; };
   const sp = new Spray(ctx.q >= 2 ? 1800 : 1100); P0.add(sp.points);
-  const seaU = { uT: { value: 0 }, uW: { value: [] }, uCam: { value: V() }, uDeep: { value: lin('#0b3550') }, uShallow: { value: lin('#1e6a86') }, uSkyTop: { value: lin('#5f9cd4') }, uSkyHor: { value: lin('#dfeaf2') }, uSunDir: { value: V(0, 1, 0) }, uHaze: { value: lin('#d8e4ec') } };
+  // where the floes are (a 128 × 128 map of the 320 m round you): the sea's waves die down there, as they do in pack ice,
+  // so the floes ride a gentle swell and the sea never washes over their tops
+  const ICEN = 128, iceData = new Uint8Array(ICEN * ICEN * 4), iceMap = new THREE.DataTexture(iceData, ICEN, ICEN); iceMap.magFilter = iceMap.minFilter = THREE.LinearFilter; iceMap.needsUpdate = true;
+  const calm = (x, z) => { const u = (x / 320 + 0.5) * ICEN - 0.5, v = (z / 320 + 0.5) * ICEN - 0.5; if (u < 0 || v < 0 || u >= ICEN - 1 || v >= ICEN - 1) return 0; const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, g = (a, b) => iceData[((j + b) * ICEN + i + a) * 4] / 255;
+    return (g(0, 0) * (1 - fu) + g(1, 0) * fu) * (1 - fv) + (g(0, 1) * (1 - fu) + g(1, 1) * fu) * fv; };
+  const drawIce = () => { iceData.fill(0); for (const s of P0.ice || []) { if (!s.swell) continue; const W0 = s.w / 0.72, D0 = s.d / 0.72, R = Math.max(W0, D0) + 6, c0 = Math.floor((s.x - R) / 320 * ICEN + ICEN / 2), c1 = Math.ceil((s.x + R) / 320 * ICEN + ICEN / 2), r0 = Math.floor((s.z - R) / 320 * ICEN + ICEN / 2), r1 = Math.ceil((s.z + R) / 320 * ICEN + ICEN / 2);
+      for (let j = Math.max(0, r0); j <= Math.min(ICEN - 1, r1); j++) for (let i = Math.max(0, c0); i <= Math.min(ICEN - 1, c1); i++) { const x = ((i + 0.5) / ICEN - 0.5) * 320, z = ((j + 0.5) / ICEN - 0.5) * 320, dx = x - s.x, dz = z - s.z, lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c;
+        const e = Math.hypot(lx / W0, lz / D0), cov = Math.min(1, Math.max(0, 1 - (e - 1) * Math.max(W0, D0) / 6)), k = (j * ICEN + i) * 4; iceData[k] = Math.max(iceData[k], Math.round(cov * 255)); } }
+    iceMap.needsUpdate = true; };
+  const seaU = { uT: { value: 0 }, uW: { value: [] }, uCam: { value: V() }, uIce: { value: iceMap }, uDeep: { value: lin('#0b3550') }, uShallow: { value: lin('#1e6a86') }, uSkyTop: { value: lin('#5f9cd4') }, uSkyHor: { value: lin('#dfeaf2') }, uSunDir: { value: V(0, 1, 0) }, uHaze: { value: lin('#d8e4ec') } };
   const seg = ctx.q >= 2 ? 220 : ctx.q >= 1 ? 160 : 110; const seaG = new THREE.PlaneGeometry(900, 900, seg, seg); seaG.rotateX(-Math.PI / 2);
   // more rows near you than far off: squeeze the grid towards the middle
   { const p = seaG.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 450, z = p.getZ(i) / 450; const f = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2.2) * 450; p.setXYZ(i, f(x), 0, f(z)); } }
@@ -347,6 +356,7 @@ export async function surface(ctx) {
     const r = rng(id.length * 17 + 3);
     if (id === 'southern') southern(P0, sp, r, iceM); else if (id === 'arctic') arctic(P0, sp, r, iceM); else warm(P0, sp, r, id);
     addBirds(P0, sp, id); // the sea birds of this ocean (birds.js)
+    drawIce();
     P0.add = add0; P0.dive = o.dive; P0.oceanId = id; void before;
     if (P0.onFinds) P0.onFinds();
   };
@@ -357,6 +367,6 @@ export async function surface(ctx) {
     for (const t of P0.ticks) t(dt); sp.update(dt, wind);
     me.position.y = waveHeight(W, 0, 1.2, P0._t) * 0.35; me.rotation.z = Math.sin(P0._t * 0.7) * 0.02; me.rotation.x = Math.sin(P0._t * 0.5 + 1) * 0.015; // the boat rides the swell
   };
-  P0.waveAt = (x, z) => waveHeight(W, x, z, P0._t || 0);
+  P0.waveAt = (x, z) => waveHeight(W, x, z, P0._t || 0) * (1 - 0.9 * calm(x, z));
   return P0;
 }
