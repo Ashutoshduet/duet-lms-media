@@ -223,4 +223,13 @@ export const PHOTO = {
   greatwhite: {"by": "Terry Goss", "lic": "CC BY 2.5", "src": "https://commons.wikimedia.org/wiki/File:White_shark.jpg"},
   electricray: {"by": "Joi Ito", "lic": "CC BY 2.0", "src": "https://commons.wikimedia.org/wiki/File:Torpedo_musandam.jpg"},
   glasssponge: {"by": "NOAA Office of Ocean Exploration", "lic": "Public domain", "src": "https://commons.wikimedia.org/wiki/File:Venus_Flower_Basket.jpg"},
+  albatross: {"by": "JJ Harrison", "lic": "CC BY-SA 3.0", "src": "https://commons.wikimedia.org/wiki/File:Diomedea_exulans_-_SE_Tasmania.jpg"},
+  frigatebird: {"by": "Charles J. Sharp", "lic": "CC BY-SA 3.0", "src": "https://commons.wikimedia.org/wiki/File:Male_Gal%C3%A1pagos_greater_frigate_bird.jpg"},
+  booby: {"by": "Drew Avery", "lic": "CC BY 2.0", "src": "https://commons.wikimedia.org/wiki/File:Masked_Booby_-_Sula_dactylatra_(5613352337).jpg"},
+  gannet: {"by": "Mirko Thiessen", "lic": "CC BY-SA 2.5", "src": "https://commons.wikimedia.org/wiki/File:Basstoelpel_15.jpg"},
+  arctictern: {"by": "Billy Lindblom", "lic": "CC BY 2.0", "src": "https://commons.wikimedia.org/wiki/File:Arctic_Tern_(Sterna_paradisaea).jpg"},
+  gull: {"by": "Drashokk", "lic": "CC BY-SA 4.0", "src": "https://commons.wikimedia.org/wiki/File:Brown-headed_gull_(India,_2021).jpg"},
+  puffin: {"by": "U.S. Fish and Wildlife Service – Northeast Region", "lic": "Public domain", "src": "https://commons.wikimedia.org/wiki/File:Atlantic_Puffin_(8574372061).jpg"},
+  flamingo: {"by": "José Prego", "lic": "CC BY 2.0", "src": "https://commons.wikimedia.org/wiki/File:Flamingo_Phoenicopterus_roseus_(51406192064).jpg"},
+  pelican: {"by": "Arturo de Frias Marques", "lic": "CC BY-SA 4.0", "src": "https://commons.wikimedia.org/wiki/File:Great_White_Pelican_AdF.jpg"},
 };

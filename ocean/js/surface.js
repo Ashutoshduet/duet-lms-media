@@ -7,6 +7,9 @@
 //   Indian Ocean: warm blue sea, an atoll low on the horizon, humpbacks and a sperm whale blowing, spinner dolphins leaping.
 //   Pacific Ocean: a big humpback group leaping and slapping, orcas, dolphins, a volcanic island far off.
 //   Atlantic Ocean: right whales with their V-shaped blow, a pod of common dolphins leaping.
+// Sea birds fly over each ocean too (birds.js): albatrosses and Arctic terns in the south, puffins and terns in the Arctic,
+// boobies, frigatebirds, gulls, flamingos and pelicans over the Arabian Sea, frigatebirds and boobies by Hawaii, gannets
+// off Cape Cod.
 // The sky and the sea are drawn here (no pictures): the waves are four Gerstner waves that move the surface, with the sky
 // mirrored in them, the sun's glitter, foam on the crests and haze to the horizon. Blows and splashes are particles.
 // The animals are the app's real 3D models (models.js); tap one to learn about it, or Look closer.
@@ -15,6 +18,7 @@ import { uwMat, setWater } from './water.js';
 import { scan } from './models.js';
 import * as P from './proc.js';
 import { base, keep } from './places.js';
+import { addBirds } from './birds.js';
 const ICE = {}; const keepM = (m) => { m.userData.keep = true; return m; };
 
 const { TAU, rng, fbm } = P;
@@ -313,6 +317,7 @@ export async function surface(ctx) {
     P0.waterNow = { K: [0.02, 0.01, 0.008], C: [0.0011, 0.001, 0.0009], water: o.haze, up: o.sky[1], down: o.sea[0], refD: 0, sun: 1, caus: 0, snow: 0 }; setWater(P0.waterNow); // only the haze of distance on the animals and ice
     const r = rng(id.length * 17 + 3);
     if (id === 'southern') southern(P0, sp, r, iceM); else if (id === 'arctic') arctic(P0, sp, r, iceM); else warm(P0, sp, r, id);
+    addBirds(P0, sp, id); // the sea birds of this ocean (birds.js)
     P0.add = add0; P0.dive = o.dive; P0.oceanId = id; void before;
     if (P0.onFinds) P0.onFinds();
   };
