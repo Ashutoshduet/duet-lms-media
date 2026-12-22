@@ -79,7 +79,7 @@ function fiddler(matBody, matClaw, big) {
 
 export async function mangrove(ctx) {
   const P0 = base('mangrove', 'mangrove'); const r = rng(131); const Qm = ctx.q;
-  P0.finds = ['mangrove', 'breathingroots', 'mudskipper', 'archerfish', 'mullet', 'fiddler', 'horseshoe', 'mudcrab', 'crocodile'];
+  P0.finds = ['mangrove', 'breathingroots', 'mudskipper', 'archerfish', 'mullet', 'fiddler', 'horseshoe', 'mudcrab', 'crocodile', 'sundari', 'nypa'];
   // a channel 2.3 m deep between mud banks: the bank ahead comes up out of the water at z ≈ −10.5, the side banks near x = ±12
   const floor = P0.floor = (x, z) => -2.3 + fbm(x * 0.12, 4.1, z * 0.12, 3) * 0.22 + 2.6 * sstep(7, 11.5, -z) + 2.4 * sstep(9, 15, Math.abs(x));
   P0.keepIn = (p) => { if (p.z < -9.2) p.z = -9.2; if (Math.abs(p.x) > 11.5) p.x = Math.sign(p.x) * 11.5; // stay in the water: back off wherever the mud comes up too far (the corners too)
@@ -111,6 +111,24 @@ export async function mangrove(ctx) {
     Qq.setFromEuler(E.set((r() - 0.5) * 0.25, 0, (r() - 0.5) * 0.25)); M.compose(V(x, floor(x, z) - 0.02, z), Qq, V(1 + r() * 0.5, h, 1 + r() * 0.5)); pn.setMatrixAt(k, M); pn.setColorAt(k, new THREE.Color().setScalar(0.75 + r() * 0.45)); k++; }
   pn.computeBoundingSphere(); P0.add(pn);
   for (const [x, z] of pnCentres.slice(0, 3)) { const o = new THREE.Object3D(); o.position.set(x, floor(x, z) + 0.15, z); P0.add(o); P0.animal('breathingroots', o, 1.4); }
+  // ---- Sundari trees (Heritiera fomes) on the banks, with short peg roots in the mud round them
+  { const tg = [], cg = [], pg = []; const lt0 = tex('mleaf', leafTex); const sun = [[-12.6, -8.5], [12.9, -9.6], [-3.2, -13.2]];
+    for (const [x, z] of sun) { const y0 = floor(x, z) - 0.2; const tr = new THREE.CylinderGeometry(0.16, 0.32, 9, 9, 1, true); tr.translate(x, y0 + 4.5, z); tg.push(tr);
+      for (let k = 0; k < 7; k++) { const a = r() * TAU, d = r() * 1.4; const b = new THREE.IcosahedronGeometry(1.1 + r() * 0.6, 1); b.scale(1, 0.6, 1); b.translate(x + Math.cos(a) * d, y0 + 8.4 + r() * 1.4, z + Math.sin(a) * d); cg.push(b); }
+      for (let k = 0; k < 40; k++) { const a = r() * TAU, d = 0.5 + r() * 2.2; const c = new THREE.ConeGeometry(0.02, 0.18 + r() * 0.15, 5); const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; c.translate(px, floor(px, pz) + 0.08, pz); pg.push(c); }
+      const o = new THREE.Object3D(); o.position.set(x, Math.max(y0 + 1.2, -0.4), z); P0.add(o); P0.animal('sundari', o, 1.6); }
+    P0.add(new THREE.Mesh(merge(tg.concat(pg)), uwMat({ map: bark, caus: 0.3, color: 0x6a5a48 })));
+    P0.add(new THREE.Mesh(merge(cg), uwMat({ map: lt0, caus: 0, color: 0x3e6a2e, side: THREE.DoubleSide }))); }
+  // ---- Nipa palms (Nypa fruticans): no trunk above ground, huge feather leaves rising straight from the mud at the water's edge
+  { const fg = [], lg = []; const nip = [[-9.6, -9.6], [9.9, -9.0], [11.6, 3.6]];
+    for (const [x, z] of nip) { const y0 = Math.max(floor(x, z), -0.3);
+      for (let f = 0; f < 9; f++) { const a = (f / 9) * TAU + r() * 0.3, L = 4.5 + r() * 2.5, lean = 0.35 + r() * 0.25; const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(V(x + Math.cos(a) * L * lean * t * t, y0 + L * t * (1 - lean * 0.5 * t), z + Math.sin(a) * L * lean * t * t)); }
+        const cur = new THREE.CatmullRomCurve3(pts); fg.push(new THREE.TubeGeometry(cur, 12, 0.035, 5));
+        for (let k = 3; k < 30; k++) { const t = k / 30, p = cur.getPoint(t), T = cur.getTangent(t); const side = V(-Math.sin(a), 0, Math.cos(a)); for (const sd of [-1, 1]) { const len = 0.7 * Math.sin(Math.PI * t) + 0.2; const q = p.clone().addScaledVector(side, sd * len).addScaledVector(V(0, -1, 0), 0.15 * len);
+            const g = new THREE.BufferGeometry(); const w = 0.04; g.setAttribute('position', new THREE.Float32BufferAttribute([p.x, p.y, p.z, q.x, q.y + w, q.z, q.x, q.y - w, q.z, p.x + T.x * 0.06, p.y + T.y * 0.06, p.z + T.z * 0.06], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0.5, 1, 0.6, 1, 0.4, 0, 0.55], 2)); g.setIndex([0, 1, 2, 0, 3, 1]); g.computeVertexNormals(); lg.push(g); } } }
+      const o = new THREE.Object3D(); o.position.set(x, y0 + 0.6, z); P0.add(o); P0.animal('nypa', o, 1.4); }
+    P0.add(new THREE.Mesh(merge(fg), uwMat({ map: bark, caus: 0.2, color: 0x6a7a3a })));
+    P0.add(new THREE.Mesh(merge(lg), uwMat({ color: 0x4a7a32, caus: 0, side: THREE.DoubleSide }))); }
   // ---- fallen leaves on the mud and floating on the surface
   const lt = tex('mleaf', leafTex); const leafGeo = new THREE.PlaneGeometry(0.05, 0.1); leafGeo.rotateX(-Math.PI / 2);
   const nL = [150, 240, 360][Qm]; const lit = new THREE.InstancedMesh(leafGeo, uwMat({ map: lt, alphaTest: 0.5, side: THREE.DoubleSide, caus: 0.25 }), nL);

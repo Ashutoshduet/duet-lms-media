@@ -11,6 +11,7 @@ import { PhoneVR, xrSafety } from './phone.js';
 import { Sound } from './audio.js';
 import { setQuality } from './models.js';
 import { addLife2 } from './extras.js';
+import { bookLine } from './books.js';
 import { Look } from './look.js';
 import { loadSpecies, searchSpecies, ranks } from './species.js';
 import { TAX } from './cardtax.js';
@@ -207,7 +208,7 @@ class App {
       cap.textContent = ''; cap.append(this.L(UI.photo) + ': ' + ph.by + ' · ' + ph.lic + ' · ');
       const a = document.createElement('a'); a.href = ph.src; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Wikimedia Commons'; cap.append(a);
     }
-    const rows = [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['at', d.at], ['when', d.when], ['status', d.st ? STATUS[d.st] : null]].filter((r) => r[1]);
+    const rows = [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['at', d.at], ['when', d.when], ['status', d.st ? STATUS[d.st] : null], ['book', bookLine(id)]].filter((r) => r[1]);
     c.querySelector('dl').innerHTML = rows.map(([k, v]) => `<dt>${this.L(UI[k])}</dt><dd>${this.L(v)}</dd>`).join('');
     c.querySelector('.fact b').textContent = this.L(UI.fact); c.querySelector('.fact p').textContent = this.L(d.fact);
     c.querySelector('.go').textContent = this.L(UI.go); c.querySelector('.go').hidden = !!(this.place && this.place.deep) || this.phone.on || !this.place || !this.place.animals.some((a) => a.id === id);
