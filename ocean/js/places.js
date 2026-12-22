@@ -71,7 +71,7 @@ export function cruise(obj, o) {
 // off on a longer trip and back, at a pace that changes; swimmers stop to hover now and then
 export function wander(obj, o) {
   const P = CUR, r = rng(o.seed || Math.floor(Math.random() * 1e6)); const box = o.box; const pick = () => V(box[0] + r() * (box[1] - box[0]), box[2] + r() * (box[3] - box[2]), box[4] + r() * (box[5] - box[4]));
-  const swims = (o.above ?? 0.3) > 0.06 && box[3] - box[2] > 0.05; let tgt = pick(); const h = V(1, 0, 0); obj.position.copy(pick()); let sp = o.speed ?? 0.3, rest = 0;
+  const swims = (o.above ?? 0.3) > 0.06 && box[3] - box[2] > 0.05; let tgt = pick(); const h = V(1, 0, 0); obj.position.copy(pick()); obj.userData.wander = o; let sp = o.speed ?? 0.3, rest = 0; // (the test reads o)
   const next = () => { tgt = pick(); sp = (o.speed ?? 0.3) * (0.6 + r() * 0.8);
     if (inSite(P, obj) && (P.roam ?? 1) > 1 && r() < (swims ? 0.3 : 0.15)) { // a trip: up to three times its patch away
       const hx = (box[1] - box[0]) / 2, hz = (box[5] - box[4]) / 2, m = swims ? 3 : 1.6; tgt.x += (r() * 2 - 1) * hx * m; tgt.z += (r() * 2 - 1) * hz * m;
