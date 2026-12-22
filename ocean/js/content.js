@@ -851,5 +851,5 @@ export const SAFE = {
     { en: 'Trigger: point at an animal to open its card · Grip: look closer', hi: 'ट्रिगर: किसी जीव की ओर इशारा करें, उसका कार्ड खुलेगा · ग्रिप: पास से देखें', hg: 'Trigger: kisi jeev ki taraf point karein, uska card khulega · Grip: paas se dekhein' },
     { en: 'Y, or ☰ on your left wrist: menu (places, dive sites, language)', hi: 'Y, या बाईं कलाई पर ☰: मेनू (जगहें, डाइव साइट, भाषा)', hg: 'Y, ya left kalaai par ☰: menu (jagahein, dive sites, bhasha)' },
   ],
-  vrHint: { en: 'Pull the trigger or press A to start · B to go back. With your hands: pinch.', hi: 'शुरू करने के लिए ट्रिगर या A दबाएँ · वापस जाने के लिए B। हाथों से: चुटकी लें।', hg: 'Shuru karne ke liye trigger ya A dabayein · wapas jaane ke liye B. Haathon se: chutki lein.' },
+  vrHint: { en: 'Start: trigger or A  ·  Go back: B  ·  With your hands: pinch', hi: 'शुरू: ट्रिगर या A  ·  वापस: B  ·  हाथों से: चुटकी लें', hg: 'Shuru: trigger ya A  ·  Wapas: B  ·  Haath se: chutki' },
 };

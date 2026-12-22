@@ -96,7 +96,7 @@ export class XR {
     y = c.text('⚠️ ' + this.L(SAFE.t), 44, y, 60, '#ffd27a', 700, 1100) + 16;
     for (const l of SAFE.l) y = c.text('• ' + this.L(l), 44, y, 36, '#eef6ff', 500, 1100, 1.25) + 12;
     y = c.text(this.L(SAFE.keysT), 44, y + 10, 34, '#7fe0b0', 700, 1100) + 4; for (const k of SAFE.keys) y = c.text('· ' + this.L(k), 44, y, 29, '#dfeaf5', 500, 1110, 1.2) + 4;
-    c.text(this.L(SAFE.vrHint), 44, Math.max(y + 8, c.H - 205), 29, '#9fdcff', 600, 1110, 1.2);
+    c.text(this.L(SAFE.vrHint), 44, Math.max(y + 8, c.H - 195), 29, '#9fdcff', 600, 1110, 1.2);
     for (const st of this.ctrls) { st.okDown = true; st.noDown = true; } // A / X and B / Y count only after they are let go
     this.safeAt = performance.now(); c.mesh.material.depthTest = false; c.mesh.renderOrder = 1000; // nothing in the scene can hide it
     const shut = () => { this.safeOn = false; c.mesh.visible = false; c.mesh.material.depthTest = true; c.mesh.renderOrder = 50; };
