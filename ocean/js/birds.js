@@ -112,7 +112,9 @@ function wingTex(s) {
 const KEPT = {};
 function parts(kind) {
   if (KEPT[kind]) return KEPT[kind]; const s = SP[kind];
-  const wingR = keep(wingGeo(s)), wingL = keep(wingR.clone()); wingL.scale(1, 1, -1); wingL.computeVertexNormals(); wingL.userData.keep = true;
+  const wingR = keep(wingGeo(s)), wingL = keep(wingR.clone()); wingL.scale(1, 1, -1);
+  // the mirror turns the triangles inside out: put their corners back in order so the top faces up again
+  const ix = wingL.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } wingL.index.needsUpdate = true; wingL.computeVertexNormals();
   const mat = keep(uwMat({ map: keep(bodyTex(s)), caus: 0, side: THREE.DoubleSide })), wmat = keep(uwMat({ map: keep(wingTex(s)), caus: 0, side: THREE.DoubleSide }));
   return (KEPT[kind] = { body: keep(bodyGeo(s)), wingR, wingL, mat, wmat });
 }
@@ -131,7 +133,8 @@ function steer(b, nx, ny, nz, dt, bank) {
   const vx = (nx - b.x) / dt, vy = (ny - b.y) / dt, vz = (nz - b.z) / dt, hv = Math.hypot(vx, vz);
   if (hv > 0.05) { const hd = Math.atan2(-vz, vx); let d = hd - b.hd; d = Math.atan2(Math.sin(d), Math.cos(d)); b.turn = d / dt; b.hd += d; }
   b.pitch += (Math.max(-1.4, Math.min(0.9, Math.atan2(vy, Math.max(0.5, hv)))) - b.pitch) * Math.min(1, dt * 3);
-  b.roll += (Math.max(-0.9, Math.min(0.9, (b.turn || 0) * (bank ?? 0.35))) - b.roll) * Math.min(1, dt * 2.5);
+  // a turn to the left (heading growing, towards -z) banks the left wing down, which is a negative roll about +x
+  b.roll += (Math.max(-0.9, Math.min(0.9, -(b.turn || 0) * (bank ?? 0.35))) - b.roll) * Math.min(1, dt * 2.5);
   b.x = nx; b.y = ny; b.z = nz; b.g.position.set(nx, ny, nz); b.g.rotation.set(b.roll, b.hd, b.pitch);
 }
 // the wings: flapping (freq beats a second, amp radians) or held (up = dihedral), with a sweep back to fold them
@@ -166,6 +169,7 @@ export function addBirds(P0, sp, ocean) {
 }
 function start(b, r) { const o = b.o; b.th = (b.i / 3) * TAU * 0.37 + b.th * 0.2;
   if (o.c) { b.x = o.c[0] + Math.cos(b.th) * (o.R || 4); b.z = o.c[1] + Math.sin(b.th) * (o.R || 4) * 0.7; b.y = o.h0 ?? 0; }
+  if (b.mode === 'line') b.y = o.h;
   if (b.mode === 'float') { b.x = o.c[0] + (r() - 0.5) * o.w; b.z = o.c[1] + (r() - 0.5) * o.w * 0.6; b.hd = r() * TAU; }
   b.g.position.set(b.x, b.y, b.z); }
 function step(b, dt, sp, sea) {
@@ -188,9 +192,9 @@ function step(b, dt, sp, sea) {
   } else if (b.mode === 'tern') { // light, buoyant flight; a hover on fast wings, then a quick dip to the surface
     if (b.st === 'fly') { b.th += (o.v / o.R) * dt; steer(b, o.c[0] + Math.cos(b.th + b.i * 1.1) * (o.R + b.i), o.h0 + Math.sin(b.t * 0.8 + b.i) * 1.2, o.c[1] + Math.sin(b.th + b.i * 1.1) * (o.R + b.i) * 0.7, dt, 0.5); wings(b, dt, 3, 0.6, 0.1);
       if (b.st_t > b.next) { b.st = 'hover'; b.st_t = 0; } }
-    else if (b.st === 'hover') { b.g.position.y = b.y + Math.sin(b.t * 6) * 0.03; b.g.rotation.z = 0.35; wings(b, dt, 6, 0.8, 0.2); if (b.st_t > 2) { b.st = 'dip'; b.st_t = 0; } }
+    else if (b.st === 'hover') { b.roll = 0; b.g.position.y = b.y + Math.sin(b.t * 6) * 0.03; b.g.rotation.x = 0; b.g.rotation.z = 0.35; wings(b, dt, 6, 0.8, 0.2); if (b.st_t > 2) { b.st = 'dip'; b.st_t = 0; } }
     else if (b.st === 'dip') { const s = sea(b.x, b.z); const y = b.st_t < 0.6 ? b.y - (b.y - s - 0.1) * (b.st_t / 0.6) ** 2 : s + 0.1 + (b.st_t - 0.6) * 4; if (b.st_t >= 0.6 && b.st_t - dt < 0.6) sp.splash(V(b.x, 0, b.z), false);
-      b.g.position.set(b.x, y, b.z); b.g.rotation.z = b.st_t < 0.6 ? -1.1 : 0.6; wings(b, dt, b.st_t < 0.6 ? 0 : 5, 0.7, b.st_t < 0.6 ? 0.6 : 0.1, b.st_t < 0.6 ? 0.5 : 0);
+      b.g.position.set(b.x, y, b.z); b.g.rotation.x = 0; b.g.rotation.z = b.st_t < 0.6 ? -1.1 : 0.6; wings(b, dt, b.st_t < 0.6 ? 0 : 5, 0.7, b.st_t < 0.6 ? 0.6 : 0.1, b.st_t < 0.6 ? 0.5 : 0);
       if (y >= o.h0) { b.st = 'fly'; b.st_t = 0; b.next = 5 + ((b.i * 5) % 7); b.y = y; } }
   } else if (b.mode === 'plunge') { // circle, fold the wings back and plunge in head first, bob on the sea, then fly up again
     if (b.st === 'fly') { b.th += (o.v / o.R) * dt; const tx = o.c[0] + Math.cos(b.th + b.i * 1.6) * (o.R + b.i * 2), tz = o.c[1] + Math.sin(b.th + b.i * 1.6) * (o.R + b.i * 2) * 0.7, ty = o.h0 + b.i * 1.5 + Math.sin(b.t * 0.5) * 1;
