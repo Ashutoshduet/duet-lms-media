@@ -167,8 +167,8 @@ class App {
     await new Promise((r) => setTimeout(r, first ? 900 : 300));
     document.body.classList.remove('loading'); this.loadingNow = false;
     if (pl && !first) this.toast(this.L(pl.blurb), 4500);
-    if (this.place && this.place.air) { const tok = this._surfTok = {}; setTimeout(() => { if (this.placeId === id && this._surfTok === tok && !this.xr.on) this.toast(document.body.classList.contains('touch') ? UI.surfTipT : UI.surfTip, 10000); }, 9800); } // how to get onto the ice
-    if (first && !TEST) this.toast(PHONE ? UI.moveTouch : UI.move, 7000);
+    if (this.place && this.place.air) { const tok = this._surfTok = {}; setTimeout(() => { if (this.placeId === id && this._surfTok === tok && !this.xr.on && !this.phone.on) this.toast(document.body.classList.contains('touch') ? UI.surfTipT : UI.surfTip, 10000); }, 9800); } // how to get onto the ice
+    if (first && !TEST && !this._homeOn()) this.toast(PHONE ? UI.moveTouch : UI.move, 7000); // Home shows how to move instead
   }
 
   // ------------------------------------------------------------------ finding animals
@@ -247,9 +247,11 @@ class App {
   // the ocean in numbers and what lives at each depth, with the pressure there
   // ------------------------------------------------------------------ Home: every dive site and the lessons on one page
   openHome() { if (this.xr.on || this.phone.on) return; for (const [d, f] of [['#les', 'closeLessons'], ['#all', 'closeAll'], ['#chart', 'closeChart'], ['#gal', 'closeGal']]) if ($(d).classList.contains('on')) this[f]();
-    document.body.classList.remove('side-on'); if (this.cardId) this.closeCard(); this.look.close(); this.drawHome(); $('#home').classList.add('on'); requestAnimationFrame(() => { const on = $('#home .st.on') || $('#home .st'); if (on && this._homeOn()) on.focus({ preventScroll: true }); }); }
+    if (!this._homeOn()) { const f = document.activeElement; this._homeFrom = f && f !== document.body && !$('#home').contains(f) ? f : null; }
+    document.body.classList.remove('side-on'); if (this.cardId) this.closeCard(); this.look.close(); this.drawHome(); $('#home').classList.add('on'); if (!this._inertWas) { this._inertWas = new Map(); for (const el of this._homeBehind()) { this._inertWas.set(el, el.inert); el.inert = true; } } /* a real dialog: nothing behind it takes focus (each one's own state comes back on closing) */ requestAnimationFrame(() => { const on = $('#home .st.on') || $('#home .st'); if (on && this._homeOn()) on.focus({ preventScroll: true }); }); }
   _homeOn() { return document.getElementById('home').classList.contains('on'); }
-  closeHome() { $('#home').classList.remove('on'); const c = $('#c'); if (c) c.focus(); }
+  _homeBehind() { return [...document.body.children].filter((el) => el.id !== 'home' && !['SCRIPT', 'STYLE'].includes(el.tagName) && !(el.id || '').startsWith('duet') && el.id !== 'toast'); }
+  closeHome() { const was = this._homeOn(); $('#home').classList.remove('on'); if (this._inertWas) { for (const [el, v] of this._inertWas) el.inert = el.id === 'side' ? !document.body.classList.contains('side-on') : v; this._inertWas = null; } if (!was) return; const f = this._homeFrom; this._homeFrom = null; if (f && f.focus && document.body.contains(f) && f.offsetParent) f.focus(); else { const c = $('#c'); if (c) c.focus(); } }
   drawHome() { const L = (o) => this.L(o), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     $('#homeT').textContent = L(UI.title); $('#home .sub').textContent = L(UI.homeSub); $('#home .hs').textContent = L(UI.homeSites); $('#home .hl').textContent = L(UI.homeLearn);
     $('#home .x').setAttribute('aria-label', L(UI.close || UI.homeBack)); $('#home .back').textContent = '🤿 ' + L(UI.homeBack); $('#home .tip').textContent = L(document.body.classList.contains('touch') ? UI.homeTipT : UI.homeTip);
@@ -368,7 +370,7 @@ class App {
     this.showCard(id);
   }
   // glide to a spot in front of an animal and look at it
-  backToBoat() { const P0 = this.place; if (!P0 || !P0.air) return; this.closeCard(); const s = P0.start, aim = new THREE.Object3D(); aim.position.set(s.p.x - Math.sin(s.yaw) * 30, s.p.y - 2, s.p.z - Math.cos(s.yaw) * 30);
+  backToBoat() { const P0 = this.place; if (!P0 || !P0.air) return; this.closeCard(); const s = P0.start, aim = new THREE.Object3D(); aim.position.set(s.p.x - Math.sin(s.yaw) * 30, s.p.y - 2, s.p.z - Math.cos(s.yaw) * 30); aim.updateMatrixWorld();
     this.glide = { from: this.pos.clone(), to: s.p.clone(), look: { obj: aim, yc: 0, r: 1 }, t: 0, dur: Math.max(2.2, Math.min(7, s.p.distanceTo(this.pos) / 10)) }; }
   goTo(id) {
     const a = this.place && this.place.animals.find((x) => x.id === id); if (!a) return; const c = this.centre(a, V());
@@ -491,7 +493,7 @@ class App {
   // the session (and the phone's fullscreen) starts straight from the "OK, start" press, while the browser still counts it
   // as the user's own action; the room for AR is built after that
   async startXR(mode) {
-    if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return;
+    if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return; this.closeHome();
     this.sound.unlock(); if (mode === 'ar') this.preAR = this.placeId;
     const ok = await this.xr.start(mode); if (ok && mode === 'ar') await this.goPlace('ar');
   }
@@ -517,7 +519,7 @@ class App {
     this.resize();
   }
   async startPhone(mode) {
-    if (mode === 'box' && this.place && this.place.deep) return;
+    if (mode === 'box' && this.place && this.place.deep) return; this.closeHome();
     if (!(await xrSafety(this.lang, mode))) return;
     this.look.close(); this.sound.unlock(); if (mode === 'cam') this.preAR = this.placeId;
     const ok = await this.phone.start(mode); if (ok && mode === 'cam') { await this.goPlace('ar'); this.pos.set(0, 1.4, 0.2); if (this.phone.on) this.phone.recentre(); }

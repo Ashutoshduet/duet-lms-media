@@ -38,7 +38,7 @@ export function cruise(obj, o) {
   let a = o.a0 ?? Math.random() * TAU; const pos = V(o.c.x + Math.cos(a) * o.rx, o.c.y, o.c.z + Math.sin(a) * o.rz);
   const h = V(-Math.sin(a) * o.rx * dir, 0, Math.cos(a) * o.rz * dir).normalize(); const tgt = V(), d = V();
   let k = null, tT = 0, sp = o.speed, spT = o.speed, yaw = Math.atan2(-h.z, h.x), roll = 0, t = r() * 100;
-  const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && o.c.y < P.bounds.top ? P.bounds.top - (o.clearTop ?? 0.45) : 1e9); // a back or a tusk must not reach the ice
+  const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && o.c.y < P.bounds.top + 1.5 ? P.bounds.top - (o.clearTop ?? 0.45) : 1e9); /* (+1.5: pod members set a little above their leader count too; a bear paddling at the surface does not) */ // a back or a tusk must not reach the ice
   const open = (x, z) => { if (!inSite(P, obj)) return true; const g = P.solid || P.floor; return !g || g(x, z) + clr() < ceil() - 0.3; }; // enough water there to swim in (no reef top or rock breaking the surface)
   const pick = () => { for (let n = 0; n < 8; n++) { const an = r() * TAU, q = Math.sqrt(0.1 + 0.9 * r()); tgt.set(o.c.x + Math.cos(an) * o.rx * k * q, o.c.y + (r() * 2 - 1) * bob * 1.5, o.c.z + Math.sin(an) * o.rz * k * q); if (open(tgt.x, tgt.z)) break; } tT = (R * 0.8 + 4) / Math.max(0.2, o.speed) * (0.5 + r()); };
   obj.position.copy(pos); obj.rotation.set(0, yaw, 0, 'YXZ'); obj.userData.cruise = o; // where it starts, before its first step (the test reads o)
@@ -50,9 +50,10 @@ export function cruise(obj, o) {
       spT = Math.max(o.speed * 0.5, Math.min(o.speed * 2.2, lead.sp() + (d.copy(tgt).sub(pos).dot(h)) * 0.8)); sp += (spT - sp) * Math.min(1, dt * 2); }
     else { if (tT <= 0 || d.copy(tgt).sub(pos).lengthSq() < (0.3 + R * 0.2) ** 2) pick();
       if (r() < dt * 0.12) spT = o.speed * (0.6 + r() * 0.75); sp += (spT - sp) * Math.min(1, dt * 0.4); } // its pace drifts: cruising, idling, hurrying
-    d.copy(tgt).sub(pos).normalize(); const turn = Math.min(1, dt * (lead ? 2 : 1) * (o.turn ?? Math.max(0.25, Math.min(1.6, sp / Math.max(0.6, R * 0.3))))); // big, slow animals turn wide; pod members turn tighter to keep their places
+    d.copy(tgt).sub(pos); if (d.lengthSq() > 1e-6) d.normalize(); else d.copy(h); const turn = Math.min(1, dt * (lead ? 2 : 1) * (o.turn ?? Math.max(0.25, Math.min(1.6, sp / Math.max(0.6, R * 0.3))))); // big, slow animals turn wide; pod members turn tighter to keep their places
     h.lerp(d, turn); h.y = Math.max(-0.35, Math.min(0.35, h.y)); h.normalize(); const px = pos.x, pz = pos.z; pos.addScaledVector(h, sp * dt);
-    if (!open(pos.x, pos.z)) { pos.x = px; pos.z = pz; const c = Math.cos(dt * 2.2), sn = Math.sin(dt * 2.2), hx = h.x; h.x = hx * c + h.z * sn; h.z = h.z * c - hx * sn; // a rock or reef top in the way: wheel round, on the spot, until there is water ahead
+    if (!open(pos.x, pos.z) && !open(px, pz)) { tgt.set(o.c.x, o.c.y, o.c.z); tT = 3; } // already in a shallow spot (pushed or started there): swim on towards home water, no wheeling
+    else if (!open(pos.x, pos.z)) { pos.x = px; pos.z = pz; const c = Math.cos(dt * 2.2), sn = Math.sin(dt * 2.2), hx = h.x; h.x = hx * c + h.z * sn; h.z = h.z * c - hx * sn; // a rock or reef top in the way: wheel round, on the spot, until there is water ahead
       if (!lead) { tgt.copy(pos).addScaledVector(h, 3 + R); tT = 2; } }
     if (inSite(P, obj)) { const b = P.bounds, rr = Math.hypot(pos.x, pos.z), lim = Math.max(4, b.r - 3); if (rr > lim) { pos.x *= lim / rr; pos.z *= lim / rr; tT = 0; }
       if (P.keepIn && !P.air) { const x0 = pos.x, z0 = pos.z; P.keepIn(pos); if (x0 !== pos.x || z0 !== pos.z) tT = 0; }
@@ -74,7 +75,8 @@ export function wander(obj, o) {
   const next = () => { tgt = pick(); sp = (o.speed ?? 0.3) * (0.6 + r() * 0.8);
     if (inSite(P, obj) && (P.roam ?? 1) > 1 && r() < (swims ? 0.3 : 0.15)) { // a trip: up to three times its patch away
       const hx = (box[1] - box[0]) / 2, hz = (box[5] - box[4]) / 2, m = swims ? 3 : 1.6; tgt.x += (r() * 2 - 1) * hx * m; tgt.z += (r() * 2 - 1) * hz * m;
-      const lim = Math.max(4, P.bounds.r - 4), rr = Math.hypot(tgt.x, tgt.z); if (rr > lim) { tgt.x *= lim / rr; tgt.z *= lim / rr; } }
+      const lim = Math.max(4, P.bounds.r - 4), rr = Math.hypot(tgt.x, tgt.z); if (rr > lim) { tgt.x *= lim / rr; tgt.z *= lim / rr; } if (P.keepIn && !P.air) P.keepIn(tgt); }
+    if (o.floor) tgt.y = Math.max(tgt.y, o.floor(tgt.x, tgt.z) + (o.above ?? 0.3) + 0.1); // never a spot under the sand (it would never be reached)
     if (swims && r() < 0.2) rest = 0.8 + r() * 2.2; };
   const tick = (dt) => {
     const d = tgt.clone().sub(obj.position); const L = d.length(); if (L < 0.4) next();
@@ -95,8 +97,11 @@ function roamPath(o) {
   if (ext < 1.2) return; // fish that keep to one coral head or anemone stay there
   const A = Math.min(7, ext * 1.4) * (P.roam ?? 1) / 1.6, r = rng(Math.round(o.centre.x * 13 + o.centre.z * 7 + 99)), ph = [0, 0, 0, 0, 0].map(() => r() * TAU); const sy = (o.shape || [2, 1, 2])[1];
   o.path = (t) => { const q = p0(t); q.x += A * (0.62 * Math.sin(t * 0.021 + ph[0]) + 0.38 * Math.sin(t * 0.037 + ph[1])); q.z += A * (0.62 * Math.sin(t * 0.017 + ph[2]) + 0.38 * Math.sin(t * 0.043 + ph[3])); q.y += A * 0.08 * Math.sin(t * 0.029 + ph[4]);
-    const x = o.centre.x + q.x, z = o.centre.z + q.z, g = P.solid || P.floor; if (g) { const f = g(x, z) + sy + 0.4; if (o.centre.y + q.y < f) q.y = f - o.centre.y; }
-    const b = P.bounds; if (b && b.top < 0 && o.centre.y + q.y > b.top - sy * 0.5) q.y = Math.min(q.y, b.top - sy * 0.5 - o.centre.y); return q; };
+    const b = P.bounds, g = P.solid || P.floor, top = b && b.top < 0 ? b.top - sy * 0.5 : 1e9, q0 = p0(t); let x = 0, z = 0, f = -1e9;
+    for (const k of [1, 0.7, 0.4, 0]) { // where the drift would take it into shallows, the site's edge or a wall, drift less
+      x = o.centre.x + q0.x + (q.x - q0.x) * k; z = o.centre.z + q0.z + (q.z - q0.z) * k; const v = new THREE.Vector3(x, 0, z), rr = Math.hypot(x, z); if (P.keepIn && !P.air) P.keepIn(v);
+      f = g ? g(x, z) + sy + 0.4 : -1e9; if ((k === 0) || (rr < b.r - 3 && v.x === x && v.z === z && f < top)) break; }
+    q.x = x - o.centre.x; q.z = z - o.centre.z; if (o.centre.y + q.y < f) q.y = f - o.centre.y; if (f < top && o.centre.y + q.y > top) q.y = top - o.centre.y; return q; };
 }
 
 // a procedural creature on the water material
