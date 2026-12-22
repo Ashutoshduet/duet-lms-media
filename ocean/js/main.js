@@ -138,6 +138,7 @@ class App {
 
   // ------------------------------------------------------------------ the dive sites
   async goPlace(id, first = false) {
+    if (this._homeOn && this._homeOn()) this.closeHome(); // any trip to a place leaves Home
     const pl = PLACES.find((p) => p.id === id); if (!pl && id !== 'ar') return;
     if (pl && window.DuetGate && !DuetGate.allow(!!pl.free)) { if (!this.place && id !== 'reef') return this.goPlace('reef', first); return; }
     if (id !== 'city') { if ($('#gal').classList.contains('on')) this.closeGal(); if (this.xr.gal) this.xr.gal.mesh.visible = false; } // the real photos belong to the Sunken City
@@ -246,7 +247,7 @@ class App {
   // the ocean in numbers and what lives at each depth, with the pressure there
   // ------------------------------------------------------------------ Home: every dive site and the lessons on one page
   openHome() { if (this.xr.on || this.phone.on) return; for (const [d, f] of [['#les', 'closeLessons'], ['#all', 'closeAll'], ['#chart', 'closeChart'], ['#gal', 'closeGal']]) if ($(d).classList.contains('on')) this[f]();
-    document.body.classList.remove('side-on'); if (this.cardId) this.closeCard(); this.look.close(); this.drawHome(); $('#home').classList.add('on'); const on = $('#home .st.on') || $('#home .st'); if (on) on.focus(); }
+    document.body.classList.remove('side-on'); if (this.cardId) this.closeCard(); this.look.close(); this.drawHome(); $('#home').classList.add('on'); requestAnimationFrame(() => { const on = $('#home .st.on') || $('#home .st'); if (on && this._homeOn()) on.focus({ preventScroll: true }); }); }
   _homeOn() { return document.getElementById('home').classList.contains('on'); }
   closeHome() { $('#home').classList.remove('on'); const c = $('#c'); if (c) c.focus(); }
   drawHome() { const L = (o) => this.L(o), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
