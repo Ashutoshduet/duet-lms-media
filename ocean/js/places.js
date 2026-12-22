@@ -39,7 +39,7 @@ export function cruise(obj, o) {
   const h = V(-Math.sin(a) * o.rx * dir, 0, Math.cos(a) * o.rz * dir).normalize(); const tgt = V(), d = V();
   let k = null, tT = 0, sp = o.speed, spT = o.speed, yaw = Math.atan2(-h.z, h.x), roll = 0, t = r() * 100;
   const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && (o.c.y < P.bounds.top || o.pod) ? P.bounds.top - (o.clearTop ?? 0.45) : 1e9); /* (pod members set a little above their leader count too; a bear or a crocodile at the surface does not) */ // a back or a tusk must not reach the ice
-  const lid = () => { const c = ceil(); return c < 1e9 || !inSite(P, obj) || P.air ? c : o.c.y + bob + 0.2; }; // the highest it may go: under the ice or surface, or, for a swimmer at the surface (bear, crocodile), its own level
+  const lid = () => { const c = ceil(); return c < 1e9 || !inSite(P, obj) || P.air ? c : o.c.y + bob * 1.5 + Math.min(0.2, bob * 3 + 0.05); }; // the highest it may go: under the ice or surface, or, for a swimmer at the surface (bear, crocodile), its own level
   const open = (x, z) => { if (!inSite(P, obj)) return true; const g = P.solid || P.floor; return !g || g(x, z) + clr() < lid() - 0.3; }; // enough water there to swim in (no reef top or rock breaking the surface)
   const pick = () => { for (let n = 0; n < 8; n++) { const an = r() * TAU, q = Math.sqrt(0.1 + 0.9 * r()); tgt.set(o.c.x + Math.cos(an) * o.rx * k * q, o.c.y + (r() * 2 - 1) * bob * 1.5, o.c.z + Math.sin(an) * o.rz * k * q); if (open(tgt.x, tgt.z)) break; } tT = (R * 0.8 + 4) / Math.max(0.2, o.speed) * (0.5 + r()); };
   obj.position.copy(pos); obj.rotation.set(0, yaw, 0, 'YXZ'); obj.userData.cruise = o; // where it starts, before its first step (the test reads o)
@@ -60,7 +60,7 @@ export function cruise(obj, o) {
       if (P.keepIn && !P.air) { const x0 = pos.x, z0 = pos.z; P.keepIn(pos); if (x0 !== pos.x || z0 !== pos.z) tT = 0; }
       const g = P.solid || P.floor; if (g) { const f = g(pos.x, pos.z) + clr(); if (pos.y < f) { pos.y = f; if (tgt.y < f + 0.5) tgt.y = f + 0.5 + r(); } }
       pos.y = Math.min(pos.y, lid()); }
-    pos.y = Math.max(pos.y, o.c.y - bob * 1.5 - 0.3); // no deeper than its own depth band (a turn must not take a surface swimmer under)
+    pos.y = Math.max(pos.y, o.c.y - bob * 1.5 - Math.min(0.3, bob * 3 + 0.05)); // no deeper than its own depth band (a turn must not take a surface swimmer under)
     const y2 = Math.atan2(-h.z, h.x); let dy = y2 - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw = y2;
     roll += (Math.max(-0.5, Math.min(0.5, (dy / Math.max(dt, 1e-3)) * (o.roll ? 2.2 : 0.8))) - roll) * Math.min(1, dt * 2);
     obj.position.set(pos.x, Math.min(pos.y + Math.sin(t * 0.5 * (o.bobK ?? 2) + (o.bobP ?? 0)) * bob * 0.3, ceil()), pos.z);
