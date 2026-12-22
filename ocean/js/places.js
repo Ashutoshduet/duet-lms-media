@@ -60,6 +60,7 @@ export function cruise(obj, o) {
       if (P.keepIn && !P.air) { const x0 = pos.x, z0 = pos.z; P.keepIn(pos); if (x0 !== pos.x || z0 !== pos.z) tT = 0; }
       const g = P.solid || P.floor; if (g) { const f = g(pos.x, pos.z) + clr(); if (pos.y < f) { pos.y = f; if (tgt.y < f + 0.5) tgt.y = f + 0.5 + r(); } }
       pos.y = Math.min(pos.y, lid()); }
+    pos.y = Math.max(pos.y, o.c.y - bob * 1.5 - 0.3); // no deeper than its own depth band (a turn must not take a surface swimmer under)
     const y2 = Math.atan2(-h.z, h.x); let dy = y2 - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw = y2;
     roll += (Math.max(-0.5, Math.min(0.5, (dy / Math.max(dt, 1e-3)) * (o.roll ? 2.2 : 0.8))) - roll) * Math.min(1, dt * 2);
     obj.position.set(pos.x, Math.min(pos.y + Math.sin(t * 0.5 * (o.bobK ?? 2) + (o.bobP ?? 0)) * bob * 0.3, ceil()), pos.z);
