@@ -470,12 +470,13 @@ class App {
   // headset: left stick swims where you look; right stick turns / rises
   vrMove(x, y, dt) {
     const diving = this.place && this.place.mode === 'dive';
-    if (!this.place || (this.place.deep && !diving) || this.xr.mode === 'ar' || (Math.abs(x) < 0.15 && Math.abs(y) < 0.15)) return;
+    if (!this.place || (this.place.deep && !diving) || this.xr.mode === 'ar' || (Math.abs(x) < 0.15 && Math.abs(y) < 0.15)) { this._push = 0; return; }
     const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); const f = V(0, 0, -1).applyQuaternion(q), r = V(1, 0, 0).applyQuaternion(q); r.y = 0;
-    const d = V().addScaledVector(f, y).addScaledVector(r, x).multiplyScalar(1.4 * dt);
+    this._push = Math.hypot(x, y) > 0.9 ? (this._push || 0) + dt : 0; const boost = 1 + Math.min(2, Math.max(0, this._push - 0.6) * 1.2); // the stick held fully over: faster, up to 3 times
+    const d = V().addScaledVector(f, y).addScaledVector(r, x).multiplyScalar(2.2 * boost * dt);
     if (diving) { this.diveBy(d.y, true); d.y = 0; } this.shiftPlayer(d);
   }
-  vrRise(v, dt) { if (!this.place || this.xr.mode === 'ar') return; if (this.place.mode === 'dive') { this.diveBy(v * dt, Math.abs(v) > 0.15); return; } if (this.place.deep) return; this.shiftPlayer(V(0, v * 1.0 * dt, 0)); }
+  vrRise(v, dt) { if (!this.place || this.xr.mode === 'ar') return; if (this.place.mode === 'dive') { this.diveBy(v * dt, Math.abs(v) > 0.15); return; } if (this.place.deep) return; this.shiftPlayer(V(0, v * 1.6 * dt, 0)); }
   // the diver going up (dy > 0) or down: deeper is faster, as you would sink once past the first metres; never deeper
   // than any person has dived in a suit (P0.LIMIT): there the submarine takes over
   diveBy(dy, active) {
@@ -505,7 +506,7 @@ class App {
     if (!(await this.xr.start('vr'))) { while (gate()) await nap(); this.openHome(); return; } // Home after the code screen
     const s = this.renderer.xr.getSession(), hid = gate() ? this.xr.hidePanels() : [];
     while (gate() && this.renderer.xr.getSession() === s) await nap(); // the code screen first, if it is up
-    if (s && this.renderer.xr.getSession() === s) this.xr.showSafety(hid); }
+    if (s && this.renderer.xr.getSession() === s) this.xr.showSafety(hid, () => this.xr.toggleMenu(true)); } // after OK: the menu, so the places and sites are in front of you
   async startXR(mode) {
     if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return; this.closeHome();
     this.sound.unlock(); if (mode === 'ar') this.preAR = this.placeId;

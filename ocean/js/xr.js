@@ -92,14 +92,15 @@ export class XR {
   // while it is up nothing else answers (no picking, moving or other panels): "OK, start" goes on, "Go back" leaves VR for Home
   get busy() { return !!this.safeOn || !!(window.DuetGate && DuetGate.active); }
   hidePanels() { const was = [this.menu, this.hud, this.gal].filter((p) => p.mesh.visible); for (const p of [this.menu, this.card, this.hud, this.gal]) p.mesh.visible = false; return was; }
-  showSafety(hid) { const c = this.card, was = (hid || []).concat(this.hidePanels()); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
+  showSafety(hid, after) { const c = this.card, was = (hid || []).concat(this.hidePanels()); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
     y = c.text('⚠️ ' + this.L(SAFE.t), 44, y, 60, '#ffd27a', 700, 1100) + 16;
     for (const l of SAFE.l) y = c.text('• ' + this.L(l), 44, y, 36, '#eef6ff', 500, 1100, 1.25) + 12;
-    c.text(this.L(SAFE.vrHint), 44, Math.max(y + 6, c.H - 250), 30, '#9fdcff', 500, 1100, 1.2);
+    y = c.text(this.L(SAFE.keysT), 44, y + 10, 34, '#7fe0b0', 700, 1100) + 4; for (const k of SAFE.keys) y = c.text('· ' + this.L(k), 44, y, 29, '#dfeaf5', 500, 1110, 1.2) + 4;
+    c.text(this.L(SAFE.vrHint), 44, Math.max(y + 8, c.H - 205), 29, '#9fdcff', 600, 1110, 1.2);
     for (const st of this.ctrls) { st.okDown = true; st.noDown = true; } // A / X and B / Y count only after they are let go
     this.safeAt = performance.now(); c.mesh.material.depthTest = false; c.mesh.renderOrder = 1000; // nothing in the scene can hide it
     const shut = () => { this.safeOn = false; c.mesh.visible = false; c.mesh.material.depthTest = true; c.mesh.renderOrder = 50; };
-    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, active: true, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); } });
+    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, active: true, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); if (after) after(); } });
     c.button('no', this.L(SAFE.no), 720, c.H - 140, c.W - 764, 104, { size: 40, cb: () => { shut(); const s = this.R.xr.getSession(); if (!s) return; s.addEventListener('end', () => setTimeout(() => this.app.openHome(), 0), { once: true }); this.end(); } });
     c.done(); c.mesh.visible = true; this.placePanels('card'); }
   safeBtn(id) { const b = this.card.btns.find((x) => x.id === id); if (b && b.cb) { b.cb(); this.app.sound.click(); } }

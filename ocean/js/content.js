@@ -844,5 +844,12 @@ export const SAFE = {
   box: { en: 'Sit down while you use the VR box.', hi: 'VR बॉक्स बैठकर इस्तेमाल करें।', hg: 'VR box baith kar use karein.' },
   ok: { en: 'OK, start', hi: 'ठीक है, शुरू करें', hg: 'Theek hai, shuru karein' },
   no: { en: 'Go back', hi: 'वापस जाएँ', hg: 'Wapas jaayein' },
+  keysT: { en: 'Controls', hi: 'कंट्रोल', hg: 'Controls' },
+  keys: [
+    { en: 'Left stick: swim (hold it fully forward to go faster)', hi: 'बायाँ स्टिक: तैरें (तेज़ जाने के लिए पूरा आगे दबाकर रखें)', hg: 'Left stick: tairein (tez jaane ke liye poora aage dabaakar rakhein)' },
+    { en: 'Right stick: turn left / right, and go up / down', hi: 'दायाँ स्टिक: बाएँ / दाएँ मुड़ें, और ऊपर / नीचे जाएँ', hg: 'Right stick: left / right mudein, aur upar / neeche jaayein' },
+    { en: 'Trigger: point at an animal to open its card · Grip: look closer', hi: 'ट्रिगर: किसी जीव की ओर इशारा करें, उसका कार्ड खुलेगा · ग्रिप: पास से देखें', hg: 'Trigger: kisi jeev ki taraf point karein, uska card khulega · Grip: paas se dekhein' },
+    { en: 'Y, or ☰ on your left wrist: menu (places, dive sites, language)', hi: 'Y, या बाईं कलाई पर ☰: मेनू (जगहें, डाइव साइट, भाषा)', hg: 'Y, ya left kalaai par ☰: menu (jagahein, dive sites, bhasha)' },
+  ],
   vrHint: { en: 'Pull the trigger or press A to start · B to go back. With your hands: pinch.', hi: 'शुरू करने के लिए ट्रिगर या A दबाएँ · वापस जाने के लिए B। हाथों से: चुटकी लें।', hg: 'Shuru karne ke liye trigger ya A dabayein · wapas jaane ke liye B. Haathon se: chutki lein.' },
 };
