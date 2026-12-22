@@ -243,7 +243,13 @@ export async function deep(ctx) {
     const mound = new THREE.Mesh(P.rockGeo(91, 2, 0.4, 0.5), uwMat({ map: photo('darkrock'), caus: 0, color: 0x8a8278 })); mound.scale.set(2.6, 1.3, 2.2); hold.add(mound);
     const white = uwMat({ map: P.coralTex('#d8d2c4', '#fbf8f0'), caus: 0, emissive: 0x0e0c0a }), orange = uwMat({ map: P.coralTex('#d07a3a', '#f6c08a'), caus: 0, emissive: 0x0e0602 });
     for (let i = 0; i < [6, 9, 13][Qm]; i++) { const a = r() * TAU, d = 0.4 + r() * 1.6; const g = new THREE.Mesh(P.staghornGeo(40 + i, 0.55 + r() * 0.35), i % 4 === 3 ? orange : white); g.position.set(Math.cos(a) * d, 0.9 - d * 0.35, Math.sin(a) * d * 0.8); g.rotation.set((r() - 0.5) * 0.5, r() * TAU, (r() - 0.5) * 0.5); hold.add(g); }
-    const o = new THREE.Object3D(); o.position.set(0, 1.3, 0); hold.add(o); o.userData.d = 334; P0.animal('lophelia', o, 1.8); }
+    const o = new THREE.Object3D(); o.position.set(0, 1.3, 0); hold.add(o); o.userData.d = 334; P0.animal('lophelia', o, 1.8);
+    // Venus' flower baskets (glass sponges) on the flanks of the mound, and Atlantic hagfish tearing at a dead fish (they live down to about 1,200 m)
+    const probe = new THREE.Mesh(mound.geometry); probe.scale.copy(mound.scale); probe.updateMatrixWorld(true); const rc = new THREE.Raycaster();
+    const top = (x, z) => { rc.set(V(x, 5, z), V(0, -1, 0)); const h = rc.intersectObject(probe)[0]; return h ? h.point.y : 0.2; };
+    for (let i = 0; i < 3; i++) { const a = 2.2 + i * 0.7, d = 1.6 + i * 0.25, x = Math.cos(a) * d, z = Math.sin(a) * d * 0.8; const gs = L2.make('glasssponge'); gs.position.set(x, top(x, z) - 0.03, z); gs.rotation.y = r() * TAU; hold.add(gs); P0.ticks.push(gs.tick); if (i === 0) { gs.userData.d = 333; P0.animal('glasssponge', gs, 0.2, 0.14); } }
+    { const cx = 1.3, cz = 1.0, cy = top(cx, cz); const carcass = new THREE.Mesh(P.fishGeo('deep', 0.6), uwMat({ map: P.fishTex('grouper'), color: 0xc8c0b8, caus: 0, side: THREE.DoubleSide })); carcass.position.set(cx, cy + 0.06, cz); carcass.rotation.set(Math.PI / 2, 0, 0.6); hold.add(carcass);
+      for (let i = 0; i < 3; i++) { const a = 0.6 + i * 2.1, dx = Math.cos(a), dz = Math.sin(a); const hf = L2.make('hagfish'); hf.position.set(cx - dx * 0.24, top(cx - dx * 0.24, cz - dz * 0.24) + 0.03, cz - dz * 0.24); hf.rotation.y = Math.atan2(-dz, dx); hold.add(hf); P0.ticks.push(hf.tick); if (i === 0) { hf.userData.d = 333; P0.animal('hagfish', hf, 0.3, 0.03); } } } }
   // --- 1,800 m: a cold seep like India's in the Krishna-Godavari basin: white bacterial mats, a mussel bed round a brine pool,
   // thin seep tubeworms, hairy white squat lobsters and streams of methane bubbles rising from the mud
   { const fS = floorPatch(1800, 'mud', 50, 50); at(fS, 1802.6, 0, 0, 0); const h = fS.userData.h;

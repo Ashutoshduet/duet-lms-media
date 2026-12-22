@@ -350,6 +350,14 @@ export function fishTex(species) {
       tigershark: () => { grad([[0, '#f0f0ea'], [0.3, '#e2e2da'], [0.37, '#8a8e86'], [0.5, '#6a6e66'], [0.63, '#8a8e86'], [0.7, '#e2e2da'], [1, '#f0f0ea']]); x.fillStyle = 'rgba(40,44,40,0.45)'; for (let i = 0; i < 18; i++) { const u = W * (0.1 + i * 0.045); x.fillRect(u, BH * 0.33, 5, BH * 0.34); } },
       // stonefish: lumpy rock colours, algae greens and rust
       stonefish: () => { x.fillStyle = '#6a5a48'; x.fillRect(0, 0, W, BH); for (let i = 0; i < 380; i++) { const c = ['rgba(120,100,70,0.6)', 'rgba(60,70,50,0.6)', 'rgba(150,80,50,0.5)', 'rgba(170,160,130,0.5)', 'rgba(40,36,30,0.6)'][Math.floor(r() * 5)]; x.fillStyle = c; x.beginPath(); x.ellipse(r() * W, r() * BH, 3 + r() * 9, 2 + r() * 7, r() * 3, 0, TAU); x.fill(); } },
+      // great white shark: slate-grey back meeting a white belly in a sharp, uneven line
+      greatwhite: () => { grad([[0, '#f4f4f2'], [0.32, '#eeeeec'], [0.345, '#6e767c'], [0.42, '#5a6268'], [0.58, '#5a6268'], [0.655, '#6e767c'], [0.68, '#eeeeec'], [1, '#f4f4f2']]); x.fillStyle = '#f0f0ee'; for (let i = 0; i < 30; i++) { const u = r() * W; x.beginPath(); x.ellipse(u, BH * 0.34, 6 + r() * 8, 2 + r() * 3, 0, 0, TAU); x.ellipse(u, BH * 0.66, 6 + r() * 8, 2 + r() * 3, 0, 0, TAU); x.fill(); } },
+      // spadenose shark: bronze-grey back, pale belly
+      scoliodon: () => { grad([[0, '#f0ece4'], [0.3, '#e2dcd0'], [0.38, '#9a9284'], [0.5, '#7c7668'], [0.62, '#9a9284'], [0.7, '#e2dcd0'], [1, '#f0ece4']]); },
+      // sea lamprey: olive-brown back marbled darker, pale belly
+      lamprey: () => { grad([[0, '#d8d0b8'], [0.25, '#b0a47e'], [0.45, '#6a5e3a'], [0.55, '#6a5e3a'], [0.75, '#b0a47e'], [1, '#d8d0b8']]); for (let i = 0; i < 220; i++) { x.fillStyle = `rgba(40,32,16,${0.25 + r() * 0.4})`; x.beginPath(); x.ellipse(r() * W, BH * (0.25 + r() * 0.5), 3 + r() * 7, 2 + r() * 4, r() * 3, 0, TAU); x.fill(); } },
+      // hagfish: pinkish grey, paler underneath
+      hagfish: () => { grad([[0, '#ecd4cc'], [0.3, '#d6b0a8'], [0.5, '#b88e88'], [0.7, '#d6b0a8'], [1, '#ecd4cc']]); },
       // live sharksucker (remora): a dark stripe from snout to tail, edged white
       remora: () => { grad([[0, '#c8ccc8'], [0.32, '#9aa09a'], [0.4, '#f2f2ee'], [0.43, '#262a2a'], [0.57, '#262a2a'], [0.6, '#f2f2ee'], [0.68, '#9aa09a'], [1, '#c8ccc8']]); },
     };
@@ -359,7 +367,7 @@ export function fishTex(species) {
     // the eye, near the snout on both sides
     for (const vy of [0.25, 0.65]) { x.fillStyle = '#e8e0c8'; x.beginPath(); x.arc(W * 0.93, BH * (vy + 0.05), 5, 0, TAU); x.fill(); x.fillStyle = '#0a0a0a'; x.beginPath(); x.arc(W * 0.93, BH * (vy + 0.05), 3.2, 0, TAU); x.fill(); }
     // fin strip
-    const fin = { sawfish: ['#8a8468', '#5a5644'], tigershark: ['#7a7e76', '#4a4e48'], stonefish: ['#6a5a48', '#4a3e32'], oarfish: ['#e0302a', '#ff6a4a'], coelacanth: ['#3a4c68', '#5a6c88'], bannerfish: ['#f4f4ee', '#ffffff'], sweetlips: ['#f2c82a', '#e0b020'], napoleon: ['#3e7a70', '#2a5a54'], flyingfish: ['#5a7ab0', '#c8d8f0'], goatfish: ['#f2d040', '#f6e8a0'], clown: ['#f2741e', '#111'], tang: ['#1d56c8', '#0d1630'], garibaldi: ['#ff7a10', '#ff9a40'], anthias: ['#ff9a6c', '#ffcf9a'], fusilier: ['#f5d52f', '#e8e0f0'], tuna: ['#e8c838', '#c8a828'], sailfish: ['#1c3060', '#0a1430'], mackerel: ['#c8c070', '#9aa8a0'], bumphead: ['#4a5c50', '#2a3830'], remora: ['#3a3e3e', '#c8ccc8'], shark: ['#7a8288', '#141618'], hammerhead: ['#8a887c', '#5a5850'], trevally: ['#9aa8b0', '#4a5a66'] }[species] || ['rgba(220,228,232,1)', 'rgba(160,175,185,1)'];
+    const fin = { sawfish: ['#8a8468', '#5a5644'], tigershark: ['#7a7e76', '#4a4e48'], stonefish: ['#6a5a48', '#4a3e32'], oarfish: ['#e0302a', '#ff6a4a'], coelacanth: ['#3a4c68', '#5a6c88'], bannerfish: ['#f4f4ee', '#ffffff'], sweetlips: ['#f2c82a', '#e0b020'], napoleon: ['#3e7a70', '#2a5a54'], flyingfish: ['#5a7ab0', '#c8d8f0'], goatfish: ['#f2d040', '#f6e8a0'], clown: ['#f2741e', '#111'], tang: ['#1d56c8', '#0d1630'], garibaldi: ['#ff7a10', '#ff9a40'], anthias: ['#ff9a6c', '#ffcf9a'], fusilier: ['#f5d52f', '#e8e0f0'], tuna: ['#e8c838', '#c8a828'], sailfish: ['#1c3060', '#0a1430'], mackerel: ['#c8c070', '#9aa8a0'], bumphead: ['#4a5c50', '#2a3830'], remora: ['#3a3e3e', '#c8ccc8'], shark: ['#7a8288', '#141618'], greatwhite: ['#5e666c', '#24282c'], scoliodon: ['#8c8678', '#6a6458'], lamprey: ['#7a6e4a', '#5a5034'], hagfish: ['#c89c94', '#b08880'], hammerhead: ['#8a887c', '#5a5850'], trevally: ['#9aa8b0', '#4a5a66'] }[species] || ['rgba(220,228,232,1)', 'rgba(160,175,185,1)'];
     const g = x.createLinearGradient(0, H * FV0, 0, H); g.addColorStop(0, fin[0]); g.addColorStop(1, fin[1]); x.fillStyle = g; x.fillRect(0, H * FV0, W, H * (1 - FV0));
   });
 }

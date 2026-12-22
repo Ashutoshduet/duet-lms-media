@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { uwMat } from './water.js';
 import { scan } from './models.js';
-import { canvasTex, rng, fbm, TAU, fishGeo, fishTex, loftBody, finGeo, setUV, FV0, deepWhaleGeo, staghornGeo } from './proc.js';
+import { canvasTex, rng, fbm, TAU, fishGeo, fishTex, loftBody, finGeo, setUV, FV0, deepWhaleGeo, staghornGeo, sharkGeo } from './proc.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ni = (g) => { const q = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); if (!q.attributes.normal) q.computeVertexNormals(); return q; };
@@ -131,6 +131,108 @@ function featherGeo(R = 0.18) { const parts = [uvAll(new THREE.SphereGeometry(0.
 function treewormGeo(n = 10, seed = 17) { const r = rng(seed), parts = []; for (let i = 0; i < n; i++) { const x = (r() - 0.5) * 0.4, z = (r() - 0.5) * 0.4; for (const sd of [-1, 1]) { const pts = []; for (let k = 0; k <= 20; k++) { const t = k / 20, a = t * 6 * TAU, rr = 0.012 * (1 - t); pts.push(V(x + sd * 0.008 + Math.cos(a) * rr, t * 0.035, z + Math.sin(a) * rr)); } parts.push(taper(new THREE.CatmullRomCurve3(pts), 40, 3, 0.002, 0.001)); } } const g = merge(parts); const uv = g.attributes.uv; const p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ((Math.floor((p.getX(i) + 1) * 20) % 5) + 0.5) / 5, 0.5); return g; }
 function seapenGeo(H = 0.3) { const stalk = new THREE.CylinderGeometry(0.008, 0.01, H, 6); stalk.translate(0, H / 2, 0); const parts = [stalk]; for (let k = 0; k < 14; k++) { const t = 0.3 + k / 14 * 0.65; for (const sd of [-1, 1]) parts.push(uvAll(at(new THREE.PlaneGeometry(0.05 * (1 - t * 0.6), 0.012), sd * 0.025 * (1 - t * 0.6), H * t, 0, 0, 0, sd * 0.5), 0.5, 0.9)); } return merge(parts); }
 
+// ----------------------------------------------------------------------------- batch 2: sea animals the NCERT Animal Kingdom chapter names
+// a thin cylinder from point p along direction d; band() squeezes a part's uv.x into [u0, u1] of a strip texture
+const seg = (p, d, len, r0, r1, n = 5, open = false) => { const c = new THREE.CylinderGeometry(r1, r0, len, n, 1, open); c.translate(0, len / 2, 0); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize())); c.translate(p.x, p.y, p.z); return c; };
+const band = (g, u0, u1) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, u0 + (u1 - u0) * Math.min(1, Math.max(0, uv.getX(i)))); return g; };
+const lathe = (prof, n = 16) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), n);
+// Portuguese man o' war: a gas float with a crest, blue zooids under it and long stinging tentacles hanging down
+function physaliaGeo() { const parts = [], r = rng(51);
+  const fl = new THREE.SphereGeometry(1, 22, 12); const p = fl.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), k = 1 - 0.4 * Math.max(0, -x); p.setXYZ(i, x * 0.13, p.getY(i) * 0.055 * k, p.getZ(i) * 0.05 * k); }
+  fl.computeVertexNormals(); parts.push(band(at(fl, 0, 0.22, 0), 0.02, 0.28));
+  parts.push(uvAll(grid(18, 1, (u, v) => [(u - 0.5) * 0.2, 0.255 + v * 0.045 * Math.sin(u * Math.PI) ** 0.6, Math.sin(u * 10) * 0.007]), 0.33, 0.5));
+  for (let i = 0; i < 14; i++) { const s = new THREE.SphereGeometry(0.012 + r() * 0.01, 7, 5); s.scale(1, 1.6, 1); parts.push(uvAll(at(s, (r() - 0.4) * 0.16, 0.16 - r() * 0.03, (r() - 0.5) * 0.06), 0.45, 0.5)); }
+  for (let i = 0; i < 9; i++) { const x0 = (r() - 0.35) * 0.15, z0 = (r() - 0.5) * 0.05, L = 1.1 + r() * 1.4, pts = [];
+    for (let k = 0; k <= 14; k++) { const t = k / 14; pts.push(V(x0 + Math.sin(t * 5 + i) * 0.06 * t, 0.15 - t * L, z0 + Math.cos(t * 4 + i * 2) * 0.06 * t)); }
+    parts.push(uvAll(taper(new THREE.CatmullRomCurve3(pts), 28, 3, 0.006, 0.0015), 0.75, 0.5)); }
+  return merge(parts); }
+// Obelia: a zig-zag stalk with a clear "wine-glass" cup and a ring of tentacles at each bend, a capsule budding tiny medusae, and three medusae swimming off
+function obeliaGeo(H = 0.13) { const parts = [], r = rng(52), pts = [];
+  for (let k = 0; k <= 6; k++) pts.push(V(k % 2 ? 0.01 : -0.01, (k / 6) * H, 0));
+  parts.push(uvAll(taper(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), 30, 4, 0.0028, 0.0016), 0.15, 0.5));
+  for (let k = 1; k <= 6; k++) { const sd = k % 2 ? 1 : -1, b = pts[k], d = V(sd * 0.7, 1, 0).normalize(), tip = b.clone().addScaledVector(d, 0.016);
+    parts.push(uvAll(seg(b, d, 0.016, 0.0012, 0.001, 4), 0.15, 0.5));
+    parts.push(uvAll(seg(tip, d, 0.011, 0.0018, 0.0062, 10, true), 0.45, 0.5));
+    const rim = tip.clone().addScaledVector(d, 0.011);
+    for (let j = 0; j < 12; j++) { const a = (j / 12) * TAU, o = V(Math.cos(a), 0.6, Math.sin(a)).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); parts.push(uvAll(seg(rim, o, 0.012, 0.0006, 0.0003, 3), 0.7, 0.5)); } }
+  const gb = pts[1].clone().add(V(0.012, -0.004, 0.004)); parts.push(uvAll(at(new THREE.CapsuleGeometry(0.004, 0.014, 3, 8), gb.x, gb.y + 0.01, gb.z, 0, 0, -0.4), 0.45, 0.5));
+  for (const [x, y, z] of [[0.045, 0.1, 0.01], [0.06, 0.06, -0.02], [-0.05, 0.11, 0.02]]) { const bell = new THREE.SphereGeometry(0.008, 12, 6, 0, TAU, 0, Math.PI / 2); bell.scale(1, 0.35, 1); parts.push(uvAll(at(bell, x, y, z), 0.45, 0.5));
+    for (let j = 0; j < 16; j++) { const a = (j / 16) * TAU; parts.push(uvAll(seg(V(x + Math.cos(a) * 0.008, y, z + Math.sin(a) * 0.008), V(Math.cos(a) * 0.5, -1, Math.sin(a) * 0.5), 0.007, 0.0004, 0.0002, 3), 0.7, 0.5)); } }
+  return merge(parts); }
+// Sycon: a little vase sponge, pores all over, a crown of stiff spicules round the opening at the top (the osculum)
+function syconGeo(H = 0.12) { const prof = []; for (let k = 0; k <= 14; k++) { const t = k / 14; prof.push([0.008 + 0.028 * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.8 * (1 - 0.35 * t), t * H]); }
+  const parts = [band(lathe(prof, 18), 0, 0.8)]; const top = prof[prof.length - 1][0];
+  for (let j = 0; j < 36; j++) { const a = (j / 36) * TAU; parts.push(uvAll(seg(V(Math.cos(a) * top, H, Math.sin(a) * top), V(Math.cos(a) * 0.25, 1, Math.sin(a) * 0.25), 0.018, 0.0012, 0.0002, 3), 0.92, 0.5)); }
+  return merge(parts); }
+// lancelet (amphioxus): a slim see-through lancet, a low fin fold, a fringe of cirri round the mouth; head at +x
+function lanceletGeo(L = 0.16) { const st = [[0, 0.002, 0.004, 0], [0.15, 0.006, 0.012, 0], [0.5, 0.008, 0.016, 0], [0.85, 0.006, 0.012, 0], [1, 0.001, 0.003, 0]].map(([s, w, h, y]) => [s, w * L / 0.16, h * L / 0.16, y]);
+  const parts = [loftBody(st, L, 8, 20)];
+  parts.push(finGeo([[-0.5 * L, 0], [-0.42 * L, 0.024 * L / 0.16], [0.4 * L, 0.02 * L / 0.16], [0.48 * L, 0.004], [-0.45 * L, -0.012 * L / 0.16]]));
+  for (let j = 0; j < 12; j++) { const a = (j / 12) * TAU; parts.push(uvAll(seg(V(0.46 * L, Math.sin(a) * 0.006, Math.cos(a) * 0.004), V(1, Math.sin(a) * 0.8, Math.cos(a) * 0.8), 0.008, 0.0005, 0.0003, 3), 0.95, 0.3)); }
+  return merge(parts); }
+// tusk shell: a curved tube open at both ends, wide end down in the sand; thread-like tentacles and a foot at the wide end
+function tuskGeo(L = 0.13) { const pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10, a = t * 0.9; pts.push(V(Math.sin(a) * L * 0.95 / 0.9 - 0, (1 - Math.cos(a)) * L * 0.6, 0)); }
+  const parts = [band(taper(new THREE.CatmullRomCurve3(pts), 30, 10, 0.011, 0.0025), 0, 0.85)];
+  for (let j = 0; j < 10; j++) { const a = (j / 10) * TAU; parts.push(uvAll(seg(V(-0.002, 0, 0), V(-1, Math.cos(a) * 0.8, Math.sin(a) * 0.8), 0.02 + (j % 3) * 0.006, 0.0008, 0.0004, 3), 0.93, 0.5)); }
+  parts.push(uvAll(at(new THREE.ConeGeometry(0.006, 0.016, 8), -0.01, 0, 0, 0, 0, Math.PI / 2), 0.93, 0.5));
+  return merge(parts); }
+// cloak anemone on a hermit crab: the crab's legs and claws, and a pink-spotted anemone wrapped right round its shell
+function cloakGeo(S = 0.08) { const parts = [], r = rng(53);
+  const cl = new THREE.SphereGeometry(S * 0.62, 18, 12); const p = cl.attributes.position;
+  for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); const w = 1 + 0.08 * Math.sin(v.x * 90) * Math.sin(v.z * 80); p.setXYZ(i, v.x * 1.25 * w, Math.max(v.y, -S * 0.1) * 0.95 * w, v.z * 1.05 * w); }
+  cl.computeVertexNormals(); parts.push(band(at(cl, -S * 0.15, S * 0.3, 0), 0, 0.8));
+  for (let j = 0; j < 46; j++) { const a = (j / 46) * Math.PI * 1.3 - Math.PI * 0.15, x = S * 0.28 + Math.cos(a) * S * 0.08, z = Math.sin(a) * S * 0.62; parts.push(uvAll(seg(V(x - S * 0.15, S * 0.22, z), V(0.6 + r() * 0.3, -0.6 - r() * 0.3, z * 4), S * (0.22 + r() * 0.15), 0.0016, 0.0005, 3), 0.92, 0.5)); }
+  return merge(parts); }
+// ragworm: a long worm of many ring segments, a pair of paddle-like parapodia with bristles on each, eyes, tentacles and palps on the head; head at +x
+function nereisGeo(L = 0.18, NS = 48) { const parts = [], pts = [];
+  for (let k = 0; k <= 24; k++) { const t = k / 24; pts.push(V((t - 0.5) * L, 0.006, Math.sin(t * 7.5) * 0.012 * (0.4 + t))); }
+  const curve = new THREE.CatmullRomCurve3(pts); parts.push(band(taper(curve, 72, 6, 0.0035, 0.0068), 0, 0.86));
+  for (let k = 1; k < NS; k++) { const t = k / NS, c = curve.getPoint(t), T = curve.getTangent(t), side = V(-T.z, 0, T.x).normalize(), w = 0.0035 + 0.0033 * t;
+    for (const sd of [-1, 1]) { const d = side.clone().multiplyScalar(sd).add(V(0, 0.25, 0)).normalize(); const pp = new THREE.ConeGeometry(0.0022, 0.009, 4); pp.scale(1, 1, 0.45); pp.translate(0, 0.0045, 0); pp.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d)); pp.translate(c.x + d.x * w, c.y + d.y * w, c.z + d.z * w); parts.push(uvAll(pp, 0.93, 0.5)); } }
+  const h = curve.getPoint(1), T1 = curve.getTangent(1);
+  for (const [dy, dz, len] of [[0.002, 0.003, 0.008], [0.002, -0.003, 0.008], [-0.001, 0.004, 0.006], [-0.001, -0.004, 0.006], [0.003, 0.001, 0.005], [0.003, -0.001, 0.005]]) parts.push(uvAll(seg(h, V(T1.x, dy * 120, T1.z + dz * 120), len, 0.0009, 0.0004, 3), 0.93, 0.5));
+  return merge(parts); }
+// acorn worm half out of its burrow: the acorn-like proboscis, the collar and the wrinkled trunk going down into the sand, with a coil of sand castings beside it
+function acornGeo(L = 0.3) { const parts = [];
+  const pr = new THREE.SphereGeometry(0.018, 14, 10); pr.scale(1.7, 1, 1); parts.push(band(at(pr, 0.03, 0.03, 0, 0, 0, 0.35), 0, 0.22));
+  parts.push(band(at(new THREE.CylinderGeometry(0.016, 0.017, 0.022, 14, 1), 0.0, 0.02, 0, 0, 0, Math.PI / 2 - 0.35), 0.25, 0.38));
+  const tp = []; for (let k = 0; k <= 10; k++) { const t = k / 10; tp.push(V(-0.012 - t * L * 0.45, 0.012 - t * t * 0.05, Math.sin(t * 4) * 0.02)); }
+  parts.push(band(taper(new THREE.CatmullRomCurve3(tp), 30, 10, 0.016, 0.012), 0.42, 0.68));
+  const cp = []; for (let k = 0; k <= 120; k++) { const t = k / 120, a = t * 9 * TAU, rr = 0.035 * (1 - t * 0.55) + 0.006 * Math.sin(t * 50); cp.push(V(-0.17 + Math.cos(a) * rr, 0.006 + t * 0.028, 0.06 + Math.sin(a) * rr)); }
+  parts.push(band(taper(new THREE.CatmullRomCurve3(cp), 360, 6, 0.0075, 0.0055), 0.72, 1));
+  return merge(parts); }
+// sea squirts: three tunic bags on a rock, each with a mouth siphon on top and an outlet siphon on the side
+function squirtGeo(seed = 54) { const parts = [], r = rng(seed);
+  for (let i = 0; i < 3; i++) { const H = 0.08 + r() * 0.06, prof = []; for (let k = 0; k <= 12; k++) { const t = k / 12; prof.push([H * (0.12 + 0.3 * Math.sin(Math.PI * Math.min(1, t * 1.08)) ** 0.7 * (1 - t * 0.45)), t * H]); }
+    const b = lathe(prof, 14); const p = b.attributes.position; for (let q = 0; q < p.count; q++) p.setX(q, p.getX(q) + (p.getY(q) / H) ** 2 * H * 0.15); b.computeVertexNormals();
+    const s1 = seg(V(H * 0.15, H * 0.96, 0), V(0.3, 1, 0), H * 0.16, H * 0.05, H * 0.035, 10, true), s2 = seg(V(H * 0.12, H * 0.7, H * 0.12), V(0.4, 0.5, 1), H * 0.13, H * 0.04, H * 0.03, 10, true);
+    const x = (r() - 0.5) * 0.12, z = (r() - 0.5) * 0.12, ry = r() * TAU, tilt = (r() - 0.5) * 0.4;
+    for (const q of [band(b, 0, 0.75), uvAll(s1, 0.88, 0.5), uvAll(s2, 0.88, 0.5)]) parts.push(at(q, x, -0.005, z, tilt, ry, 0)); }
+  return merge(parts); }
+// salp chain: see-through barrels joined side by side, each with muscle bands and a small dark gut
+function salpGeo(n = 12, Ls = 0.09) { const parts = [];
+  for (let i = 0; i < n; i++) { const t = i / (n - 1), x = (t - 0.5) * n * Ls * 0.62, z = Math.sin(t * Math.PI * 1.4) * 0.12, sd = i % 2 ? 1 : -1;
+    const b = new THREE.CylinderGeometry(Ls * 0.28, Ls * 0.3, Ls, 14, 1, true); b.rotateZ(Math.PI / 2 - 0.25 * sd); b.rotateY(0.3); parts.push(band(at(b, x, sd * Ls * 0.12, z + sd * Ls * 0.22), 0, 0.85));
+    const gut = new THREE.SphereGeometry(Ls * 0.09, 8, 6); parts.push(uvAll(at(gut, x - Ls * 0.35, sd * Ls * 0.12, z + sd * Ls * 0.22), 0.95, 0.5)); }
+  return merge(parts); }
+// electric ray: a round, thick disc, a short stout tail with two back fins and a tail fin; head at +x
+function torpedoGeo(span = 0.7) { const half = span / 2;
+  const top = grid(26, 22, (a, b) => { const c = 1 - a * 2, s = b * 2 - 1, hs = Math.sqrt(Math.max(0, 1 - c * c)), z = s * hs * half, x = c * half * 0.92; const th = 0.1 * span * Math.max(0, 1 - s * s) ** 0.8 * Math.max(0, 1 - c * c) ** 0.8; return [x, th, z]; });
+  const bot = top.clone(); bot.scale(1, -0.45, 1);
+  const st = [[0, 0.012, 0.012, 0], [0.4, 0.035, 0.03, 0], [0.8, 0.06, 0.04, 0], [1, 0.07, 0.04, 0]].map(([s, w, h, y]) => [s, w * span / 0.7, h * span / 0.7, y]);
+  const tail = loftBody(st, span * 0.6, 8, 10); tail.translate(-half * 0.92 - span * 0.24, 0.005, 0);
+  const tx0 = -half * 0.92 - span * 0.12; const f1 = finGeo([[tx0, 0.02], [tx0 - 0.04, 0.075], [tx0 - 0.07, 0.022]]), f2 = finGeo([[tx0 - 0.11, 0.018], [tx0 - 0.14, 0.06], [tx0 - 0.17, 0.016]]);
+  const tt = -half * 0.92 - span * 0.54; const cf = finGeo([[tt + 0.02, 0.01], [tt - 0.04, 0.07], [tt - 0.07, 0.03], [tt - 0.07, -0.04], [tt + 0.02, -0.01]]);
+  return merge([top, bot, tail, f1, f2, cf]); }
+// Venus' flower basket: a slightly curved glass tube of lattice, a sieve plate on top and a tuft of glass threads rooting it in the mud
+function basketGeo(H = 0.28) { const prof = []; for (let k = 0; k <= 16; k++) { const t = k / 16; prof.push([0.012 + 0.03 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.8)) ** 0.6 + 0.008 * t, t * H]); }
+  const tube = lathe(prof, 24); const p = tube.attributes.position; for (let q = 0; q < p.count; q++) p.setX(q, p.getX(q) + Math.sin((p.getY(q) / H) * 1.6) * 0.03); tube.computeVertexNormals();
+  const parts = [band(tube, 0, 0.8)]; const R = prof[16][0], cx = Math.sin(1.6) * 0.03;
+  parts.push(uvAll(at(new THREE.CircleGeometry(R * 1.02, 24), cx, H * 0.995, 0, -Math.PI / 2, 0, 0), 0.4, 0.5));
+  const r = rng(55); for (let j = 0; j < 40; j++) { const a = r() * TAU; parts.push(uvAll(seg(V(Math.cos(a) * 0.01, 0.004, Math.sin(a) * 0.01), V(Math.cos(a) * (0.5 + r()), -0.6 - r() * 0.6, Math.sin(a) * (0.5 + r())), 0.03 + r() * 0.04, 0.0007, 0.0003, 3), 0.9, 0.5)); }
+  return merge(parts); }
+
 // ----------------------------------------------------------------------------- what each id looks like
 const SPEC = {
   // shells: still, on the sand (r = pick radius)
@@ -141,7 +243,7 @@ const SPEC = {
   laminaria: { weed: 'laminaria', r: 0.6, sway: 1 }, fucus: { weed: 'fucus', r: 0.3, sway: 1 }, dictyota: { weed: 'dictyota', r: 0.2, sway: 1 }, padina: { weed: 'padina', r: 0.15 }, porphyra: { weed: 'porphyra', r: 0.25, sway: 1 },
   gelidium: { weed: 'gelidium', r: 0.15, sway: 1 }, polysiphonia: { weed: 'polysiphonia', r: 0.12, sway: 1 }, acetabularia: { weed: 'acetabularia', r: 0.1 }, valonia: { weed: 'valonia', r: 0.08 }, halophila: { weed: 'halophila', r: 0.3, sway: 1 }, posidonia: { weed: 'posidonia', r: 0.5, sway: 1 },
 };
-export const IDS2 = ['chank', 'triton', 'cone', 'cowrie', 'nautilus', 'scallop', 'sanddollar', 'pearloyster', 'mushroom', 'bubble', 'leather', 'seawhip', 'organpipe', 'firecoral', 'sargassum', 'sealettuce', 'halimeda', 'seagrapes', 'coralline', 'gracilaria', 'laminaria', 'fucus', 'dictyota', 'padina', 'porphyra', 'gelidium', 'polysiphonia', 'acetabularia', 'valonia', 'halophila', 'posidonia', 'kappaphycus', 'plankton', 'propagule',
+export const IDS2 = ['chank', 'triton', 'cone', 'cowrie', 'nautilus', 'scallop', 'sanddollar', 'pearloyster', 'mushroom', 'bubble', 'leather', 'seawhip', 'organpipe', 'firecoral', 'sargassum', 'sealettuce', 'halimeda', 'seagrapes', 'coralline', 'gracilaria', 'laminaria', 'fucus', 'dictyota', 'padina', 'porphyra', 'gelidium', 'polysiphonia', 'acetabularia', 'valonia', 'halophila', 'posidonia', 'kappaphycus', 'plankton', 'propagule', 'physalia', 'adamsia', 'nereis', 'balanoglossus', 'ascidia', 'salpa', 'lamprey', 'hagfish', 'scoliodon', 'greatwhite', 'electricray', 'minis', 'glasssponge',
   'lionfish', 'seahorse', 'butterfly', 'angel', 'trigger', 'idol', 'wrasse', 'boxfish', 'mandarin', 'stingray', 'eagleray', 'hammerhead', 'nudibranch', 'cuttlefish', 'lobster', 'hermitcrab', 'mantis', 'featherstar', 'treeworm', 'seapen', 'seasnake', 'orca', 'humpback', 'otter', 'sealion'];
 let WI = 0;
 const wrap = (geo0, mo) => { const key = CUR + '#' + (WI++); let geo = geo0; if (KEEP.has(key)) { if (geo0 !== KEEP.get(key)) geo0.dispose(); geo = KEEP.get(key); } else { geo0.userData.keep = true; KEEP.set(key, geo0); } const b = (geo.computeBoundingBox(), geo.boundingBox); const s = b.getSize(V()), c = b.getCenter(V());
@@ -201,6 +303,34 @@ export function make(id) {
         { map: tx(16, 16, (x, W, H) => { x.fillStyle = '#a8603a'; x.fillRect(0, 0, W, H); }), motion: 'sway', axis: [0, 1, 0], centre: [0, 0, 0], half: 0.1, amp: 0.03, rate: 0.25 }, V(0, -0.12, -0.05), 0.12);
       let t = 0; const kids = g.userData.kids.map((k) => k[1]); kids[0].rotation.x = Math.PI / 2; g.tick = (dt) => { t += dt; kids.forEach((m, i) => { if (i === 0) m.rotation.z += dt * 0.2; else m.rotation.y += dt * (0.15 + i * 0.05); m.position.y += Math.sin(t * 0.6 + i * 2) * dt * 0.01; m.children[0].material.userData.u.uPh.value += dt * TAU * 0.3; }); };
       g.userData.r = R; g.userData.yc = 0; return g; }
+    // ---- batch 2: sea animals the NCERT Animal Kingdom chapter names
+    case 'physalia': { g = wrap(physaliaGeo(), { map: tx(64, 8, (x, W, H) => { const gr = x.createLinearGradient(0, 0, W * 0.3, 0); gr.addColorStop(0, '#c4a8f0'); gr.addColorStop(1, '#a6dcfa'); x.fillStyle = gr; x.fillRect(0, 0, W * 0.3, H); x.fillStyle = '#ec8ccc'; x.fillRect(W * 0.3, 0, W * 0.07, H); x.fillStyle = '#3050c8'; x.fillRect(W * 0.38, 0, W * 0.2, H); x.fillStyle = '#4a8ae8'; x.fillRect(W * 0.6, 0, W * 0.4, H); }),
+      opacity: 0.85, emissive: 0x0a1430, motion: 'sway', axis: [0, 1, 0], centre: [0, 0.22, 0], half: 1.6, amp: 0.1, rate: 0.35 }); g.userData.r = 0.3; g.userData.yc = 0.22; return g; }
+    case 'adamsia': { g = new THREE.Group(); const crab = wrap(hermitGeo(0.08), { map: spotTex('#d8a878', 'rgba(150,60,40,0.6)', 140, 3, 26) });
+      const cloak = wrap(cloakGeo(0.08), { map: tx(128, 128, (x, W, H) => { const r = rng(56); x.fillStyle = '#f2dccb'; x.fillRect(0, 0, W, H); for (let i = 0; i < 130; i++) { x.fillStyle = `rgba(${170 + r() * 30},${30 + r() * 30},${90 + r() * 30},0.85)`; x.beginPath(); x.arc(r() * W * 0.8, r() * H, 1.5 + r() * 3, 0, TAU); x.fill(); } x.fillStyle = '#f8ece2'; x.fillRect(W * 0.86, 0, W * 0.14, H); }), motion: 'sway', axis: [0, 1, 0], centre: [0, 0, 0], half: 0.08, amp: 0.05, rate: 0.6 });
+      g.add(crab, cloak); g.userData.mats = [...crab.userData.mats, ...cloak.userData.mats]; g.tick = (dt) => { crab.tick(dt); cloak.tick(dt); }; g.userData.r = 0.12; g.userData.yc = 0.03; return g; }
+    case 'nereis': { g = wrap(nereisGeo(0.18), { map: tx(256, 8, (x, W, H) => { for (let i = 0; i < 48; i++) { x.fillStyle = i % 2 ? '#b2685a' : '#8c5a6c'; x.fillRect((W * 0.86 * i) / 48, 0, (W * 0.86) / 48 + 1, H); } x.fillStyle = 'rgba(120,220,190,0.25)'; x.fillRect(0, 0, W * 0.86, H * 0.4); x.fillStyle = '#d4744e'; x.fillRect(W * 0.88, 0, W * 0.12, H); }), motion: 'swim', amp: 0.05, rate: 0.7, k: 4 }); g.userData.r = 0.12; g.userData.yc = 0.01; return g; }
+    case 'balanoglossus': { g = wrap(acornGeo(0.3), { map: tx(256, 16, (x, W, H) => { const r = rng(57); x.fillStyle = '#f0c860'; x.fillRect(0, 0, W * 0.24, H); x.fillStyle = '#e07030'; x.fillRect(W * 0.24, 0, W * 0.16, H); x.fillStyle = '#b8864a'; x.fillRect(W * 0.4, 0, W * 0.3, H); x.fillStyle = 'rgba(90,60,30,0.5)'; for (let i = 0; i < 26; i++) x.fillRect(W * (0.42 + i * 0.01), 0, 1, H); x.fillStyle = '#cdb894'; x.fillRect(W * 0.7, 0, W * 0.3, H); for (let i = 0; i < 300; i++) { x.fillStyle = r() < 0.5 ? 'rgba(120,100,70,0.5)' : 'rgba(240,230,200,0.5)'; x.fillRect(W * (0.7 + r() * 0.3), r() * H, 1, 1); } }) }); g.userData.r = 0.2; g.userData.yc = 0.02; return g; }
+    case 'ascidia': { g = wrap(squirtGeo(54), { map: tx(128, 32, (x, W, H) => { const gr = x.createLinearGradient(0, H, 0, 0); gr.addColorStop(0, '#c85a5a'); gr.addColorStop(1, '#e88a7a'); x.fillStyle = gr; x.fillRect(0, 0, W * 0.78, H); x.strokeStyle = 'rgba(255,220,200,0.35)'; x.lineWidth = 1; for (let i = 0; i < 16; i++) { x.beginPath(); x.moveTo(W * 0.05 * i, H); x.lineTo(W * 0.05 * i + 3, 0); x.stroke(); } x.fillStyle = '#f0a8a0'; x.fillRect(W * 0.82, 0, W * 0.18, H); }), opacity: 0.88, emissive: 0x100404, motion: 'sway', axis: [0, 1, 0], centre: [0, 0, 0], half: 0.12, amp: 0.03, rate: 0.3 }); g.userData.r = 0.14; g.userData.yc = 0.06; return g; }
+    case 'salpa': { g = wrap(salpGeo(12, 0.09), { map: tx(128, 32, (x, W, H) => { x.fillStyle = '#d4eef8'; x.fillRect(0, 0, W, H); x.fillStyle = '#9ccadc'; for (let i = 1; i < 6; i++) x.fillRect(0, (H * i) / 6, W * 0.86, 2); x.fillStyle = '#8a3a1a'; x.fillRect(W * 0.9, 0, W * 0.1, H); }), opacity: 0.38, emissive: 0x0a1a24, motion: 'swim', amp: 0.06, rate: 0.3, k: 1.5 }); g.userData.r = 0.55; return g; }
+    case 'lamprey': return F('eel', 0.8, 'lamprey', { geo: fishGeo('eel', 0.8, { extra: (L, H, Wd) => { const ex = [finGeo([[-0.05 * L, H * 0.9], [-0.12 * L, H * 1.9], [-0.2 * L, H * 0.9]]), finGeo([[-0.24 * L, H * 0.9], [-0.32 * L, H * 2.1], [-0.42 * L, H * 0.8]])];
+      const disc = new THREE.CircleGeometry(H * 1.05, 16); disc.rotateY(Math.PI / 2); disc.translate(0.5 * L + 0.002, 0, 0); setUV(disc, 0.6, FV0 * 0.02); ex.push(disc.toNonIndexed());
+      for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) { const s = new THREE.SphereGeometry(H * 0.14, 5, 4); s.translate((0.36 - i * 0.025) * L, H * 0.15, sd * Wd * 0.92); setUV(s, 0.93, FV0 * 0.3); ex.push(s.toNonIndexed()); } return ex; } }), amp: 0.2, rate: 1.0 });
+    case 'hagfish': return F('eel', 0.45, 'hagfish', { geo: fishGeo('eel', 0.45, { extra: (L, H) => { const ex = [finGeo([[-0.1 * L, H * 0.85], [-0.3 * L, H * 1.5], [-0.45 * L, H * 0.6]])]; for (const [dy, dz] of [[0.3, 0.5], [0.3, -0.5], [-0.2, 0.6], [-0.2, -0.6], [-0.5, 0.3], [-0.5, -0.3]]) { const c = seg(V(0.49 * L, dy * H, dz * H), V(1, dy, dz), H * 0.9, H * 0.12, H * 0.04, 4); setUV(c, 0.6, FV0 * 0.05); ex.push(c.toNonIndexed()); } return ex; } }), amp: 0.22, rate: 0.9 });
+    case 'scoliodon': { const geo = memo('scolgeo', () => { const s = sharkGeo(0.7); const p = s.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); if (x > 0.175) { const k = Math.min(1, (x - 0.175) / 0.175); p.setY(i, p.getY(i) * (1 - 0.45 * k)); p.setX(i, x + 0.05 * k); } } s.computeVertexNormals(); return s; }); return F('slim', 0.7, 'scoliodon', { geo, amp: 0.1, rate: 1.1 }); }
+    case 'greatwhite': { const geo = memo('gwgeo', () => { const s = sharkGeo(4.6); s.scale(1, 1.22, 1.25); return s; }); F('slim', 4.6, 'greatwhite', { geo, amp: 0.07, rate: 0.5 }); g.userData.r = 1.6; return g; }
+    case 'electricray': { g = wrap(torpedoGeo(0.7), { map: tx(256, 256, (x, W, H) => { const r = rng(58); x.fillStyle = '#7a6650'; x.fillRect(0, 0, W, H); for (let i = 0; i < 260; i++) { x.fillStyle = r() < 0.5 ? `rgba(40,30,22,${0.3 + r() * 0.4})` : `rgba(190,170,130,${0.25 + r() * 0.35})`; x.beginPath(); x.ellipse(r() * W, r() * H, 3 + r() * 10, 2 + r() * 8, r() * 3, 0, TAU); x.fill(); } }), motion: 'flap', axis: [1, 0, 0], sideAx: [0, 0, 1], centre: [0, 0, 0], half: 0.35, amp: 0.05, rate: 0.4 }); g.userData.r = 0.45; return g; }
+    // a magnifying bubble of small sea animals over the sand: Obelia, a Sycon sponge, a lancelet and a tusk shell, each can be tapped
+    case 'minis': { g = new THREE.Group(); const R = 0.38; const glass = new THREE.Mesh(memo('mnglass', () => new THREE.SphereGeometry(R, 28, 18)), new THREE.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+      const rim = new THREE.Mesh(memo('mnrim', () => new THREE.TorusGeometry(R, 0.008, 6, 48)), new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.5 })); g.add(glass, rim); g.userData.mats = [glass.material, rim.material]; g.userData.kids = [];
+      const kid = (id, geo, mo, p, r0, rot) => { const m = wrap(geo, mo); m.position.copy(p); if (rot) m.rotation.set(...rot); g.add(m); g.userData.kids.push([id, m, r0]); return m; };
+      kid('obelia', memo('mnob', () => obeliaGeo(0.13)), { map: tx(64, 4, (x, W, H) => { x.fillStyle = '#c8b890'; x.fillRect(0, 0, W * 0.3, H); x.fillStyle = '#e4eef4'; x.fillRect(W * 0.3, 0, W * 0.3, H); x.fillStyle = '#fbfbf4'; x.fillRect(W * 0.6, 0, W * 0.4, H); }), opacity: 0.85, emissive: 0x141a20, motion: 'sway', axis: [0, 1, 0], centre: [0, 0, 0], half: 0.13, amp: 0.05, rate: 0.4 }, V(-0.16, -0.08, 0.02), 0.1);
+      kid('sycon', memo('mnsy', () => syconGeo(0.12)), { map: tx(128, 128, (x, W, H) => { const r = rng(59); x.fillStyle = '#e8dcc0'; x.fillRect(0, 0, W, H); for (let i = 0; i < 500; i++) { x.fillStyle = 'rgba(150,130,90,0.6)'; x.beginPath(); x.arc(r() * W * 0.8, r() * H, 1 + r() * 1.2, 0, TAU); x.fill(); } x.fillStyle = '#faf6ea'; x.fillRect(W * 0.86, 0, W * 0.14, H); }), emissive: 0x141008, motion: 'sway', axis: [0, 1, 0], centre: [0, 0, 0], half: 0.12, amp: 0.02, rate: 0.3 }, V(0.14, -0.12, 0.04), 0.1);
+      kid('branchiostoma', memo('mnbr', () => lanceletGeo(0.16)), { map: tx(128, 64, (x, W, H) => { x.fillStyle = '#f2dcd2'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(200,140,130,0.6)'; x.lineWidth = 1; for (let i = 0; i < 24; i++) { const u = W * (0.08 + i * 0.036); x.beginPath(); x.moveTo(u + 4, H * 0.1); x.lineTo(u, H * 0.45); x.lineTo(u + 4, H * 0.8); x.stroke(); } }), opacity: 0.75, emissive: 0x180c0a, motion: 'swim', amp: 0.08, rate: 0.6 }, V(0.0, 0.14, -0.06), 0.11);
+      kid('dentalium', memo('mnde', () => tuskGeo(0.13)), { map: tx(128, 16, (x, W, H) => { const gr = x.createLinearGradient(0, 0, W * 0.85, 0); gr.addColorStop(0, '#8aa86a'); gr.addColorStop(1, '#f2eedc'); x.fillStyle = gr; x.fillRect(0, 0, W * 0.85, H); x.fillStyle = 'rgba(90,100,70,0.35)'; for (let i = 0; i < 18; i++) x.fillRect(W * 0.05 * i, 0, 1, H); x.fillStyle = '#f4e0c8'; x.fillRect(W * 0.88, 0, W * 0.12, H); }), emissive: 0x0c0c08 }, V(-0.02, -0.2, -0.08), 0.1, [0, 0.6, 0.5]);
+      let t = 0; const kids = g.userData.kids.map((k) => k[1]); g.tick = (dt) => { t += dt; kids.forEach((m, i) => { m.rotation.y += dt * (0.12 + i * 0.03); m.position.y += Math.sin(t * 0.5 + i * 2) * dt * 0.008; m.children[0].material.userData.u.uPh.value += dt * TAU * 0.3; }); };
+      g.userData.r = R; g.userData.yc = 0; return g; }
+    case 'glasssponge': { g = wrap(basketGeo(0.28), { map: tx(128, 128, (x, W, H) => { x.clearRect(0, 0, W, H); x.strokeStyle = '#f4f2ea'; x.lineWidth = 3; for (let i = 0; i <= 10; i++) { x.beginPath(); x.moveTo((W * 0.8 * i) / 10, 0); x.lineTo((W * 0.8 * i) / 10, H); x.stroke(); x.beginPath(); x.moveTo(0, (H * i) / 10); x.lineTo(W * 0.8, (H * i) / 10); x.stroke(); } x.lineWidth = 2; for (let i = -10; i <= 10; i++) { x.beginPath(); x.moveTo((W * 0.8 * i) / 10, 0); x.lineTo((W * 0.8 * (i + 10)) / 10, H); x.stroke(); } x.fillStyle = '#f4f2ea'; x.fillRect(W * 0.85, 0, W * 0.15, H); }), alphaTest: 0.5, emissive: 0x2a2a26, caus: 0 }); g.userData.r = 0.15; g.userData.yc = 0.14; return g; }
   }
   return null;
 }
