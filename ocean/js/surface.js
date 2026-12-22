@@ -145,7 +145,7 @@ function icebergGeo(seed, tabular, size) {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = fbm(v.x * 0.07 + seed, v.y * 0.09, v.z * 0.07, 4) - 0.5;
     if (tabular) { if (v.y > size * 0.3) v.y += n * size * 0.05; else { v.x += n * size * 0.25; v.z += n * size * 0.25; } } else v.multiplyScalar(1 + n * 0.55);
     if (v.y < -1) v.y = -1 - (v.y + 1) * 0.15; p.setXYZ(i, v.x, v.y, v.z); }
-  g = toCreasedNormals(g, 0.85); // rounded ice reads smooth, cliff edges stay sharp (no flat facets)
+  g = toCreasedNormals(g, tabular ? 0.45 : 0.9); // rounded ice reads smooth, cliff edges and flat tops stay sharp (no flat facets)
   { const p2 = g.attributes.position, nn = g.attributes.normal, col = new Float32Array(p2.count * 3), top = tabular ? size * 0.42 : size * 1.2;
     for (let i = 0; i < p2.count; i++) { const y = p2.getY(i), up = nn.getY(i), h = clamp01(y / top), n = fbm(p2.getX(i) * 0.12 + seed, y * 0.2, p2.getZ(i) * 0.12, 3);
       const snow = clamp01((up - 0.55) * 3) * (0.85 + h * 0.15), blue = (1 - snow) * (0.35 + (1 - h) * 0.4 + n * 0.25); // snow on what faces up; old glacier ice shows blue in the cliffs, bluer low down
@@ -156,14 +156,14 @@ function icebergGeo(seed, tabular, size) {
 function iceTexture() { // wind-packed snow: soft drifts, fine grain and the odd glint; seamless (the noise wraps round)
   return P.canvasTex(256, 256, (x, W, H) => { const r = rng(11), im = x.createImageData(W, H), d = im.data, T = (u, v, f) => fbm(Math.cos(u * TAU) * f, Math.sin(u * TAU) * f + Math.cos(v * TAU) * f, Math.sin(v * TAU) * f, 4);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = i / W, v = j / H, drift = T(u, v, 0.9), grain = T(u + 0.3, v + 0.7, 6), k = (j * W + i) * 4;
-      const b = 0.86 + (drift - 0.5) * 0.22 + (grain - 0.5) * 0.12 + (r() - 0.5) * 0.04, blue = Math.max(0, 0.5 - drift) * 0.18;
+      const b = 0.93 + drift * 0.24 + grain * 0.14 + (r() - 0.5) * 0.04, blue = Math.max(0, -drift) * 0.3; // fbm is centred on 0: hollows between drifts lie in blue shade
       d[k] = 255 * Math.min(1, b - blue * 0.9); d[k + 1] = 255 * Math.min(1, b - blue * 0.35); d[k + 2] = 255 * Math.min(1, b + 0.04); d[k + 3] = 255; if (r() < 0.004) d[k] = d[k + 1] = d[k + 2] = 255; }
     x.putImageData(im, 0, 0); });
 }
 const iceTex4 = () => { const t = iceTexture(); t.repeat.set(0.25, 0.25); return t; }; // one tile every 4 m: drifts big enough to see
 function floeGeo(seed, w, d) { // a flat floe of sea ice
   const r = rng(seed), sh = new THREE.Shape(), N = 14; for (let i = 0; i < N; i++) { const a = (i / N) * TAU, rr = 0.75 + r() * 0.35; const x = Math.cos(a) * w * rr, z = Math.sin(a) * d * rr; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
-  let g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); g = toCreasedNormals(g, 0.7); // its top about 0.7 m out of the water (lower and the wave crests wash over it)
+  let g = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.2, bevelSegments: 2, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, -0.25, 0); g = toCreasedNormals(g, 0.3); // (a small crease angle keeps the flat top flat: its few long triangles would show any bend as streaks) its top about 0.7 m out of the water (lower and the wave crests wash over it)
   { const p = g.attributes.position, nn = g.attributes.normal, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const up = nn.getY(i), n = fbm(p.getX(i) * 0.3 + seed, 0.5, p.getZ(i) * 0.3, 3), side = clamp01(1 - up * 1.4), wet = clamp01(0.4 - p.getY(i)) * 1.5;
     const k = up > 0.8 ? 1 : 0.88 + n * 0.2; col.set([1 - side * 0.3 - wet * 0.15, 1 - side * 0.1 - wet * 0.05, 1 - wet * 0.02].map((c) => c * k), i * 3); } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); } // snow on top (one colour: the top is a few long triangles, so its detail comes from the texture), blue-green ice in the sides, darker where the sea washes it
   return g;
