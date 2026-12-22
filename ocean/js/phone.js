@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Panel } from './xr.js';
 import { LIFE, UI, STATUS } from './content.js';
+import { bookLine } from './books.js';
 
 const SAFE = {
   t: { en: 'Safety first', hi: 'पहले सुरक्षा', hg: 'Pehle safety' },
@@ -109,7 +110,7 @@ export class PhoneVR {
   showCard(id) {
     const app = this.app, d = LIFE[id]; if (!d) return; app.onPick(id); const c = this.card, L = (o) => (o ? o[app.lang] || o.en : '');
     c.clear(); let y = 30; y = c.text(L(d.name), 40, y, 56, '#fff', 700, 960); c.text(typeof d.sci === 'string' ? d.sci : L(d.sci), 40, y, 30, '#9fdcff', 400); y += 50;
-    for (const [k, v] of [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['at', d.at], ['when', d.when], ['status', d.st ? STATUS[d.st] : null]]) { if (!v) continue; c.text(L(UI[k]) + ':', 40, y, 30, '#f0a34a', 700); y = c.text(L(v), 230, y, 30, '#e8f0f8', 500, 820) + 4; }
+    for (const [k, v] of [['size', d.size], ['eats', d.eats], ['lives', d.lives], ['at', d.at], ['when', d.when], ['status', d.st ? STATUS[d.st] : null], ['book', bookLine(id)]]) { if (!v) continue; c.text(L(UI[k]) + ':', 40, y, 30, '#f0a34a', 700); y = c.text(L(v), 230, y, 30, '#e8f0f8', 500, 820) + 4; }
     y += 6; c.text(L(UI.fact), 40, y, 32, '#7fe0b0', 700); y += 44; c.text(L(d.fact), 40, y, 31, '#fff', 500, 1000, 1.25); c.done();
     if (!this.box) { app.showCard(id, true); return; } // Camera AR: the screen card only
     const cam = app.camera, p = new THREE.Vector3(), f = new THREE.Vector3(); cam.getWorldPosition(p); cam.getWorldDirection(f); f.y = 0; f.normalize();

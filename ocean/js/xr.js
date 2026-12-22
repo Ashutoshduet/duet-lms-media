@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PLACES, LIFE, UI, STATUS, STOPS, ZONES, tempAt, zoneAt } from './content.js';
 import { BASE } from './models.js';
 import { TAX } from './cardtax.js';
+import { bookLine } from './books.js';
 import { SUNKEN, SUNKEN_BY } from './sunken.js';
 
 const FONT = '"Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif';
@@ -136,7 +137,7 @@ export class XR {
     const tx = TAX[id]; y = c.text(tx ? tx[1] + (tx[2] ? ' ' + tx[2] : '') : typeof d.sci === 'string' ? d.sci : this.L(d.sci), 44, y, 32, '#9fdcff', 400, 1100) + 2; // (wraps: carry on below it)
     if (tx) y = c.text([tx[4], tx[5], tx[6], tx[7], tx[8], tx[9]].filter(Boolean).join(' › '), 44, y, 24, '#b8c8d8', 400, 1100) + 9; else y += 10;
     const row = (k, v) => { if (!v) return; c.text(this.L(UI[k]) + ':', 44, y, 32, '#f0a34a', 700); y = c.text(this.L(v), 260, y, 32, '#e8f0f8', 500, 880) + 6; };
-    row('size', d.size); row('eats', d.eats); row('lives', d.lives); row('at', d.at); row('when', d.when); if (d.st) row('status', STATUS[d.st]);
+    row('size', d.size); row('eats', d.eats); row('lives', d.lives); row('at', d.at); row('when', d.when); if (d.st) row('status', STATUS[d.st]); row('book', bookLine(id));
     y += 6; c.text(this.L(UI.fact), 44, y, 34, '#7fe0b0', 700); y += 46; c.text(this.L(d.fact), 44, y, 34, '#ffffff', 500, 1100, 1.28);
     c.button('close', '✕', c.W - 130, 24, 100, 90, { cb: () => { c.mesh.visible = false; } });
     if (rec) c.button('look', '🔍 ' + this.L(UI.look), c.W - 540, 24, 390, 90, { size: 36, active: lk.on && lk.id === id, cb: () => { const a = lk.record(id, this.app.cardRec); if (a) lk.open(a); this.showCard(id, false); } });
