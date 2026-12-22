@@ -98,7 +98,7 @@ export class XR {
     c.text(this.L(SAFE.vrHint), 44, Math.max(y + 6, c.H - 250), 30, '#9fdcff', 500, 1100, 1.2);
     for (const st of this.ctrls) st.okDown = true; // A / X counts only after it is let go
     const shut = () => { this.safeOn = false; c.mesh.visible = false; };
-    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); } });
+    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, active: true, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); } });
     c.button('no', this.L(SAFE.no), 720, c.H - 140, c.W - 764, 104, { size: 40, cb: () => { shut(); const s = this.R.xr.getSession(); if (!s) return; s.addEventListener('end', () => setTimeout(() => this.app.openHome(), 0), { once: true }); this.end(); } });
     c.done(); c.mesh.visible = true; this.placePanels('card'); }
   // panels: the menu and the card in front of you (where you look when they open), the dive HUD under the window
