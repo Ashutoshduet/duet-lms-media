@@ -72,14 +72,14 @@ export function cruise(obj, o) {
 export function wander(obj, o) {
   const P = CUR, r = rng(o.seed || Math.floor(Math.random() * 1e6)); const box = o.box; const pick = () => V(box[0] + r() * (box[1] - box[0]), box[2] + r() * (box[3] - box[2]), box[4] + r() * (box[5] - box[4]));
   const swims = (o.above ?? 0.3) > 0.06 && box[3] - box[2] > 0.05; let tgt = pick(); const h = V(1, 0, 0); obj.position.copy(pick()); obj.userData.wander = o; let sp = o.speed ?? 0.3, rest = 0; // (the test reads o)
-  const next = () => { tgt = pick(); sp = (o.speed ?? 0.3) * (0.6 + r() * 0.8);
+  let tl = 0; const next = () => { tgt = pick(); sp = (o.speed ?? 0.3) * (0.6 + r() * 0.8); tl = 15 + r() * 10; // a spot it cannot reach (round a rock, or circling it) is given up after a while
     if (inSite(P, obj) && (P.roam ?? 1) > 1 && r() < (swims ? 0.3 : 0.15)) { // a trip: up to three times its patch away
       const hx = (box[1] - box[0]) / 2, hz = (box[5] - box[4]) / 2, m = swims ? 3 : 1.6; tgt.x += (r() * 2 - 1) * hx * m; tgt.z += (r() * 2 - 1) * hz * m;
       const lim = Math.max(4, P.bounds.r - 4), rr = Math.hypot(tgt.x, tgt.z); if (rr > lim) { tgt.x *= lim / rr; tgt.z *= lim / rr; } if (P.keepIn && !P.air) P.keepIn(tgt); }
     if (o.floor) tgt.y = Math.max(tgt.y, o.floor(tgt.x, tgt.z) + (o.above ?? 0.3) + 0.1); // never a spot under the sand (it would never be reached)
     if (swims && r() < 0.2) rest = 0.8 + r() * 2.2; };
   const tick = (dt) => {
-    const d = tgt.clone().sub(obj.position); const L = d.length(); if (L < 0.4) next();
+    if (tl === 0) next(); tl -= dt; /* the first spot goes through next() too: above the floor, in the walls */ const d = tgt.clone().sub(obj.position); const L = d.length(); if (L < 0.4 || tl < 0) next();
     if (rest > 0) { rest -= dt; if (obj.tick) obj.tick(dt * 0.4); return; } // hovering: fins only
     d.normalize(); h.lerp(d, Math.min(1, dt * (o.turn ?? 0.8))).normalize();
     obj.position.addScaledVector(h, sp * dt);
