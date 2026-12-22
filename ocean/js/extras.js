@@ -13,16 +13,20 @@ const PLAN = {
     ['nudibranch', 4, 'bottom'], ['mantis', 2, 'bottom'], ['featherstar', 3, 'bottom', { lift: 0.05 }], ['treeworm', 3, 'bottom'],
     ['lionfish', 2, 'swim', { a: 0.3, b: 0.9, speed: 0.08 }], ['butterfly', 4, 'swim', { a: 0.5, b: 1.8, speed: 0.3 }], ['angel', 2, 'swim', { a: 0.6, b: 2, speed: 0.25 }], ['trigger', 2, 'swim', { a: 0.4, b: 1.6, speed: 0.3 }],
     ['idol', 3, 'swim', { a: 0.6, b: 2, speed: 0.3 }], ['wrasse', 3, 'swim', { a: 0.2, b: 1, speed: 0.4 }], ['boxfish', 2, 'swim', { a: 0.4, b: 1.4, speed: 0.15 }], ['mandarin', 2, 'swim', { a: 0.05, b: 0.25, speed: 0.06 }],
-    ['cuttlefish', 1, 'swim', { a: 0.6, b: 1.4, speed: 0.12 }], ['seasnake', 1, 'swim', { a: 0.3, b: 2.5, speed: 0.35 }], ['hawksbill', 1, 'turtle', { tint: 0xd8a868, c: [3, 2.2, -3], rx: 4, rz: 6 }]],
+    ['cuttlefish', 1, 'swim', { a: 0.6, b: 1.4, speed: 0.12 }], ['seasnake', 1, 'swim', { a: 0.3, b: 2.5, speed: 0.35 }], ['hawksbill', 1, 'turtle', { tint: 0xd8a868, c: [3, 2.2, -3], rx: 4, rz: 6 }],
+    ['padina', 3, 'bottom'], ['dictyota', 3, 'bottom'], ['valonia', 3, 'bottom'], ['polysiphonia', 2, 'bottom'], ['plankton', 1, 'lens']],
   grass: [['seahorse', 3, 'bottom', { lift: 0.12 }], ['chank', 2, 'bottom'], ['scallop', 3, 'bottom'], ['sanddollar', 4, 'bottom'], ['pearloyster', 3, 'bottom'], ['sealettuce', 4, 'bottom'], ['gracilaria', 4, 'bottom'],
-    ['seapen', 4, 'bottom'], ['hermitcrab', 3, 'crawl', { speed: 0.03 }], ['stingray', 2, 'crawl', { speed: 0.12, lift: 0.08 }], ['cuttlefish', 1, 'swim', { a: 0.4, b: 1.2, speed: 0.12 }]],
-  kelp: [['otter', 2, 'surface'], ['sealion', 2, 'cruise', { c: [0, 4, -4], rx: 8, rz: 5, speed: 1.6 }], ['lobster', 2, 'bottom'], ['nudibranch', 2, 'bottom'], ['sealettuce', 2, 'bottom']],
+    ['seapen', 4, 'bottom'], ['hermitcrab', 3, 'crawl', { speed: 0.03 }], ['stingray', 2, 'crawl', { speed: 0.12, lift: 0.08 }], ['cuttlefish', 1, 'swim', { a: 0.4, b: 1.2, speed: 0.12 }],
+    ['halophila', 6, 'bottom'], ['posidonia', 4, 'bottom'], ['acetabularia', 2, 'bottom'], ['padina', 2, 'bottom'], ['kappaphycus', 1, 'raft']],
+  kelp: [['otter', 2, 'surface'], ['sealion', 2, 'cruise', { c: [0, 4, -4], rx: 8, rz: 5, speed: 1.6 }], ['lobster', 2, 'bottom'], ['nudibranch', 2, 'bottom'], ['sealettuce', 2, 'bottom'], ['laminaria', 4, 'bottom'], ['gelidium', 3, 'bottom'], ['polysiphonia', 2, 'bottom']],
   blue: [['orca', 3, 'cruise', { c: [0, 2, -14], rx: 16, rz: 9, speed: 2.2, pod: true }], ['humpback', 1, 'cruise', { c: [0, -6, -22], rx: 24, rz: 12, speed: 1.4 }], ['hammerhead', 3, 'cruise', { c: [0, -3, -10], rx: 10, rz: 8, speed: 1.0, pod: true }],
-    ['eagleray', 2, 'cruise', { c: [0, -1, -6], rx: 7, rz: 5, speed: 0.8 }], ['oliveridley', 1, 'turtle', { tint: 0x9aa070, c: [0, 4, -5], rx: 6, rz: 4 }], ['sargassum', 5, 'surface']],
+    ['eagleray', 2, 'cruise', { c: [0, -1, -6], rx: 7, rz: 5, speed: 0.8 }], ['oliveridley', 1, 'turtle', { tint: 0x9aa070, c: [0, 4, -5], rx: 6, rz: 4 }], ['sargassum', 5, 'surface'], ['plankton', 1, 'lens']],
   wreck: [['lionfish', 3, 'swim', { a: 0.5, b: 2, speed: 0.08 }], ['lobster', 2, 'bottom'], ['stingray', 1, 'crawl', { speed: 0.12, lift: 0.08 }], ['nudibranch', 2, 'bottom']],
+  tidepool: [['fucus', 4, 'bottom'], ['porphyra', 4, 'bottom']],
+  mangrove: [['propagule', 3, 'bottom']],
   city: [['lobster', 1, 'bottom'], ['gracilaria', 4, 'bottom'], ['sealettuce', 3, 'bottom'], ['cuttlefish', 1, 'swim', { a: 0.5, b: 1.5, speed: 0.12 }]],
 };
-const FIND = { reef: ['lionfish', 'butterfly', 'angel', 'nudibranch', 'hawksbill', 'seasnake'], grass: ['seahorse', 'stingray', 'chank', 'scallop', 'hermitcrab', 'sanddollar'], kelp: ['otter', 'sealion', 'lobster'],
+const FIND = { reef: ['lionfish', 'butterfly', 'angel', 'nudibranch', 'hawksbill', 'seasnake', 'diatom'], grass: ['seahorse', 'stingray', 'chank', 'scallop', 'hermitcrab', 'sanddollar', 'halophila', 'kappaphycus'], kelp: ['otter', 'sealion', 'lobster', 'laminaria'], tidepool: ['fucus'], mangrove: ['propagule'],
   blue: ['orca', 'humpback', 'hammerhead', 'eagleray', 'oliveridley'], wreck: ['lionfish', 'lobster'], city: ['lobster', 'gracilaria'] };
 
 export function addLife2(P0, site, ctx) {
@@ -42,6 +46,10 @@ export function addLife2(P0, site, ctx) {
       const tur = scan('seaturtle', { play: true, onLoad: (h, m) => m.traverse((q) => { for (const mm of [].concat(q.material || [])) if (mm && mm.color) mm.color.multiply(new THREE.Color(o.tint)); }) }); tur.userData.speed = 0.7;
       P0.add(tur); P0.ticks.push(cruise(tur, { c: V(st.x + o.c[0], st.y + o.c[1], st.z + o.c[2]), rx: o.rx, rz: o.rz, speed: 0.45, bob: 0.4, a0: r() * TAU })); P0.animal(id, tur, 0.7); continue;
     }
+    if (mode === 'lens') { // plankton, magnified in a glass bubble floating in front of the start; each one inside can be tapped
+      const g = make(id); if (!g) continue; g.position.set(st.x + f.x * 2.4, st.y + 0.1, st.z + f.z * 2.4); P0.add(g); P0.ticks.push(g.tick); for (const [kid, o2, rr] of g.userData.kids) P0.animal(kid, o2, rr); continue; }
+    if (mode === 'raft') { // a seaweed farm raft floating at the surface, a little ahead
+      const g = make(id); if (!g) continue; const [x, z] = near(4, 9, 3, 1.6); g.position.set(x, -0.05, z); g.rotation.y = r() * TAU; P0.add(g); P0.ticks.push(g.tick); add(id, g); continue; }
     if (mode === 'cruise') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const c = V(st.x + o.c[0] + (o.pod ? 0 : (r() - 0.5) * 6), st.y + o.c[1] + (o.pod ? i * 1.2 - 1 : (r() - 0.5) * 3), st.z + o.c[2]);
       P0.ticks.push(cruise(g, { c, rx: o.rx + (o.pod ? i * 1.5 : 0), rz: o.rz + (o.pod ? i : 0), speed: o.speed, bob: 0.6, a0: o.pod ? i * 0.35 : r() * TAU, roll: 0.1 })); add(id, g); } continue; }
     if (mode === 'surface') { for (let i = 0; i < n; i++) { const g = make(id); if (!g) break; const [x, z] = near(3, 18, 10); g.position.set(x, -0.3 - r() * 0.2, z); g.rotation.y = r() * TAU; const ph = r() * 10, x0 = x, z0 = z;
