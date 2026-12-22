@@ -8,7 +8,7 @@ import { Panel } from './xr.js';
 import { LIFE, UI, STATUS } from './content.js';
 import { bookLine } from './books.js';
 
-const SAFE = {
+export const SAFE = { // (also shown inside VR when the Quest app starts straight in VR)
   t: { en: 'Safety first', hi: 'पहले सुरक्षा', hg: 'Pehle safety' },
   l: [
     { en: 'Use AR and VR only with a parent or teacher watching.', hi: 'AR और VR का इस्तेमाल सिर्फ़ माता-पिता या टीचर की निगरानी में करें।', hg: 'AR aur VR sirf parent ya teacher ki nigrani mein use karein.' },

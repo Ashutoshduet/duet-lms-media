@@ -10,6 +10,7 @@ import { BASE } from './models.js';
 import { TAX } from './cardtax.js';
 import { bookLine } from './books.js';
 import { SUNKEN, SUNKEN_BY } from './sunken.js';
+import { SAFE } from './phone.js';
 
 const FONT = '"Noto Sans Devanagari", "Noto Sans", system-ui, sans-serif';
 const TAU = Math.PI * 2;
@@ -88,6 +89,12 @@ export class XR {
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
   end() { const s = this.R.xr.getSession(); if (s) s.end(); }
+  // the safety note inside VR (the Quest app starts straight in VR, where a page dialog cannot be seen)
+  showSafety() { const c = this.card; this.cardId = null; c.clear(); let y = 40;
+    y = c.text('⚠️ ' + this.L(SAFE.t), 44, y, 60, '#ffd27a', 700, 1100) + 16;
+    for (const l of SAFE.l) y = c.text('• ' + this.L(l), 44, y, 36, '#eef6ff', 500, 1100, 1.25) + 12;
+    c.button('ok', this.L(SAFE.ok), c.W / 2 - 280, c.H - 140, 560, 104, { size: 42, cb: () => { c.mesh.visible = false; } });
+    c.done(); c.mesh.visible = true; this.placePanels('card'); }
   // panels: the menu and the card in front of you (where you look when they open), the dive HUD under the window
   // placed now, and again on the next frames: the headset pose and a teleport only reach the camera after a frame
   placePanels(which) { this.app.player.updateMatrixWorld(true); this._placeNow(which); (this._again ||= new Map()).set(which || '*', 3); }
