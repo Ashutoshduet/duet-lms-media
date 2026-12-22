@@ -321,7 +321,8 @@ export async function surface(ctx) {
   const sp = new Spray(ctx.q >= 2 ? 1800 : 1100); P0.add(sp.points);
   // where the floes are (a 128 × 128 map of the 320 m round you): the sea's waves die down there, as they do in pack ice,
   // so the floes ride a gentle swell and the sea never washes over their tops
-  const ICEN = 128, iceData = new Uint8Array(ICEN * ICEN * 4), iceMap = new THREE.DataTexture(iceData, ICEN, ICEN); iceMap.magFilter = iceMap.minFilter = THREE.LinearFilter; iceMap.needsUpdate = true;
+  const ICEN = 128; if (!ICE.map) { ICE.data = new Uint8Array(ICEN * ICEN * 4); ICE.map = keep(new THREE.DataTexture(ICE.data, ICEN, ICEN)); ICE.map.magFilter = ICE.map.minFilter = THREE.LinearFilter; } // one map for every visit (kept, so none pile up)
+  const iceData = ICE.data, iceMap = ICE.map; iceMap.needsUpdate = true;
   const calm = (x, z) => { const u = (x / 320 + 0.5) * ICEN - 0.5, v = (z / 320 + 0.5) * ICEN - 0.5; if (u < 0 || v < 0 || u >= ICEN - 1 || v >= ICEN - 1) return 0; const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, g = (a, b) => iceData[((j + b) * ICEN + i + a) * 4] / 255;
     return (g(0, 0) * (1 - fu) + g(1, 0) * fu) * (1 - fv) + (g(0, 1) * (1 - fu) + g(1, 1) * fu) * fv; };
   const drawIce = () => { iceData.fill(0); for (const s of P0.ice || []) { if (!s.swell) continue; const W0 = s.w / 0.72, D0 = s.d / 0.72, R = Math.max(W0, D0) + 6, c0 = Math.floor((s.x - R) / 320 * ICEN + ICEN / 2), c1 = Math.ceil((s.x + R) / 320 * ICEN + ICEN / 2), r0 = Math.floor((s.z - R) / 320 * ICEN + ICEN / 2), r1 = Math.ceil((s.z + R) / 320 * ICEN + ICEN / 2);
