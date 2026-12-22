@@ -83,7 +83,7 @@ export class XR {
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
     for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
     for (const p of [this.menu, this.card, this.hud, this.gal]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; this.safeOn = false; this.card.mesh.material.depthTest = true; this.card.mesh.renderOrder = 50; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this.galImg = {}; /* the photos' pictures, freed */
+    s.addEventListener('end', () => { this.mode = null; this.perf = null; this.safeOn = false; this.card.mesh.material.depthTest = true; this.card.mesh.renderOrder = 50; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this.galImg = {}; /* the photos' pictures, freed */
       for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
@@ -195,6 +195,7 @@ export class XR {
   setRay(st) { st.c.updateMatrixWorld(); this.tmpM.identity().extractRotation(st.c.matrixWorld); this.ray.ray.origin.setFromMatrixPosition(st.c.matrixWorld); this.ray.ray.direction.set(0, 0, -1).applyMatrix4(this.tmpM); }
   update(dt) {
     if (!this.on) { if (this.mask && this.mask.parent) this.diverMask(false); return; } const app = this.app;
+    { const pf = this.perf ||= { n: 0, slow: 0, ema: 1 / 72, worst: 0 }; pf.n++; if (dt > 0.02) pf.slow++; if (dt > pf.worst && pf.n > 30) pf.worst = dt; pf.ema += (Math.min(dt, 0.2) - pf.ema) * 0.02; pf.fps = Math.round(1 / pf.ema); } // how smooth VR runs (read by the DUET check scripts)
     this.diverMask(!!(app.place && app.place.mode === 'dive' && this.mode !== 'ar'));
     if (this._again && this._again.size) { app.player.updateMatrixWorld(true); for (const [w, n] of [...this._again]) { this._placeNow(w === '*' ? undefined : w); if (n <= 1) this._again.delete(w); else this._again.set(w, n - 1); } }
     if (this.safeOn) this.followSafety();
