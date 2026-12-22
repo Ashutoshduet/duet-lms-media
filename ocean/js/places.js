@@ -38,7 +38,7 @@ export function cruise(obj, o) {
   let a = o.a0 ?? Math.random() * TAU; const pos = V(o.c.x + Math.cos(a) * o.rx, o.c.y, o.c.z + Math.sin(a) * o.rz);
   const h = V(-Math.sin(a) * o.rx * dir, 0, Math.cos(a) * o.rz * dir).normalize(); const tgt = V(), d = V();
   let k = null, tT = 0, sp = o.speed, spT = o.speed, yaw = Math.atan2(-h.z, h.x), roll = 0, t = r() * 100;
-  const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && o.c.y < P.bounds.top + 1.5 ? P.bounds.top - (o.clearTop ?? 0.45) : 1e9); /* (+1.5: pod members set a little above their leader count too; a bear paddling at the surface does not) */ // a back or a tusk must not reach the ice
+  const clr = () => o.clear ?? Math.max(0.4, R * 0.08), ceil = () => (inSite(P, obj) && !P.air && P.bounds.top < 0 && (o.c.y < P.bounds.top || o.pod) ? P.bounds.top - (o.clearTop ?? 0.45) : 1e9); /* (pod members set a little above their leader count too; a bear or a crocodile at the surface does not) */ // a back or a tusk must not reach the ice
   const open = (x, z) => { if (!inSite(P, obj)) return true; const g = P.solid || P.floor; return !g || g(x, z) + clr() < ceil() - 0.3; }; // enough water there to swim in (no reef top or rock breaking the surface)
   const pick = () => { for (let n = 0; n < 8; n++) { const an = r() * TAU, q = Math.sqrt(0.1 + 0.9 * r()); tgt.set(o.c.x + Math.cos(an) * o.rx * k * q, o.c.y + (r() * 2 - 1) * bob * 1.5, o.c.z + Math.sin(an) * o.rz * k * q); if (open(tgt.x, tgt.z)) break; } tT = (R * 0.8 + 4) / Math.max(0.2, o.speed) * (0.5 + r()); };
   obj.position.copy(pos); obj.rotation.set(0, yaw, 0, 'YXZ'); obj.userData.cruise = o; // where it starts, before its first step (the test reads o)
