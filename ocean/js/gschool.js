@@ -156,9 +156,22 @@ export class GSchool {
       else { x = a + P.x * Math.sin(t * 0.31 + ph); y = b + P.x * 0.5 * Math.sin(t * 0.43 + ph * 1.7); w = z + P.x * Math.cos(t * 0.27 + ph * 0.6); }
       let qx = c.x + x, qy = c.y + y, qz = c.z + w;
       for (const av of avs) { if (av.w <= 0) continue; const dx = qx - av.x, dy = qy - av.y, dz = qz - av.z, L = Math.hypot(dx, dy, dz); if (L >= av.w) continue; const k = (av.w - L) * (0.72 + 0.28 * ((ph * 7.13) % 1)) / Math.max(L, 1e-3); qx += dx * k; qy += dy * k; qz += dz * k; }
+      if (this.g[i * 4 + 1] === 0) qy = -1e6; // a fish that is not drawn cannot be pointed at
       out[i * 3] = qx; out[i * 3 + 1] = qy; out[i * 3 + 2] = qz;
     }
     return out;
+  }
+  // keep every fish out of the rock and sand (g(x, z): the top of what is there): each fish is followed along its way for
+  // a while and, if it would go into the reef anywhere, its own height is raised once by that much (at most 3 m)
+  clearFloor(g, margin = 0.3, top = -0.3) {
+    if (!g) return 0; const n = this.n, o = this.o, u = this.u, t0 = this.t, c0 = u.uGC.value.clone(), lift = new Float32Array(n), hi = new Float32Array(n).fill(-1e9);
+    const lap = this.mode === 2 ? u.uGL.value / Math.max(0.2, Math.abs(u.uGP.value.w)) : this.mode === 1 ? TAU * Math.max(1, o.R ?? 3) / Math.max(0.2, Math.abs(o.speed ?? 1.2)) : 60;
+    const S = o.path ? 64 : 40, span = Math.min(400, Math.max(lap * 1.8, o.path ? 240 : 0)); for (let k = 0; k < S; k++) { this.t = t0 + (k / S) * span; u.uGC.value.copy(o.centre); if (o.path) u.uGC.value.add(o.path(this.t)); this._pt = null;
+      const p = this.p; for (let i = 0; i < n; i++) { const d = g(p[i * 3], p[i * 3 + 2]) + margin - p[i * 3 + 1]; if (d > lift[i]) lift[i] = d; if (p[i * 3 + 1] > hi[i]) hi[i] = p[i * 3 + 1]; } }
+    this.t = t0; u.uGC.value.copy(c0); this._pt = null; let m = 0;
+    let hid = 0; for (let i = 0; i < n; i++) { if (!(lift[i] > 0)) continue; const room = top - 0.2 - hi[i], L = Math.min(3, lift[i]); // never up out of the water
+      if (L <= room) { this.off[i * 3 + 1] += L; m++; } else { this.g[i * 4 + 1] = 0; hid++; } } // a fish that cannot be cleared is not drawn
+    if (m) this.mesh.geometry.getAttribute('aOff').needsUpdate = true; if (hid) this.mesh.geometry.getAttribute('aG').needsUpdate = true; return m + hid;
   }
   dispose() { this.mesh.geometry.dispose(); this.mesh.dispose(); this.mat.dispose(); }
 }

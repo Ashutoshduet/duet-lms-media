@@ -51,13 +51,14 @@ export class XR {
     this.wrist = new Panel(0.22, 0.12, 700); this.menu = new Panel(0.9, 0.62, 1400); this.card = new Panel(0.62, 0.5, 1200); this.hud = new Panel(0.7, 0.26, 1300); this.gal = new Panel(1.1, 0.86, 1400); this.galI = 0; this.galImg = {};
     this.menu.mesh.visible = false; this.card.mesh.visible = false; this.hud.mesh.visible = false; this.gal.mesh.visible = false;
     this.panels = [this.wrist, this.menu, this.card, this.hud, this.gal];
+    this.tag = new Panel(0.34, 0.075, 640); this.tag.mesh.visible = false; this.tag.mesh.material.depthTest = false; this.tag.mesh.renderOrder = 45; this._tagN = 0; // the name of what you point at
     const GL = new GLTFLoader(); this.models = {};
     for (const h of ['left', 'right']) GL.load(BASE + 'lib/xr/touch-' + h + '.glb', (g) => { this.models[h] = g.scene; this.attachModels(); }, undefined, () => {});
     for (let i = 0; i < 2; i++) {
       const c = R.xr.getController(i), grip = R.xr.getControllerGrip(i);
       const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.7 }));
       line.scale.z = 4; c.add(line);
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.visible = false; app.scene.add(dot);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); dot.renderOrder = 1001; dot.visible = false; app.scene.add(dot); // drawn over the panels, so you see where you point
       const st = { c, grip, line, dot, src: null, hand: null };
       c.addEventListener('connected', (e) => { st.src = e.data; st.hand = e.data.handedness; line.visible = true; line.scale.z = 4; this.attachModels(); if (st.hand === 'left') { grip.add(this.wrist.mesh); this.wrist.mesh.position.set(0, 0.06, 0.02); this.wrist.mesh.rotation.set(-1.0, 0, 0); } });
       c.addEventListener('disconnected', () => { st.src = null; this.app.look.grabEnd(st); });
@@ -82,8 +83,8 @@ export class XR {
     let s; try { s = await navigator.xr.requestSession(type, { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] }); } catch (e) { app.toast({ en: 'Could not start: ' + e.message, hi: 'शुरू नहीं हो सका: ' + e.message, hg: 'Shuru nahi ho saka: ' + e.message }); return false; }
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
     for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
-    for (const p of [this.menu, this.card, this.hud, this.gal]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; this.safeOn = false; this.card.mesh.material.depthTest = true; this.card.mesh.renderOrder = 50; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this.galImg = {}; /* the photos' pictures, freed */
+    for (const p of [this.menu, this.card, this.hud, this.gal, this.tag]) app.scene.add(p.mesh);
+    s.addEventListener('end', () => { this.mode = null; this.perf = null; if (this.vig) { this.vig.material.opacity = 0; this.vig.visible = false; } this.safeOn = false; this.card.mesh.material.depthTest = true; this.card.mesh.renderOrder = 50; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal, this.tag]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this._tagId = null; this.galImg = {}; /* the photos' pictures, freed */
       for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
@@ -92,14 +93,15 @@ export class XR {
   // while it is up nothing else answers (no picking, moving or other panels): "OK, start" goes on, "Go back" leaves VR for Home
   get busy() { return !!this.safeOn || !!(window.DuetGate && DuetGate.active); }
   hidePanels() { const was = [this.menu, this.hud, this.gal].filter((p) => p.mesh.visible); for (const p of [this.menu, this.card, this.hud, this.gal]) p.mesh.visible = false; return was; }
-  showSafety(hid) { const c = this.card, was = (hid || []).concat(this.hidePanels()); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
+  showSafety(hid, after) { const c = this.card, was = (hid || []).concat(this.hidePanels()); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
     y = c.text('⚠️ ' + this.L(SAFE.t), 44, y, 60, '#ffd27a', 700, 1100) + 16;
     for (const l of SAFE.l) y = c.text('• ' + this.L(l), 44, y, 36, '#eef6ff', 500, 1100, 1.25) + 12;
-    c.text(this.L(SAFE.vrHint), 44, Math.max(y + 6, c.H - 250), 30, '#9fdcff', 500, 1100, 1.2);
+    const ks = y > c.H - 430 ? 24 : 29; y = c.text(this.L(SAFE.keysT), 44, y + 10, ks + 5, '#7fe0b0', 700, 1100) + 4; for (const k of SAFE.keys) y = c.text('· ' + this.L(k), 44, y, ks, '#dfeaf5', 500, 1110, 1.2) + 4; // smaller if the safety points ran long
+    c.text(this.L(SAFE.vrHint), 44, Math.max(y + 8, c.H - 195), 29, '#9fdcff', 600, 1110, 1.2);
     for (const st of this.ctrls) { st.okDown = true; st.noDown = true; } // A / X and B / Y count only after they are let go
     this.safeAt = performance.now(); c.mesh.material.depthTest = false; c.mesh.renderOrder = 1000; // nothing in the scene can hide it
     const shut = () => { this.safeOn = false; c.mesh.visible = false; c.mesh.material.depthTest = true; c.mesh.renderOrder = 50; };
-    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, active: true, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); } });
+    c.button('ok', this.L(SAFE.ok), 44, c.H - 140, 640, 104, { size: 40, active: true, cb: () => { shut(); for (const p of was) p.mesh.visible = true; if (was.length) this.placePanels(); if (after) after(); } });
     c.button('no', this.L(SAFE.no), 720, c.H - 140, c.W - 764, 104, { size: 40, cb: () => { shut(); const s = this.R.xr.getSession(); if (!s) return; s.addEventListener('end', () => setTimeout(() => this.app.openHome(), 0), { once: true }); this.end(); } });
     c.done(); c.mesh.visible = true; this.placePanels('card'); }
   safeBtn(id) { const b = this.card.btns.find((x) => x.id === id); if (b && b.cb) { b.cb(); this.app.sound.click(); } }
@@ -135,7 +137,7 @@ export class XR {
     if (this.mode !== 'ar') PLACES.forEach((pl, i) => { const col = i % 3, row = Math.floor(i / 3); const locked = !pl.free && !app.licensed();
       m.button('p-' + pl.id, pl.icon + ' ' + cut(this.L(pl.name), 20) + (locked ? ' 🔒' : ''), 50 + col * 440, 120 + row * 100, 420, 88, { active: app.placeId === pl.id, locked, size: 30, cb: () => { this.toggleMenu(false); app.goPlace(pl.id); } }); });
     const y = 120 + Math.ceil(PLACES.length / 3) * 100 + 10; m.text(this.L(UI.lang), 50, y, 32, '#9fdcff'); // below the last row of places
-    [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 44, 270, 84, { active: app.lang === k, cb: () => { app.setLang(k); this.drawMenu(); this.drawWrist(); } }));
+    [['en', 'English'], ['hi', 'हिंदी'], ['hg', 'Hinglish']].forEach(([k, lab], i) => m.button('l-' + k, lab, 50 + i * 290, y + 44, 270, 84, { active: app.lang === k, cb: () => { app.setLang(k); this._tagId = null; this.drawMenu(); this.drawWrist(); } }));
     m.button('snd', (app.sound.on ? '🔊 ' : '🔇 ') + this.L(UI.sound), 940, y + 44, 410, 84, { cb: () => { app.toggleSound(); this.drawMenu(); } });
     const here = this.mode !== 'ar' && PLACES.find((p) => p.id === app.placeId);
     if (here && here.sites.length > 1) { const ys = y + 146, n = here.sites.length, w = Math.floor((1300 - (n - 1) * 10) / n), cur = app.site[here.id] || here.sites[0].id;
@@ -176,7 +178,7 @@ export class XR {
   // ------------------------------------------------------------------ pointing and pressing
   panelHit(raycaster) { const vis = this.panels.filter((p) => p.mesh.visible && p.mesh.parent).map((p) => p.mesh); const hits = raycaster.intersectObjects(vis, false); return hits[0] || null; }
   select(st) {
-    if (!this.on || (window.DuetGate && DuetGate.active)) return; this.setRay(st); const h = this.panelHit(this.ray);
+    if (!this.on || (window.DuetGate && DuetGate.active)) return; this.lastSel = st; this.setRay(st); const h = this.panelHit(this.ray);
     if (this.safeOn) { const b = h && h.object === this.card.mesh ? this.card.at(h.uv) : null; if (b && b.cb) { b.cb(); this.app.sound.click(); } else if (performance.now() - this.safeAt > 1500) this.safeBtn('ok'); else this.placePanels('card'); return; } // the safety note answers alone: its buttons, or the trigger anywhere once it has been up 1.5 s
     if (h) { const b = h.object.userData.panel.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } return; }
     const hit = this.app.pickRay(this.ray.ray); if (hit) { this.app.cardRec = hit.a || null; this.app.onPick(hit.id); this.showCard(hit.id); }
@@ -194,6 +196,7 @@ export class XR {
   setRay(st) { st.c.updateMatrixWorld(); this.tmpM.identity().extractRotation(st.c.matrixWorld); this.ray.ray.origin.setFromMatrixPosition(st.c.matrixWorld); this.ray.ray.direction.set(0, 0, -1).applyMatrix4(this.tmpM); }
   update(dt) {
     if (!this.on) { if (this.mask && this.mask.parent) this.diverMask(false); return; } const app = this.app;
+    { const pf = this.perf ||= { n: 0, slow: 0, ema: 1 / 72, worst: 0 }; pf.n++; if (dt > 0.02) pf.slow++; if (dt > pf.worst && pf.n > 30) pf.worst = dt; pf.ema += (Math.min(dt, 0.2) - pf.ema) * 0.02; pf.fps = Math.round(1 / pf.ema); } // how smooth VR runs (read by the DUET check scripts)
     this.diverMask(!!(app.place && app.place.mode === 'dive' && this.mode !== 'ar'));
     if (this._again && this._again.size) { app.player.updateMatrixWorld(true); for (const [w, n] of [...this._again]) { this._placeNow(w === '*' ? undefined : w); if (n <= 1) this._again.delete(w); else this._again.set(w, n - 1); } }
     if (this.safeOn) this.followSafety();
@@ -216,6 +219,25 @@ export class XR {
       }
     }
     for (const p of this.panels) { const id = hov.has(p) ? hov.get(p) : null; if (p.hover !== id) { p.hover = id; this.redraw(p); } }
+    this.tagUpdate(); this.comfort();
+  }
+  // swimming fast in VR: the edges of the view darken a little (a comfort vignette), so the rush past the eyes is gentler
+  comfort() {
+    const sp = this.app._vel ? this.app._vel.length() : 0, k = Math.min(0.55, Math.max(0, (sp - 1.6) / 4)); let g = this.vig;
+    if (!g) { if (k <= 0) return; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), gr = x.createRadialGradient(128, 128, 40, 128, 128, 128); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+      const t = new THREE.CanvasTexture(c); g = this.vig = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })); g.position.set(0, 0, -0.45); g.renderOrder = 40; g.frustumCulled = false; this.app.camera.add(g); }
+    g.material.opacity += (k - g.material.opacity) * 0.15; g.visible = g.material.opacity > 0.01;
+  }
+  // pointing at an animal shows its name over it, so you know the trigger will open its card (looked up a few times a second)
+  tagUpdate() {
+    const t = this.tag, st = (this.lastSel && this.lastSel.src ? this.lastSel : null) || this.ctrls.find((c) => c.src && c.hand === 'right') || this.ctrls.find((c) => c.src), eye = this._eye ||= new THREE.Vector3();
+    if (!st || this.busy || this.app.look.on || this.ctrls.some((c) => c.dot.visible)) { t.mesh.visible = false; this._tagId = null; return; }
+    this.app.camera.getWorldPosition(eye); this._tagN = (this._tagN + 1) % 6; if (this._tagN) { if (t.mesh.visible) t.mesh.lookAt(eye); return; }
+    this.setRay(st); const hit = this.app.pickRay(this.ray.ray), d = hit && LIFE[hit.id];
+    if (!d) { t.mesh.visible = false; this._tagId = null; return; }
+    if (this._tagId !== hit.id) { this._tagId = hit.id; t.clear(); t.text(this.L(d.name), 26, 16, 40, '#ffffff', 700, 590, 1.1); t.done(); }
+    const dist = Math.max(0.6, hit.t - 0.3); this.ray.ray.at(dist, t.mesh.position); t.mesh.position.y += 0.08 * Math.max(1, dist / 1.6);
+    t.mesh.scale.setScalar(Math.min(12, Math.max(1, dist / 1.6))); t.mesh.lookAt(eye); t.mesh.visible = true;
   }
   diverMask(on) {
     if (on && !this.mask) { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); const g = x.createRadialGradient(256, 250, 150, 256, 250, 300);

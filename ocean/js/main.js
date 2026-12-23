@@ -140,7 +140,7 @@ class App {
   setSite(id) { const pl = PLACES.find((p) => p.id === this.placeId); this.site[pl.id] = id; this.drawSea(); if ($('#site').value !== id) $('#site').value = id; const s = pl.sites.find((x) => x.id === id); if (s) this.toast(s.fact, 9000); if (this.place && this.place.onSite) { if (this.place.air) { this.closeCard(); if (this.look.on) this.look.close(); if (this.xr.card) this.xr.card.mesh.visible = false; } this.place.onSite(id); if (this.place.air) { this.drawFinds(); this.drawSea(); } } }
 
   // ------------------------------------------------------------------ the dive sites
-  async goPlace(id, first = false) {
+  async goPlace(id, first = false) { if (this._vel) this._vel.set(0, 0, 0); this._push = 0;
     if (this._homeOn && this._homeOn()) this.closeHome(); // any trip to a place leaves Home
     const pl = PLACES.find((p) => p.id === id); if (!pl && id !== 'ar') return;
     if (pl && window.DuetGate && !DuetGate.allow(!!pl.free)) { if (!this.place && id !== 'reef') return this.goPlace('reef', first); return; }
@@ -468,14 +468,19 @@ class App {
     this.clamp(this.pos);
   }
   // headset: left stick swims where you look; right stick turns / rises
+  // swimming in VR glides: it speeds up and slows down smoothly (as a diver does), and holding the stick fully over goes faster
   vrMove(x, y, dt) {
-    const diving = this.place && this.place.mode === 'dive';
-    if (!this.place || (this.place.deep && !diving) || this.xr.mode === 'ar' || (Math.abs(x) < 0.15 && Math.abs(y) < 0.15)) return;
-    const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); const f = V(0, 0, -1).applyQuaternion(q), r = V(1, 0, 0).applyQuaternion(q); r.y = 0;
-    const d = V().addScaledVector(f, y).addScaledVector(r, x).multiplyScalar(1.4 * dt);
-    if (diving) { this.diveBy(d.y, true); d.y = 0; } this.shiftPlayer(d);
+    dt = Math.min(dt, 0.05); const diving = this.place && this.place.mode === 'dive', v = this._vel ||= V();
+    if (!this.place || (this.place.deep && !diving) || this.xr.mode === 'ar') { v.set(0, 0, 0); this._push = 0; return; }
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } // a diagonal is no faster than straight on
+    const on = Math.abs(x) >= 0.15 || Math.abs(y) >= 0.15, want = V();
+    this._push = on && m > 0.9 ? (this._push || 0) + dt : 0; const boost = 1 + Math.min(0.8, Math.max(0, this._push - 0.8) * 0.6); // held fully over: up to 1.8 times (about 4 m/s)
+    if (on) { const q = new THREE.Quaternion(); this.camera.getWorldQuaternion(q); const f = V(0, 0, -1).applyQuaternion(q), r = V(1, 0, 0).applyQuaternion(q); r.y = 0; r.normalize(); want.addScaledVector(f, y).addScaledVector(r, x).multiplyScalar(2.2 * boost); }
+    v.lerp(want, 1 - Math.exp(-dt * (on ? 5 : 14))); if (!on && v.lengthSq() < 0.01) { v.set(0, 0, 0); return; } // letting go stops you within a few tenths of a second
+    const d = v.clone().multiplyScalar(dt);
+    if (diving) { this.diveBy(d.y, on); d.y = 0; } this.shiftPlayer(d);
   }
-  vrRise(v, dt) { if (!this.place || this.xr.mode === 'ar') return; if (this.place.mode === 'dive') { this.diveBy(v * dt, Math.abs(v) > 0.15); return; } if (this.place.deep) return; this.shiftPlayer(V(0, v * 1.0 * dt, 0)); }
+  vrRise(v, dt) { if (!this.place || this.xr.mode === 'ar') return; if (this.place.mode === 'dive') { this.diveBy(v * dt, Math.abs(v) > 0.15); return; } if (this.place.deep) return; this.shiftPlayer(V(0, v * 1.6 * dt, 0)); }
   // the diver going up (dy > 0) or down: deeper is faster, as you would sink once past the first metres; never deeper
   // than any person has dived in a suit (P0.LIMIT): there the submarine takes over
   diveBy(dy, active) {
@@ -490,7 +495,7 @@ class App {
     if (this.xr.on) this.xrPlace(); this.sound.click(); this.drawDeep(true); if (m === 'dive') this.toast(UI.diveHint, 7000);
   }
   shiftPlayer(d) { const eye = V(); this.camera.getWorldPosition(eye); const want = eye.clone().add(d); this.clamp(want); this.player.position.add(want.sub(eye)); }
-  snapTurn(a) { const eye = V(); this.camera.getWorldPosition(eye); this.player.position.sub(eye).applyAxisAngle(V(0, 1, 0), a).add(eye); this.player.rotation.y += a; this.sound.click(); }
+  snapTurn(a) { const eye = V(); this.camera.getWorldPosition(eye); this.player.position.sub(eye).applyAxisAngle(V(0, 1, 0), a).add(eye); this.player.rotation.y += a; if (this._vel) this._vel.applyAxisAngle(V(0, 1, 0), a); this.sound.click(); } // a glide keeps its way relative to you
 
   // ------------------------------------------------------------------ VR / AR, VR box, Camera AR
   // the session (and the phone's fullscreen) starts straight from the "OK, start" press, while the browser still counts it
@@ -505,7 +510,7 @@ class App {
     if (!(await this.xr.start('vr'))) { while (gate()) await nap(); this.openHome(); return; } // Home after the code screen
     const s = this.renderer.xr.getSession(), hid = gate() ? this.xr.hidePanels() : [];
     while (gate() && this.renderer.xr.getSession() === s) await nap(); // the code screen first, if it is up
-    if (s && this.renderer.xr.getSession() === s) this.xr.showSafety(hid); }
+    if (s && this.renderer.xr.getSession() === s) this.xr.showSafety(hid, () => this.xr.toggleMenu(true)); } // after OK: the menu, so the places and sites are in front of you
   async startXR(mode) {
     if (!(await xrSafety(this.lang, mode === 'ar' ? 'ar' : 'vr'))) return; this.closeHome();
     this.sound.unlock(); if (mode === 'ar') this.preAR = this.placeId;
@@ -527,7 +532,7 @@ class App {
     this.drawDeep(true); this.xr.drawWrist(); if (this.xr.on) this.xr.placePanels();
   }
   onXREnd() {
-    this.look.close();
+    this.look.close(); if (this._vel) this._vel.set(0, 0, 0); this._push = 0;
     document.body.classList.remove('xr'); this.renderer.setClearColor(0, 1); this.player.position.set(0, 0, 0); this.player.rotation.set(0, 0, 0);
     if (this.placeId === 'ar') this.goPlace(this.preAR || 'reef'); else { this.dome.visible = !(this.place && (this.place.photo || this.place.air)); this.rays.visible = !(this.place && (this.place.deep || this.place.noRays)); }
     this.resize();

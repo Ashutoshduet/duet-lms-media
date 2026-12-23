@@ -129,7 +129,7 @@ export function base(id, water) {
   return P0;
 }
 // a big school moved by the graphics chip (gschool.js): thousands of fish for the cost of one
-export function gschool(P0, id, o) { roamPath(o); const s = new GSchool(o); P0.schools.push(s); P0.add(s.mesh); P0.animals.push({ id, school: s, r: Math.min(6, s.R) }); return s; }
+export function gschool(P0, id, o) { roamPath(o); const s = new GSchool(o); if (!P0.air && o.floorOK !== true) s.clearFloor(P0.solid || P0.floor, 0.3, P0.bounds && P0.bounds.top < 0 ? P0.bounds.top : -0.3); P0.schools.push(s); P0.add(s.mesh); P0.animals.push({ id, school: s, r: Math.min(6, s.R) }); return s; }
 export function school(P0, id, o) { roamPath(o); const s = new School(o); if (o.scan) upgradeSchool(s, o.scan, o.len || 0.2); // o.scan: draw the fish with a scanned model once it loads
   P0.schools.push(s); P0.add(s.mesh); const r = Math.max(...(o.shape || [3, 2, 3])) + 0.5; P0.animals.push({ id, school: s, r }); return s; }
 
@@ -305,14 +305,14 @@ export async function reef(ctx) {
     const sto = creature(P.fishGeo('round', 0.4, { N: 10, along: 10 }), { map: tex('stone', () => P.fishTex('stonefish')), motion: 'swim', amp: 0.01, k: 1, rate: 0.2 }); // a stonefish, still as a rock beside the coral
     { const sx = anemAt.x + 0.9, sz = anemAt.z + 0.8; sto.position.set(sx, surfaceAt(sx, sz) + 0.06, sz); } sto.rotation.y = 0.7; sto.scale.set(1, 0.75, 1.25); P0.add(sto); P0.ticks.push((dt) => sto.tick(dt)); P0.animal('stonefish', sto, 0.25, 0.05); // on the rubble just beside the clownfish anemone
     const nap = creature(P.fishGeo('round', 1.6, { N: 12, along: 16 }), { map: tex('nap', () => P.fishTex('napoleon')), motion: 'swim', amp: 0.07, k: 2.6, rate: 0.6 }); P0.add(nap);
-    P0.ticks.push(wander(nap, { box: [-6, 6, -6.6, -5.2, -14, 2], speed: 0.35, floor, above: 1.0, seed: 852 })); P0.animal('napoleon', nap, 0.9, 0.2); }
+    P0.ticks.push(wander(nap, { box: [-6, 6, -6.6, -5.2, -14, 2], speed: 0.35, floor: surfaceAt, above: 1.0, seed: 852 })); P0.animal('napoleon', nap, 0.9, 0.2); }
   // a herd of bumphead parrotfish grazing along the reef: the biggest parrotfish, over a metre long, crunching coral
   school(P0, 'bumphead', { geo: P.fishGeo('round', 1.0, { N: 12, along: 16 }), map: tex('bump', () => P.fishTex('bumphead')), n: [4, 7, 11][Qm], centre: V(-5, -6.1, -9), path: (t) => V(Math.sin(t * 0.03) * 5, Math.sin(t * 0.11) * 0.2, Math.cos(t * 0.025) * 4), shape: [2.6, 0.5, 1.6], speed: 0.35, avoid: 2.5, len: 1.0, amp: 0.1, size: [0.8, 1.15] });
   // the big animals: a green turtle, two blacktip sharks, parrotfish, a puffer
   const tur = scan('seaturtle', { play: true }); tur.userData.speed = 0.7; P0.add(tur); P0.ticks.push(cruise(tur, { c: V(0, -5.4, -5), rx: 3.2, rz: 8.5, speed: 0.4, bob: 0.5, a0: 0.3 })); P0.animal('turtle', tur, 0.7, 0); blobShadow(P0, tur, 1.4, floor);
   for (let i = 0; i < 2; i++) { const sh = scan('shark', { play: true }); sh.userData.speed = 0.9; P0.add(sh); P0.ticks.push(cruise(sh, { c: V(0, -6 + i * 1.2, -14), rx: 5 + i * 3, rz: 16 + i * 4, speed: 0.9, a0: i * 2.5, dir: i ? -1 : 1, bob: 0.4, roll: 0.15 })); P0.animal('shark', sh, 1.0, 0); blobShadow(P0, sh, 1.8, floor); }
-  for (let i = 0; i < (Qm ? 3 : 2); i++) { const pf = scan('parrotfish', { motion: 'swim', amp: 0.09, rate: 1.6 }); P0.add(pf); P0.ticks.push(wander(pf, { box: [-3, 3, -7.4, -5.2, -14, 3], speed: 0.45, floor, above: 0.6, seed: 31 + i })); P0.animal('parrotfish', pf, 0.35, 0.1); }
-  const pu = scan('puffer', { motion: 'swim', amp: 0.05, rate: 3 }); P0.add(pu); P0.ticks.push(wander(pu, { box: [-2, 2, -7.3, -6.2, -4, 4], speed: 0.18, floor, above: 0.5, seed: 77 })); P0.animal('puffer', pu, 0.2, 0.06);
+  for (let i = 0; i < (Qm ? 3 : 2); i++) { const pf = scan('parrotfish', { motion: 'swim', amp: 0.09, rate: 1.6 }); P0.add(pf); P0.ticks.push(wander(pf, { box: [-3, 3, -7.4, -5.2, -14, 3], speed: 0.45, floor: surfaceAt, above: 0.6, seed: 31 + i })); P0.animal('parrotfish', pf, 0.35, 0.1); }
+  const pu = scan('puffer', { motion: 'swim', amp: 0.05, rate: 3 }); P0.add(pu); P0.ticks.push(wander(pu, { box: [-2, 2, -7.3, -6.2, -4, 4], speed: 0.18, floor: surfaceAt, above: 0.5, seed: 77 })); P0.animal('puffer', pu, 0.2, 0.06);
   // brain coral: the nearest one is pickable
   for (const it of (await brainP).userData.items) { const o = new THREE.Object3D(); o.position.copy(it.p).add(V(0, 0.3 * it.s, 0)); P0.add(o); P0.animal('braincoral', o, 0.5 * it.s); }
   await Promise.all([fingerP, pinkP]);
