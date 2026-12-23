@@ -51,7 +51,7 @@ export class XR {
     this.wrist = new Panel(0.22, 0.12, 700); this.menu = new Panel(0.9, 0.62, 1400); this.card = new Panel(0.62, 0.5, 1200); this.hud = new Panel(0.7, 0.26, 1300); this.gal = new Panel(1.1, 0.86, 1400); this.galI = 0; this.galImg = {};
     this.menu.mesh.visible = false; this.card.mesh.visible = false; this.hud.mesh.visible = false; this.gal.mesh.visible = false;
     this.panels = [this.wrist, this.menu, this.card, this.hud, this.gal];
-    this.tag = new Panel(0.34, 0.075, 640); this.tag.mesh.visible = false; this.tag.mesh.material.depthTest = false; this.tag.mesh.renderOrder = 900; this._tagN = 0; // the name of what you point at
+    this.tag = new Panel(0.34, 0.075, 640); this.tag.mesh.visible = false; this.tag.mesh.material.depthTest = false; this.tag.mesh.renderOrder = 45; this._tagN = 0; // the name of what you point at
     const GL = new GLTFLoader(); this.models = {};
     for (const h of ['left', 'right']) GL.load(BASE + 'lib/xr/touch-' + h + '.glb', (g) => { this.models[h] = g.scene; this.attachModels(); }, undefined, () => {});
     for (let i = 0; i < 2; i++) {
@@ -84,7 +84,7 @@ export class XR {
     this.mode = mode; this.R.xr.setReferenceSpaceType('local-floor'); await this.R.xr.setSession(s);
     for (const st of this.ctrls) { app.player.add(st.c); app.player.add(st.grip); st.c.visible = st.grip.visible = true; } this.wrist.mesh.visible = true;
     for (const p of [this.menu, this.card, this.hud, this.gal, this.tag]) app.scene.add(p.mesh);
-    s.addEventListener('end', () => { this.mode = null; this.perf = null; this.safeOn = false; this.card.mesh.material.depthTest = true; this.card.mesh.renderOrder = 50; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal, this.tag]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this._tagId = null; this.galImg = {}; /* the photos' pictures, freed */
+    s.addEventListener('end', () => { this.mode = null; this.perf = null; if (this.vig) { this.vig.material.opacity = 0; this.vig.visible = false; } this.safeOn = false; this.card.mesh.material.depthTest = true; this.card.mesh.renderOrder = 50; if (this._again) this._again.clear(); for (const p of [this.menu, this.card, this.hud, this.gal, this.tag]) { p.mesh.visible = false; app.scene.remove(p.mesh); } this._tagId = null; this.galImg = {}; /* the photos' pictures, freed */
       for (const st of this.ctrls) { st.c.visible = st.grip.visible = st.dot.visible = false; } this.wrist.mesh.visible = false; this._hudKey = ''; app.onXREnd(); });
     app.onXRStart(mode); this.drawWrist(); this.placePanels(); return true;
   }
@@ -96,7 +96,7 @@ export class XR {
   showSafety(hid, after) { const c = this.card, was = (hid || []).concat(this.hidePanels()); this.cardId = null; this.safeOn = true; c.clear(); let y = 40;
     y = c.text('⚠️ ' + this.L(SAFE.t), 44, y, 60, '#ffd27a', 700, 1100) + 16;
     for (const l of SAFE.l) y = c.text('• ' + this.L(l), 44, y, 36, '#eef6ff', 500, 1100, 1.25) + 12;
-    y = c.text(this.L(SAFE.keysT), 44, y + 10, 34, '#7fe0b0', 700, 1100) + 4; for (const k of SAFE.keys) y = c.text('· ' + this.L(k), 44, y, 29, '#dfeaf5', 500, 1110, 1.2) + 4;
+    const ks = y > c.H - 430 ? 24 : 29; y = c.text(this.L(SAFE.keysT), 44, y + 10, ks + 5, '#7fe0b0', 700, 1100) + 4; for (const k of SAFE.keys) y = c.text('· ' + this.L(k), 44, y, ks, '#dfeaf5', 500, 1110, 1.2) + 4; // smaller if the safety points ran long
     c.text(this.L(SAFE.vrHint), 44, Math.max(y + 8, c.H - 195), 29, '#9fdcff', 600, 1110, 1.2);
     for (const st of this.ctrls) { st.okDown = true; st.noDown = true; } // A / X and B / Y count only after they are let go
     this.safeAt = performance.now(); c.mesh.material.depthTest = false; c.mesh.renderOrder = 1000; // nothing in the scene can hide it
@@ -178,7 +178,7 @@ export class XR {
   // ------------------------------------------------------------------ pointing and pressing
   panelHit(raycaster) { const vis = this.panels.filter((p) => p.mesh.visible && p.mesh.parent).map((p) => p.mesh); const hits = raycaster.intersectObjects(vis, false); return hits[0] || null; }
   select(st) {
-    if (!this.on || (window.DuetGate && DuetGate.active)) return; this.setRay(st); const h = this.panelHit(this.ray);
+    if (!this.on || (window.DuetGate && DuetGate.active)) return; this.lastSel = st; this.setRay(st); const h = this.panelHit(this.ray);
     if (this.safeOn) { const b = h && h.object === this.card.mesh ? this.card.at(h.uv) : null; if (b && b.cb) { b.cb(); this.app.sound.click(); } else if (performance.now() - this.safeAt > 1500) this.safeBtn('ok'); else this.placePanels('card'); return; } // the safety note answers alone: its buttons, or the trigger anywhere once it has been up 1.5 s
     if (h) { const b = h.object.userData.panel.at(h.uv); if (b && b.cb) { b.cb(); this.app.sound.click(); } return; }
     const hit = this.app.pickRay(this.ray.ray); if (hit) { this.app.cardRec = hit.a || null; this.app.onPick(hit.id); this.showCard(hit.id); }
@@ -219,12 +219,19 @@ export class XR {
       }
     }
     for (const p of this.panels) { const id = hov.has(p) ? hov.get(p) : null; if (p.hover !== id) { p.hover = id; this.redraw(p); } }
-    this.tagUpdate();
+    this.tagUpdate(); this.comfort();
+  }
+  // swimming fast in VR: the edges of the view darken a little (a comfort vignette), so the rush past the eyes is gentler
+  comfort() {
+    const sp = this.app._vel ? this.app._vel.length() : 0, k = Math.min(0.55, Math.max(0, (sp - 1.6) / 4)); let g = this.vig;
+    if (!g) { if (k <= 0) return; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), gr = x.createRadialGradient(128, 128, 40, 128, 128, 128); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+      const t = new THREE.CanvasTexture(c); g = this.vig = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false })); g.position.set(0, 0, -0.45); g.renderOrder = 40; g.frustumCulled = false; this.app.camera.add(g); }
+    g.material.opacity += (k - g.material.opacity) * 0.15; g.visible = g.material.opacity > 0.01;
   }
   // pointing at an animal shows its name over it, so you know the trigger will open its card (looked up a few times a second)
   tagUpdate() {
-    const t = this.tag, st = this.ctrls.find((c) => c.src && c.hand === 'right') || this.ctrls.find((c) => c.src), eye = this._eye ||= new THREE.Vector3();
-    if (!st || this.busy || this.app.look.on || st.dot.visible) { t.mesh.visible = false; this._tagId = null; return; }
+    const t = this.tag, st = (this.lastSel && this.lastSel.src ? this.lastSel : null) || this.ctrls.find((c) => c.src && c.hand === 'right') || this.ctrls.find((c) => c.src), eye = this._eye ||= new THREE.Vector3();
+    if (!st || this.busy || this.app.look.on || this.ctrls.some((c) => c.dot.visible)) { t.mesh.visible = false; this._tagId = null; return; }
     this.app.camera.getWorldPosition(eye); this._tagN = (this._tagN + 1) % 6; if (this._tagN) { if (t.mesh.visible) t.mesh.lookAt(eye); return; }
     this.setRay(st); const hit = this.app.pickRay(this.ray.ray), d = hit && LIFE[hit.id];
     if (!d) { t.mesh.visible = false; this._tagId = null; return; }
