@@ -64,13 +64,13 @@ own hands and, where it makes sense, stands inside the shape.
 | 7 | 1 Large Numbers Around Us | w7_crore_cube | |
 | 7 | 2 Arithmetic Expressions | w7_shop_bill | |
 | 7 | 3 A Peek Beyond the Point | w7_decimal_zoom | |
-| 7 | 4 Expressions using Letter-Numbers | w7_matchsticks | |
+| 7 | 4 Expressions using Letter-Numbers | w7_matchsticks, m7_border_tiles | |
 | 7 | 5 Parallel and Intersecting Lines | w7_rail_lines | |
 | 7 | 6 Number Play | w7_magic_square | |
 | 7 | 7 A Tale of Three Intersecting Lines | w7_three_sticks, m7_angle_sum, m7_triangle_inequality | |
 | 7 | 8 Working with Fractions | w7_fraction_barfi | |
 | 7 | P2 1 Geometric Twins | w7_twin_triangles | |
-| 7 | P2 2 Operations with Integers | w7_integer_frog | |
+| 7 | P2 2 Operations with Integers | w7_integer_frog, m7_integer_times | |
 | 7 | P2 3 Finding Common Ground | w7_frog_lcm | |
 | 7 | P2 4 Another Peek Beyond the Point | w7_decimal_area, m7_juice_glasses | |
 | 7 | P2 5 Connecting the Dots | w7_rain_week | |
