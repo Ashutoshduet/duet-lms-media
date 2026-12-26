@@ -80,10 +80,10 @@ own hands and, where it makes sense, stands inside the shape.
 | 8 | 2 Power Play | w8_fold_moon | |
 | 8 | 3 A Story of Numbers | w8_count_sheep | |
 | 8 | 4 Quadrilaterals | w8_field_corners | |
-| 8 | 5 Number Play | w8_nine_trick | |
+| 8 | 5 Number Play | w8_nine_trick, m8_consecutive_sums | |
 | 8 | 6 We Distribute, Yet Things Multiply | w8_garden_beds, m8_square_identity | |
 | 8 | 7 Proportional Reasoning-1 | w8_train_speed, m8_sharbat_ratio | |
-| 8 | P2 1 Fractions in Disguise | w8_percent_floor | |
+| 8 | P2 1 Fractions in Disguise | w8_percent_floor, m8_percent_glasses | |
 | 8 | P2 2 The Baudhayana-Pythagoras Theorem | m8_pythagoras, w8_pythagoras_water | |
 | 8 | P2 3 Proportional Reasoning-2 | w8_harvest_workers, m8_inverse_jars | |
 | 8 | P2 4 Exploring Some Geometric Themes | w8_sierpinski | |
