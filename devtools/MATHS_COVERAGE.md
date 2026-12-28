@@ -55,7 +55,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 6 | 2 Lines and Angles | w6_angle_turn, m6_paper_protractor | |
 | 6 | 3 Number Play | w6_kaprekar, m6_taller_neighbours | |
 | 6 | 4 Data Handling and Presentation | w6_fruit_bars, m6_pictograph_key | |
-| 6 | 5 Prime Time | w6_prime_chairs | |
+| 6 | 5 Prime Time | w6_prime_chairs, m6_prime_rectangles, m6_sieve_primes | |
 | 6 | 6 Perimeter and Area | w6_fence_rope, w6_triangle_inside | |
 | 6 | 7 Fractions | w6_roti_share, m6_fraction_wall | |
 | 6 | 8 Playing with Constructions | w6_rope_compass, m6_square_from_rectangle | |
@@ -110,7 +110,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 10 | 4 Quadratic Equations | w10_ball_throw, m10_quadratic_tiles | |
 | 10 | 5 Arithmetic Progressions | w10_ap_logs | |
 | 10 | 6 Triangles | w10_bpt, m10_bulb_shadow | |
-| 10 | 7 Coordinate Geometry | w10_distance | |
+| 10 | 7 Coordinate Geometry | w10_distance, m10_section_string | |
 | 10 | 8 Introduction to Trigonometry | w10_ladder_trig, m10_trig_triangles | |
 | 10 | 9 Some Applications of Trigonometry | w10_flagpole | |
 | 10 | 10 Circles | w10_tangents, m10_tangent_wire | |
