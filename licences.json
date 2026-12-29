@@ -4,6 +4,14 @@
  "claim": "https://script.google.com/macros/s/AKfycbyAA5P_PojTJCGIQdDgGwwu-lKSgm-fvGsWUZwRlVXF1qJc-1jyPQf9q73XoiFGX76p/exec",
  "sync": "https://script.google.com/macros/s/AKfycbyMgDBMSp23Boo5TFQK99n3oXNZfTD56wlBXMnajlqdSwG8Ua24zvmYrdlH7_Xxfcrt/exec",
  "codes": {
+  "02249e81ac50a13071a5b42bac6466b2828effec33afa82178daf9424032a483": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "8elqtxYtUs54IT05jDCITM9ibs+BQJNi6KZylWXB49ezFV39x297AwLgAdw="
+  },
   "03514fea92d7920607e3c4933be41578b07f0b76a3a10172cc5cb2821a4adc78": {
    "u": "2029-12-31",
    "a": [
@@ -19,6 +27,14 @@
    ],
    "n": 1,
    "e": "qzfMNf7VTeg3Nw34zQvCp4xysQgCQlcoitQls/qdm+eK7Illzx0BqjdWajA="
+  },
+  "0ab273b5b1788a545805f628afbc7495303fd4df64b910dd81328591544637aa": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "kzGkWaClkZgPnQclsPMLnM7MSJ0kz6jizYZzbIwPHDuBt86R5AK56YQJ11M="
   },
   "0ad9e621e334c676374ea86a22d0f2c1e24ec0aed014a06c4974485444a7d5db": {
    "u": "2029-12-31",
@@ -60,6 +76,14 @@
    "n": 10,
    "e": "FB2N/4N0dP4uX7z+LOyuTz6kVfUM1I+zv/2ltWoM7stCzALBWiYPfMoV1K7Znh9exTI="
   },
+  "12a9a303fce52e769758d9f25ba681d2e0665d203f90cef82883965c36427ff8": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "W6/RMNJYWOC2yzcr1RKW2PfnY18bQDplOjt59ROZRibscLVrAcNzGu/L2WE="
+  },
   "19ce5f26df32ee88be5e65e6db491f1f5cc03e702034855d2ea763367c57261d": {
    "u": "2029-12-31",
    "a": [
@@ -67,6 +91,22 @@
    ],
    "n": 1,
    "e": "JYwqTvQjaEMDoOITnMtDlXvXmMWeayE6yAV5iwqmuFDBSlcQXSXNRS5Jcb0="
+  },
+  "1c90bc6ba8f200c1b598f5478118f2807a14835f46dfeada0aabe255c908ecff": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "DKQ3S5/3RZxdoK30dCy1ElseAvvmAyP9KVBW1BTaf26nIFNrvvHRFxQSyNY="
+  },
+  "1cc6cbd3f8cb0da08c6fbc497e9e3169a08e68ed401dd6c6e5d7215157965587": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "9Vu1OD9Wwyhj1RWNRN8Eik5LsUnvf6H6eTOwhNlJKZkHeWqM8RuN6NhglKw="
   },
   "1fa0f620de674c1f049e9d1f7a2eacbb12aa9ceb877dfa2cb8d96e5c7b2137bd": {
    "u": "2029-12-31",
@@ -99,6 +139,14 @@
    ],
    "n": 1,
    "e": "d47Tl+DzscMX0r4eF8dzyMKFy9GdM71Lm8EMTI4CBqJ90DCQOmtllXqCcdc="
+  },
+  "2ef6042334c0a5c0bdc1821ef4eb019ae655d1ce886a60e78ac860b6715887aa": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "r6ljJ70Z3IF2jlrBr87bLe3QISi+6TMp5z9c09QiElqptcl9XI6O9Ruw530="
   },
   "2f48049cb9e0c2340b7482a66578580dcc9ce752c9838af6cfd129e6cac92658": {
    "u": "2029-12-31",
@@ -152,6 +200,14 @@
    "n": 0,
    "e": "RX8NCnftI2eSIuRpBpFOHh3nHhSX3HKZ50b1UDlFROlZCUK9lMNKSqotHF3nqkiEm/UCY52V0E1ggA+uCqwW4vtS"
   },
+  "3bbc5cf00b31a87ea11b793b2154dcc129c00391199ba519578048ed22e1464c": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "qBF3dtbn3aubfz/T9mLhQRvCQWGqi9yL6iFAkNQEDtA20FZZX6wBYhR8R/8="
+  },
   "3e66fbdb7562af7c6c47d1eb387fbad3bd2c1a3a96e90502e2f4348de2bebdc8": {
    "u": "2029-12-31",
    "a": [
@@ -168,6 +224,14 @@
    "n": 10,
    "e": "EX+E29wjnjflRy2UMR072iIoKWJAdSJFX8qx8NZ730iHIodUD2qrdxhMctojBw/vDB4="
   },
+  "483495e44d7c9654a1d2b0fb8abe2573660eee43cd0b02f169c49b5d8cbc8d59": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "Wyrg+GVdYICi+YHk+gYxihjtFM7UPq9SssTxtPa8Ba/7DQ90eis5vdv7KYQ="
+  },
   "4946e131eb790a485c2f4bf2d167357946f3a9299e8179e3508317cd65cf0655": {
    "u": "2029-12-31",
    "a": [
@@ -183,6 +247,22 @@
    ],
    "n": 1,
    "e": "0cUM+I6d8AeChPZ1u3XXLCd5CctPB/cmW/Fm1RPlHDo9V119Yt4WydE2pLo="
+  },
+  "51166afa0e9a38623b5516dfb83a8af628e4fd964227aaaa4dfaa1d81a030ecc": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "pPvVbIrnPQVfAUqKcOlJix5oxIBaxOdUnsUaAFQqdh1zvscBCIg15kWTqlU="
+  },
+  "52425dc87fe9980265994745a22a63ef8728aba57b9dfb0e1432e27829749000": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "/ZwInFxWlOSMIYOxU6eo2JKF1PWiD+UbLy4RddHYpXOeC/PNNVIqiwgtcUY="
   },
   "53588323aa3db4379d574f7e5f70539408b8d5075381446996ecedbedaecf5c6": {
    "u": "2029-12-31",
@@ -252,6 +332,14 @@
    ],
    "n": 1,
    "e": "+XxS9IaXMoDfKWltFGOml/mPTBbL1Hcs1pZUUlf72CdsyEV5McurX9BpIho="
+  },
+  "74b9495881cdb90b68454b7f081ac9781ea07b5a8272b486781a8fd17fde0453": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "By6SsT/u+w7Va1dj+qrXOQ3RWhEMUUotgCmFpSgwMMQDXTFcRPxnzBzFxXk="
   },
   "77bc27c0f74eb50ad3e5592845e8f0b59be9fe14c57eacb26fa97d6c435675ff": {
    "u": "2029-12-31",
@@ -341,6 +429,30 @@
    "n": 10,
    "e": "szCuYa7IbGcNr1/zbjUnudhDACskWISfrJjEbMrLAnpmfzk8IvmJS6fRh15uUrBNg5k="
   },
+  "97f55463a9fdd408ede83ae5807c9fb09f5eee48da113f762f90e4fc3c433db2": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "qMXHYkWyOQim4l+Sj9bVM6ViwDoWNROWK1y6bsxehcVqm+EXwmRs3w4i7kI="
+  },
+  "9c242c0bb0be23951b958b925811336b7fd5e6c9e6856f4cc2c75a32a4488bc0": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "/PqsuF8/Qh1qzwiQ52hDK1bZ5NkPKzpZBqUAThD+Voke8ikmxewcFFCMh/U="
+  },
+  "9cf3532399c7d17acb7ae0f63a6ad58a6f6c1eea4507e2e43bfb5bb06fbd2e46": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "qeiwYO0s+aih6o0lYZNp2q6JDKS4Xlt4jxNtvtyysqQlRfR7OTofvFXBJoo="
+  },
   "9db3710cd992df7da7abd496e95a472c1b64c52c0c7d0bd2d731d5887f29b06f": {
    "u": "2029-12-31",
    "a": [
@@ -404,6 +516,14 @@
    ],
    "n": 1,
    "e": "5Z1tfDq7RIXw3/Yk6P8opIa+Yi98FF89qB3IG6KNQCrILPG0mABjUVAEDh0="
+  },
+  "acd7c233412c95370d4d547c44d5bcde3761077e30fe97c42c3dbb601475f4b4": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "Ny+6mMLnm+jPF0f0F7jprZJBjQku5auskXo7+XSfxID4dg9LeMwaLt6sGLI="
   },
   "ad231c4c7caa876d274e262987daed0434241b320d625d2e39246c0f2a0c96df": {
    "u": "2029-12-31",
@@ -477,6 +597,14 @@
    "n": 10,
    "e": "8/EgWRqPK00HrH4oW3QXFSoLuH1Q7LLEUx/ohKwTA3Rn22HPGvpWB8d2Lhg9N0DDQis="
   },
+  "c18cef5490d9dfbe644941a1aff60d72aa380fc3fa092521a16106c1795e122c": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "Qf1dsQmz8akqiE/FSBWSY7eUxAOO/pFalatNbMI4OgMrLhjJlZEilMy8CjA="
+  },
   "c34cf5d3f09c95100868940f72687efcda171ec5eb036876091b64b7f33815b3": {
    "u": "2029-12-31",
    "a": [
@@ -500,6 +628,14 @@
    ],
    "n": 1,
    "e": "OtPx8KhMuj1+ZsXTYSxcgDnMDU/8cHtvvKleolgkNt59P+Y4kv17j4BuOuw="
+  },
+  "cdc4afbb8bbb5c31c216b6b00288b53645fbcfb9c5c68e9226f34ba46515f5ba": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "CjSpYgAlCv6ZJT2MXcvdKSBF/gt+CKb+SOBxZznC8i4CS+kG7ac8B5gJDIs="
   },
   "d00ae932c2edcf1331de2e0537452a8088361f08617729626176ff80d725c13b": {
    "u": "2029-12-31",
@@ -597,6 +733,14 @@
    "n": 10,
    "e": "ozD5BRLDcRmUiZACgOuRP+JJw9uulunVHSNWHuBQ0IR7pa7B5V+8njEsMDWI15qzRyI="
   },
+  "e5f2d7c079a2dbca84e9c22dbf957f2389904d6b9de548fafad0b751bed2a0e7": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "yuqWx5+gF+KhvYj2vGG5me99DvPyYYI8jDIDiVHM9jfD119h2083jj9tcc4="
+  },
   "e67c0743a29a95bbcde1d0d7e150297fe8727e2a13ce1f0b368ce2ee5282bb2f": {
    "u": "2029-12-31",
    "a": [
@@ -629,6 +773,14 @@
    "n": 3,
    "e": "Qwn3QNsYHU0iSIu7xeg3ACcjtrm17cTjpfz8p3xwTY/9BnGLLGPnGBgbWeXFS5/+q1H8p3vfKNU79IwSb1w="
   },
+  "f43da23e06f0401289d884fe3e5f883454667e6c1378ded710ef378054fde274": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "gn+7npyrdz297VcUK5nnatMHDTjYqkJp4y8loKC+kGzX2MSDlXZuKqWp6W8="
+  },
   "f48d9236ac3ae24a84c00a208741213567582c091c75f1851761b0ffc0e1e0d7": {
    "u": "2029-12-31",
    "a": [
@@ -660,6 +812,14 @@
    ],
    "n": 10,
    "e": "KZRkSWCbIcRfX7HBTfM3ETeE1lNn4U5r1uOCkykpbxwqlWNc4e+8hDojSldUSRy7vu0="
+  },
+  "f783d73f4315d69738f490fd413881ca5bd2b4dcceaa1fef49bf4874c8cf545e": {
+   "u": "2027-12-31",
+   "a": [
+    "jugnu"
+   ],
+   "n": 10,
+   "e": "hKgqpqIcfBq8dCurx3Wwh4Pl65pxFKvWnL4Zo+uvE5CGyF9j/AB8khRYcDw="
   },
   "f9c8fc8844ea08f806b9eb7673b5b28d470e5c04cad26f7b1ec96f4befb4d93b": {
    "u": "2026-12-31",
