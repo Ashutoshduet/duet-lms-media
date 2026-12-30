@@ -98,7 +98,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 9 | 6 Measuring Space: Perimeter and Area | w9_lean_field, m9_parallelogram_area | |
 | 9 | 7 The Mathematics of Maybe | w9_spinner, m9_coin_probability | |
 | 9 | 8 Predicting What Comes Next | w9_grow_patterns, m9_tower_of_hanoi | |
-| 9 | 9 Propositions and their Converses | | |
+| 9 | 9 Propositions and their Converses | m9_diagonal_converse | |
 | 9 | 10 How Quantities Combine: Understanding Data | m9_jaggery_mix | |
 | 9 | 11 The World of Algorithms | m9_euclid_squares | |
 | 9 | 12 Quadrilaterals | m9_midpoint_quad | |
@@ -108,7 +108,7 @@ own hands and, where it makes sense, stands inside the shape.
 | 10 | 2 Polynomials | w10_poly_graph | |
 | 10 | 3 Pair of Linear Equations | w10_two_lines | |
 | 10 | 4 Quadratic Equations | w10_ball_throw, m10_quadratic_tiles | |
-| 10 | 5 Arithmetic Progressions | w10_ap_logs | |
+| 10 | 5 Arithmetic Progressions | w10_ap_logs, m10_ap_strips | |
 | 10 | 6 Triangles | w10_bpt, m10_bulb_shadow | |
 | 10 | 7 Coordinate Geometry | w10_distance, m10_section_string | |
 | 10 | 8 Introduction to Trigonometry | w10_ladder_trig, m10_trig_triangles | |
