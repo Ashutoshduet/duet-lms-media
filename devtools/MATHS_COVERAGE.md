@@ -63,10 +63,10 @@ own hands and, where it makes sense, stands inside the shape.
 | 6 | 10 The Other Side of Zero | w6_lift_integers, m6_zero_pairs | |
 | 7 | 1 Large Numbers Around Us | w7_crore_cube | |
 | 7 | 2 Arithmetic Expressions | w7_shop_bill | |
-| 7 | 3 A Peek Beyond the Point | w7_decimal_zoom | |
+| 7 | 3 A Peek Beyond the Point | w7_decimal_zoom, m7_decimal_blocks | |
 | 7 | 4 Expressions using Letter-Numbers | w7_matchsticks, m7_border_tiles | |
 | 7 | 5 Parallel and Intersecting Lines | w7_rail_lines | |
-| 7 | 6 Number Play | w7_magic_square | |
+| 7 | 6 Number Play | w7_magic_square, m7_parity_counters | |
 | 7 | 7 A Tale of Three Intersecting Lines | w7_three_sticks, m7_angle_sum, m7_triangle_inequality | |
 | 7 | 8 Working with Fractions | w7_fraction_barfi | |
 | 7 | P2 1 Geometric Twins | w7_twin_triangles | |
